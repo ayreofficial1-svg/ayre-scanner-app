@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../learning/learning_catalog.dart';
+import '../learning/learning_glossary.dart';
+import '../learning/lesson_progress.dart';
 import '../services/app_lifecycle.dart';
+import '../services/auth_service.dart';
 import '../services/market_data_service.dart';
 import '../services/market_models.dart';
 import '../theme/app_theme.dart';
@@ -12,10 +17,9 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_stat_tile.dart';
-import '../widgets/figure.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/responsive.dart';
-import '../widgets/state_views.dart';
+import 'daily_concept_screen.dart';
 import 'lesson_screen.dart';
 
 /// Learn — the trading library (Spec §13.4).
@@ -62,7 +66,8 @@ class LearnTab extends StatefulWidget {
 
 class _LearnTabState extends State<LearnTab> {
   DataResult<List<Course>>? _result;
-  bool _loading = true;
+  String? _progressOwner;
+  LessonProgressSnapshot _savedProgress = const LessonProgressSnapshot();
 
   /// The selected subject filter; null means "All".
   String? _category;
@@ -73,6 +78,9 @@ class _LearnTabState extends State<LearnTab> {
   void initState() {
     super.initState();
     if (widget.active) _load(initial: true);
+    LessonProgress.revisions.addListener(_loadProgress);
+    AuthService.instance.user.addListener(_loadProgress);
+    unawaited(_loadProgress());
     AppLifecycleService.instance.addListener(_onAppResumed);
   }
 
@@ -90,6 +98,8 @@ class _LearnTabState extends State<LearnTab> {
   @override
   void dispose() {
     AppLifecycleService.instance.removeListener(_onAppResumed);
+    AuthService.instance.user.removeListener(_loadProgress);
+    LessonProgress.revisions.removeListener(_loadProgress);
     super.dispose();
   }
 
@@ -113,22 +123,50 @@ class _LearnTabState extends State<LearnTab> {
       _animateCourses =
           hasCourses && !_hasShownCourses && !result.stale && !fetched.isFailed;
       _hasShownCourses = _hasShownCourses || hasCourses;
-      _loading = false;
       // A refresh can drop a subject entirely; a filter left pointing at it
       // would show an empty library with no way to see why.
-      final subjects =
-          result.value?.map((c) => c.category).toSet() ?? const <String>{};
+      final subjects = _subjects;
       if (_category != null && !subjects.contains(_category)) _category = null;
     });
     if (!initial) HapticFeedback.mediumImpact();
   }
 
-  /// Distinct subjects in first-seen order.
-  List<String> get _subjects {
-    final courses = _result?.value;
-    if (courses == null) return const [];
-    return courses.map((c) => c.category).toSet().toList();
+  Future<void> _loadProgress() async {
+    final owner = AuthService.instance.currentUser?.uid;
+    final progress = await LessonProgress.load(owner);
+    if (mounted && AuthService.instance.currentUser?.uid == owner) {
+      setState(() {
+        _progressOwner = owner;
+        _savedProgress = progress;
+      });
+    }
   }
+
+  LessonProgressSnapshot get _progress =>
+      _progressOwner == AuthService.instance.currentUser?.uid
+      ? _savedProgress
+      : const LessonProgressSnapshot();
+
+  List<Course> get _courses {
+    final bundled = {
+      for (final course in bundledLessons) course.learningKey: course,
+    };
+    final courses = {...bundled};
+    for (final course in _result?.value ?? const <Course>[]) {
+      final key = course.learningKey;
+      courses[key] =
+          bundled[key]?.withPublishedDetails(course) ?? courses[key] ?? course;
+    }
+    return courses.values.toList(growable: false);
+  }
+
+  /// Distinct subjects in first-seen order.
+  List<String> get _subjects =>
+      _courses.map((course) => course.category).toSet().toList();
+
+  bool _isComplete(Course course) =>
+      _progress.completed.contains(course.learningKey) ||
+      (course.progress ?? 0) >= 1;
 
   void _selectSubject(String? subject) {
     if (subject == _category) return;
@@ -139,17 +177,14 @@ class _LearnTabState extends State<LearnTab> {
     });
   }
 
-  /// The course to continue: the one furthest along that isn't finished. A
-  /// completed course is not something to continue, and an untouched one isn't
-  /// something to *resume* — so if nothing is part-done there is no continue
-  /// card, and the page is just the list.
-  Course? get _inProgress {
-    final courses = _result?.value;
-    if (courses == null) return null;
+  /// Resume the last open lesson or a partially completed online course.
+  Course? _inProgress(List<Course> courses) {
     Course? best;
     for (final course in courses) {
+      if (_isComplete(course)) continue;
+      if (course.learningKey == _progress.lastOpened) return course;
       final p = course.progress;
-      if (p == null || p <= 0 || p >= 1) continue;
+      if (p == null || p <= 0) continue;
       if (best == null || p > best.progress!) best = course;
     }
     return best;
@@ -160,12 +195,11 @@ class _LearnTabState extends State<LearnTab> {
     final t = context.tokens;
     const tone = AyreMastTone.learn;
     final p = tone.paletteOf(t);
-    final courses = _result?.value ?? const <Course>[];
+    final courses = _courses;
     final subjects = _subjects;
     final columns = AppBreakpoints.columns(context);
-    final resume = _inProgress;
-    final countsKnown = !_loading && _result != null && !_result!.isFailed;
-    final showLibrary = !_loading && _result!.isReady && courses.isNotEmpty;
+    final resume = _inProgress(courses);
+    final completed = courses.where(_isComplete).length;
     final visible = _category == null
         ? courses
         : courses.where((course) => course.category == _category).toList();
@@ -176,13 +210,13 @@ class _LearnTabState extends State<LearnTab> {
     );
     final stats = [
       AyreStatTile(
-        value: countsKnown ? '${subjects.length}' : '—',
+        value: '${subjects.length}',
         label: 'Subjects',
         animate: _result?.stale != true,
       ),
       AyreStatTile(
-        value: countsKnown ? '${courses.length}' : '—',
-        label: 'Courses',
+        value: '${courses.length}',
+        label: 'Lessons',
         animate: _result?.stale != true,
       ),
     ];
@@ -244,9 +278,33 @@ class _LearnTabState extends State<LearnTab> {
         ),
       ),
       children: [
+        const SizedBox(height: AppSpace.s13),
+        Wrap(
+          spacing: AppSpace.s8,
+          runSpacing: AppSpace.s8,
+          children: [
+            AyreButton(
+              label: 'Glossary',
+              glyph: AyreGlyph.search,
+              expand: false,
+              kind: AyreButtonKind.outline,
+              onPressed: () => _show(const GlossaryScreen()),
+            ),
+            AyreButton(
+              label: 'Daily concept',
+              glyph: AyreGlyph.bell,
+              expand: false,
+              kind: AyreButtonKind.outline,
+              onPressed: () => _show(const DailyConceptScreen()),
+            ),
+          ],
+        ),
         if (_result?.stale == true) ...[
           const SizedBox(height: AppSpace.s13),
-          Text('Showing the last available lessons.', style: AppTypo.meta(t)),
+          Text('Showing saved online lessons.', style: AppTypo.meta(t)),
+        ] else if (_result?.isFailed == true) ...[
+          const SizedBox(height: AppSpace.s13),
+          Text('Online lessons are temporarily unavailable.', style: AppTypo.meta(t)),
         ],
         if (resume != null) ...[
           const SizedBox(height: AppSpace.s13),
@@ -256,8 +314,11 @@ class _LearnTabState extends State<LearnTab> {
           ),
         ],
         const SizedBox(height: AppSpace.s13),
-        if (showLibrary) const SectionLabel(label: 'Library'),
-        if (showLibrary && subjects.length > 1) ...[
+        SectionLabel(
+          label: 'Library',
+          subtitle: '$completed of ${courses.length} lessons complete',
+        ),
+        if (subjects.length > 1) ...[
           _SubjectFilter(
             subjects: subjects,
             selected: _category,
@@ -298,39 +359,6 @@ class _LearnTabState extends State<LearnTab> {
   }
 
   Widget _list(int columns, List<Course> courses) {
-    if (_loading) {
-      return Semantics(
-        label: 'Loading lessons',
-        liveRegion: true,
-        child: const AyreCard(
-          child: Column(
-            children: [
-              SkeletonTickerRow(),
-              SkeletonTickerRow(),
-              SkeletonTickerRow(),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (_result!.isFailed) {
-      return CalmStatePanel.failed(
-        headline: "Your library didn't load",
-        message: 'Progress you have already made is kept.',
-        onRetry: _load,
-      );
-    }
-
-    if (_result!.isEmpty) {
-      return CalmStatePanel.empty(
-        headline: 'No lessons yet',
-        message: 'New material appears here as the library grows.',
-        illustration: const _LibraryIllustration(),
-        onRetry: _load,
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final width =
@@ -345,7 +373,11 @@ class _LearnTabState extends State<LearnTab> {
                 child: Entrance(
                   index: index,
                   animate: _animateCourses,
-                  child: _CourseRow(course: course, onTap: () => _open(course)),
+                  child: _CourseRow(
+                    course: course,
+                    complete: _isComplete(course),
+                    onTap: () => _open(course),
+                  ),
                 ),
               ),
           ],
@@ -356,9 +388,11 @@ class _LearnTabState extends State<LearnTab> {
 
   void _open(Course course) {
     HapticFeedback.selectionClick();
-    Navigator.of(
-      context,
-    ).push(terminalRoute(builder: (_) => LessonScreen(course: course)));
+    _show(LessonScreen(course: course));
+  }
+
+  void _show(Widget page) {
+    Navigator.of(context).push(terminalRoute<void>(builder: (_) => page));
   }
 }
 
@@ -443,8 +477,11 @@ class _ContinueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final progress = course.progress ?? 0;
-    final ring = ProgressRing(value: progress);
+    final progress = course.progress;
+    final progressLabel = course.progress == null
+        ? 'Pick up where you left off'
+        : '${course.lessonsDone} of ${course.lessonsTotal} lessons';
+    final ring = progress == null ? null : ProgressRing(value: progress);
     final labelStyle = AppTypo.label(t, color: t.accentInk);
     final titleStyle = AppTypo.sectionTitle(t);
     final description = Column(
@@ -455,20 +492,14 @@ class _ContinueCard extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         Text(course.title, style: titleStyle),
         const SizedBox(height: AppSpace.xxs),
-        Figure.static(
-          '${course.lessonsDone} of ${course.lessonsTotal} lessons',
-          fontSize: AppTextScale.hint,
-          color: t.foregroundMuted,
-        ),
+        Text(progressLabel, style: AppTypo.hint(t)),
       ],
     );
     final chevron = AyreIcon(AyreGlyph.forward, size: 16, color: t.accentInk);
 
     return Semantics(
       button: true,
-      label:
-          'Continue, ${course.title}, '
-          '${course.lessonsDone} of ${course.lessonsTotal} lessons',
+      label: 'Continue, ${course.title}, $progressLabel',
       onTap: onTap,
       excludeSemantics: true,
       child: AyreCard(
@@ -487,16 +518,17 @@ class _ContinueCard extends StatelessWidget {
                   ),
                 );
             final minimumWidth =
-                ring.diameterOf(context) +
-                AppSpace.md +
+                (ring == null ? 0 : ring.diameterOf(context) + AppSpace.md) +
                 descriptionWidth +
                 AppSpace.xs +
                 16;
             if (minimumWidth <= constraints.maxWidth) {
               return Row(
                 children: [
-                  ring,
-                  const SizedBox(width: AppSpace.md),
+                  if (ring != null) ...[
+                    ring,
+                    const SizedBox(width: AppSpace.md),
+                  ],
                   Expanded(child: description),
                   const SizedBox(width: AppSpace.xs),
                   chevron,
@@ -506,19 +538,21 @@ class _ContinueCard extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: ring,
+                if (ring != null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: ring,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    chevron,
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s8),
+                      const SizedBox(width: AppSpace.xs),
+                      chevron,
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                ],
                 description,
               ],
             );
@@ -532,16 +566,20 @@ class _ContinueCard extends StatelessWidget {
 // ─── Course row ────────────────────────────────────────────────────────────
 
 class _CourseRow extends StatelessWidget {
-  const _CourseRow({required this.course, required this.onTap});
+  const _CourseRow({
+    required this.course,
+    required this.complete,
+    required this.onTap,
+  });
 
   final Course course;
+  final bool complete;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final progress = course.progress;
-    final complete = progress != null && progress >= 1;
     final lessons = '${course.lessonsDone} of ${course.lessonsTotal} lessons';
     final spoken = [
       course.title,
@@ -590,15 +628,14 @@ class _CourseRow extends StatelessWidget {
                 AyreIcon(AyreGlyph.forward, size: 16, color: t.foregroundMuted),
               ],
             ),
-            if (progress != null) ...[
+            if (complete) ...[
               const SizedBox(height: AppSpace.s13),
-              if (complete)
-                const AyreChip(label: 'Complete', tone: ChipTone.success)
-              else ...[
-                ProgressRule(value: progress),
-                const SizedBox(height: AppSpace.s8),
-                Text(lessons, style: AppTypo.meta(t)),
-              ],
+              const AyreChip(label: 'Complete', tone: ChipTone.success),
+            ] else if (progress != null) ...[
+              const SizedBox(height: AppSpace.s13),
+              ProgressRule(value: progress),
+              const SizedBox(height: AppSpace.s8),
+              Text(lessons, style: AppTypo.meta(t)),
             ] else if (course.body.isNotEmpty) ...[
               const SizedBox(height: AppSpace.s8),
               Text(textPreview(course.body, words: 18), style: AppTypo.body(t)),
@@ -610,59 +647,3 @@ class _CourseRow extends StatelessWidget {
   }
 }
 
-class _LibraryIllustration extends StatelessWidget {
-  const _LibraryIllustration();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 64,
-        child: FittedBox(
-          child: CustomPaint(
-            size: const Size(105, 89),
-            painter: _LibraryOutline(t.accentInk, t.highlight),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LibraryOutline extends CustomPainter {
-  const _LibraryOutline(this.ink, this.accent);
-
-  final Color ink;
-  final Color accent;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final outline = Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final (i, height) in [27.0, 44.0, 61.0].indexed) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(12.0 + i * 29, 80 - height, 21, height),
-          const Radius.circular(3),
-        ),
-        outline,
-      );
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(9, 21)
-        ..lineTo(26, 17)
-        ..lineTo(26, 25)
-        ..lineTo(9, 29)
-        ..close(),
-      Paint()..color = accent,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LibraryOutline oldDelegate) =>
-      ink != oldDelegate.ink || accent != oldDelegate.accent;
-}

@@ -8,6 +8,8 @@
 /// of failing the whole section.
 library;
 
+import '../learning/lesson_models.dart';
+
 /// The SEBI Research Analyst registration number and its accompanying
 /// disclaimer (`GET /api/compliance`) — Phase 6. Both values live in the
 /// backend's `config/settings.py` and are shown as-is on the Research
@@ -108,15 +110,27 @@ class Course {
     required this.title,
     required this.category,
     required this.body,
+    this.id,
+    this.widgetKey,
+    this.blocks = const [],
+    this.questions = const [],
+    this.references = const [],
     this.lessonsTotal,
     this.lessonsDone,
   });
 
+  final String? id;
   final String title;
   final String category;
   final String body;
+  final String? widgetKey;
+  final List<LessonBlock> blocks;
+  final List<LessonQuestion> questions;
+  final List<LessonReference> references;
   final int? lessonsTotal;
   final int? lessonsDone;
+
+  String get learningKey => id ?? '$category:$title';
 
   double? get progress {
     final total = lessonsTotal;
@@ -125,14 +139,47 @@ class Course {
     return (done / total).clamp(0.0, 1.0);
   }
 
+  /// Adds published references and progress to a bundled lesson.
+  Course withPublishedDetails(Course published) {
+    final updatedReferences = {
+      for (final reference in references) reference.url: reference,
+      for (final reference in published.references) reference.url: reference,
+    };
+    return Course(
+      id: id,
+      title: title,
+      category: category,
+      body: body,
+      widgetKey: widgetKey,
+      blocks: blocks,
+      questions: questions,
+      references: updatedReferences.values.toList(growable: false),
+      lessonsTotal: published.lessonsTotal ?? lessonsTotal,
+      lessonsDone: published.lessonsDone ?? lessonsDone,
+    );
+  }
+
   static Course? tryParse(Map<String, dynamic> json) {
     final title = _str(json, const ['title', 'name']);
     if (title == null || title.isEmpty) return null;
     return Course(
+      id: _str(json, const ['id']),
       title: title,
       category:
           _str(json, const ['category', 'eyebrow', 'subject']) ?? 'Lesson',
       body: _str(json, const ['body', 'description', 'summary']) ?? '',
+      widgetKey: _str(json, const ['widget']),
+      blocks: parseLessonItems(json['blocks'], LessonBlock.tryParse, limit: 20),
+      questions: parseLessonItems(
+        json['questions'],
+        LessonQuestion.tryParse,
+        limit: 5,
+      ),
+      references: parseLessonItems(
+        json['references'],
+        LessonReference.tryParse,
+        limit: 12,
+      ),
       lessonsTotal: _num(json, const [
         'lessons',
         'lessons_total',
@@ -148,9 +195,14 @@ class Course {
 
   /// Round-trips through [tryParse]; see [Signal.toJson].
   Map<String, dynamic> toJson() => {
+    if (id != null) 'id': id,
     'title': title,
     'category': category,
     'body': body,
+    if (widgetKey != null) 'widget': widgetKey,
+    if (blocks.isNotEmpty) 'blocks': blocks.map((block) => block.toJson()).toList(),
+    if (questions.isNotEmpty) 'questions': questions.map((question) => question.toJson()).toList(),
+    if (references.isNotEmpty) 'references': references.map((reference) => reference.toJson()).toList(),
     if (lessonsTotal != null) 'lessons': lessonsTotal,
     if (lessonsDone != null) 'completed': lessonsDone,
   };

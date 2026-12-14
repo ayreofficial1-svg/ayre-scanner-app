@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'api_service.dart';
@@ -69,6 +70,9 @@ class PushService extends ChangeNotifier {
   /// Bumps when the user taps a notification that should land on the Alerts
   /// screen (exit calls). `HomeShell` listens and opens it.
   final ValueNotifier<int> openAlertsRequests = ValueNotifier<int>(0);
+  final ValueNotifier<int> openDailyConceptRequests = ValueNotifier<int>(0);
+
+  static const _learningChannel = MethodChannel('investee/daily_learning');
 
   bool _started = false;
   bool _available = false;
@@ -76,6 +80,7 @@ class PushService extends ChangeNotifier {
   bool _denied = false;
   bool _pendingOpenSignals = false;
   bool _pendingOpenAlerts = false;
+  bool _pendingOpenDailyConcept = false;
   String? _token;
   String? _lastSynced;
 
@@ -85,6 +90,59 @@ class PushService extends ChangeNotifier {
   /// True when push is wanted but the OS permission was refused, so Settings
   /// can point the user at the system settings instead of a dead switch.
   bool get permissionDenied => _denied;
+
+  bool get dailyReminderAvailable => !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+  bool consumePendingOpenDailyConcept() {
+    final pending = _pendingOpenDailyConcept;
+    _pendingOpenDailyConcept = false;
+    return pending;
+  }
+
+  Future<T?> _learningCall<T>(String method, [Object? args]) async {
+    if (!dailyReminderAvailable) return null;
+    try {
+      return await _learningChannel.invokeMethod<T>(method, args);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<TimeOfDay?> getDailyReminderTime() async {
+    final result = await _learningCall<Map<Object?, Object?>>('getReminderTime');
+    final hour = result?['hour'];
+    final minute = result?['minute'];
+    if (hour is! int || hour < 0 || hour > 23 ||
+        minute is! int || minute < 0 || minute > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  Future<bool> setDailyReminderTime(TimeOfDay time) async =>
+      await _learningCall<bool>('setReminderTime', {
+        'hour': time.hour,
+        'minute': time.minute,
+      }) == true;
+
+  Future<bool> cancelDailyReminder() async =>
+      await _learningCall<bool>('cancelReminder') == true;
+
+  Future<void> _consumeNativeDailyConcept() async {
+    if (await _learningCall<bool>('consumeOpen') == true) {
+      _requestOpenDailyConcept();
+    }
+  }
+
+  void _requestOpenDailyConcept() {
+    navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _pendingOpenDailyConcept = true;
+    openDailyConceptRequests.value++;
+  }
 
   /// A tap that arrived before `HomeShell` existed (cold start). The shell
   /// consumes it on first build.
@@ -105,6 +163,16 @@ class PushService extends ChangeNotifier {
   Future<void> init() async {
     if (_started) return;
     _started = true;
+
+    if (dailyReminderAvailable) {
+      _learningChannel.setMethodCallHandler((call) async {
+        if (call.method == 'dailyConceptOpened') {
+          await _consumeNativeDailyConcept();
+        }
+      });
+      unawaited(_consumeNativeDailyConcept());
+      AppLifecycleService.instance.addListener(_onDailyReminderResume);
+    }
 
     if (kIsWeb) return;
     if (defaultTargetPlatform != TargetPlatform.android &&
@@ -147,6 +215,8 @@ class PushService extends ChangeNotifier {
   }
 
   bool get _signedIn => AuthService.instance.phase.value == AuthPhase.signedIn;
+
+  void _onDailyReminderResume() => unawaited(_consumeNativeDailyConcept());
 
   void _onAuthChanged() {
     if (!_signedIn) return;
@@ -248,6 +318,7 @@ class PushService extends ChangeNotifier {
   static const _typeSignal = 'signal';
   static const _typeRevised = 'signal_update';
   static const _typeExit = 'exit';
+  static const _typeDailyConcept = 'daily_concept';
   /// Retired push type; messages of this type are ignored.
   static const _typeEntryReached = 'entry_reached';
 
@@ -325,6 +396,20 @@ class PushService extends ChangeNotifier {
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
+    if (message.data['type']?.toString() == _typeDailyConcept) {
+      if (_signedIn && SettingsStore.instance.pushEnabled) {
+        _showBanner(
+          Notice(
+            kind: NoticeKind.general,
+            title: 'Your one-minute lesson',
+            body: 'Open Investee for today’s concept.',
+            at: DateTime.now(),
+          ),
+          onOpen: _requestOpenDailyConcept,
+        );
+      }
+      return;
+    }
     final notice = _noticeFrom(message);
     if (notice == null) return;
 
@@ -359,6 +444,8 @@ class PushService extends ChangeNotifier {
       case _typeEntryReached:
         // Retired type: nothing to record or open.
         return;
+      case _typeDailyConcept:
+        _requestOpenDailyConcept();
       case _typeExit:
         if (_recommendationsLocked) {
           // Nothing about the exit is shown or recorded while locked; land on
@@ -401,7 +488,7 @@ class PushService extends ChangeNotifier {
     navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
-  void _showBanner(Notice notice) {
+  void _showBanner(Notice notice, {VoidCallback? onOpen}) {
     final messenger = messengerKey.currentState;
     if (messenger == null) return;
     final context = navigatorKey.currentContext;
@@ -409,7 +496,7 @@ class PushService extends ChangeNotifier {
     final isPick =
         notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised;
 
-    final VoidCallback? onView = switch (notice.kind) {
+    final VoidCallback? onView = onOpen ?? switch (notice.kind) {
       NoticeKind.signal || NoticeKind.revised => _requestOpenSignals,
       NoticeKind.exit => _requestOpenAlerts,
       NoticeKind.general => null,

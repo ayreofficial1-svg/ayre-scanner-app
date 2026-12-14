@@ -18,6 +18,7 @@ import '../widgets/ayre_nav_metrics.dart';
 import '../widgets/ayre_tab_host.dart';
 import '../widgets/spotlight_tour.dart';
 import '../widgets/verification_banner.dart';
+import 'daily_concept_screen.dart';
 import 'home_tab.dart';
 import 'learn_tab.dart';
 import 'notifications_screen.dart';
@@ -37,7 +38,8 @@ import 'weekly_reports_tab.dart';
 ///    stack, then Home, then the app exits.
 ///  * A2 — re-tapping the active tab pops it to its root, else scrolls to top.
 ///  * Deep links — a signal tap selects Home and its root; an exit/alert tap
-///    opens Alerts on Home's navigator.
+///    opens Alerts on Home's navigator. A daily concept tap opens the concept
+///    on Learn's navigator.
 class HomeShell extends StatefulWidget {
   // Not const: the default service is built at runtime. Wrapped in
   // `PersistentMarketDataService` so the published research content (signals,
@@ -60,6 +62,8 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _learnIndex = 2;
+
   int _index = 0;
   double _tabSwipeDistance = 0;
   String _accountName = '';
@@ -101,10 +105,15 @@ class _HomeShellState extends State<HomeShell> {
     }
     push.openSignalsRequests.addListener(_onOpenSignalsRequested);
     push.openAlertsRequests.addListener(_onOpenAlertsRequested);
+    push.openDailyConceptRequests.addListener(_onOpenDailyConceptRequested);
     // Same for an exit notification: it lands on the Alerts screen, which can
     // only be pushed once this shell has built.
     if (push.consumePendingOpenAlerts()) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAlerts());
+    }
+    if (push.consumePendingOpenDailyConcept()) {
+      _index = _learnIndex;
+      _queueDailyConcept();
     }
     // The spotlight tutorial: once automatically after the welcome pages, and
     // whenever Settings asks for a replay.
@@ -129,6 +138,9 @@ class _HomeShellState extends State<HomeShell> {
     );
     PushService.instance.openAlertsRequests.removeListener(
       _onOpenAlertsRequested,
+    );
+    PushService.instance.openDailyConceptRequests.removeListener(
+      _onOpenDailyConceptRequested,
     );
     for (final c in _scrollControllers) {
       c.dispose();
@@ -183,6 +195,25 @@ class _HomeShellState extends State<HomeShell> {
         _signalsFocusToken++;
       });
     }
+  }
+
+  void _onOpenDailyConceptRequested() {
+    if (!mounted || !PushService.instance.consumePendingOpenDailyConcept()) {
+      return;
+    }
+    _select(_learnIndex);
+    _queueDailyConcept();
+  }
+
+  void _queueDailyConcept() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _index != _learnIndex) return;
+      final nav = _navKeys[_learnIndex].currentState;
+      nav?.popUntil((route) => route.isFirst);
+      nav?.push(terminalRoute(builder: (_) => const DailyConceptScreen()));
+    });
+    // The Learn tab may already be selected when a reminder is tapped.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _select(int index) {
@@ -380,9 +411,9 @@ class _HomeShellState extends State<HomeShell> {
             active: scope.index == 1,
             scrollController: controller,
           ),
-          2 => LearnTab(
+          _learnIndex => LearnTab(
             marketData: widget.marketData,
-            active: scope.index == 2,
+            active: scope.index == _learnIndex,
             scrollController: controller,
           ),
           _ => ProfileTab(

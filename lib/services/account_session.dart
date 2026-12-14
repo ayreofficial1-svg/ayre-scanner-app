@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../learning/learning_journal.dart' show clearTradeJournalForAccount;
+import '../learning/lesson_progress.dart';
 import 'api_service.dart';
 import 'auth_service.dart';
 import 'email_verification.dart';
@@ -42,12 +44,28 @@ class AccountSession {
   ///
   /// Throws [AuthFailure] with a reader-ready message.
   static Future<void> deleteAccount({required String password}) async {
-    await AuthService.instance.reauthenticate(password: password);
+    final auth = AuthService.instance;
+    final uid = auth.currentUser?.uid;
+    await auth.reauthenticate(password: password);
+    if (uid == null || auth.currentUser?.uid != uid) {
+      throw const AuthFailure(AuthFailureKind.unknown, 'Your sign-in changed. Try again.');
+    }
     final problem = await ApiService.deleteAccount();
     if (problem != null) {
       throw AuthFailure(AuthFailureKind.unknown, problem);
     }
-    await AuthService.instance.endSessionAfterDeletion();
+    final currentUid = auth.currentUser?.uid;
+    if (currentUid == null || currentUid == uid) {
+      await auth.endSessionAfterDeletion();
+    }
+    try {
+      await Future.wait([
+        LessonProgress.clearForAccount(uid),
+        clearTradeJournalForAccount(uid),
+      ]);
+    } catch (_) {
+      // Account deletion has already succeeded. Local storage may be unavailable.
+    }
   }
 
   /// Called whenever someone is signed in. If the data on this device was left

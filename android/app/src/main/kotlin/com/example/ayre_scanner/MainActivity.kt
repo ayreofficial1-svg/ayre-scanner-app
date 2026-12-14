@@ -1,9 +1,11 @@
 package com.example.ayre_scanner
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,9 +15,26 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var learningChannel: MethodChannel? = null
+    private var dailyConceptOpened = false
+    private var reminderPermission: Pair<Pair<Int, Int>, MethodChannel.Result>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createPushChannel()
+        handleDailyConceptIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDailyConceptIntent(intent)
+    }
+
+    private fun handleDailyConceptIntent(intent: Intent) {
+        if (intent.action != DailyLearningReminder.OPEN_ACTION) return
+        intent.action = null
+        dailyConceptOpened = true
+        learningChannel?.invokeMethod("dailyConceptOpened", null)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -28,9 +47,67 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        learningChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "investee/daily_learning",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getReminderTime" -> {
+                        val time = DailyLearningReminder.time(this)
+                        result.success(time?.let { mapOf("hour" to it.first, "minute" to it.second) })
+                    }
+                    "setReminderTime" -> {
+                        val hour = call.argument<Int>("hour")
+                        val minute = call.argument<Int>("minute")
+                        if (hour == null || minute == null || hour !in 0..23 || minute !in 0..59) {
+                            result.success(false)
+                        } else {
+                            setReminder(hour, minute, result)
+                        }
+                    }
+                    "cancelReminder" -> result.success(DailyLearningReminder.cancel(this))
+                    "consumeOpen" -> {
+                        result.success(dailyConceptOpened)
+                        dailyConceptOpened = false
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun setReminder(hour: Int, minute: Int, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            if (reminderPermission != null) {
+                result.success(false)
+                return
+            }
+            reminderPermission = (hour to minute) to result
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REMINDER_PERMISSION)
+        } else {
+            result.success(DailyLearningReminder.setTime(this, hour, minute))
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REMINDER_PERMISSION) return
+        val (time, result) = reminderPermission ?: return
+        reminderPermission = null
+        val allowed = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        result.success(allowed && DailyLearningReminder.setTime(this, time.first, time.second))
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        learningChannel?.setMethodCallHandler(null)
+        learningChannel = null
+        reminderPermission?.second?.success(false)
+        reminderPermission = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_SETTINGS_CHANNEL)
             .setMethodCallHandler(null)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -79,5 +156,6 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val PUSH_CHANNEL_ID = "ayre_signals"
         const val DEVICE_SETTINGS_CHANNEL = "investee/device_settings"
+        const val REMINDER_PERMISSION = 7214
     }
 }
