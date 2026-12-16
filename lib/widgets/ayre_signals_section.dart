@@ -155,7 +155,7 @@ class _SignalsSectionState extends State<SignalsSection> {
     await NotificationLog.instance.add(
       Notice(
         kind: NoticeKind.signal,
-        title: single?.title ?? '${fresh.length} New Picks',
+        title: single?.title ?? '${fresh.length} new recommendations',
         body:
             single?.body ??
             '${fresh.take(4).join(', ')}'
@@ -344,11 +344,13 @@ class RecommendationCard extends StatelessWidget {
     const logoSize = AppSpace.s34;
     final prices = <_Level>[
       if (signal.stop case final stop? when stop.isFinite)
-        _Level('Stop', stop, change: range?.stopPct, tone: t.negativeText),
+        _Level(RecommendationField.stop, 'Stop', stop,
+            change: range?.stopPct, tone: t.negativeText),
       if (signal.entry case final entry? when entry.isFinite)
-        _Level('Entry', entry),
+        _Level(RecommendationField.entry, 'Entry price', entry),
       if (signal.exitPrice case final exit? when exit.isFinite)
-        _Level('Exit', exit, change: range?.exitPct, tone: t.positiveText),
+        _Level(RecommendationField.exit, 'Exit price', exit,
+            change: range?.exitPct, tone: t.positiveText),
     ];
 
     final identity = Row(
@@ -378,9 +380,7 @@ class RecommendationCard extends StatelessWidget {
     Widget mark(RecommendationField part, Widget child) =>
         marker?.call(part, child) ?? child;
 
-    final card = AyreCard(
-      padding: const EdgeInsets.all(AppSpace.cardPadding),
-      child: Column(
+    final fields = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           mark(RecommendationField.identity, LayoutBuilder(
@@ -463,9 +463,20 @@ class RecommendationCard extends StatelessWidget {
             )),
           ],
         ],
-      ),
     );
-    return marker == null ? MergeSemantics(child: card) : card;
+    return AyreCard(
+      padding: const EdgeInsets.all(AppSpace.cardPadding),
+      child: marker != null
+          ? fields
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MergeSemantics(child: fields),
+                const SizedBox(height: AppSpace.xs),
+                const CardLessonLink.recommendation(),
+              ],
+            ),
+    );
   }
 }
 
@@ -601,7 +612,7 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
     return Semantics(
       label:
           '$_sellLabel on the left. $_buyLabel on the right. '
-          'Entry is $percent percent of the way from stop to exit',
+          'The entry price is $percent percent of the way from the stop to the exit price',
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -764,14 +775,8 @@ class _Levels extends StatelessWidget {
   final List<_Level> prices;
   final RecommendationMarker? marker;
 
-  Widget _mark(_Level level, Widget child) {
-    final field = switch (level.label) {
-      'Stop' => RecommendationField.stop,
-      'Entry' => RecommendationField.entry,
-      _ => RecommendationField.exit,
-    };
-    return marker?.call(field, child) ?? child;
-  }
+  Widget _mark(_Level level, Widget child) =>
+      marker?.call(level.field, child) ?? child;
 
   @override
   Widget build(BuildContext context) {
@@ -871,8 +876,9 @@ class _Levels extends StatelessWidget {
 }
 
 class _Level {
-  const _Level(this.label, this.value, {this.change, this.tone});
+  const _Level(this.field, this.label, this.value, {this.change, this.tone});
 
+  final RecommendationField field;
   final String label;
   final num value;
   final double? change;

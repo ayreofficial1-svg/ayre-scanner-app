@@ -53,16 +53,17 @@ class _ArcGeometry {
 /// Drives a 0→1 draw-on, honouring reduced motion. Every chart in this file
 /// wraps its painter in one of these rather than each growing its own
 /// controller and its own `disableAnimationsOf` check.
-class _DrawOn extends StatefulWidget {
-  const _DrawOn({required this.builder});
+class ChartDrawOn extends StatefulWidget {
+  const ChartDrawOn({super.key, required this.builder});
 
   final Widget Function(BuildContext context, double progress) builder;
 
   @override
-  State<_DrawOn> createState() => _DrawOnState();
+  State<ChartDrawOn> createState() => _ChartDrawOnState();
 }
 
-class _DrawOnState extends State<_DrawOn> with SingleTickerProviderStateMixin {
+class _ChartDrawOnState extends State<ChartDrawOn>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _started = false;
 
@@ -186,7 +187,7 @@ class ProgressRing extends StatelessWidget {
         final fitsInside = diameter >= preferredDiameter;
         final ring = SizedBox.square(
           dimension: diameter,
-          child: _DrawOn(
+          child: ChartDrawOn(
             builder: (context, progress) => CustomPaint(
               painter: _RingPainter(
                 value: clamped * progress,

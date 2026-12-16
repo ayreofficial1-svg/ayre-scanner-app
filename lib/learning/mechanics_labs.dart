@@ -1,16 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import 'package:flutter/services.dart';
-
+import '../widgets/ayre_icons.dart';
 import '../widgets/spring.dart';
 import 'lab_memory.dart';
-import 'story_choice.dart';
 import 'learn_design.dart';
 import 'risk_graphics.dart';
+import 'story_choice.dart';
 
 Widget? buildMechanicsLab(String key) => switch (key) {
   'trading_day' => const _TradingDayLab(),
@@ -31,27 +31,27 @@ class _TradingDayLabState extends State<_TradingDayLab> {
   static const _stages = [
     (
       'Pre-open',
-      Icons.wb_twilight,
+      AyreGlyph.sun,
       'An opening auction collects orders to find a starting price.',
     ),
     (
       'Regular session',
-      Icons.sync_alt,
-      'A buyer and seller agree on ₹100 for one share. Their orders match.',
+      AyreGlyph.swap,
+      'A buyer and seller agree on five shares at ₹80 each. Their orders match.',
     ),
     (
       'During trading · possible pause',
-      Icons.pause,
+      AyreGlyph.pause,
       'A market-wide circuit breaker can pause trading. A price band can limit the prices for one share.',
     ),
     (
       'Close',
-      Icons.wb_sunny_outlined,
+      AyreGlyph.sun,
       'Trading ends for the regular session. The exchange works out a closing price.',
     ),
     (
       'T+1 settlement',
-      Icons.account_balance_outlined,
+      AyreGlyph.bank,
       'T is the trade date. In this example, cash and shares change hands one settlement day later. A holiday can move that date.',
     ),
   ];
@@ -67,54 +67,52 @@ class _TradingDayLabState extends State<_TradingDayLab> {
     final c = LearnColors.of(context);
     final stage = _stages[_index];
     final (first, second, icon) = switch (_index) {
-      0 => ('Bids', 'Asks', Icons.gavel),
-      1 => ('Buyer', 'Seller', Icons.handshake_outlined),
-      2 => ('Orders', 'Trades', Icons.pause),
-      3 => ('Trades', 'Close', Icons.calculate_outlined),
-      _ => ('Buyer', 'Seller', Icons.currency_rupee),
+      0 => ('Bids', 'Asks', AyreGlyph.equity),
+      1 => ('Buyer', 'Seller', AyreGlyph.swap),
+      2 => ('Orders', 'Trades', AyreGlyph.pause),
+      3 => ('Trades', 'Close', AyreGlyph.sliders),
+      _ => ('Buyer', 'Seller', AyreGlyph.equity),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         Semantics(liveRegion: true, child: Text(stage.$1, style: c.title(23))),
-        RepaintBoundary(
-          child: SpringValue(
-            value: _index / 4,
-            builder: (_, progress, child) =>
-                CustomPaint(painter: _DayTrack(progress, c), child: child),
-            child: Row(
-              textDirection: TextDirection.ltr,
-              children: [
-                for (final (index, item) in _stages.indexed)
-                  Expanded(
-                    child: Semantics(
-                      selected: index == _index,
-                      button: true,
-                      label: item.$1,
-                      child: InkWell(
-                        onTap: () => _choose(index),
-                        child: SizedBox(
-                          height: 52,
-                          child: Center(
-                            child: CircleAvatar(
-                              radius: 17,
-                              backgroundColor: index == _index
-                                  ? c.forest
-                                  : c.surface,
-                              child: Icon(
-                                item.$2,
-                                size: 20,
-                                color: index == _index ? c.paper : c.muted,
-                              ),
+        SpringValue(
+          value: _index / 4,
+          builder: (_, progress, child) =>
+              LabDrawing(painter: _DayTrack(progress, c), child: child),
+          child: Row(
+            textDirection: TextDirection.ltr,
+            children: [
+              for (final (index, item) in _stages.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: index == _index,
+                    button: true,
+                    label: item.$1,
+                    child: InkWell(
+                      onTap: () => _choose(index),
+                      child: SizedBox(
+                        height: 52,
+                        child: Center(
+                          child: CircleAvatar(
+                            radius: 17,
+                            backgroundColor: index == _index
+                                ? c.forest
+                                : c.surface,
+                            child: AyreIcon(
+                              item.$2,
+                              size: 20,
+                              color: index == _index ? c.paper : c.muted,
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
         AyreSlider(
@@ -153,7 +151,7 @@ class _TradingDayLabState extends State<_TradingDayLab> {
                 ),
                 if (_index == 4)
                   _Transfer(
-                    icon: Icons.description_outlined,
+                    icon: AyreGlyph.document,
                     position: 1 - t,
                     reverse: true,
                   ),
@@ -162,7 +160,7 @@ class _TradingDayLabState extends State<_TradingDayLab> {
           ),
         ),
         if (_index == 4)
-          Text('₹100 to the seller  ·  1 share to the buyer', style: c.label),
+          Text('₹400 to the seller  ·  5 shares to the buyer', style: c.label),
         Text(stage.$3, style: c.reading),
       ],
     );
@@ -201,7 +199,7 @@ class _Transfer extends StatelessWidget {
     this.halted = false,
   });
 
-  final IconData icon;
+  final AyreGlyph icon;
   final double position;
   final bool reverse;
   final bool halted;
@@ -222,8 +220,8 @@ class _Transfer extends StatelessWidget {
           if (!halted)
             Align(
               alignment: reverse ? Alignment.centerLeft : Alignment.centerRight,
-              child: Icon(
-                reverse ? Icons.arrow_back : Icons.arrow_forward,
+              child: AyreIcon(
+                reverse ? AyreGlyph.back : AyreGlyph.forward,
                 size: 18,
                 color: c.muted,
               ),
@@ -236,7 +234,7 @@ class _Transfer extends StatelessWidget {
                 backgroundColor: c.ink,
                 foregroundColor: c.paper,
                 radius: 18,
-                child: Icon(icon, size: 20),
+                child: AyreIcon(icon, size: 20),
               ),
             ),
           ),
@@ -404,33 +402,31 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                     ),
                   ],
                 ),
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _BookDepth(c, _buy, t, fills),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < 3; i++)
-                          Row(
-                            textDirection: TextDirection.ltr,
-                            children: [
-                              for (final buySide in [true, false])
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
-                                    ),
-                                    child: Text(
-                                      '₹${buySide ? bid - i : ask + i}',
-                                      textAlign: TextAlign.center,
-                                      style: i == 0 ? c.label : c.meta,
-                                    ),
+                LabDrawing(
+                  painter: _BookDepth(c, _buy, t, fills),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Row(
+                          textDirection: TextDirection.ltr,
+                          children: [
+                            for (final buySide in [true, false])
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    '₹${buySide ? bid - i : ask + i}',
+                                    textAlign: TextAlign.center,
+                                    style: i == 0 ? c.label : c.meta,
                                   ),
                                 ),
-                            ],
-                          ),
-                        const SizedBox(height: 44),
-                      ],
-                    ),
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 44),
+                    ],
                   ),
                 ),
                 if (done)
@@ -451,7 +447,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
         AyreButton(
           label: 'Send order',
           onPressed: () {
-            HapticFeedback.selectionClick();
+            if (!reduced) HapticFeedback.selectionClick();
             setState(() {
               _sent = true;
               _round++;
@@ -560,13 +556,13 @@ class _CandlesticksLab extends StatefulWidget {
 class _CandlesticksLabState extends State<_CandlesticksLab> {
   static const _candles = <_Candle>[
     (open: 91, high: 102, low: 88, close: 99),
-    (open: 99, high: 108, low: 97, close: 106),
+    (open: 100, high: 110, low: 96, close: 106),
     (open: 106, high: 110, low: 94, close: 101),
     (open: 102, high: 112, low: 98, close: 110),
   ];
   late int _selected = LabMemory.read(context, 'candle', 1).clamp(0, 3);
   late int _field = LabMemory.read(context, 'part', 3).clamp(0, 3);
-  late final _examples = [
+  late final _examples = <_Candle>[
     for (final (i, c) in _candles.indexed)
       (
         open: LabMemory.read(context, '$i.open', c.open).clamp(86, 114),
@@ -641,11 +637,17 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         ? 'Up'
         : 'Down';
     final difference = (candle.close - candle.open).abs();
-    const explanations = [
-      'Body · The first trade sets the opening price. The body runs from open to close.',
-      'Upper wick · The top marks the highest price reached.',
-      'Lower wick · The bottom marks the lowest price reached.',
-      'Body · The last trade sets the closing price. Drag it below the open to see a falling candle.',
+    final explanations = [
+      'Body · The opening price is where the candle starts. The body runs from open to close.',
+      candle.high == lower[1]
+          ? 'High · The top of the body is the highest price. There is no upper wick.'
+          : 'Upper wick · The top marks the highest price reached.',
+      candle.low == upper[2]
+          ? 'Low · The bottom of the body is the lowest price. There is no lower wick.'
+          : 'Lower wick · The bottom marks the lowest price reached.',
+      candle.close == candle.open
+          ? 'Body · Trading finished where it started. The body is a flat line.'
+          : 'Body · The closing price is where the candle ends. Moving it past the open changes the direction.',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -702,9 +704,9 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                         final start = math.min(points.first, points.last);
                         final end = math.max(points.first, points.last);
                         _select(
-                          y < start
+                          y < start - 3
                               ? 1
-                              : y > end
+                              : y > end + 3
                               ? 2
                               : (points.first - y).abs() <
                                     (points.last - y).abs()
@@ -712,10 +714,8 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                               : 3,
                         );
                       },
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          painter: _Anatomy(c, rail, points, labels, _field),
-                        ),
+                      child: LabDrawing(
+                        painter: _Anatomy(c, rail, points, labels, _field),
                       ),
                     ),
                   ),
@@ -897,7 +897,9 @@ class _PriceHandleState extends State<_PriceHandle> {
   void _end() => setState(() => _startY = null);
   void _move(int next) {
     if (next < widget.min || next > widget.max) return;
-    HapticFeedback.selectionClick();
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.selectionClick();
+    }
     widget.onChanged(next);
   }
 
@@ -908,17 +910,13 @@ class _PriceHandleState extends State<_PriceHandle> {
     final ink = widget.selected ? c.paper : c.ink;
     final up = widget.value < widget.max;
     final down = widget.value > widget.min;
-    return Semantics(
-      slider: true,
-      label: widget.label,
-      value: '₹${widget.value}',
+    return LabHandle(
+      title: widget.label,
+      price: widget.value,
       selected: widget.selected,
-      onTap: widget.onSelected,
-      increasedValue: up ? '₹${widget.value + 1}' : null,
-      decreasedValue: down ? '₹${widget.value - 1}' : null,
-      onIncrease: up ? () => _move(widget.value + 1) : null,
-      onDecrease: down ? () => _move(widget.value - 1) : null,
-      excludeSemantics: true,
+      onSelect: widget.onSelected,
+      raise: up ? () => _move(widget.value + 1) : null,
+      lower: down ? () => _move(widget.value - 1) : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onSelected,
@@ -963,7 +961,7 @@ class _PriceHandleState extends State<_PriceHandle> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.unfold_more, size: 14, color: ink),
+                        AyreIcon(AyreGlyph.handle, size: 14, color: ink),
                         Text(
                           '₹${widget.value}',
                           style: c.label.copyWith(color: ink),
@@ -1148,12 +1146,19 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           style: c.meta,
         ),
         Semantics(
+          container: true,
+          explicitChildNodes: true,
           label:
               'Prices from ₹80 to ₹120. Series rises from ₹94 to ₹105. '
               '${_reveal ? outcome : 'The last two points are hidden.'}',
           child: LayoutBuilder(
             builder: (context, box) {
-              final w = math.min(78.0, box.maxWidth / 3);
+              // Keep the right side clear for the two future price points.
+              final w = math.min(
+                box.maxWidth / 3,
+                (box.maxWidth * .24).clamp(48.0, 78.0),
+              );
+              final span = math.max(3 * w, box.maxWidth * .72);
               const height = _GuidePainter.height;
               const pixels = (height - 2 * _GuidePainter.inset) / 40;
               return SizedBox(
@@ -1175,6 +1180,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                               selected: _guide,
                               tokens: t,
                               reveal: fraction,
+                              trendHandleEnd: span,
                             ),
                           ),
                         ),
@@ -1182,8 +1188,8 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                     ),
                     for (final (guide, x, v) in [
                       (_Guide.support, 0.0, _support),
-                      (_Guide.resistance, (box.maxWidth - w) / 2, _resistance),
-                      (_Guide.trend, box.maxWidth - w, _trendEnd),
+                      (_Guide.resistance, (span - w) / 2, _resistance),
+                      (_Guide.trend, span - w, _trendEnd),
                     ])
                       Positioned(
                         left: x,
@@ -1278,9 +1284,11 @@ class _GuidePainter extends CustomPainter {
     required this.selected,
     required this.tokens,
     required this.reveal,
+    required this.trendHandleEnd,
   });
 
   final double reveal;
+  final double trendHandleEnd;
   static const height = 272.0;
   static const inset = 26.0;
 
@@ -1298,7 +1306,6 @@ class _GuidePainter extends CustomPainter {
     double y(num price) =>
         inset + (120 - price) / 40 * (size.height - inset * 2);
     final path = Path()..moveTo(left, y(sample.first));
-    final visible = sample.length;
     if (reveal > 0) {
       final split = left + (sample.length - 2.5) / (sample.length - 1) * width;
       canvas.drawRect(
@@ -1306,7 +1313,7 @@ class _GuidePainter extends CustomPainter {
         Paint()..color = tokens.accentSoft,
       );
     }
-    for (var i = 1; i < visible; i++) {
+    for (var i = 1; i < sample.length; i++) {
       path.lineTo(left + i / (sample.length - 1) * width, y(sample[i]));
     }
     canvas.save();
@@ -1332,17 +1339,41 @@ class _GuidePainter extends CustomPainter {
         ..strokeWidth = active ? 2.4 : 1.4
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(Offset(left, y(from)), end, paint);
+      if (id == _Guide.trend) {
+        final link = Paint()
+          ..color = color
+          ..strokeWidth = 1.2;
+        for (double x = trendHandleEnd; x < end.dx; x += 6) {
+          canvas.drawLine(
+            Offset(x, end.dy),
+            Offset(math.min(end.dx, x + 3), end.dy),
+            link,
+          );
+        }
+      }
       if (active) canvas.drawCircle(end, 5, paint);
     }
 
     guide(_Guide.support, tokens.positiveText, support, support);
     guide(_Guide.resistance, tokens.negativeText, resistance, resistance);
     guide(_Guide.trend, tokens.accentInk, 87, trendEnd);
+
+    // A crossing must stay visible even when a guide coincides with the price.
+    for (final index in [9, 10]) {
+      if (reveal < (index - 8) / 2) continue;
+      final point = Offset(
+        left + index * width / (sample.length - 1),
+        y(sample[index]),
+      );
+      canvas.drawCircle(point, 6, Paint()..color = tokens.surface);
+      canvas.drawCircle(point, 4, Paint()..color = tokens.textPrimary);
+    }
   }
 
   @override
   bool shouldRepaint(_GuidePainter oldDelegate) =>
       oldDelegate.reveal != reveal ||
+      oldDelegate.trendHandleEnd != trendHandleEnd ||
       oldDelegate.support != support ||
       oldDelegate.resistance != resistance ||
       oldDelegate.trendEnd != trendEnd ||

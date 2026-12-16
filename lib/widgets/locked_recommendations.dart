@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../learning/contextual_learning.dart';
 import '../screens/paywall_screen.dart';
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
@@ -24,8 +25,8 @@ class LockedRecommendationsSection extends StatelessWidget {
 
   static const String _headline = 'Subscribe to unlock recommendations';
   static const String _body =
-      "Get the analyst's entry, exit and stop-loss levels and the reasoning "
-      'behind each pick.';
+      "See the analyst's entry, stop and exit price and the reasons "
+      'behind each recommendation.';
   static const String _overlayLabel =
       'Recommendations are locked. Subscribe to unlock them.';
 
@@ -82,6 +83,8 @@ class LockedRecommendationsSection extends StatelessWidget {
                               PaywallScreen.open(context);
                             },
                           ),
+                          const SizedBox(height: AppSpace.xs),
+                          const CardLessonLink.recommendation(),
                         ],
                       ),
                     ),

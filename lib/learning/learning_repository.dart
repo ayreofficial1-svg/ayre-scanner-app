@@ -9,6 +9,7 @@ import 'learning_catalog.dart';
 import 'lesson_models.dart';
 import 'lesson_progress.dart';
 import 'lesson_pages.dart';
+import 'practice_questions.dart';
 
 class Lesson {
   Lesson(this.course, this.subject, {this.guide});
@@ -21,57 +22,190 @@ class Lesson {
   String get key => guide?.key ?? id;
   String get title => course.title;
   late final List<LessonPage> pages = lessonPages(this);
-  String get heroKey => course.heroKey ?? key;
-  bool get hasLab => course.widgetKey != null ||
-      course.pages.any((page) => page.blocks.any((block) => block.widgetKey != null)) ||
-      course.blocks.any((block) => block.widgetKey != null);
-  bool get interactive => hasLab || guide != null && !revised;
-  bool get isTool => guide != null && toolKeys.contains(key);
-  bool get revised => guide != null &&
-      (course.body != guide!.explanation || course.blocks.isNotEmpty || course.pages.isNotEmpty);
+  String get heroKey =>
+      course.heroKey ??
+      course.pages.firstOrNull?.heroKey ??
+      course.pages.firstOrNull?.blocks.firstOrNull?.art ??
+      key;
+  // Only advertise a simulator that can actually be opened in this story.
+  late final LessonPage? labPage = pages
+      .where(
+        (page) => page.blocks.any(
+          (block) =>
+              block.kind == BlockKind.lab &&
+              supportedLabs.contains(block.widgetKey),
+        ),
+      )
+      .firstOrNull;
+  bool get hasLab => labPage != null;
+  bool get usesGuide => guide != null && !revised;
+  bool get usesGuideQuestions => usesGuide && course.questions.isEmpty;
+  List<LessonQuestion> get questions => usesGuideQuestions
+      ? practiceQuestions[key] ?? const []
+      : course.questions;
+  bool get interactive => hasLab || usesGuide || questions.isNotEmpty;
+  // A published revision may name its steps differently. Keep the prompt
+  // with the exercise, or directly before the recap in a text-only article.
+  late final LessonPage? recallPage = _recallPage();
 
-  String get summary {
-    if (guide != null && !revised) return guide!.takeaway;
+  LessonPage? _recallPage() {
+    if (questions.isEmpty || pages.length < 2) return null;
+    for (final page in pages) {
+      if (page.blocks.any((block) => block.widgetKey == 'levels')) {
+        return null; // The price ladder animates its own prediction.
+      }
+    }
+    return labPage ??
+        pages.where((page) => page.id == 'play').firstOrNull ??
+        pages[pages.length - 2];
+  }
+
+  bool get isTool => guide != null && toolKeys.contains(key);
+  bool get revised =>
+      guide != null &&
+      (course.body != guide!.explanation ||
+          course.blocks.isNotEmpty ||
+          course.pages.isNotEmpty);
+
+  late final String summary = plainLessonText(_summary());
+
+  String _summary() {
+    if (usesGuide) return guide!.takeaway;
+    for (final page in course.pages.reversed) {
+      for (final block in page.blocks) {
+        if (block.kind == BlockKind.takeaway && block.body.isNotEmpty) {
+          return block.body;
+        }
+      }
+      if (page.id == 'takeaway') {
+        for (final block in page.blocks) {
+          if (block.kind == BlockKind.paragraph && block.body.isNotEmpty) {
+            return block.body;
+          }
+        }
+      }
+    }
+    // A body or old blocks may still be present on a revised step-based
+    // article. Do not use those to summarise a different edition.
+    for (final page in course.pages) {
+      for (final block in page.blocks) {
+        if (block.kind == BlockKind.idea && block.body.isNotEmpty) {
+          return block.body;
+        }
+      }
+    }
+    for (final page in course.pages.reversed) {
+      for (final block in page.blocks.reversed) {
+        if (block.body.isNotEmpty && block.kind != BlockKind.reference) {
+          return block.body.split('\n').first;
+        }
+      }
+    }
+    for (final block in course.blocks) {
+      if (block.kind == BlockKind.takeaway && block.body.isNotEmpty) {
+        return block.body;
+      }
+    }
     if (course.body.isNotEmpty) return course.body.split('\n').first;
     for (final block in course.blocks) {
       if (block.body.isNotEmpty) return block.body;
     }
-    for (final page in course.pages) {
-      for (final block in page.blocks) {
-        if (block.body.isNotEmpty) return block.body;
-      }
-    }
     return title;
   }
+
+  /// Use the same effective pages as the player, including published steps.
+  /// Never borrow a worked amount from a superseded bundled example.
+  late final ({String? situation, String? example}) dailyPreview = _preview();
+
+  ({String? situation, String? example}) _preview() {
+    String? situation;
+    String? example;
+    String? opening;
+    String? amount;
+    for (final page in pages) {
+      for (final block in page.blocks) {
+        if (block.body.isEmpty ||
+            block.kind == BlockKind.reference ||
+            block.kind == BlockKind.formula ||
+            block.kind == BlockKind.takeaway) {
+          continue;
+        }
+        final line = plainLessonText(block.body.split('\n').first);
+        if (line == title || line == summary) continue;
+        if (block.kind == BlockKind.hook || page.id == 'opening') {
+          situation ??= line;
+        }
+        if (block.kind == BlockKind.example || page.id == 'example') {
+          example ??= line;
+        }
+        if (line.contains('₹')) amount ??= line;
+        opening ??= line;
+      }
+    }
+    situation ??= opening;
+    example ??= amount;
+    if (example == situation) {
+      if (situation == opening && opening == amount) {
+        situation = null;
+      } else {
+        example = null;
+      }
+    }
+    return (situation: situation, example: example);
+  }
+
+  String get metadata => [
+    '$minutes min',
+    subject.level,
+    if (interactive) 'Interactive',
+  ].join('  ·  ');
 
   late final int minutes = course.minutes ?? _readingTime();
 
   int _readingTime() {
     final words = [
-      course.body, guide?.example ?? '',
-      for (final block in course.blocks) block.body,
-      for (final page in course.pages) for (final block in page.blocks) block.body,
+      for (final page in pages)
+        for (final block in page.blocks)
+          if (block.kind != BlockKind.formula &&
+              block.kind != BlockKind.reference)
+            block.body,
     ].join(' ').trim().split(RegExp(r'\s+')).length;
-    return (words / 170).ceil() + (interactive ? 2 : 1);
+    // Estimate active reading at 155 words/minute, plus time to try the
+    // illustration or simulator. Collapsed reference material is optional.
+    final seconds =
+        words * 60 / 155 +
+        (hasLab || isTool
+            ? 105
+            : interactive
+            ? 40
+            : 0);
+    return (seconds / 60).ceil().clamp(1, 60);
   }
 
   late final String searchText = [
-    title, subject.title, ...subject.aliases, course.category, course.body,
+    title,
+    subject.title,
+    ...subject.aliases,
+    course.category,
     ...course.keywords,
-    if (!revised && guide != null) ...[
-      guide!.hook, guide!.takeaway, ?guide!.opening, ?guide!.example, ?guide!.pitfall,
+    if (interactive) 'interactive',
+    if (hasLab) 'lab simulator',
+    for (final page in pages) ...[
+      page.label,
+      ?page.simple,
+      ?page.deeper,
+      for (final block in page.blocks) plainLessonText(block.body),
     ],
-    if (interactive) 'interactive lab simulator',
-    for (final page in course.pages) ...[page.label, for (final block in page.blocks) block.body],
-    for (final block in course.blocks) block.body,
   ].join(' ').toLowerCase();
 
   static LearningSubject subjectFor(Course course) {
     final category = course.category.trim().toLowerCase();
     return subjects.firstWhere(
-      (s) => [s.id, s.title, ...s.aliases].any(
-        (name) => name.toLowerCase() == category,
-      ),
+      (s) => [
+        s.id,
+        s.title,
+        ...s.aliases,
+      ].any((name) => name.toLowerCase() == category),
       orElse: () => subjects.last,
     );
   }
@@ -79,7 +213,9 @@ class Lesson {
 
 class LearningScope extends InheritedNotifier<LearningRepository> {
   const LearningScope({
-    super.key, required LearningRepository repository, required super.child,
+    super.key,
+    required LearningRepository repository,
+    required super.child,
   }) : super(notifier: repository);
 
   static LearningRepository? maybeOf(BuildContext context) =>
@@ -111,8 +247,11 @@ class LearningRepository extends ChangeNotifier {
   bool _saveFailed = false;
   String? get historyNotice {
     if (_uid == null) return 'Sign in to keep reading progress on this device.';
-    return _saveFailed ? 'Couldn’t save your reading position on this device.' : null;
+    return _saveFailed
+        ? 'Couldn’t save your reading position on this device.'
+        : null;
   }
+
   LessonProgressSnapshot progress = LessonProgressSnapshot();
 
   Iterable<Lesson> get all => _byId.values;
@@ -121,7 +260,8 @@ class LearningRepository extends ChangeNotifier {
     (subject) => articles.any((lesson) => lesson.subject.id == subject.id),
   );
 
-  Lesson? find(String key) => _byId[key] ?? _byId['guide/$key'];
+  Lesson? find(String key) =>
+      _byId[_aliases[key] ?? key] ?? _byId['guide/$key'];
   List<Lesson> inSubject(LearningSubject subject) =>
       articles.where((lesson) => lesson.subject.id == subject.id).toList();
 
@@ -142,8 +282,11 @@ class LearningRepository extends ChangeNotifier {
       final lesson = find(key);
       if (lesson != null && !explored(lesson)) return lesson;
     }
-    return articles.where((lesson) => !explored(lesson) &&
-        (lesson.course.progress ?? 0) > 0).firstOrNull;
+    return articles
+        .where(
+          (lesson) => !explored(lesson) && (lesson.course.progress ?? 0) > 0,
+        )
+        .firstOrNull;
   }
 
   Lesson? neighbour(Lesson lesson, int direction) {
@@ -152,6 +295,20 @@ class LearningRepository extends ChangeNotifier {
     final target = index + direction;
     if (index < 0 || target < 0 || target >= path.length) return null;
     return path[target];
+  }
+
+  Lesson? prerequisite(Lesson lesson) {
+    const before = {
+      'levels': 'order_types',
+      'recommendation_card': 'potential_return',
+      'weekly_report_card': 'recommendation_card',
+      'futures_options': 'long_short',
+      'sebi_derivatives': 'cost_drag',
+      'verify_registration': 'match_roles',
+    };
+    final key = before[lesson.key];
+    final first = key == null ? null : find(key);
+    return first != null && !explored(first) ? first : neighbour(lesson, -1);
   }
 
   Lesson? get upNext {
@@ -169,13 +326,16 @@ class LearningRepository extends ChangeNotifier {
   }
 
   bool explored(Lesson lesson) =>
-      progress.completed.contains(lesson.id) || (lesson.course.progress ?? 0) >= 1;
+      progress.completed.contains(lesson.id) ||
+      (lesson.course.progress ?? 0) >= 1;
 
   void _setCatalogue(List<Course> published) {
     final previous = Map.of(_byId);
     _byId.clear();
     _aliases.clear();
     final local = {for (final guide in guides) guide.key: guide};
+    // Bare bundled keys were used before the guide/ namespace existed.
+    _aliases.addAll({for (final key in local.keys) key: 'guide/$key'});
     for (final subject in subjects) {
       for (final key in subject.order) {
         final guide = local[key]!;
@@ -189,19 +349,37 @@ class LearningRepository extends ChangeNotifier {
       if (id != rawId) _aliases[rawId] = id;
       final match = _byId[id];
       final prior = previous[id];
+      if (match != null && match.course.version > course.version) continue;
       if (prior != null && prior.course.version > course.version) {
         _byId[id] = prior;
         continue;
       }
-      if (match != null && match.guide != null) {
-        if (match.isTool) continue;
+      // A progress-only refresh can follow a step-based edition. Merge
+      // metadata into the newest available text, not the bundled fallback.
+      final base =
+          prior != null &&
+              (match == null ||
+                  prior.course.version > match.course.version ||
+                  (prior.revised &&
+                      match.usesGuide &&
+                      !course.hasLessonContent))
+          ? prior
+          : match;
+      if (base != null && base.guide != null) {
+        if (base.isTool) continue;
         _byId[id] = Lesson(
-          match.course.withPublishedDetails(course), match.subject,
-          guide: match.guide,
+          base.course.withPublishedDetails(course),
+          base.subject,
+          guide: base.guide,
         );
-      } else if (course.body.isNotEmpty || course.blocks.isNotEmpty || course.pages.isNotEmpty ||
-          course.widgetKey != null) {
-        if (match != null && match.course.version >= course.version) continue;
+      } else if (base != null &&
+          !course.hasLessonContent &&
+          course.widgetKey == null) {
+        _byId[id] = Lesson(
+          base.course.withPublishedDetails(course),
+          base.subject,
+        );
+      } else if (course.hasLessonContent || course.widgetKey != null) {
         _byId[id] = Lesson(course, Lesson.subjectFor(course));
       }
       if (course.id == null) _aliases[course.legacyKey] = id;
@@ -266,22 +444,32 @@ class LearningRepository extends ChangeNotifier {
 
   Future<void> _change(void Function(LessonProgressSnapshot) mutate) async {
     final uid = _uid;
-    if (_disposed || uid == null || uid != AuthService.instance.currentUser?.uid) {
+    if (_disposed ||
+        uid == null ||
+        uid != AuthService.instance.currentUser?.uid) {
       throw StateError('Sign in to save to your library.');
     }
-    await LessonProgress.update(uid, (state) {
-      state.migrateKeys(_aliases);
-      mutate(state);
-    }, (state) {
-      if (_disposed || _uid != uid) return;
-      _revision++;
-      progress = state;
-      hydrated = true;
-      notifyListeners();
-    });
+    await LessonProgress.update(
+      uid,
+      (state) {
+        state.migrateKeys(_aliases);
+        mutate(state);
+      },
+      (state) {
+        if (_disposed || _uid != uid) return;
+        _revision++;
+        progress = state;
+        hydrated = true;
+        notifyListeners();
+      },
+    );
   }
 
-  Future<void> record(String id, {ReadingPlace? place, bool end = false}) async {
+  Future<void> record(
+    String id, {
+    ReadingPlace? place,
+    bool end = false,
+  }) async {
     final account = _uid;
     if (account == null) return;
     var failed = false;
@@ -301,13 +489,15 @@ class LearningRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> preferences({bool? hindiTerms, bool? readingMode}) => _change((state) {
-    if (hindiTerms != null) state.hindiTerms = hindiTerms;
-    if (readingMode != null) state.readingMode = readingMode;
-  });
+  Future<void> setReadingMode(bool enabled) =>
+      _change((state) => state.readingMode = enabled);
 
   Future<void> markDay() async {
-    if (progress.days.contains(LessonProgressSnapshot.dateKey(DateTime.now()))) return;
+    if (progress.days.contains(
+      LessonProgressSnapshot.dateKey(DateTime.now()),
+    )) {
+      return;
+    }
     try {
       await _change((state) => state.learnToday());
     } catch (_) {
@@ -315,26 +505,29 @@ class LearningRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> saveLab(String id, Map<String, Object> fields) => _change((state) {
-    if (fields.isEmpty) {
-      state.labValues.remove(id);
-    } else {
-      state.labValues[id] = fields;
-    }
-  });
+  Future<void> saveLab(String id, Map<String, Object> fields) =>
+      _change((state) {
+        if (fields.isEmpty) {
+          state.labValues.remove(id);
+        } else {
+          state.labValues[id] = fields;
+        }
+      });
 
   Future<void> review(String key, int today, {required bool familiar}) =>
       _change((state) {
         state.learnToday();
         final old = state.reviews[key];
         if (old != null && old.due > today && familiar) return;
-        final interval = !familiar ? 1 : switch (old?.interval) {
-          null => 1,
-          1 => 3,
-          3 => 7,
-          7 => 14,
-          _ => 30,
-        };
+        final interval = !familiar
+            ? 1
+            : switch (old?.interval) {
+                null => 1,
+                1 => 3,
+                3 => 7,
+                7 => 14,
+                _ => 30,
+              };
         state.reviews[key] = (due: today + interval, interval: interval);
       });
 

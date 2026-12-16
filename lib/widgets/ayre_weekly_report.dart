@@ -350,11 +350,11 @@ class _ReportSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final cells = [
-      (stocks.length, 'Picks'),
-      (stocks.where((stock) => stock.targetHit).length, 'Target hit'),
+      (stocks.length, 'Recommendations'),
+      (stocks.where((stock) => stock.targetHit).length, 'Exit price hit'),
       (
         stocks.where((stock) => stock.outcome == 'stop_loss').length,
-        'Stop-loss hit',
+        'Stop hit',
       ),
     ];
     const valueSize = 21.0;
@@ -573,7 +573,7 @@ class WeeklyResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final outcome = stock.targetHit ? 'Target hit' : 'Stop-loss hit';
+    final outcome = stock.targetHit ? 'Exit price hit' : 'Stop hit';
     final outcomeColor = stock.targetHit ? t.positiveText : t.negativeText;
     final name = stock.name?.trim() ?? '';
     final hasName =
@@ -598,13 +598,13 @@ class WeeklyResultCard extends StatelessWidget {
         _shortDate(date, includeYear: date.year != report.weekEnd.year);
 
     final entryLabel = entryPrice == null
-        ? 'Entry'
+        ? 'Entry price'
         : stock.dateOfRecommendation == null
-        ? 'Entry · Week start ${tradeDate(report.weekStart)}'
-        : 'Entry · ${tradeDate(stock.dateOfRecommendation!)}';
+        ? 'Entry price · Week start ${tradeDate(report.weekStart)}'
+        : 'Entry price · ${tradeDate(stock.dateOfRecommendation!)}';
     final exitLabel = exitPrice == null
-        ? 'Exit'
-        : 'Exit · ${tradeDate(stock.exitDate ?? report.weekEnd)}';
+        ? 'Exit price'
+        : 'Exit price · ${tradeDate(stock.exitDate ?? report.weekEnd)}';
 
     Color signedTone(num value) => !value.isFinite || value == 0
         ? t.textPrimary
@@ -654,10 +654,8 @@ class WeeklyResultCard extends StatelessWidget {
 
     final header = marker?.call(ReportField.identity, identity) ?? identity;
     final result = marker?.call(ReportField.returns, returns) ?? returns;
-    return Semantics(
-      container: true,
-      excludeSemantics: marker == null,
-      label: marker != null ? null : [
+    return _ReportStockFrame(
+      summary: marker != null ? null : [
         stock.symbol,
         if (hasName) name,
         if (pct.isFinite) '${pct.toStringAsFixed(2)} percent',
@@ -672,7 +670,6 @@ class WeeklyResultCard extends StatelessWidget {
         else
           '$exitLabel, $exitValue',
       ].join(', '),
-      child: _ReportStockFrame(
         outcomeColor: outcomeColor,
         header: LayoutBuilder(
           builder: (context, constraints) {
@@ -714,7 +711,6 @@ class WeeklyResultCard extends StatelessWidget {
             (label: exitLabel, value: exitValue, color: t.textPrimary),
           ],
         ),
-      ),
     );
   }
 }
@@ -724,11 +720,13 @@ class _ReportStockFrame extends StatelessWidget {
     required this.header,
     required this.details,
     this.outcomeColor,
+    this.summary,
   });
 
   final Widget header;
   final Widget details;
   final Color? outcomeColor;
+  final String? summary;
 
   static const double _stripeWidth = 3;
   static const double _contentStart = AppSpace.md + _stripeWidth + AppSpace.sm;
@@ -751,7 +749,17 @@ class _ReportStockFrame extends StatelessWidget {
         children: [
           Stack(
             children: [
-              Padding(padding: _padding, child: header),
+              Padding(
+                padding: _padding,
+                child: summary == null
+                    ? header
+                    : Semantics(
+                        container: true,
+                        excludeSemantics: true,
+                        label: summary,
+                        child: header,
+                      ),
+              ),
               if (outcomeColor != null)
                 PositionedDirectional(
                   start: AppSpace.md,
@@ -773,7 +781,21 @@ class _ReportStockFrame extends StatelessWidget {
               t.background.withValues(alpha: 0.45),
               t.surface,
             ),
-            child: Padding(padding: _padding, child: details),
+            child: Padding(
+              padding: _padding,
+              child: summary == null
+                  ? details
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // The header already reads out the price and outcome.
+                        // Keep the lesson link separately focusable.
+                        ExcludeSemantics(child: details),
+                        const SizedBox(height: AppSpace.xs),
+                        const CardLessonLink.report(),
+                      ],
+                    ),
+            ),
           ),
         ],
       ),

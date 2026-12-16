@@ -6,10 +6,14 @@ import 'package:flutter/services.dart';
 import '../services/market_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_signals_section.dart' show RecommendationCard, RecommendationField;
+import '../widgets/ayre_icons.dart';
+import '../widgets/ayre_signals_section.dart'
+    show RecommendationCard, RecommendationField;
 import '../widgets/ayre_weekly_report.dart' show WeeklyResultCard, ReportField;
 import '../widgets/figure.dart';
 import '../widgets/responsive.dart';
+import '../widgets/spring.dart';
+import 'lab_memory.dart';
 import 'learn_design.dart';
 import 'risk_graphics.dart';
 
@@ -31,38 +35,185 @@ class _LevelsLab extends StatefulWidget {
 }
 
 enum _Level {
-  stop('Stop', Icons.arrow_downward),
-  entry('Entry', Icons.drag_handle),
-  exit('Exit', Icons.arrow_upward);
+  stop('Stop', AyreGlyph.down),
+  entry('Entry', AyreGlyph.handle),
+  exit('Exit price', AyreGlyph.up);
 
   const _Level(this.title, this.icon);
   final String title;
-  final IconData icon;
+  final AyreGlyph icon;
 }
 
 class _LevelsLabState extends State<_LevelsLab> {
-  static const _height = 232.0;
-  static const _initial = [90.0, 100.0, 120.0];
-
-  final _prices = [..._initial];
-  _Level _selected = _Level.entry;
+  static const _height = 242.0;
+  static const _handleHeight = 60.0;
+  final _prices = [90.0, 100.0, 120.0];
+  _Level _selected = _Level.stop;
+  _Level? _dragging;
   double _dragValue = 0;
+  late String _prediction;
+  bool _revealing = false;
 
-  double _min(_Level level) => level == _Level.stop ? 20 : _prices[level.index - 1] + 1;
-  double _max(_Level level) => level == _Level.exit ? 220 : _prices[level.index + 1] - 1;
+  @override
+  void initState() {
+    super.initState();
+    _prediction = LabMemory.read(context, 'prediction', '');
+    if (_prediction.isNotEmpty) {
+      _prices[1] = LabMemory.read(context, 'entry', 100.0).clamp(21.0, 219.0);
+      _prices[0] = LabMemory.read(
+        context,
+        'stop',
+        85.0,
+      ).clamp(20.0, _prices[1] - 1);
+      _prices[2] = LabMemory.read(
+        context,
+        'exit',
+        120.0,
+      ).clamp(_prices[1] + 1, 220.0);
+      _selected =
+          _Level.values[LabMemory.read(context, 'activeLevel', 0).clamp(0, 2)];
+    }
+  }
 
-  void _adjust(_Level level, double value) {
+  void _predict(String answer) {
+    setState(() {
+      _prediction = answer;
+      _revealing = !MediaQuery.disableAnimationsOf(context);
+      _prices[0] = 85;
+    });
+    LabMemory.save(context, 'prediction', answer);
+    LabMemory.save(context, 'stop', 85.0);
+  }
+
+  void _reset() {
+    setState(() {
+      _prices.setAll(0, const [90.0, 100.0, 120.0]);
+      _prediction = '';
+      _selected = _Level.stop;
+    });
+    LabMemory.save(context, 'prediction', '');
+    LabMemory.save(context, 'activeLevel', _selected.index);
+    for (final level in _Level.values) {
+      LabMemory.save(context, level.name, _prices[level.index]);
+    }
+  }
+
+  double _min(_Level level) =>
+      level == _Level.stop ? 20 : _prices[level.index - 1] + 1;
+  double _max(_Level level) =>
+      level == _Level.exit ? 220 : _prices[level.index + 1] - 1;
+
+  void _select(_Level level) {
+    setState(() => _selected = level);
+    LabMemory.save(context, 'activeLevel', level.index);
+  }
+
+  void _adjust(_Level level, double value, {bool tick = true}) {
+    final next = value.roundToDouble().clamp(_min(level), _max(level));
+    if (next == _prices[level.index]) return;
+    if (tick && !MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.selectionClick();
+    }
     setState(() {
       _selected = level;
-      _prices[level.index] = value.roundToDouble().clamp(_min(level), _max(level));
+      _prices[level.index] = next;
     });
+    LabMemory.save(context, 'activeLevel', level.index);
+    LabMemory.save(context, level.name, next);
   }
+
+  void _release() => setState(() => _dragging = null);
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final c = LearnColors.of(context);
+    final ask = _prediction.isEmpty;
+    final motion = !MediaQuery.disableAnimationsOf(context);
     final [stop, entry, exit] = _prices;
+    return LabColumn(
+      children: [
+        if (ask) ...[
+          Text(
+            'You buy at ₹100. If you move the stop from ₹90 to ₹85, '
+            'what happens to the planned loss?',
+            style: c.label,
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final answer in [
+                'It grows',
+                'It shrinks',
+                'It stays the same',
+              ])
+                AyreFilterChip(
+                  label: answer,
+                  selected: false,
+                  onTap: () => _predict(answer),
+                ),
+              TextButton(
+                onPressed: () {
+                  setState(() => _prediction = 'skip');
+                  LabMemory.save(context, 'prediction', 'skip');
+                  LabMemory.save(context, 'stop', 90.0);
+                },
+                child: const Text('Explore without predicting'),
+              ),
+            ],
+          ),
+        ],
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_revealing),
+          tween: Tween<double>(begin: _revealing ? 90 : stop, end: stop),
+          duration: _revealing && motion ? AppMotion.chartDraw : Duration.zero,
+          curve: Curves.easeInOutCubic,
+          onEnd: () {
+            if (_revealing && mounted) setState(() => _revealing = false);
+          },
+          builder: (_, stop, _) =>
+              _ladder(context, stop.roundToDouble(), !ask && !_revealing),
+        ),
+        if (!ask && !_revealing) ...[
+          Semantics(
+            liveRegion: stop == 85 && entry == 100 && exit == 120,
+            child: Text(
+              _prediction != 'skip' && stop == 85 && entry == 100 && exit == 120
+                  ? 'You chose “$_prediction”. Moving the stop ₹5 lower grows the '
+                        'planned loss from ₹10 to ₹15 per share.'
+                  : 'From ${labMoney(entry)}, the stop is ${labMoney(entry - stop)} '
+                        'lower and the exit price is ${labMoney(exit - entry)} higher.',
+              style: c.reading,
+            ),
+          ),
+          Text(
+            'Drag any handle up or down, or select a level to adjust it.',
+            style: c.meta,
+          ),
+          AyreSlider(
+            title: _selected.title,
+            min: _min(_selected),
+            max: _max(_selected),
+            value: _prices[_selected.index],
+            onChanged: (value) => _adjust(_selected, value, tick: false),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _reset,
+              child: const Text('Reset levels'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _ladder(BuildContext context, double stop, bool enabled) {
+    final c = LearnColors.of(context);
+    final prices = [stop, _prices[1], _prices[2]];
+    final entry = prices[1];
+    final exit = prices[2];
     final risk = entry - stop;
     final reward = exit - entry;
     final colors = [c.loss, c.ink, c.gain];
@@ -70,48 +221,93 @@ class _LevelsLabState extends State<_LevelsLab> {
     final low = math.min(70.0, stop - 5);
     final high = math.max(130.0, exit + 5);
     double y(double price) => (high - price) / (high - low) * _height;
-    const handleHeight = AppSpace.minTarget;
-    final value = _prices[_selected.index];
-    final distance = (value - entry) / entry * 100;
-    final priceTag = '${_selected.title}  ${labMoney(value)}'
-        '${_selected == _Level.entry ? '' : '  ${formatDelta(distance)}'}';
 
-    Widget handle(_Level level) {
-      final price = _prices[level.index];
+    Widget handle(_Level level, double cell) {
+      final price = prices[level.index];
       final color = colors[level.index];
       final active = level == _selected;
+      final compact =
+          cell <
+              math.max(
+                74.0,
+                singleLineTextWidth(context, level.title, c.meta) + 20,
+              ) ||
+          MediaQuery.textScalerOf(context).scale(14) > 17;
+      final canRaise = enabled && price < _max(level);
+      final canLower = enabled && price > _min(level);
       return Positioned(
         top: y(price),
-        left: 0,
-        right: 0,
-        height: handleHeight,
-        child: Align(
-          alignment: Alignment((level.index - 1) * 0.8, 0),
+        left: cell * level.index,
+        width: cell,
+        height: _handleHeight,
+        child: LabHandle(
+          selected: active,
+          title: level.title,
+          price: price,
+          onSelect: enabled ? () => _select(level) : null,
+          raise: canRaise ? () => _adjust(level, price + 1) : null,
+          lower: canLower ? () => _adjust(level, price - 1) : null,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _selected = level),
-            onVerticalDragStart: (_) {
-              _dragValue = price;
-              setState(() => _selected = level);
-            },
-            onVerticalDragUpdate: (details) {
-              final change = details.delta.dy * (high - low) / _height;
-              _dragValue = (_dragValue - change).clamp(_min(level), _max(level));
-              _adjust(level, _dragValue);
-            },
-            child: SizedBox.square(
-              dimension: AppSpace.minTarget,
-              child: Center(
-                child: DecoratedBox(
+            onTap: enabled ? () => _select(level) : null,
+            onVerticalDragStart: !enabled
+                ? null
+                : (_) {
+                    _dragValue = price;
+                    _dragging = level;
+                    _select(level);
+                  },
+            onVerticalDragUpdate: !enabled
+                ? null
+                : (details) {
+                    final change = details.delta.dy * (high - low) / _height;
+                    _dragValue = (_dragValue - change).clamp(
+                      _min(level),
+                      _max(level),
+                    );
+                    _adjust(level, _dragValue);
+                  },
+            onVerticalDragEnd: !enabled ? null : (_) => _release(),
+            onVerticalDragCancel: !enabled ? null : _release,
+            child: Center(
+              child: SpringValue(
+                value: _dragging == level ? 1.1 : 1,
+                spring: AppSpring.toggleKnob,
+                builder: (_, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 5,
+                    horizontal: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: active ? color : c.paper,
-                    border: Border.all(width: 2, color: color),
-                    shape: BoxShape.circle,
+                    border: Border.all(width: 1.5, color: color),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Icon(level.icon, color: active ? c.paper : color, size: 18),
-                  ),
+                  child: compact
+                      ? AyreIcon(
+                          level.icon,
+                          color: active ? c.paper : color,
+                          size: 23,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              level.title,
+                              style: c.meta.copyWith(
+                                color: active ? c.paper : color,
+                              ),
+                            ),
+                            Figure(
+                              labMoney(price),
+                              color: active ? c.paper : color,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -122,123 +318,88 @@ class _LevelsLabState extends State<_LevelsLab> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 6,
       children: [
-        LearnCanvas(
-          caption: 'Drag a handle up or down, or select a level and use the slider.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Risk / reward   1 : $ratio', style: AppTypo.cardTitle(t)),
-              const SizedBox(height: 8),
-              Text(labMoney(high), style: AppTypo.meta(t)),
-              Semantics(
-                image: true,
-                excludeSemantics: true,
-                label: 'Stop ${labMoney(stop)} below entry ${labMoney(entry)}. '
-                    'Exit ${labMoney(exit)} above entry. Scale from ${labMoney(low)} to ${labMoney(high)}.',
-                child: SizedBox(
-                  height: _height + handleHeight,
-                  child: Stack(
-                    children: [
-                      for (final (from, to, color) in [
-                        (exit, entry, c.gain),
-                        (entry, stop, c.loss),
-                      ])
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: y(from) + handleHeight / 2,
-                          height: y(to) - y(from),
-                          child: ColoredBox(color: color.withValues(alpha: .09)),
-                        ),
-                      for (final level in _Level.values)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: y(_prices[level.index]) + handleHeight / 2 - 1,
-                          child: Container(
-                            height: level == _selected ? 2.5 : 1,
-                            color: colors[level.index],
-                          ),
-                        ),
-                      // Keep the active line labelled. Separate controls below
-                      // carry all prices when text would crowd the handles.
-                      Positioned(
-                        top: y(value),
-                        height: handleHeight,
-                        left: _selected == _Level.stop ? 58 : 0,
-                        right: _selected == _Level.stop ? 0 : 58,
-                        child: IgnorePointer(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final style = AppTypo.meta(t).copyWith(color: colors[_selected.index]);
-                              final available = _selected == _Level.entry
-                                  ? (constraints.maxWidth + 58) / 2 - 24
-                                  : constraints.maxWidth;
-                              final tag = singleLineTextWidth(context, priceTag, style) + 12 <= available
-                                  ? priceTag : labMoney(value);
-                              if (singleLineTextWidth(context, tag, style) + 12 > available ||
-                                  MediaQuery.textScalerOf(context).scale(14) > 30) {
-                                return const SizedBox.shrink();
-                              }
-                              return Align(
-                                alignment: _selected == _Level.stop
-                                    ? Alignment.centerRight : Alignment.centerLeft,
-                                child: ColoredBox(
-                                  color: c.surface,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Text(tag, style: style),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      for (final level in _Level.values) handle(level),
-                    ],
-                  ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            Text(
+              'Risk ${labMoney(risk)} · Reward ${labMoney(reward)}',
+              style: c.label,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.sage,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Figure(
+                  '1 : $ratio',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: c.forest,
+                  semanticsLabel: 'Risk to reward, 1 to $ratio',
                 ),
               ),
-              Text(labMoney(low), style: AppTypo.meta(t)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  for (final level in _Level.values)
-                    _Spot(
-                      label: level.title,
-                      value: labMoney(_prices[level.index]),
-                      detail: level == _Level.entry
-                          ? '0%'
-                          : formatDelta((_prices[level.index] - entry) / entry * 100),
-                      color: colors[level.index],
-                      icon: level.icon,
-                      selected: level == _selected,
-                      onTap: () => setState(() => _selected = level),
+            ),
+          ],
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            height: _height + _handleHeight,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: LabDrawing(
+                    painter: PriceLadderPainter(
+                      stop: y(stop) + _handleHeight / 2,
+                      entry: y(entry) + _handleHeight / 2,
+                      exit: y(exit) + _handleHeight / 2,
+                      active: _selected.index,
+                      colors: c,
                     ),
-                ],
-              ),
-            ],
+                  ),
+                ),
+                for (final level in _Level.values)
+                  handle(level, constraints.maxWidth / 3),
+              ],
+            ),
           ),
         ),
-        LabSlider(
-          title: _selected.title,
-          min: _min(_selected),
-          max: _max(_selected),
-          value: value,
-          onChanged: (price) => _adjust(_selected, price),
-        ),
-        Text(
-          'From entry, the stop is ${labMoney(risk)} lower and the target is '
-          '${labMoney(reward)} higher. These distances are per share, before costs. '
-          'An actual fill can change the result.',
-          style: c.reading,
-        ),
+        if (!enabled)
+          Text(
+            'Stop ${labMoney(stop)} · Entry ${labMoney(entry)} · Exit price ${labMoney(exit)}',
+            style: c.meta,
+          )
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              for (final level in _Level.values)
+                _Spot(
+                  label: level.title,
+                  value: labMoney(prices[level.index]),
+                  detail: level == _Level.entry
+                      ? '0%'
+                      : formatDelta(
+                          (prices[level.index] - entry) / entry * 100,
+                        ),
+                  color: colors[level.index],
+                  icon: level.icon,
+                  selected: level == _selected,
+                  onTap: () => _select(level),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -252,8 +413,15 @@ class _RiskWinRateLab extends StatefulWidget {
 }
 
 class _RiskWinRateLabState extends State<_RiskWinRateLab> {
-  double _multiple = 2;
-  double _wins = 40;
+  late double _multiple;
+  late double _wins;
+
+  @override
+  void initState() {
+    super.initState();
+    _multiple = LabMemory.read(context, 'multiple', 2.0).clamp(.5, 5.0);
+    _wins = LabMemory.read(context, 'wins', 40.0).clamp(0.0, 100.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -261,58 +429,83 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
     final c = LearnColors.of(context);
     final breakEven = 100 / (1 + _multiple);
     final losses = 100 - _wins;
-    final grossWins = (_multiple * 100 * _wins).round();
-    final grossLosses = (losses * 100).round();
+    final grossWins = (_multiple * 10 * _wins).round();
+    final grossLosses = (losses * 10).round();
     final average = (grossWins - grossLosses) / 100;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         LearnCanvas(
-          caption: 'Each block is one outcome. A bar marks a win and a dot marks a loss.',
+          caption:
+              'Each block is one outcome. A bar marks a win and a dot marks a loss.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              Text('Break-even at ${breakEven.toStringAsFixed(1)}% wins',
-                  style: AppTypo.cardTitle(t)),
+              Text(
+                'Break-even at ${breakEven.toStringAsFixed(1)}% wins',
+                style: AppTypo.cardTitle(t),
+              ),
               Semantics(
                 image: true,
-                label: '${_wins.round()} wins and ${losses.round()} losses out of 100.',
+                label:
+                    '${_wins.round()} wins and ${losses.round()} losses out of 100.',
                 child: SizedBox(
                   height: 92,
-                  child: CustomPaint(painter: _OutcomeGrid(_wins.round(), c.gain, c.loss)),
+                  child: LabDrawing(
+                    painter: _OutcomeGrid(_wins.round(), c.gain, c.loss),
+                  ),
                 ),
               ),
-              LearnBars(items: [
-                (label: '${_wins.round()} wins', value: grossWins.toDouble(),
-                  display: '+${labMoney(grossWins)}', color: c.gain),
-                (label: '${losses.round()} losses', value: grossLosses.toDouble(),
-                  display: labMoney(-grossLosses), color: c.loss),
-              ]),
-              Text('Average per trade   ${labMoney(average)}', style: AppTypo.rowLabel(t)),
+              LearnBars(
+                items: [
+                  (
+                    label: '${_wins.round()} wins',
+                    value: grossWins.toDouble(),
+                    display: '+${labMoney(grossWins)}',
+                    color: c.gain,
+                  ),
+                  (
+                    label: '${losses.round()} losses',
+                    value: grossLosses.toDouble(),
+                    display: labMoney(-grossLosses),
+                    color: c.loss,
+                  ),
+                ],
+              ),
+              Text(
+                'Average per trade   ${labMoney(average)}',
+                style: AppTypo.rowLabel(t),
+              ),
             ],
           ),
         ),
-        LabSlider(
+        AyreSlider(
           title: 'Wins out of 100',
           value: _wins,
           min: 0,
           max: 100,
           format: (value) => '${value.round()}',
-          onChanged: (value) => setState(() => _wins = value),
+          onChanged: (value) {
+            setState(() => _wins = value);
+            LabMemory.save(context, 'wins', value);
+          },
         ),
-        LabSlider(
+        AyreSlider(
           title: 'Reward for each ₹1 of risk',
           value: _multiple,
           min: .5,
           max: 5,
           step: .1,
           format: (value) => '₹${value.toStringAsFixed(1)}',
-          onChanged: (value) => setState(() => _multiple = value),
+          onChanged: (value) {
+            setState(() => _multiple = value);
+            LabMemory.save(context, 'multiple', value);
+          },
         ),
         Text(
-          'Each win gains ${labMoney((_multiple * 100).round())} and each loss costs ₹100. '
+          'Each win gains ${labMoney((_multiple * 10).round())} and each loss costs ₹10. '
           'At break-even, the total gains exactly cover the losses before fees.',
           style: c.reading,
         ),
@@ -337,13 +530,21 @@ class _OutcomeGrid extends CustomPainter {
       if (i < wins) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: center, width: column * .72, height: row * .8),
+            Rect.fromCenter(
+              center: center,
+              width: column * .72,
+              height: row * .8,
+            ),
             const Radius.circular(2),
           ),
           paint..color = gain,
         );
       } else {
-        canvas.drawCircle(center, math.min(column, row) * .3, paint..color = loss);
+        canvas.drawCircle(
+          center,
+          math.min(column, row) * .3,
+          paint..color = loss,
+        );
       }
     }
   }
@@ -361,60 +562,90 @@ class _GapStopLab extends StatefulWidget {
 }
 
 class _GapStopLabState extends State<_GapStopLab> {
-  double _opening = 84;
+  late double _opening;
+  bool _editing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _opening = LabMemory.read(context, 'opening', 84.0).clamp(70.0, 105.0);
+  }
 
   void _setOpening(double value) {
-    if ((_opening <= 90) != (value <= 90) && !MediaQuery.disableAnimationsOf(context)) {
-      HapticFeedback.selectionClick();
+    if (_opening > 90 &&
+        value <= 90 &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.lightImpact();
     }
-    setState(() => _opening = value);
+    setState(() {
+      _editing = true;
+      _opening = value;
+    });
+    LabMemory.save(context, 'opening', value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final c = LearnColors.of(context);
     final hit = _opening <= 90;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+    return LabColumn(
       children: [
-        LearnCanvas(
-          child: LearnPlayback(
-            key: ValueKey(_opening),
-            builder: (context, progress) {
-              final opened = progress >= .75;
-              final filled = opened && hit;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    progress < .5 ? 'Day one · Entry ₹100'
-                        : !opened ? 'Market closed at ₹96'
-                        : filled ? 'Stop triggered · Fill ${labMoney(_opening)}'
-                        : 'Opened above the stop',
-                    style: AppTypo.rowLabel(t),
-                  ),
-                  _PricePlot(
-                    values: [100, 98, 96, _opening],
-                    progress: progress,
-                    gap: true,
-                    description: 'Entry ₹100. Stop at the dashed line, ₹90. '
-                        'The market closes at ₹96. '
-                        '${opened ? 'It reopens at ${labMoney(_opening)}.' : 'The next session has yet to open.'}',
-                  ),
-                  Text('Square · ₹90 trigger   /   Circle · next open', style: AppTypo.meta(t)),
-                  Text(
-                    opened
-                        ? '₹96 close → ${labMoney(_opening)} open'
-                        : 'Entry ₹100 → ₹96 close',
-                    style: AppTypo.rowLabel(t),
-                  ),
-                ],
-              );
-            },
-          ),
+        LearnPlayback(
+          key: ValueKey((_opening, _editing)),
+          autoPlay: !_editing,
+          duration: const Duration(milliseconds: 2400),
+          onComplete: hit ? HapticFeedback.lightImpact : null,
+          builder: (context, progress) {
+            final opened = progress >= 1;
+            final filled = opened && hit;
+            return LabColumn(
+              children: [
+                Text(
+                  progress < .5
+                      ? 'Day 1 · Entry ₹100'
+                      : !opened
+                      ? 'Market closed at ₹96'
+                      : filled
+                      ? 'Stop hit · Fill at ${labMoney(_opening)}'
+                      : 'Opened above the stop',
+                  style: c.label,
+                ),
+                _PricePlot(
+                  values: [100, 98, 96, _opening],
+                  progress: progress,
+                  gap: true,
+                  hit: filled,
+                  description:
+                      'Entry ₹100. Stop ₹90. The market closes at ₹96. '
+                      '${opened ? 'It reopens at ${labMoney(_opening)}.' : 'Waiting for the next session.'}',
+                ),
+                Text('₹96 close → ${labMoney(_opening)} open', style: c.meta),
+                LearnBars(
+                  scale: 30,
+                  items: [
+                    (
+                      label: 'Planned loss',
+                      value: 10.0,
+                      display: '₹10',
+                      color: c.muted,
+                    ),
+                    (
+                      label: 'Actual loss in this example',
+                      value: filled ? 100 - _opening : 0.0,
+                      display: !opened
+                          ? 'Waiting'
+                          : filled
+                          ? labMoney(100 - _opening)
+                          : 'No fill',
+                      color: c.loss,
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
-        LabSlider(
+        AyreSlider(
           title: 'Next opening price',
           value: _opening,
           min: 70,
@@ -426,7 +657,9 @@ class _GapStopLabState extends State<_GapStopLab> {
           runSpacing: 6,
           children: [
             for (final (label, price) in const [
-              ('Gap down', 84.0), ('At the stop', 90.0), ('Calm open', 96.0),
+              ('Gap down', 84.0),
+              ('At the stop', 90.0),
+              ('Flat open', 96.0),
             ])
               AyreFilterChip(
                 label: label,
@@ -437,16 +670,12 @@ class _GapStopLabState extends State<_GapStopLab> {
         ),
         Text(
           hit
-              ? 'The planned loss was ₹10. With a fill at ${labMoney(_opening)}, '
-                  'the loss is ${labMoney(100 - _opening)} per share. '
-                  'The gap adds ${labMoney(90 - _opening)}.'
-              : 'The first price of the second day is above ₹90. The sell stop stays inactive at the open.',
-          style: AppTypo.reading(t),
-        ),
-        Text(
-          'This example assumes a stop-market order and a match at the opening price. '
-          'The actual fill depends on available orders after the trigger.',
-          style: AppTypo.body(t),
+              ? _opening == 90
+                    ? 'The market order sells at ₹90 in this example. You lose the planned ₹10.'
+                    : 'Here the stop triggers a market order that sells at the opening price. '
+                          'You lose ${labMoney(90 - _opening)} more per share than planned.'
+              : 'The first price on day 2 is above ₹90, so the stop stays inactive.',
+          style: c.reading,
         ),
       ],
     );
@@ -455,7 +684,7 @@ class _GapStopLabState extends State<_GapStopLab> {
 
 enum _PathKind {
   stop('Stop', [100, 103, 98, 95, 90]),
-  exit('Target', [100, 96, 104, 112, 120]),
+  exit('Exit price', [100, 96, 104, 112, 120]),
   neither('Neither', [100, 106, 97, 110, 103]);
 
   const _PathKind(this.label, this.prices);
@@ -463,72 +692,85 @@ enum _PathKind {
   final List<double> prices;
 }
 
-class _PricePathLab extends StatelessWidget {
+class _PricePathLab extends StatefulWidget {
   const _PricePathLab();
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return LearnCanvas(
-      caption: 'All three start at ₹100. The solid line marks the ₹120 target, '
-          'the dashed line the ₹90 stop. Each chart shows the same five moments.',
-      child: LearnPlayback(
-        builder: (context, progress) {
-          final step = (4 * progress).floor();
-          Widget path(_PathKind kind) {
-            final fraction = Curves.easeInOut.transform(progress * 4 - step);
-            final price = step == 4 ? kind.prices.last
-                : kind.prices[step] + (kind.prices[step + 1] - kind.prices[step]) * fraction;
-            final result = step < 4
-                ? labMoney(price)
-                : switch (kind) {
-                    _PathKind.stop => '−10%',
-                    _PathKind.exit => '+20%',
-                    _PathKind.neither => 'Open',
-                  };
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(kind.label, style: AppTypo.bodyStrong(t)),
-                _PricePlot(
-                  values: kind.prices,
-                  progress: (step + fraction) / 4,
-                  description: '${kind.label} path, moment ${step + 1}. Price ${labMoney(price)}.',
-                ),
-                Figure(result, fontWeight: FontWeight.w700),
-              ],
-            );
-          }
+  State<_PricePathLab> createState() => _PricePathLabState();
+}
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              Text('Moment ${step + 1} of 5', style: AppTypo.meta(t)),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final paths = [for (final kind in _PathKind.values) path(kind)];
-                  final width = singleLineTextWidth(context, 'Neither', AppTypo.rowLabel(t));
-                  if (constraints.maxWidth < 3 * width + 30) {
-                    return Column(spacing: 12, children: paths);
-                  }
-                  return Row(
-                    spacing: 12,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [for (final chart in paths) Expanded(child: chart)],
-                  );
+class _PricePathLabState extends State<_PricePathLab> {
+  late _PathKind _kind;
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = _PathKind.values[LabMemory.read(context, 'path', 0).clamp(0, 2)];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final prices = _kind.prices;
+    return LabColumn(
+      children: [
+        Text('Start at ₹100. Pick the path to play.', style: c.label),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final kind in _PathKind.values)
+              AyreFilterChip(
+                label: kind.label,
+                selected: kind == _kind,
+                onTap: () {
+                  setState(() => _kind = kind);
+                  LabMemory.save(context, 'path', kind.index);
                 },
               ),
-              if (step == 4)
-                Text(
-                  'The first path ends at ₹90, the second at ₹120. The last ends at '
-                  '₹103 without touching either boundary, so it has no closed result.',
-                  style: AppTypo.reading(t),
+          ],
+        ),
+        LearnPlayback(
+          key: ValueKey(_kind),
+          autoPlay: true,
+          duration: const Duration(seconds: 3),
+          onComplete: _kind == _PathKind.neither
+              ? null
+              : HapticFeedback.lightImpact,
+          builder: (context, progress) {
+            final step = (4 * progress).floor();
+            final fraction = Curves.easeInOut.transform(progress * 4 - step);
+            final price = step == 4
+                ? prices.last
+                : prices[step] + (prices[step + 1] - prices[step]) * fraction;
+            final result = step < 4
+                ? 'Moment ${step + 1} of 5'
+                : switch (_kind) {
+                    _PathKind.stop => 'Stop hit · −10%',
+                    _PathKind.exit => 'Exit price hit · +20%',
+                    _PathKind.neither => 'Still open · Neither level reached',
+                  };
+            return LabColumn(
+              children: [
+                RiskResult(result, labMoney(price, decimals: 2), roll: false),
+                _PricePlot(
+                  values: prices,
+                  progress: (step + fraction) / 4,
+                  hit: step == 4 && _kind != _PathKind.neither,
+                  description:
+                      '${_kind.label} path, moment ${step + 1}. Price ${labMoney(price)}. '
+                      'Stop ₹90 and exit price ₹120.',
                 ),
-            ],
-          );
-        },
-      ),
+              ],
+            );
+          },
+        ),
+        Text(
+          'The first level touched closes this example. The third path '
+          'reaches neither, so there is no final result.',
+          style: c.reading,
+        ),
+      ],
     );
   }
 }
@@ -538,27 +780,49 @@ class _PricePlot extends StatelessWidget {
     required this.values,
     required this.description,
     required this.progress,
+    required this.hit,
     this.gap = false,
   });
 
   final List<double> values;
   final String description;
   final double progress;
+  final bool hit;
   final bool gap;
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
+    final motion = !MediaQuery.disableAnimationsOf(context);
     return Semantics(
       label: description,
       image: true,
+      excludeSemantics: true,
       child: RepaintBoundary(
-        child: SizedBox(
-          height: gap ? 170 : 128,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: _PricePainter(values, progress, gap, c.ink, c.loss, c.gain),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!gap)
+              Text('Exit price ₹120', style: c.meta.copyWith(color: c.gain)),
+            TweenAnimationBuilder<double>(
+              key: ValueKey(hit),
+              tween: Tween(begin: hit && motion ? 0 : 1, end: 1),
+              duration: motion
+                  ? const Duration(milliseconds: 550)
+                  : Duration.zero,
+              builder: (_, pulse, _) => SizedBox(
+                height: gap ? 200 : 235,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _PricePainter(values, progress, gap, c, hit, pulse),
+                ),
+              ),
+            ),
+            Text(
+              'Stop ₹90 · dashed line',
+              style: c.meta.copyWith(color: c.loss),
+            ),
+          ],
         ),
       ),
     );
@@ -566,18 +830,25 @@ class _PricePlot extends StatelessWidget {
 }
 
 class _PricePainter extends CustomPainter {
-  const _PricePainter(this.values, this.progress, this.gap, this.ink, this.loss, this.gain);
+  const _PricePainter(
+    this.values,
+    this.progress,
+    this.gap,
+    this.c,
+    this.hit,
+    this.pulse,
+  );
 
   final List<double> values;
   final double progress;
   final bool gap;
-  final Color ink;
-  final Color loss;
-  final Color gain;
+  final LearnColors c;
+  final bool hit;
+  final double pulse;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const inset = 8.0;
+    const inset = 17.0;
     final low = gap ? 70.0 : 90.0;
     final high = gap ? 105.0 : 120.0;
     final width = math.max(0.0, size.width - 2 * inset);
@@ -588,52 +859,105 @@ class _PricePainter extends CustomPainter {
       return Offset(inset + fraction * width, y(values[i]));
     }
 
-    final threshold = Paint()..strokeWidth = 1.5;
-    threshold.color = loss;
+    if (gap) {
+      // The market is shut. No line joins prices across the overnight band.
+      final closed = Rect.fromLTRB(
+        inset + .52 * width,
+        inset,
+        inset + .82 * width,
+        inset + height,
+      );
+      canvas.drawRect(closed, Paint()..color = c.line.withValues(alpha: .48));
+      canvas.save();
+      canvas.clipRect(closed);
+      for (var i = closed.left; i < closed.right + height; i += 9) {
+        canvas.drawLine(
+          Offset(i, closed.top),
+          Offset(i - height, closed.bottom),
+          Paint()..color = c.line,
+        );
+      }
+      canvas.restore();
+      final label = TextPainter(
+        text: TextSpan(text: 'Closed', style: c.meta),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      if (label.width < closed.width) {
+        label.paint(
+          canvas,
+          Offset(closed.center.dx - label.width / 2, closed.top + 6),
+        );
+      }
+      label.dispose();
+    }
+
+    final threshold = Paint()
+      ..strokeWidth = 2
+      ..color = c.loss;
     for (var x = inset; x < inset + width; x += 8) {
-      canvas.drawLine(Offset(x, y(90)), Offset(math.min(x + 4, inset + width), y(90)), threshold);
+      canvas.drawLine(
+        Offset(x, y(90)),
+        Offset(math.min(x + 4, inset + width), y(90)),
+        threshold,
+      );
     }
     if (!gap) {
-      canvas.drawLine(Offset(inset, y(120)), Offset(inset + width, y(120)), threshold..color = gain);
+      canvas.drawLine(
+        Offset(inset, y(120)),
+        Offset(inset + width, y(120)),
+        threshold..color = c.gain,
+      );
     }
     final brush = Paint()
-      ..color = ink
-      ..strokeWidth = 2
+      ..color = c.ink
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
     final end = gap ? 2 : values.length - 1;
     final cursor = progress * 4;
-    canvas.drawCircle(point(0), 3, brush);
+    var dot = point(0);
+    canvas.drawCircle(dot, 3, brush);
     for (var i = 1; i <= end && cursor > i - 1; i++) {
-      final current = Offset.lerp(
+      dot = Offset.lerp(
         point(i - 1),
         point(i),
         (cursor - i + 1).clamp(0.0, 1.0),
       )!;
-      canvas.drawLine(point(i - 1), current, brush);
-      canvas.drawCircle(current, 3, brush);
+      canvas.drawLine(point(i - 1), dot, brush);
+      canvas.drawCircle(dot, 3, brush);
     }
-    if (gap) {
-      final stop = Offset(inset + width * .64, y(90));
-      canvas.drawRect(Rect.fromCenter(center: stop, width: 8, height: 8), brush..color = loss);
-      if (progress >= .75) {
-        final opened = point(3);
-        canvas.drawCircle(opened, 5, brush..color = ink);
-        if (values.last <= 90) {
-          canvas.drawCircle(opened, 7, brush
-            ..style = PaintingStyle.stroke
-            ..color = loss);
-        }
-      }
+    if (gap && progress >= 1) dot = point(3);
+    final tint = !hit
+        ? c.ink
+        : values.last <= 90
+        ? c.loss
+        : c.gain;
+    if (hit) {
+      canvas.drawCircle(
+        dot,
+        9 + 9 * pulse,
+        brush..color = tint.withValues(alpha: .36 * (1 - pulse)),
+      );
+    }
+    canvas.drawCircle(dot, 8, brush..color = c.paper);
+    canvas.drawCircle(dot, 5.5, brush..color = tint);
+    if (hit) {
+      canvas.drawCircle(dot, 10, brush..style = PaintingStyle.stroke);
     }
   }
 
   @override
   bool shouldRepaint(_PricePainter old) =>
-      old.values != values || old.progress != progress || old.gap != gap ||
-      old.ink != ink || old.loss != loss || old.gain != gain;
+      old.values != values ||
+      old.progress != progress ||
+      old.gap != gap ||
+      old.c.dark != c.dark ||
+      old.c.loss != c.loss ||
+      old.c.gain != c.gain ||
+      old.pulse != pulse ||
+      old.hit != hit;
 }
 
-/// A field on a fictional Investee card. Reading an explanation is optional.
+/// A selectable legend for the price ladder, including the distance from entry.
 class _Spot extends StatelessWidget {
   const _Spot({
     required this.label,
@@ -649,7 +973,7 @@ class _Spot extends StatelessWidget {
   final String value;
   final String detail;
   final Color color;
-  final IconData icon;
+  final AyreGlyph icon;
   final VoidCallback onTap;
   final bool selected;
 
@@ -679,7 +1003,7 @@ class _Spot extends StatelessWidget {
                   spacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(icon, size: 16, color: color),
+                    AyreIcon(icon, size: 16, color: color),
                     Text(label, style: AppTypo.meta(t)),
                   ],
                 ),
@@ -697,7 +1021,13 @@ class _Spot extends StatelessWidget {
 typedef _Callout = ({String label, String explanation});
 
 class _CardTour<T extends Enum> extends StatefulWidget {
-  const _CardTour({required this.fields, required this.card});
+  const _CardTour({
+    required this.fields,
+    required this.card,
+    required this.memoryKey,
+  });
+
+  final String memoryKey;
 
   final Map<T, _Callout> fields;
   final Widget Function(Widget Function(T, Widget)) card;
@@ -707,11 +1037,22 @@ class _CardTour<T extends Enum> extends StatefulWidget {
 }
 
 class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
-  int _index = 0;
+  late int _index;
   final _caption = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _index = LabMemory.read(
+      context,
+      widget.memoryKey,
+      0,
+    ).clamp(0, widget.fields.length - 1);
+  }
 
   void _select(int index) {
     setState(() => _index = index);
+    LabMemory.save(context, widget.memoryKey, index);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final caption = _caption.currentContext;
       final box = caption?.findRenderObject();
@@ -720,7 +1061,8 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
         box,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         duration: MediaQuery.disableAnimationsOf(caption)
-            ? Duration.zero : const Duration(milliseconds: 220),
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
       );
     });
   }
@@ -759,7 +1101,9 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(active),
                       tween: Tween(begin: active && motion ? .72 : 1, end: 1),
-                      duration: motion ? const Duration(milliseconds: 450) : Duration.zero,
+                      duration: motion
+                          ? const Duration(milliseconds: 450)
+                          : Duration.zero,
                       curve: Curves.easeOutBack,
                       builder: (context, scale, badge) =>
                           Transform.scale(scale: scale, child: badge),
@@ -769,9 +1113,16 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                           color: active ? c.forest : c.sage,
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        child: Text('${index + 1}',
-                            style: c.meta.copyWith(color: active ? c.paper : c.forest)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: c.meta.copyWith(
+                            color: active ? c.paper : c.forest,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -801,20 +1152,37 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                   IconButton(
                     tooltip: 'Previous field',
                     onPressed: _index == 0 ? null : () => _select(_index - 1),
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const AyreIcon(AyreGlyph.back),
                   ),
-                  Expanded(child: Text('${_index + 1} of ${fields.length}',
-                      style: c.meta, textAlign: TextAlign.center)),
+                  Expanded(
+                    child: Text(
+                      '${_index + 1} of ${fields.length}',
+                      style: c.meta,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   IconButton(
                     tooltip: 'Next field',
                     onPressed: _index + 1 == fields.length
-                        ? null : () => _select(_index + 1),
-                    icon: const Icon(Icons.chevron_right),
+                        ? null
+                        : () => _select(_index + 1),
+                    icon: const AyreIcon(AyreGlyph.forward),
                   ),
                 ],
               ),
-              Semantics(liveRegion: true, child: Text(field.label, style: c.label)),
-              Text(field.explanation, style: c.reading),
+              Semantics(
+                liveRegion: true,
+                label: '${field.label}. ${field.explanation}',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    Text(field.label, style: c.label),
+                    Text(field.explanation, style: c.reading),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -831,46 +1199,59 @@ class _RecommendationLab extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
     children: [
-      Text('Tap a number on this fictional recommendation to explore that field.',
-          style: AppTypo.body(context.tokens)),
+      Text(
+        'Tap a number on this fictional recommendation to explore that field.',
+        style: AppTypo.body(context.tokens),
+      ),
       _CardTour<RecommendationField>(
+        memoryKey: 'recommendation',
         fields: const {
           RecommendationField.identity: (
             label: 'DEMO · Active',
-            explanation: 'DEMO is the symbol for a fictional company. Active means the '
-                'idea is still open in the research record. A later update can change its status.',
+            explanation:
+                'DEMO is the symbol for a fictional company. Active means the '
+                'recommendation is still open in the research record. A later update can change its status.',
           ),
           RecommendationField.entry: (
-            label: 'Entry · ₹100',
-            explanation: 'The entry is the starting level used to measure both percentages.',
+            label: 'Entry price · ₹100',
+            explanation:
+                'The entry price is the starting point for both percentages.',
           ),
           RecommendationField.stop: (
             label: 'Stop · ₹90',
-            explanation: 'The stop is ₹10 below entry. This is the planned downside. '
+            explanation:
+                'The stop is ₹10 below entry. This is the planned downside. '
                 'An order might fill at a lower price.',
           ),
           RecommendationField.exit: (
-            label: 'Exit · ₹120',
-            explanation: 'The target is ₹20 above entry. The 20% measures the distance '
-                'between them. It says nothing about the chances of reaching the target.',
+            label: 'Exit price · ₹120',
+            explanation:
+                'The exit price is ₹20 above entry. The 20% measures the distance '
+                'between them. It cannot tell you how likely that move is.',
           ),
           RecommendationField.rationale: (
-            label: 'Why the analyst published the idea',
-            explanation: 'A rationale describes the evidence and assumptions behind the idea. '
+            label: 'Why the analyst published the recommendation',
+            explanation:
+                'A rationale describes the evidence behind the recommendation. '
                 'Here, a fall in repeat orders would weaken the argument. '
                 'When reading a dated report, check for updates since it was published.',
           ),
           RecommendationField.gauge: (
             label: 'Risk and reward · 1 to 2',
-            explanation: 'The stop is ₹10 from entry and the exit is ₹20 away. '
-                'The needle is one third of the way from stop to exit. '
+            explanation:
+                'The stop is ₹10 from entry and the exit price is ₹20 away. '
+                'The needle is one third of the way from stop to exit price. '
                 'It compares distances and cannot predict which level will be reached.',
           ),
         },
         card: (mark) => RecommendationCard(
           signal: const Signal(
-            symbol: 'DEMO', entry: 100, stop: 90, exitPrice: 120,
-            rationale: 'Repeat orders grew. The idea depends on customers returning.',
+            symbol: 'DEMO',
+            entry: 100,
+            stop: 90,
+            exitPrice: 120,
+            rationale:
+                'Repeat orders grew. The recommendation depends on customers returning.',
           ),
           current: true,
           claimDraw: () => false,
@@ -889,8 +1270,10 @@ class _ReportLab extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
     children: [
-      Text('Compare two fictional outcomes. Tap a number to see how to read it.',
-          style: AppTypo.reading(context.tokens)),
+      Text(
+        'Compare two fictional outcomes. Tap a number to see how to read it.',
+        style: AppTypo.reading(context.tokens),
+      ),
       const _ReportExample(target: true),
       const _ReportExample(target: false),
     ],
@@ -910,46 +1293,54 @@ class _ReportExample extends StatelessWidget {
     final result = target ? '+₹20' : '−₹10';
     final date = target ? '12 Jun' : '11 Jun';
     final stock = WeeklyReportStock(
-      symbol: symbol, profitPct: target ? 20 : -10,
+      symbol: symbol,
+      profitPct: target ? 20 : -10,
       outcome: target ? 'target' : 'stop_loss',
-      entryPrice: 100, exitPrice: target ? 120 : 90,
+      entryPrice: 100,
+      exitPrice: target ? 120 : 90,
       pnlAmount: target ? 20 : -10,
       dateOfRecommendation: DateTime(2026, 6, 9),
       exitDate: DateTime(2026, 6, target ? 12 : 11),
     );
     return _CardTour<ReportField>(
+      memoryKey: 'report/$symbol',
       fields: {
         ReportField.identity: (
           label: '$symbol · ₹100 to $close',
-          explanation: '$symbol identifies this fictional share. An options label such as '
+          explanation:
+              '$symbol identifies this fictional share. An options label such as '
               'BUY SEP 3850 CE also describes the action, expiry month, strike and type.',
         ),
         ReportField.returns: (
           label: '$change · $result per share',
-          explanation: 'Subtracting the ₹100 entry from $close gives $result per share before charges. '
+          explanation:
+              'Subtracting the ₹100 entry from $close gives $result per share before charges. '
               'Divide that change by entry and multiply by 100 to get $change.',
         ),
         ReportField.entry: (
-          label: 'Entry · 9 Jun',
-          explanation: 'The entry date and starting price of ₹100 anchor the comparison.',
+          label: 'Entry price · 9 Jun',
+          explanation: 'The report starts on 9 Jun at ₹100.',
         ),
         ReportField.outcome: (
-          label: target ? 'Target hit' : 'Stop-loss hit',
+          label: target ? 'Exit price hit' : 'Stop hit',
           explanation: target
-              ? 'The price reached the target. The report records the outcome at ₹120.'
+              ? 'The report records the planned exit price of ₹120.'
               : 'The stop was reached. The report records a loss at ₹90.',
         ),
         ReportField.exit: (
-          label: 'Exit · $date',
-          explanation: 'The report closes this idea at $close, ${target ? 3 : 2} calendar days '
+          label: 'Exit price · $date',
+          explanation:
+              'The report closes this recommendation at $close, ${target ? 3 : 2} calendar days '
               'after 9 Jun. A personal trade could have a different fill or holding period.',
         ),
       },
       card: (mark) => WeeklyResultCard(
         stock: stock,
         report: WeeklyReport(
-          id: 'example', weekStart: DateTime(2026, 6, 8),
-          weekEnd: DateTime(2026, 6, 12), stocks: [stock],
+          id: 'example',
+          weekStart: DateTime(2026, 6, 8),
+          weekEnd: DateTime(2026, 6, 12),
+          stocks: [stock],
         ),
         marker: mark,
       ),

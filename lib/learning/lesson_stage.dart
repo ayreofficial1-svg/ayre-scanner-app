@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/ayre_charts.dart' show ChartDrawOn;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/figure.dart';
@@ -72,8 +73,7 @@ class LessonStage extends StatelessWidget {
                             if (caveat?.trim().isNotEmpty == true)
                               Text(caveat!, style: c.reading),
                             Text(
-                              'These fictional examples are for learning only. '
-                              'They do not offer investment advice.',
+                              'These illustrations leave out real-world details. They provide general education only. Check the listed sources for dated study results.',
                               style: c.meta,
                             ),
                           ],
@@ -98,7 +98,9 @@ class _Grid extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pen = Paint()..color = color.withValues(alpha: .27)..strokeWidth = .7;
+    final pen = Paint()
+      ..color = color.withValues(alpha: .27)
+      ..strokeWidth = .7;
     for (var y = 0.0; y < size.height; y += 22) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), pen);
     }
@@ -124,6 +126,98 @@ class LabColumn extends StatelessWidget {
   );
 }
 
+/// Reveal only the illustration. Text, hit areas and semantics are available
+/// immediately, even while the app's chart entrance is in progress.
+class LabDrawing extends StatelessWidget {
+  const LabDrawing({super.key, required this.painter, this.child});
+
+  final CustomPainter painter;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => ChartDrawOn(
+    builder: (_, progress) =>
+        CustomPaint(painter: _RevealedDrawing(painter, progress), child: child),
+  );
+}
+
+class _RevealedDrawing extends CustomPainter {
+  const _RevealedDrawing(this.drawing, this.progress);
+
+  final CustomPainter drawing;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (progress < 1) {
+      canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
+    }
+    drawing.paint(canvas, size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RevealedDrawing old) =>
+      old.progress != progress ||
+      old.drawing.runtimeType != drawing.runtimeType ||
+      drawing.shouldRepaint(old.drawing);
+}
+
+/// The chart remains scrollable outside its handles. Keyboard and screen
+/// reader actions operate on the same bounded steps as a one-tick drag.
+class LabHandle extends StatelessWidget {
+  const LabHandle({
+    super.key,
+    required this.title,
+    required this.price,
+    required this.selected,
+    required this.child,
+    this.onSelect,
+    this.raise,
+    this.lower,
+  });
+
+  final String title;
+  final num price;
+  final bool selected;
+  final Widget child;
+  final VoidCallback? onSelect;
+  final VoidCallback? raise;
+  final VoidCallback? lower;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    slider: onSelect != null,
+    enabled: onSelect != null,
+    selected: selected,
+    label: title,
+    value: labMoney(price),
+    onTap: onSelect,
+    onIncrease: raise,
+    onDecrease: lower,
+    increasedValue: raise == null ? null : labMoney(price + 1),
+    decreasedValue: lower == null ? null : labMoney(price - 1),
+    excludeSemantics: true,
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): ?onSelect,
+        const SingleActivator(LogicalKeyboardKey.space): ?onSelect,
+        const SingleActivator(LogicalKeyboardKey.arrowUp): ?raise,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): ?lower,
+      },
+      child: Focus(
+        canRequestFocus: onSelect != null,
+        onFocusChange: (focused) {
+          if (focused && !selected) onSelect?.call();
+        },
+        child: child,
+      ),
+    ),
+  );
+}
+
 /// A discrete control with a 52dp gesture area. The parent owns the numeric
 /// value so pointer, keyboard and assistive actions update the same diagram.
 class AyreSlider extends StatefulWidget {
@@ -137,7 +231,8 @@ class AyreSlider extends StatefulWidget {
     this.format = labMoney,
     this.step = 1,
     this.compact = false,
-  }) : assert(min <= max), assert(step > 0);
+  }) : assert(min <= max),
+       assert(step > 0);
 
   final String title;
   final double value;
@@ -201,8 +296,12 @@ class _AyreSliderState extends State<AyreSlider> {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        child: Figure(display, fontWeight: FontWeight.w800, fontSize: 16,
-            color: _dragging ? c.paper : c.forest),
+        child: Figure(
+          display,
+          fontWeight: FontWeight.w800,
+          fontSize: 16,
+          color: _dragging ? c.paper : c.forest,
+        ),
       ),
     );
 
@@ -223,8 +322,12 @@ class _AyreSliderState extends State<AyreSlider> {
         bindings: {
           const SingleActivator(LogicalKeyboardKey.arrowUp): increase,
           const SingleActivator(LogicalKeyboardKey.arrowDown): decrease,
-          const SingleActivator(LogicalKeyboardKey.arrowRight): rtl ? decrease : increase,
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): rtl ? increase : decrease,
+          const SingleActivator(LogicalKeyboardKey.arrowRight): rtl
+              ? decrease
+              : increase,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): rtl
+              ? increase
+              : decrease,
           const SingleActivator(LogicalKeyboardKey.home): () => setValue(min),
           const SingleActivator(LogicalKeyboardKey.end): () => setValue(max),
         },
@@ -240,7 +343,10 @@ class _AyreSliderState extends State<AyreSlider> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 8,
                   runSpacing: 4,
-                  children: [Text(widget.title, style: c.label), bubble],
+                  children: [
+                    Text(widget.title, style: c.label),
+                    bubble,
+                  ],
                 ),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -249,14 +355,19 @@ class _AyreSliderState extends State<AyreSlider> {
                     final part = ((point.dx - 18) / length).clamp(0.0, 1.0);
                     setValue(snap(min + (rtl ? 1 - part : part) * (max - min)));
                   }
+
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: active ? (e) => slide(e.localPosition) : null,
-                    onHorizontalDragStart: !active ? null : (e) {
-                      setState(() => _dragging = true);
-                      slide(e.localPosition);
-                    },
-                    onHorizontalDragUpdate: !active ? null : (e) => slide(e.localPosition),
+                    onHorizontalDragStart: !active
+                        ? null
+                        : (e) {
+                            setState(() => _dragging = true);
+                            slide(e.localPosition);
+                          },
+                    onHorizontalDragUpdate: !active
+                        ? null
+                        : (e) => slide(e.localPosition),
                     onHorizontalDragEnd: active ? (_) => _release() : null,
                     onHorizontalDragCancel: active ? _release : null,
                     child: SizedBox(
@@ -271,17 +382,27 @@ class _AyreSliderState extends State<AyreSlider> {
                               value: _dragging ? 1.28 : 1,
                               builder: (_, scale, _) => CustomPaint(
                                 painter: _SliderTrack(
-                                  fraction, divisions, rtl, scale, _focused, c,
+                                  fraction,
+                                  divisions,
+                                  rtl,
+                                  scale,
+                                  _focused,
+                                  c,
                                 ),
                               ),
                             ),
                           ),
                           if (widget.compact && (_dragging || _focused))
                             Positioned(
-                              left: 0, right: 0, bottom: 42,
+                              left: 0,
+                              right: 0,
+                              bottom: 42,
                               child: IgnorePointer(
                                 child: Align(
-                                  alignment: AlignmentDirectional(2 * fraction - 1, 0),
+                                  alignment: AlignmentDirectional(
+                                    2 * fraction - 1,
+                                    0,
+                                  ),
                                   child: bubble,
                                 ),
                               ),
@@ -301,7 +422,14 @@ class _AyreSliderState extends State<AyreSlider> {
 }
 
 class _SliderTrack extends CustomPainter {
-  const _SliderTrack(this.fraction, this.divisions, this.rtl, this.scale, this.focused, this.colors);
+  const _SliderTrack(
+    this.fraction,
+    this.divisions,
+    this.rtl,
+    this.scale,
+    this.focused,
+    this.colors,
+  );
 
   final double fraction;
   final int divisions;
@@ -320,15 +448,20 @@ class _SliderTrack extends CustomPainter {
     final left = Offset(18, size.height / 2);
     final right = Offset(size.width - 18, left.dy);
     final thumb = Offset.lerp(left, right, fraction)!;
-    final pen = Paint()..strokeWidth = 6..strokeCap = StrokeCap.round;
+    final pen = Paint()
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
     final tint = divisions == 0 ? colors.muted : colors.forest;
     canvas.drawLine(left, right, pen..color = colors.line);
     canvas.drawLine(left, thumb, pen..color = tint);
     if (divisions > 0 && right.dx - left.dx >= divisions * 10) {
       for (var tick = 0; tick <= divisions; tick++) {
         final part = tick / divisions;
-        canvas.drawCircle(Offset.lerp(left, right, part)!, 1.4,
-            pen..color = part <= fraction ? colors.paper : colors.muted);
+        canvas.drawCircle(
+          Offset.lerp(left, right, part)!,
+          1.4,
+          pen..color = part <= fraction ? colors.paper : colors.muted,
+        );
       }
     }
     if (focused || scale > 1) {
@@ -340,8 +473,12 @@ class _SliderTrack extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SliderTrack old) => old.fraction != fraction ||
-      old.divisions != divisions || old.rtl != rtl || old.scale != scale ||
-      old.focused != focused || old.colors.dark != colors.dark ||
+  bool shouldRepaint(_SliderTrack old) =>
+      old.fraction != fraction ||
+      old.divisions != divisions ||
+      old.rtl != rtl ||
+      old.scale != scale ||
+      old.focused != focused ||
+      old.colors.dark != colors.dark ||
       old.colors.forest != colors.forest;
 }

@@ -3,11 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_charts.dart' show ChartDrawOn;
 import '../widgets/ayre_components.dart';
 import 'lab_memory.dart';
 import 'learn_design.dart';
-import 'story_choice.dart';
 import 'risk_graphics.dart';
+import 'story_choice.dart';
 
 Widget? buildDerivativesLab(String key) => switch (key) {
   'option_label' => const _OptionLabelLab(),
@@ -285,7 +286,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
   late double _expiryPrice = LabMemory.read(
     context,
     'price',
-    110.0,
+    104.0,
   ).clamp(_low, _high);
 
   void _price(double value) {
@@ -317,14 +318,9 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
       spacing: AppSpace.sm,
       children: [
         RiskResult('Result at expiry per unit', labMoney(result)),
-        TweenAnimationBuilder<double>(
+        ChartDrawOn(
           key: ValueKey(_type),
-          tween: Tween(begin: 0, end: 1),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : AppMotion.chartDraw,
-          curve: Curves.easeOutCubic,
-          builder: (_, t, _) => RiskPlot(
+          builder: (_, t) => RiskPlot(
             series: [
               RiskSeries(
                 prices,
@@ -341,6 +337,8 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
             highlightLoss: true,
             reveal: t,
             cursor: (_expiryPrice - _low) / (_high - _low),
+            pointLabel: (index) =>
+                'Underlying price ${labMoney(_low + index)}. Result per unit',
             onSelect: (fraction) =>
                 _price((_low + fraction * (_high - _low)).roundToDouble()),
           ),
@@ -478,7 +476,7 @@ class _TimeDecayLab extends StatelessWidget {
                   RiskSeries(
                     _curve,
                     LearnColors.of(context).gain,
-                    'The premium falls from ₹20 to zero over 30 days.',
+                    'Time value falls from ₹20 to zero over 30 days.',
                   ),
                 ],
                 description:
@@ -520,7 +518,7 @@ class _TimeDecayLab extends StatelessWidget {
         },
       ),
       Text(
-        'At the ₹100 strike, this sample call has ₹20 of time value at first. The gold bar shrinks faster near expiry. Real prices can also change as volatility moves.',
+        'The share stays at the ₹100 strike in this example. All ₹20 of the premium is time value. The bar shrinks faster near expiry.',
         style: LearnColors.of(context).reading,
       ),
     ],
@@ -539,7 +537,7 @@ class _LeverageLabState extends State<_LeverageLab> {
   late double _lotSize = LabMemory.read(
     context,
     'lotSize',
-    25.0,
+    50.0,
   ).clamp(5.0, 100.0);
   late double _marginPercent = LabMemory.read(
     context,
@@ -559,10 +557,7 @@ class _LeverageLabState extends State<_LeverageLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s13,
       children: [
-        RiskResult(
-          'Futures exposure · $units units at ₹100',
-          labMoney(notional),
-        ),
+        RiskResult('Futures buyer · $units units at ₹100', labMoney(notional)),
         LearnBars(
           scale: notional,
           items: [

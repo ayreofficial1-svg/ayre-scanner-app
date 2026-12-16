@@ -1,19 +1,72 @@
 enum BlockKind {
-  hook, idea, play, pitfall,
-  paragraph, heading, illustration, formula, comparison, timeline, lab,
-  definition, takeaway, reference, callout, example,
+  hook,
+  idea,
+  play,
+  pitfall,
+  paragraph,
+  heading,
+  illustration,
+  formula,
+  comparison,
+  timeline,
+  lab,
+  definition,
+  takeaway,
+  reference,
+  callout,
+  example,
+}
+
+/// Render authored links as their visible words in previews, notes and
+/// search results, where the full lesson's inline recognizers are absent.
+String plainLessonText(String value) => value.replaceAllMapped(
+  RegExp(r'\{\{[^{}|]+\|([^{}|\n]+)\}\}'),
+  (match) => match[1]!,
+);
+
+/// Keep the publisher's calendar date. DateTime.tryParse on its own also
+/// accepts dates such as 31 February by rolling them over into March.
+String? lessonDate(Object? raw) {
+  final value = _text(raw);
+  if (value == null || value.length < 10 || DateTime.tryParse(value) == null) {
+    return null;
+  }
+  final day = value.substring(0, 10);
+  final parsed = DateTime.tryParse(day);
+  if (parsed == null || parsed.toIso8601String().substring(0, 10) != day) {
+    return null;
+  }
+  return day;
 }
 
 const toolKeys = {'trade_journal', 'pretrade_checklist'};
 
 /// Only known educational widgets can be selected by a published article.
 const supportedLabs = {
-  'levels', 'risk_win_rate', 'gap_stop', 'price_path', 'recommendation_card',
-  'weekly_report_card', 'loss_recovery', 'expectancy', 'position_size',
-  'cost_drag', 'small_sample', 'compounding', 'diversification', 'trading_day',
-  'order_types', 'candlesticks', 'support_trend', 'option_label',
-  'option_payoff', 'time_decay', 'leverage_lots', 'behavior_scenarios',
-  'match_roles', 'myth_fact',
+  'levels',
+  'risk_win_rate',
+  'gap_stop',
+  'price_path',
+  'recommendation_card',
+  'weekly_report_card',
+  'loss_recovery',
+  'expectancy',
+  'position_size',
+  'cost_drag',
+  'small_sample',
+  'compounding',
+  'diversification',
+  'trading_day',
+  'order_types',
+  'candlesticks',
+  'support_trend',
+  'option_label',
+  'option_payoff',
+  'time_decay',
+  'leverage_lots',
+  'behavior_scenarios',
+  'match_roles',
+  'myth_fact',
 };
 
 String? lessonWidget(Object? raw) {
@@ -44,11 +97,20 @@ class LessonBlock {
     }
     if (raw is! Map) return null;
     final body = _text(raw['body'] ?? raw['text']) ?? '';
-    final key = lessonWidget(raw['widget'] ?? raw['widgetKey'] ?? raw['widget_key']);
-    final art = _text(raw['art'] ?? raw['hero_key'] ?? raw['hero']);
+    final key = lessonWidget(
+      raw['widget'] ??
+          raw['widgetKey'] ??
+          raw['widget_key'] ??
+          raw['interaction'],
+    );
+    final art = _text(
+      raw['art'] ?? raw['hero_key'] ?? raw['heroKey'] ?? raw['hero'],
+    );
     final type = raw['kind'] ?? raw['type'];
     final source = LessonReference.tryParse(raw['reference']);
-    if (body.isEmpty && key == null && source == null && art == null) return null;
+    if (body.isEmpty && key == null && source == null && art == null) {
+      return null;
+    }
     final kind = BlockKind.values.firstWhere(
       (kind) => kind.name == type,
       orElse: () => BlockKind.paragraph,
@@ -77,13 +139,32 @@ class LessonBlock {
 /// Richer steps may add blocks, a plain-language hint and a deeper explanation.
 /// Visuals are local identifiers only. Unknown widgets are never executed.
 class LessonPage {
-  const LessonPage(this.id, this.label, this.blocks, {this.heroKey, this.simple, this.deeper});
+  const LessonPage(
+    this.id,
+    this.label,
+    this.blocks, {
+    this.heroKey,
+    this.simple,
+    this.deeper,
+  });
   final String id;
   final String label;
   final String? heroKey;
   final String? simple;
   final String? deeper;
   final List<LessonBlock> blocks;
+
+  /// Published authors can keep controls stable when reordering the blocks
+  /// in a step. Existing bundled lessons retain their original storage keys.
+  String fieldPrefix(int index) {
+    final block = blocks[index];
+    final name = block.id;
+    final section = Uri.encodeComponent(id);
+    if (name == null || blocks.where((b) => b.id == name).length > 1) {
+      return '$section/$index/';
+    }
+    return '$section/id-${Uri.encodeComponent(name)}/';
+  }
 
   static List<LessonPage> parseList(Object? raw) {
     if (raw is! List) return const [];
@@ -92,32 +173,65 @@ class LessonPage {
     for (final (i, step) in raw.take(20).indexed) {
       if (step is! Map) continue;
       final id = _text(step['id']) ?? 'step-${i + 1}';
-      final hero = _text(step['hero_key'] ?? step['hero'] ?? step['art']);
-      final content = _text(step['body'] ?? step['text']);
-      final widget = lessonWidget(step['interaction'] ?? step['widget'] ?? step['widget_key']);
+      final hero = _text(
+        step['hero_key'] ?? step['heroKey'] ?? step['hero'] ?? step['art'],
+      );
+      final content = LessonBlock.tryParse({
+        'type':
+            step['type'] ??
+            step['kind'] ??
+            switch (id) {
+              'opening' => 'hook',
+              'idea' || 'example' || 'pitfall' || 'takeaway' => id,
+              _ => null,
+            },
+        'body': step['body'] ?? step['text'],
+        'reference': step['reference'],
+      });
+      final widget = lessonWidget(
+        step['interaction'] ??
+            step['widget'] ??
+            step['widget_key'] ??
+            step['widgetKey'],
+      );
       final blocks = [
-        if (content != null) LessonBlock(body: content),
+        ?content,
         ...parseLessonItems(step['blocks'], LessonBlock.tryParse, limit: 12),
         if (widget != null) LessonBlock(kind: BlockKind.lab, widgetKey: widget),
       ];
       if ((blocks.isEmpty && hero == null) || !ids.add(id)) continue;
-      result.add(LessonPage(
-        id, _text(step['label'] ?? step['title']) ?? 'Step ${result.length + 1}',
-        blocks, heroKey: hero, simple: _text(step['simple']), deeper: _text(step['deeper']),
-      ));
+      result.add(
+        LessonPage(
+          id,
+          _text(step['label'] ?? step['title']) ?? 'Step ${result.length + 1}',
+          blocks,
+          heroKey: hero,
+          simple: _text(step['simple']),
+          deeper: _text(step['deeper']),
+        ),
+      );
     }
     return result;
   }
 
   Map<String, Object> toJson() => {
-    'id': id, 'label': label, 'hero_key': ?heroKey, 'simple': ?simple, 'deeper': ?deeper,
+    'id': id,
+    'label': label,
+    'hero_key': ?heroKey,
+    'simple': ?simple,
+    'deeper': ?deeper,
     'blocks': blocks.map((e) => e.toJson()).toList(),
   };
 }
 
 // Retain wire compatibility with earlier published articles and cache entries.
 class LessonQuestion {
-  const LessonQuestion(this.prompt, this.options, this.answer, this.explanation);
+  const LessonQuestion(
+    this.prompt,
+    this.options,
+    this.answer,
+    this.explanation,
+  );
 
   final String prompt;
   final List<String> options;
@@ -180,10 +294,9 @@ class LessonReference {
     if (raw is! Map) return null;
     final label = _text(raw['label']);
     final url = _text(raw['url']);
-    final date = _text(raw['as_of']);
+    final asOf = lessonDate(raw['as_of']);
     final detail = _text(raw['detail']);
     if (label == null || url == null) return null;
-    final asOf = date != null && DateTime.tryParse(date) != null ? date : null;
     if (detail != null && asOf == null) return null;
     final reference = LessonReference(label, url, asOf: asOf, detail: detail);
     return reference.uri == null ? null : reference;

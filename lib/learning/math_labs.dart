@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_charts.dart' show ChartDrawOn;
 import '../widgets/ayre_components.dart';
+import '../widgets/ayre_icons.dart';
 import '../widgets/spring.dart';
 import 'lab_memory.dart';
 import 'learn_design.dart';
@@ -22,8 +24,13 @@ Widget? buildMathLab(String key) => switch (key) {
 
 String _percent(double value) => '${value.round()}%';
 
-double _read(BuildContext context, String field, double fallback, double min, double max) =>
-    LabMemory.read(context, field, fallback).clamp(min, max);
+double _read(
+  BuildContext context,
+  String field,
+  double fallback,
+  double min,
+  double max,
+) => LabMemory.read(context, field, fallback).clamp(min, max);
 
 class _LossRecoveryLab extends StatefulWidget {
   const _LossRecoveryLab();
@@ -52,16 +59,29 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
     final colors = LearnColors.of(context);
     final left = 100 - _loss;
     final recovery = _curve[_loss.round()];
-    final gain = recovery % 1 == 0 ? _percent(recovery) : '${recovery.toStringAsFixed(1)}%';
+    final gain = recovery % 1 == 0
+        ? _percent(recovery)
+        : '${recovery.toStringAsFixed(1)}%';
     final limit = _loss <= 70 ? 70 : (_loss <= 90 ? 90 : 95);
     final motion = !MediaQuery.disableAnimationsOf(context);
     return LabColumn(
       children: [
         RiskResult('Gain needed to get back to ₹100', gain),
         LearnBars(
+          scale: 100,
           items: [
-            (label: 'Lost from ₹100', value: _loss, display: _percent(_loss), color: colors.loss),
-            (label: 'Needed from ${labMoney(left)}', value: recovery, display: gain, color: colors.gain),
+            (
+              label: 'Lost from ₹100',
+              value: _loss,
+              display: _percent(_loss),
+              color: colors.loss,
+            ),
+            (
+              label: 'Needed from ${labMoney(left)}',
+              value: recovery,
+              display: gain,
+              color: colors.gain,
+            ),
           ],
         ),
         AyreSlider(
@@ -76,28 +96,40 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
           _loss == 0
               ? 'You still have ₹100. There is nothing to recover.'
               : 'You have ${labMoney(left)} left. Getting back the missing '
-                '${labMoney(_loss)} takes a $gain gain on that smaller amount.',
+                    '${labMoney(_loss)} takes a $gain gain on that smaller amount.',
           style: colors.reading,
         ),
         Row(
           children: [
             Expanded(child: Text('You lose', style: colors.meta)),
-            Expanded(child: Text('You need', style: colors.meta, textAlign: TextAlign.end)),
+            Expanded(
+              child: Text(
+                'You need',
+                style: colors.meta,
+                textAlign: TextAlign.end,
+              ),
+            ),
           ],
         ),
         for (final (i, preset) in [10.0, 20.0, 50.0, 75.0].indexed)
           TweenAnimationBuilder<double>(
             tween: Tween(begin: motion ? 0 : 1, end: 1),
-            duration: motion ? Duration(milliseconds: 280 + 95 * i) : Duration.zero,
+            duration: motion
+                ? Duration(milliseconds: 280 + 95 * i)
+                : Duration.zero,
             curve: Curves.easeOutCubic,
             builder: (_, t, child) => Opacity(
               opacity: t,
-              child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
+              child: Transform.translate(
+                offset: Offset(0, 10 * (1 - t)),
+                child: child,
+              ),
             ),
             child: Semantics(
               button: true,
               selected: _loss == preset,
-              label: 'Explore a ${_percent(preset)} loss. You need about '
+              label:
+                  'Explore a ${_percent(preset)} loss. You need about '
                   '${_percent(_curve[preset.round()])} to recover.',
               onTap: () => _change(preset),
               excludeSemantics: true,
@@ -109,16 +141,26 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
-                        Expanded(child: Text('−${_percent(preset)}', style: colors.label.copyWith(color: colors.loss))),
+                        Expanded(
+                          child: Text(
+                            '−${_percent(preset)}',
+                            style: colors.label.copyWith(color: colors.loss),
+                          ),
+                        ),
                         Text('→', style: colors.label),
-                        Expanded(child: Text(
-                          '${preset == 10 ? '≈' : '+'}${_percent(_curve[preset.round()])}',
-                          textAlign: TextAlign.end,
-                          style: colors.label.copyWith(color: colors.gain),
-                        )),
+                        Expanded(
+                          child: Text(
+                            '${preset == 10 ? '≈' : '+'}${_percent(_curve[preset.round()])}',
+                            textAlign: TextAlign.end,
+                            style: colors.label.copyWith(color: colors.gain),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -159,36 +201,59 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
   late double _win;
   late double _loss;
   late List<List<double>> _paths;
+  late bool _example;
 
   @override
   void initState() {
     super.initState();
-    _winRate = _read(context, 'winRate', 60, 0, 100);
-    _win = _read(context, 'win', 150, 10, 500);
-    _loss = _read(context, 'loss', 100, 10, 500);
+    _winRate = _read(context, 'winRate', 40, 0, 100);
+    _win = _read(context, 'win', 20, 10, 500);
+    _loss = _read(context, 'loss', 10, 10, 500);
+    _example = LabMemory.read(context, 'example', true);
     _paths = _sample(LabMemory.read(context, 'seed', 37));
+  }
+
+  void _mode(bool useExample) {
+    setState(() => _example = useExample);
+    LabMemory.save(context, 'example', useExample);
   }
 
   // Keep the same random draws while changing the assumed size or odds.
   List<List<double>> _sample(int seed) {
     final random = math.Random(seed);
-    return List.generate(2, (_) => List.generate(100, (_) => random.nextDouble()));
+    return List.generate(
+      2,
+      (_) => List.generate(100, (_) => random.nextDouble()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = LearnColors.of(context);
-    final chance = _winRate / 100;
-    final expectancy = (_winRate * _win - (100 - _winRate) * _loss) / 100;
-    final samples = <List<bool>>[];
+    final win = _example ? 20.0 : _win;
+    final loss = _example ? 10.0 : _loss;
+    final chance = _example ? .4 : _winRate / 100;
+    final expectancy = chance * win - (1 - chance) * loss;
     final curves = <List<double>>[];
-    for (final draws in _paths) {
-      final wins = draws.map((draw) => draw < chance).toList();
+    // Match the worked example exactly. Only the order differs between
+    // the two paths. Independent draws are available in the larger run.
+    final samples = _example
+        ? [
+            [for (var i = 0; i < 10; i++) i < 4],
+            [
+              for (var i = 0; i < 10; i++) const {1, 3, 6, 8}.contains(i),
+            ],
+          ]
+        : [
+            for (final draws in _paths)
+              draws.map((draw) => draw < chance).toList(),
+          ];
+    final length = samples.first.length;
+    for (final wins in samples) {
       final cumulative = [0.0];
-      for (final win in wins) {
-        cumulative.add(cumulative.last + (win ? _win : -_loss));
+      for (final won in wins) {
+        cumulative.add(cumulative.last + (won ? win : -loss));
       }
-      samples.add(wins);
       curves.add(cumulative);
     }
 
@@ -207,95 +272,140 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
 
     return LabColumn(
       children: [
-        RiskResult('Expected result per trade', labMoney(expectancy)),
+        RiskResult(
+          _example
+              ? 'Average per trade after ten trades'
+              : 'Expected result per trade',
+          labMoney(expectancy),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final example in [true, false])
+              AyreFilterChip(
+                label: example ? 'Same ten trades' : '100 random trades',
+                selected: _example == example,
+                onTap: () => _mode(example),
+              ),
+          ],
+        ),
         LearnPlayback(
-          key: ObjectKey(_paths),
+          key: ValueKey((_paths, _example)),
           autoPlay: true,
-          duration: const Duration(seconds: 6),
+          duration: Duration(seconds: _example ? 4 : 6),
           builder: (context, t) {
-            final count = (100 * t).round();
+            final count = (length * t).round();
             return LabColumn(
               children: [
-                Text('A · Circles are wins, squares are losses. '
-                    'Rings mark the longest run of losses.', style: colors.meta),
-                _SampleGrid(outcomes: samples.first, count: count, lossesOnly: true),
+                Text(
+                  'Circles are wins, squares are losses. '
+                  'Rings mark the longest run of losses.',
+                  style: colors.meta,
+                ),
+                for (final (i, outcomes) in samples.indexed)
+                  Row(
+                    children: [
+                      Text(i == 0 ? 'A  ' : 'B  ', style: colors.meta),
+                      Expanded(
+                        child: _SampleGrid(
+                          outcomes: outcomes,
+                          count: count,
+                          lossesOnly: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 RiskPlot(
                   series: [path(0, count), path(1, count)],
-                  reveal: count / 100,
-                  cursor: count / 100,
-                  description: 'Two samples with the same odds. '
+                  reveal: count / length,
+                  cursor: count / length,
+                  description:
+                      'Two runs of $length trades. '
                       'The lines show total profit or loss before costs.',
-                  axis: 'Running result · $count of 100 trades',
+                  axis: 'Running result · $count of $length trades',
                   format: labMoney,
                 ),
               ],
             );
           },
         ),
-        AyreSlider(
-          title: 'Chance of a win',
-          value: _winRate,
-          min: 0,
-          max: 100,
-          format: _percent,
-          onChanged: (value) {
-            setState(() => _winRate = value);
-            LabMemory.save(context, 'winRate', value);
-          },
-        ),
-        Text(
-          'A win adds ${labMoney(_win)}. A loss takes away ${labMoney(_loss)}. '
-          'At these odds the expected total for 100 trades is '
-          '${labMoney(100 * expectancy)} before costs.',
-          style: colors.reading,
-        ),
-        RiskControls(
-          label: 'Change win and loss amounts',
-          children: [
-            AyreSlider(
-              title: 'Win',
-              value: _win,
-              min: 10,
-              max: 500,
-              step: 10,
-              onChanged: (value) {
-                setState(() => _win = value);
-                LabMemory.save(context, 'win', value);
-              },
-            ),
-            AyreSlider(
-              title: 'Loss',
-              value: _loss,
-              min: 10,
-              max: 500,
-              step: 10,
-              onChanged: (value) {
-                setState(() => _loss = value);
-                LabMemory.save(context, 'loss', value);
-              },
-            ),
-          ],
-        ),
-        _ResampleButton(
-          label: 'Compare two new samples',
-          onPressed: () {
-            final seed = math.Random().nextInt(1 << 30);
-            setState(() => _paths = _sample(seed));
-            LabMemory.save(context, 'seed', seed);
-          },
-        ),
+        if (_example)
+          Text(
+            'Both runs have four ₹20 gains and six ₹10 losses. Each finishes ₹20 ahead. In A all six losses come together. In B the longest losing run is two.',
+            style: colors.reading,
+          )
+        else ...[
+          AyreSlider(
+            title: 'Chance of a win',
+            value: _winRate,
+            min: 0,
+            max: 100,
+            format: _percent,
+            onChanged: (value) {
+              setState(() => _winRate = value);
+              LabMemory.save(context, 'winRate', value);
+            },
+          ),
+          Text(
+            'A win adds ${labMoney(_win)}. A loss takes away ${labMoney(_loss)}. '
+            'At these odds the expected total for 100 trades is '
+            '${labMoney(100 * expectancy)} before costs.',
+            style: colors.reading,
+          ),
+          RiskControls(
+            label: 'Change win and loss amounts',
+            children: [
+              AyreSlider(
+                title: 'Win',
+                value: _win,
+                min: 10,
+                max: 500,
+                step: 10,
+                onChanged: (value) {
+                  setState(() => _win = value);
+                  LabMemory.save(context, 'win', value);
+                },
+              ),
+              AyreSlider(
+                title: 'Loss',
+                value: _loss,
+                min: 10,
+                max: 500,
+                step: 10,
+                onChanged: (value) {
+                  setState(() => _loss = value);
+                  LabMemory.save(context, 'loss', value);
+                },
+              ),
+            ],
+          ),
+          _ResampleButton(
+            label: 'Compare two new samples',
+            onPressed: () {
+              final seed = math.Random().nextInt(1 << 30);
+              setState(() => _paths = _sample(seed));
+              LabMemory.save(context, 'seed', seed);
+            },
+          ),
+        ],
       ],
     );
   }
 }
 
-({int first, int length}) _streak(Iterable<bool> outcomes, {bool lossesOnly = false}) {
+({int first, int length}) _streak(
+  Iterable<bool> outcomes, {
+  bool lossesOnly = false,
+}) {
   var current = 0;
   var longest = 0;
   var first = 0;
   bool? previous;
   for (final (i, outcome) in outcomes.indexed) {
-    current = lossesOnly && outcome ? 0 : (outcome == previous ? current + 1 : 1);
+    current = lossesOnly && outcome
+        ? 0
+        : (outcome == previous ? current + 1 : 1);
     if (current > longest) {
       longest = current;
       first = i + 1 - current;
@@ -358,9 +468,15 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
     return LabColumn(
       children: [
         RiskResult('Whole shares within both limits', '$shares'),
-        Text('${labMoney(budgetPaise / 100)} budget ÷ '
-            '${labMoney(riskPaise / 100)} planned loss per share',
-            style: colors.label),
+        Text(
+          '${labMoney(budgetPaise / 100)} budget ÷ '
+          '${labMoney(riskPaise / 100)} planned loss per share',
+          style: colors.label,
+        ),
+        Text(
+          'Capital ${labMoney(_capital)} · Entry ${labMoney(_entry)}',
+          style: colors.meta,
+        ),
         _BudgetBar(
           fraction: budgetPaise == 0 ? 0 : shares * riskPaise / budgetPaise,
           shares: shares,
@@ -369,15 +485,15 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           shares == 0
               ? 'The budget covers less than one share’s planned loss.'
               : 'Each slice covers ${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
-                'The planned loss is ${labMoney(atRisk)}. '
-                '${labMoney(budgetPaise / 100 - atRisk)} of the budget is left.',
+                    'The planned loss is ${labMoney(atRisk)}. '
+                    '${labMoney(budgetPaise / 100 - atRisk)} of the budget is left.',
           style: colors.meta,
         ),
         Text(
           cashLimit < budgetLimit
               ? 'Your cash limits you to $cashLimit shares even though the risk budget fits $budgetLimit.'
               : 'Buying $shares costs ${labMoney(used)}. Selling at the exit price of '
-                '${labMoney(_exit)} would give a gain of ${labMoney(potential)} before costs.',
+                    '${labMoney(_exit)} would give a gain of ${labMoney(potential)} before costs.',
           style: colors.reading,
         ),
         AyreSlider(
@@ -416,7 +532,13 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
                 LabMemory.save(context, 'capital', value);
               },
             ),
-            AyreSlider(title: 'Entry', min: 10, max: 500, value: _entry, onChanged: _moveEntry),
+            AyreSlider(
+              title: 'Entry',
+              min: 10,
+              max: 500,
+              value: _entry,
+              onChanged: _moveEntry,
+            ),
             AyreSlider(
               title: 'Exit price',
               min: _entry + 1,
@@ -472,25 +594,35 @@ class _Slices extends CustomPainter {
     canvas.drawRect(Offset.zero & size, pen);
     if (shares < 1) return;
     final end = size.width * fraction;
-    canvas.drawRect(Rect.fromLTWH(0, 0, end, size.height), pen..color = colors.loss);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, end, size.height),
+      pen..color = colors.loss,
+    );
     final group = (shares / 40).ceil();
     for (var i = group; i < shares; i += group) {
       final x = i * end / shares;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), pen..color = colors.paper);
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        pen..color = colors.paper,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(_Slices old) => old.shares != shares || old.fraction != fraction ||
-      old.colors.loss != colors.loss || old.colors.line != colors.line;
+  bool shouldRepaint(_Slices old) =>
+      old.shares != shares ||
+      old.fraction != fraction ||
+      old.colors.loss != colors.loss ||
+      old.colors.line != colors.line;
 }
 
 enum _SampleCost {
-  brokerage('Brokerage', 3),
+  brokerage('Brokerage', 5),
   stt('STT', 2),
   gst('GST', 1),
   stampDuty('Stamp duty', 1),
-  slippage('Slippage', 4);
+  slippage('Slippage', 16);
 
   const _SampleCost(this.label, this.example);
   final String label;
@@ -507,10 +639,12 @@ class _CostDragLab extends StatefulWidget {
 class _CostDragLabState extends State<_CostDragLab> {
   late final Map<_SampleCost, double> _charges;
   bool _editing = false;
+  late double _expectedExit;
 
   @override
   void initState() {
     super.initState();
+    _expectedExit = _read(context, 'expectedExit', 102, 100, 110);
     _charges = {
       for (final cost in _SampleCost.values)
         cost: _read(context, cost.name, cost.example, 0, 20),
@@ -521,21 +655,37 @@ class _CostDragLabState extends State<_CostDragLab> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final amounts = _charges.values.toList();
+    final gross = 10 * (_expectedExit - 100);
     return LabColumn(
       children: [
         LearnPlayback(
-          key: ValueKey((_editing, amounts.join(','))),
+          key: ValueKey((_editing, gross, amounts.join(','))),
           autoPlay: !_editing,
           duration: const Duration(milliseconds: 3200),
           builder: (context, t) => _CostWaterfall(
+            gross: gross,
             amounts: amounts,
             count: (t * amounts.length).round(),
           ),
         ),
         Text(
-          'Ten shares rose from ₹100 to ₹106. That gives ₹60 before costs. '
-          'Each coloured slice takes money out of that gain.',
+          'You bought ten shares for ₹100 each. At an expected exit price of '
+          '${labMoney(_expectedExit)}, the gain would be ${labMoney(gross)} before costs. '
+          'Each slice reduces what you keep.',
           style: c.reading,
+        ),
+        AyreSlider(
+          title: 'Expected exit price',
+          min: 100,
+          max: 110,
+          value: _expectedExit,
+          onChanged: (value) {
+            setState(() {
+              _editing = true;
+              _expectedExit = value;
+            });
+            LabMemory.save(context, 'expectedExit', value);
+          },
         ),
         for (final cost in _SampleCost.values)
           AyreSlider(
@@ -552,8 +702,8 @@ class _CostDragLabState extends State<_CostDragLab> {
             },
           ),
         Text(
-          'Slippage here means you got a worse price than expected. '
-          'Each amount covers the whole trade.',
+          'Slippage means you sold below the expected price in this example. '
+          'Each amount covers all ten shares. The tax amounts are fictional.',
           style: c.meta,
         ),
       ],
@@ -561,24 +711,40 @@ class _CostDragLabState extends State<_CostDragLab> {
   }
 }
 
-
 class _CostWaterfall extends StatelessWidget {
-  const _CostWaterfall({required this.amounts, required this.count});
+  const _CostWaterfall({
+    required this.amounts,
+    required this.count,
+    required this.gross,
+  });
 
   final List<double> amounts;
   final int count;
+  final double gross;
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final deducted = amounts.take(count).fold(0.0, (a,b) => a + b);
-    final net = 60 - deducted;
-    final scale = math.max(60.0, deducted);
-    final shades = [c.loss, c.gold, c.ink, c.muted, Color.lerp(c.loss, c.ink, .48)!];
+    final deducted = amounts.take(count).fold<double>(0, (a, b) => a + b);
+    final net = gross - deducted;
+    final scale = math.max(
+      1.0,
+      math.max(gross, amounts.reduce((a, b) => a + b)),
+    );
+    final shades = [
+      c.loss,
+      c.gold,
+      c.ink,
+      c.muted,
+      Color.lerp(c.loss, c.ink, .48)!,
+    ];
     return LabColumn(
       children: [
-        RiskResult(count == amounts.length ? 'Net result' : 'Result so far', labMoney(net)),
-        Text('Gross profit · ₹60', style: c.label),
+        RiskResult(
+          count == amounts.length ? 'Net result' : 'Result so far',
+          labMoney(net),
+        ),
+        Text('Gross profit · ${labMoney(gross)}', style: c.label),
         LayoutBuilder(
           builder: (context, constraints) {
             final unit = constraints.maxWidth / scale;
@@ -588,7 +754,7 @@ class _CostWaterfall extends StatelessWidget {
                 children: [
                   Positioned(
                     left: 0,
-                    width: unit * 60,
+                    width: unit * gross,
                     top: 0,
                     bottom: 0,
                     child: ColoredBox(color: c.gain),
@@ -596,20 +762,24 @@ class _CostWaterfall extends StatelessWidget {
                   for (final (i, cost) in amounts.take(count).indexed)
                     if (cost > 0)
                       Positioned(
-                        left: unit * amounts.take(i).fold(0.0, (a, b) => a + b),
+                        left:
+                            unit *
+                            amounts.take(i).fold<double>(0, (a, b) => a + b),
                         width: unit * cost,
                         top: 0,
                         bottom: 0,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: shades[i],
-                            border: Border(right: BorderSide(color: c.paper, width: 1.5)),
+                            border: Border(
+                              right: BorderSide(color: c.paper, width: 1.5),
+                            ),
                           ),
                         ),
                       ),
                   if (net < 0)
                     Positioned(
-                      left: unit * 60,
+                      left: unit * gross,
                       width: 3,
                       top: 0,
                       bottom: 0,
@@ -620,9 +790,12 @@ class _CostWaterfall extends StatelessWidget {
             );
           },
         ),
-        Text(net < 0
-            ? 'Costs of ${labMoney(deducted)} exceed the gain by ${labMoney(-net)}.'
-            : '${labMoney(deducted)} in costs · ${labMoney(net)} left in green', style: c.label),
+        Text(
+          net < 0
+              ? 'Costs of ${labMoney(deducted)} exceed the gain by ${labMoney(-net)}.'
+              : '${labMoney(deducted)} in costs · ${labMoney(net)} left',
+          style: c.label,
+        ),
         Wrap(
           spacing: 12,
           runSpacing: 6,
@@ -659,7 +832,10 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
 
   List<List<bool>> _sample(int seed) {
     final random = math.Random(seed);
-    return List.generate(3, (_) => List.generate(100, (_) => random.nextBool()));
+    return List.generate(
+      3,
+      (_) => List.generate(100, (_) => random.nextBool()),
+    );
   }
 
   @override
@@ -676,11 +852,15 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
           autoPlay: true,
           duration: Duration(seconds: _count == 10 ? 3 : 6),
           builder: (context, t) {
-            final flips = 1 + ((_count - 1) * t).round();
+            final flips = (_count * t).round();
             final fraction = flips / _count;
             return LabColumn(
               children: [
-                RiskResult('First batch · start with ₹100', labMoney(equity[flips])),
+                RiskResult(
+                  'First batch · start with ₹100',
+                  labMoney(equity[flips]),
+                  roll: false,
+                ),
                 Text(
                   'Heads (●) adds ₹1. Tails (□) takes ₹1 away. '
                   'Rings mark the longest run of either side.',
@@ -693,11 +873,20 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
                 ),
                 RiskPlot(
                   series: [
-                    RiskSeries(equity, colors.ink, 'Batch 1 · ${labMoney(equity[flips])}'),
-                    RiskSeries(List.filled(_count + 1, 100.0), colors.gold,
-                        'Starting balance · ₹100', dashed: true),
+                    RiskSeries(
+                      equity,
+                      colors.ink,
+                      'Batch 1 · ${labMoney(equity[flips])}',
+                    ),
+                    RiskSeries(
+                      List.filled(_count + 1, 100.0),
+                      colors.gold,
+                      'Starting balance · ₹100',
+                      dashed: true,
+                    ),
                   ],
-                  description: 'The balance after $flips flips, compared with the starting ₹100.',
+                  description:
+                      'The balance after $flips flips, compared with the starting ₹100.',
                   axis: 'Balance · $flips of $_count flips',
                   format: labMoney,
                   reveal: fraction,
@@ -745,7 +934,6 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
   }
 }
 
-
 class _CoinBatch extends StatelessWidget {
   const _CoinBatch({
     required this.name,
@@ -761,20 +949,28 @@ class _CoinBatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final visible = outcomes.take(count).toList();
     final heads = visible.where((head) => head).length;
-    final share = _percent(100 * heads / count);
+    final share = count == 0 ? '—' : _percent(100 * heads / count);
     final run = _streak(visible);
-    final side = visible[run.first] ? 'heads' : 'tails';
+    final side = count == 0
+        ? ''
+        : visible[run.first]
+        ? 'heads'
+        : 'tails';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.xs,
       children: [
         Text(
-          '$name · $heads of $count heads ($share)',
+          count == 0
+              ? '$name · Ready to flip'
+              : '$name · $heads of $count heads ($share)',
           style: AppTypo.rowLabel(context.tokens),
         ),
         _SampleGrid(outcomes: outcomes, count: count),
         Text(
-          'Longest streak · ${run.length} $side in a row',
+          count == 0
+              ? 'Longest streak · —'
+              : 'Longest streak · ${run.length} $side in a row',
           style: AppTypo.meta(context.tokens),
         ),
       ],
@@ -783,7 +979,11 @@ class _CoinBatch extends StatelessWidget {
 }
 
 class _SampleGrid extends StatelessWidget {
-  const _SampleGrid({required this.outcomes, required this.count, this.lossesOnly = false});
+  const _SampleGrid({
+    required this.outcomes,
+    required this.count,
+    this.lossesOnly = false,
+  });
 
   final List<bool> outcomes;
   final int count;
@@ -797,9 +997,7 @@ class _SampleGrid extends StatelessWidget {
       child: RepaintBoundary(
         child: SizedBox(
           height: rows * 18.0,
-          child: CustomPaint(
-            painter: _Samples(outcomes, count, lossesOnly, c),
-          ),
+          child: CustomPaint(painter: _Samples(outcomes, count, lossesOnly, c)),
         ),
       ),
     );
@@ -822,21 +1020,35 @@ class _Samples extends CustomPainter {
     final paint = Paint()..strokeWidth = 1.3;
     final streak = _streak(outcomes.take(count), lossesOnly: lossesOnly);
     for (var i = 0; i < outcomes.length; i++) {
-      final point = Offset((i % columns + .5) * cellWidth, (i ~/ columns + .5) * 18);
+      final point = Offset(
+        (i % columns + .5) * cellWidth,
+        (i ~/ columns + .5) * 18,
+      );
       final radius = unit * .24;
       if (i >= count) {
-        paint..style = PaintingStyle.fill..color = c.line;
+        paint
+          ..style = PaintingStyle.fill
+          ..color = c.line;
         canvas.drawCircle(point, radius / 2, paint);
       } else {
         if (outcomes[i]) {
-          paint..style = PaintingStyle.fill..color = c.gain;
+          paint
+            ..style = PaintingStyle.fill
+            ..color = c.gain;
           canvas.drawCircle(point, radius, paint);
         } else {
-          paint..style = PaintingStyle.stroke..color = lossesOnly ? c.loss : c.ink;
-          canvas.drawRect(Rect.fromCircle(center: point, radius: radius), paint);
+          paint
+            ..style = PaintingStyle.stroke
+            ..color = lossesOnly ? c.loss : c.ink;
+          canvas.drawRect(
+            Rect.fromCircle(center: point, radius: radius),
+            paint,
+          );
         }
         if (i >= streak.first && i < streak.first + streak.length) {
-          paint..style = PaintingStyle.stroke..color = c.gold;
+          paint
+            ..style = PaintingStyle.stroke
+            ..color = c.gold;
           canvas.drawCircle(point, unit * .435, paint);
         }
       }
@@ -844,9 +1056,13 @@ class _Samples extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Samples old) => old.outcomes != outcomes ||
-      old.count != count || old.lossesOnly != lossesOnly ||
-      old.c.dark != c.dark || old.c.gain != c.gain || old.c.loss != c.loss;
+  bool shouldRepaint(_Samples old) =>
+      old.outcomes != outcomes ||
+      old.count != count ||
+      old.lossesOnly != lossesOnly ||
+      old.c.dark != c.dark ||
+      old.c.gain != c.gain ||
+      old.c.loss != c.loss;
 }
 
 class _ResampleButton extends StatelessWidget {
@@ -907,18 +1123,33 @@ class _CompoundingLabState extends State<_CompoundingLab> {
     return LabColumn(
       children: [
         RiskResult('Recovery needed after period 4', regain),
-        RiskPlot(
-          series: [
-            RiskSeries(smooth, colors.gain, 'Steady · ${labMoney(smooth[_period])}'),
-            RiskSeries(uneven, colors.ink, 'With a drop · ${labMoney(uneven[_period])}', dashed: true),
-          ],
-          drop: (period: 4, peak: uneven[3], trough: uneven[4]),
-          description: 'Both paths start at ₹10,000. The dashed path drops '
-              '${_percent(_drawdown)} at period 4 and needs $regain to recover.',
-          axis: 'Balance · period $_period of 8',
-          format: labMoney,
-          cursor: _period / 8,
-          onSelect: (fraction) => _select((fraction * 8).round()),
+        ChartDrawOn(
+          builder: (_, t) => RiskPlot(
+            reveal: t,
+            series: [
+              RiskSeries(
+                smooth,
+                colors.gain,
+                'Steady · ${labMoney(smooth[_period])}',
+              ),
+              RiskSeries(
+                uneven,
+                colors.ink,
+                'With a drop · ${labMoney(uneven[_period])}',
+                dashed: true,
+              ),
+            ],
+            drop: (period: 4, peak: uneven[3], trough: uneven[4]),
+            description:
+                'Both paths start at ₹10,000. The dashed path drops '
+                '${_percent(_drawdown)} at period 4 and needs $regain to recover.',
+            axis: 'Balance · period $_period of 8',
+            format: labMoney,
+            cursor: _period / 8,
+            pointLabel: (period) =>
+                'Period $period. Steady balance, then balance with the drop',
+            onSelect: (fraction) => _select((fraction * 8).round()),
+          ),
         ),
         Text(
           'The balance at period $_period is ${belowPeak.toStringAsFixed(1)}% '
@@ -989,12 +1220,12 @@ class _DiversificationLabState extends State<_DiversificationLab> {
     final c = LearnColors.of(context);
     final holdings = _holdings.round();
     final affected = _allFall ? holdings : 1;
-    final lost = 2000 * affected / holdings;
+    final lost = 50 * affected / holdings;
     return LabColumn(
       children: [
         RiskResult(
-          'Loss on ₹10,000',
-          '${labMoney(lost)} · ${(lost / 100).toStringAsFixed(1)}%',
+          'Loss on ₹500',
+          '${labMoney(lost)} · ${(lost / 5).toStringAsFixed(1)}%',
         ),
         ExcludeSemantics(
           child: Row(
@@ -1017,16 +1248,27 @@ class _DiversificationLabState extends State<_DiversificationLab> {
                             decoration: BoxDecoration(
                               color: Color.lerp(c.sage, c.surface, fall),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: i < affected ? c.loss : c.gain),
+                              border: Border.all(
+                                color: i < affected ? c.loss : c.muted,
+                              ),
                             ),
                             child: Opacity(
                               opacity: 1 - .32 * fall,
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  FittedBox(child: Text(String.fromCharCode(65 + i), style: c.title(22))),
-                                  Icon(i < affected ? Icons.south_rounded : Icons.remove_rounded,
-                                      color: i < affected ? c.loss : c.gain),
+                                  FittedBox(
+                                    child: Text(
+                                      String.fromCharCode(65 + i),
+                                      style: c.title(22),
+                                    ),
+                                  ),
+                                  DirectionGlyph(
+                                    up: false,
+                                    flat: i >= affected,
+                                    color: i < affected ? c.loss : c.muted,
+                                    size: 20,
+                                  ),
                                 ],
                               ),
                             ),
@@ -1039,12 +1281,17 @@ class _DiversificationLabState extends State<_DiversificationLab> {
             ],
           ),
         ),
-        Text('$affected of $holdings down by 20%. Each holding started at '
-            '${labMoney(10000 / holdings)}.', style: c.meta),
+        Text(
+          '$affected of $holdings down by 10%. Each holding started at '
+          '${labMoney(500 / holdings)}.',
+          style: c.meta,
+        ),
         MergeSemantics(
           child: Row(
             children: [
-              Expanded(child: Text('Shared risk · all fall together', style: c.label)),
+              Expanded(
+                child: Text('Shared risk · all fall together', style: c.label),
+              ),
               Switch.adaptive(
                 value: _allFall,
                 onChanged: (value) {
@@ -1068,8 +1315,8 @@ class _DiversificationLabState extends State<_DiversificationLab> {
         ),
         Text(
           _allFall
-              ? 'If every holding falls by 20%, you lose ₹2,000 however many times you split the money.'
-              : 'If just one share falls by 20%, you lose ₹2,000 with one holding or ₹400 with five equal holdings.',
+              ? 'If every holding falls by 10%, you lose ₹50 however many times you split the money.'
+              : 'If just one share falls by 10%, you lose ₹50 with one holding or ₹10 with five equal holdings.',
           style: c.reading,
         ),
       ],

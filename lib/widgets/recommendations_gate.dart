@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
 import '../services/market_data_service.dart';
 import '../services/recommendation_access.dart';
 import '../theme/app_theme.dart';
@@ -60,6 +61,7 @@ class RecommendationsGate extends StatelessWidget {
               const LockedRecommendationsSection(),
               const SizedBox(height: AppSpace.cardGap),
               ExploreReportsCard(onOpen: onOpenReports),
+              const CardLessonLink.report(),
             ],
           ),
         };

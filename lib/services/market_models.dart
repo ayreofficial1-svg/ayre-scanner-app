@@ -172,11 +172,14 @@ class Course {
     return (done / total).clamp(0.0, 1.0);
   }
 
+  bool get hasLessonContent =>
+      pages.isNotEmpty || blocks.isNotEmpty || body.isNotEmpty;
+
   Course withPublishedDetails(Course published) {
     if (published.version < version) return this;
-    final updated = published.body.isNotEmpty || published.blocks.isNotEmpty || published.pages.isNotEmpty;
+    final updated = published.hasLessonContent;
     final sources = {
-      for (final source in references) source.url: source,
+      if (!updated) for (final source in references) source.url: source,
       for (final source in published.references) source.url: source,
     };
     return Course(
@@ -185,16 +188,17 @@ class Course {
       category: category,
       version: published.version,
       reviewedOn: published.reviewedOn ?? (updated ? null : reviewedOn),
-      minutes: published.minutes ?? minutes,
+      minutes: published.minutes ?? (updated ? null : minutes),
       related: published.related.isEmpty ? related : published.related,
       keywords: {...keywords, ...published.keywords}.toList(),
       body: updated ? published.body : body,
-      widgetKey: published.widgetKey ??
-          (published.blocks.any((block) => block.widgetKey != null) ? null : widgetKey),
+      widgetKey: published.widgetKey ?? (updated ? null : widgetKey),
       blocks: updated ? published.blocks : blocks,
       pages: updated ? published.pages : pages,
-      heroKey: published.heroKey ?? heroKey,
-      questions: published.questions,
+      heroKey: published.heroKey ?? (updated ? null : heroKey),
+      questions: updated || published.questions.isNotEmpty
+          ? published.questions
+          : questions,
       references: sources.values.toList(growable: false),
       lessonsTotal: published.lessonsTotal ?? lessonsTotal,
       lessonsDone: published.lessonsDone ?? lessonsDone,
@@ -215,14 +219,13 @@ class Course {
           : const [];
     }
 
-    final reviewed = _str(json, const ['reviewed_on']);
+    final reviewed = lessonDate(json['reviewed_on'] ?? json['checked_on']);
+    final steps = LessonPage.parseList(json['steps']);
     return Course(
       id: _str(json, const ['id', 'lesson_id', 'slug']) ??
           (json['id'] is int ? json['id'].toString() : null),
       version: positiveInt('version') ?? 1,
-      reviewedOn: reviewed != null && DateTime.tryParse(reviewed) != null
-          ? reviewed
-          : null,
+      reviewedOn: reviewed,
       minutes: positiveInt('minutes'),
       related: strings('related'),
       keywords: strings('keywords'),
@@ -230,9 +233,14 @@ class Course {
       category:
           _str(json, const ['category', 'eyebrow', 'subject']) ?? 'Lesson',
       body: _str(json, const ['body', 'description', 'summary']) ?? '',
-      widgetKey: lessonWidget(json['widget']),
-      heroKey: _str(json, const ['hero_key', 'hero']),
-      pages: LessonPage.parseList(json['steps'] ?? json['pages']),
+      widgetKey: lessonWidget(
+        json['widget'] ??
+            json['widget_key'] ??
+            json['widgetKey'] ??
+            json['interaction'],
+      ),
+      heroKey: _str(json, const ['hero_key', 'heroKey', 'hero']),
+      pages: steps.isNotEmpty ? steps : LessonPage.parseList(json['pages']),
       blocks: parseLessonItems(json['blocks'], LessonBlock.tryParse, limit: 20),
       questions: parseLessonItems(
         json['questions'],

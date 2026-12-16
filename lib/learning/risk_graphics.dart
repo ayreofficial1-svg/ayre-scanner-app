@@ -30,6 +30,7 @@ class RiskPlot extends StatelessWidget {
     this.cursor,
     this.reveal = 1,
     this.onSelect,
+    this.pointLabel,
     this.highlightLoss = false,
     this.square,
     this.diamond,
@@ -45,6 +46,7 @@ class RiskPlot extends StatelessWidget {
   final double? cursor;
   final double reveal;
   final ValueChanged<double>? onSelect;
+  final String Function(int)? pointLabel;
   final bool highlightLoss;
 
   /// Coordinates are observation index and unscaled value.
@@ -61,26 +63,51 @@ class RiskPlot extends StatelessWidget {
     final minimum = low == high ? math.min(0.0, low - 1) : low;
     final maximum = low == high ? high + 1 : high;
     final label = AppTypo.ui(color: colors.muted, height: 1.45);
+    final steps = series.first.values.length - 1;
+    final adjustable = onSelect != null && cursor != null && steps > 0;
+    final index = ((cursor ?? 0) * steps).round().clamp(0, steps);
+    String reading(int i) {
+      final label = pointLabel?.call(i) ?? 'Point ${i + 1} of ${steps + 1}';
+      return '$label. ${series.map((line) => format(line.values[i])).join(', ')}';
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.xxs,
       children: [
         Text(format(maximum), style: label),
         Semantics(
-          image: true,
+          container: true,
+          image: !adjustable,
+          slider: adjustable,
           label: description,
+          value: adjustable ? reading(index) : null,
+          increasedValue: adjustable && index < steps
+              ? reading(index + 1)
+              : null,
+          decreasedValue: adjustable && index > 0 ? reading(index - 1) : null,
+          onIncrease: adjustable && index < steps
+              ? () => onSelect!((index + 1) / steps)
+              : null,
+          onDecrease: adjustable && index > 0
+              ? () => onSelect!((index - 1) / steps)
+              : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               void select(Offset position) {
                 if (width <= 16) return;
-                onSelect?.call(((position.dx - 8) / (width - 16)).clamp(0.0, 1.0));
+                onSelect?.call(
+                  ((position.dx - 8) / (width - 16)).clamp(0.0, 1.0),
+                );
               }
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
-                onTapUp: onSelect == null ? null : (e) => select(e.localPosition),
+                onTapUp: onSelect == null
+                    ? null
+                    : (e) => select(e.localPosition),
                 onHorizontalDragUpdate: onSelect == null
                     ? null
                     : (e) => select(e.localPosition),
@@ -88,7 +115,11 @@ class RiskPlot extends StatelessWidget {
                   child: CustomPaint(
                     size: Size(width, width.clamp(162.0, 236.0)),
                     painter: _PlotPainter(
-                      this, colors, minimum, maximum, MediaQuery.textScalerOf(context),
+                      this,
+                      colors,
+                      minimum,
+                      maximum,
+                      MediaQuery.textScalerOf(context),
                     ),
                   ),
                 ),
@@ -109,7 +140,9 @@ class RiskPlot extends StatelessWidget {
                   style: AppTypo.ui(fontSize: 15, color: line.color),
                 ),
               ),
-              Expanded(child: Text(line.label, style: AppTypo.body(context.tokens))),
+              Expanded(
+                child: Text(line.label, style: AppTypo.body(context.tokens)),
+              ),
             ],
           ),
       ],
@@ -133,7 +166,8 @@ class _PlotPainter extends CustomPainter {
     final grid = (Offset.zero & size).deflate(8);
     final steps = plot.series.first.values.length - 1;
     double x(num index) => grid.left + grid.width * index / steps;
-    double y(double value) => grid.bottom - grid.height * (value - low) / (high - low);
+    double y(double value) =>
+        grid.bottom - grid.height * (value - low) / (high - low);
     Offset point(Offset data) => Offset(x(data.dx), y(data.dy));
 
     final guide = Paint()..color = colors.line;
@@ -143,9 +177,15 @@ class _PlotPainter extends CustomPainter {
     }
     if (plot.highlightLoss && low < 0 && high > 0) {
       final above = Rect.fromLTRB(grid.left, grid.top, grid.right, y(0));
-      canvas.drawRect(above, Paint()..color = colors.gain.withValues(alpha: .1));
+      canvas.drawRect(
+        above,
+        Paint()..color = colors.gain.withValues(alpha: .1),
+      );
       final below = Rect.fromLTRB(grid.left, y(0), grid.right, grid.bottom);
-      canvas.drawRect(below, Paint()..color = colors.loss.withValues(alpha: .1));
+      canvas.drawRect(
+        below,
+        Paint()..color = colors.loss.withValues(alpha: .1),
+      );
       canvas.save();
       canvas.clipRect(below);
       final hatch = Paint()..color = colors.loss.withValues(alpha: .24);
@@ -167,7 +207,9 @@ class _PlotPainter extends CustomPainter {
     }
 
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, 0, x(plot.reveal * steps) + 2, size.height));
+    canvas.clipRect(
+      Rect.fromLTRB(0, 0, x(plot.reveal * steps) + 2, size.height),
+    );
     for (final line in plot.series) {
       final path = Path()..moveTo(x(0), y(line.values.first));
       for (var i = 1; i <= steps; i++) {
@@ -196,7 +238,9 @@ class _PlotPainter extends CustomPainter {
       final index = (cursor * steps).round();
       final pos = x(index);
       canvas.drawLine(
-        Offset(pos, grid.top), Offset(pos, grid.bottom), Paint()..color = colors.muted,
+        Offset(pos, grid.top),
+        Offset(pos, grid.bottom),
+        Paint()..color = colors.muted,
       );
       for (final line in plot.series) {
         final marker = Offset(pos, y(line.values[index]));
@@ -225,30 +269,49 @@ class _PlotPainter extends CustomPainter {
         // The dashed guide marks the old high. It is independent of the
         // observed path, which need not recover within these eight periods.
         final marker = Offset(x(drop.period + 1), peak.dy);
-        pen..color = colors.gain..strokeWidth = 1.5;
+        pen
+          ..color = colors.gain
+          ..strokeWidth = 1.5;
         for (var dx = peak.dx; dx < grid.right; dx += 8) {
-          canvas.drawLine(Offset(dx, peak.dy), Offset(math.min(dx + 4, grid.right), peak.dy), pen);
+          canvas.drawLine(
+            Offset(dx, peak.dy),
+            Offset(math.min(dx + 4, grid.right), peak.dy),
+            pen,
+          );
         }
         canvas.drawCircle(marker, 5, pen);
         canvas.drawCircle(marker, 2.5, pen..color = colors.paper);
         void tag(String text, Color color, bool right) {
           final tp = TextPainter(
-            text: TextSpan(text: text, style: colors.meta.copyWith(color: color)),
+            text: TextSpan(
+              text: text,
+              style: colors.meta.copyWith(color: color),
+            ),
             textDirection: TextDirection.ltr,
             textScaler: scaler,
           )..layout();
           // The same figures are always shown in the full-size key below.
           if (tp.width + 16 < grid.width / 2 && tp.height + 8 < grid.height) {
             final left = right ? peak.dx + 8 : peak.dx - tp.width - 8;
-            final top = ((peak.dy + trough.dy - tp.height) / 2)
-                .clamp(grid.top, grid.bottom - tp.height);
-            final rect = Rect.fromLTWH(left, top, tp.width, tp.height).inflate(3);
-            canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(5)),
-                Paint()..color = colors.paper);
+            final top = ((peak.dy + trough.dy - tp.height) / 2).clamp(
+              grid.top,
+              grid.bottom - tp.height,
+            );
+            final rect = Rect.fromLTWH(
+              left,
+              top,
+              tp.width,
+              tp.height,
+            ).inflate(3);
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(rect, const Radius.circular(5)),
+              Paint()..color = colors.paper,
+            );
             tp.paint(canvas, Offset(left, top));
           }
           tp.dispose();
         }
+
         tag('Drop −$down%', colors.loss, false);
         tag('Recover +$up%', colors.gain, true);
       }
@@ -275,14 +338,17 @@ class _PlotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PlotPainter oldDelegate) =>
-      oldDelegate.plot != plot || oldDelegate.colors != colors || oldDelegate.scaler != scaler;
+      oldDelegate.plot != plot ||
+      oldDelegate.colors != colors ||
+      oldDelegate.scaler != scaler;
 }
 
 class RiskResult extends StatelessWidget {
-  const RiskResult(this.label, this.value, {super.key});
+  const RiskResult(this.label, this.value, {super.key, this.roll = true});
 
   final String label;
   final String value;
+  final bool roll;
 
   @override
   Widget build(BuildContext context) {
@@ -294,14 +360,20 @@ class RiskResult extends StatelessWidget {
         Text(label, style: AppTypo.ui(color: colors.muted, height: 1.5)),
         LayoutBuilder(
           builder: (context, constraints) {
-            final style = AppTypo.ticker(fontSize: 30, fontWeight: FontWeight.w700);
+            final style = AppTypo.ticker(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+            );
             final width = singleLineTextWidth(context, value, style);
             return Figure(
               value,
               color: colors.ink,
               fontWeight: FontWeight.w700,
               fontSize: 30,
-              roll: width < constraints.maxWidth && !MediaQuery.disableAnimationsOf(context),
+              roll:
+                  roll &&
+                  width < constraints.maxWidth &&
+                  !MediaQuery.disableAnimationsOf(context),
             );
           },
         ),
@@ -325,4 +397,70 @@ class RiskControls extends StatelessWidget {
       children: children,
     ),
   );
+}
+
+/// Pixel coordinates match the centres of the three independently movable
+/// handles. Keep even a very thin band visible by painting its boundary last.
+class PriceLadderPainter extends CustomPainter {
+  const PriceLadderPainter({
+    required this.stop,
+    required this.entry,
+    required this.exit,
+    required this.active,
+    required this.colors,
+  });
+
+  final double stop;
+  final double entry;
+  final double exit;
+  final int active;
+  final LearnColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint();
+    for (final (top, bottom, tint) in [
+      (exit, entry, colors.gain),
+      (entry, stop, colors.loss),
+    ]) {
+      final band = Rect.fromLTRB(0, top, size.width, bottom);
+      canvas.drawRect(band, pen..color = tint.withValues(alpha: .13));
+      if (top == entry) {
+        canvas.save();
+        canvas.clipRect(band);
+        for (var x = -band.height; x < band.width; x += 12) {
+          canvas.drawLine(
+            Offset(x, bottom),
+            Offset(x + band.height, top),
+            pen..color = tint.withValues(alpha: .14),
+          );
+        }
+        canvas.restore();
+      }
+    }
+    for (var i = 0; i <= 20; i++) {
+      final y = 30 + (size.height - 60) * i / 20;
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(i % 5 == 0 ? 11 : 5, y),
+        pen..color = colors.muted.withValues(alpha: .65),
+      );
+    }
+    for (final (index, y) in [stop, entry, exit].indexed) {
+      pen
+        ..strokeWidth = index == active ? 2.5 : 1.3
+        ..color = [colors.loss, colors.ink, colors.gain][index];
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PriceLadderPainter old) =>
+      old.stop != stop ||
+      old.entry != entry ||
+      old.exit != exit ||
+      old.active != active ||
+      old.colors.dark != colors.dark ||
+      old.colors.gain != colors.gain ||
+      old.colors.loss != colors.loss;
 }

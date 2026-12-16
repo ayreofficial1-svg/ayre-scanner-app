@@ -3,49 +3,50 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_icons.dart';
+import 'lab_memory.dart';
 import 'lesson_stage.dart' show AyreSlider;
 
-/// The reader has its own paper and linework, with the app's financial colours.
+/// Use the same typography, surfaces and mast colours as the product tabs.
 class LearnColors {
   LearnColors.of(BuildContext context)
-      : dark = Theme.of(context).brightness == Brightness.dark,
-        gain = context.tokens.positiveText,
-        loss = context.tokens.negativeText;
+    : dark = Theme.of(context).brightness == Brightness.dark,
+      _tokens = context.tokens;
 
   final bool dark;
-  final Color gain;
-  final Color loss;
-  Color get paper => dark ? const Color(0xff101a15) : const Color(0xfff6f6f0);
-  Color get surface => dark ? const Color(0xff1c2b22) : const Color(0xffeeefe6);
-  Color get ink => dark ? const Color(0xffe2e9de) : const Color(0xff29332d);
-  Color get muted => dark ? const Color(0xffb0c3b5) : const Color(0xff52675b);
-  Color get line => dark ? const Color(0xff41594a) : const Color(0xffc9d4c7);
-  Color get sage => dark ? const Color(0xff294637) : const Color(0xffdce8d8);
-  Color get forest => dark ? const Color(0xffb4dbb6) : const Color(0xff173d2d);
-  Color get gold => dark ? const Color(0xffd5be8e) : const Color(0xff946222);
+  final AppThemeTokens _tokens;
+  Color get gain => _tokens.positiveText;
+  Color get loss => _tokens.negativeText;
+  Color get paper => _tokens.background;
+  Color get surface => _tokens.surface;
+  Color get ink => _tokens.textPrimary;
+  Color get muted => _tokens.foregroundMuted;
+  Color get line => Color.lerp(_tokens.hairline, muted, .24)!;
+  Color get sage => _tokens.accentSoft;
+  Color get forest => dark ? _tokens.positiveText : _tokens.accentInk;
+  Color get gold => _tokens.highlightText;
 
   Color tint(String subject) {
     final base = switch (subject) {
-      'risk' => const Color(0xffd29933),
-      'app' => const Color(0xff398981),
-      'analysis' => const Color(0xff617ea8),
-      'psychology' => const Color(0xff986a9c),
-      'derivatives' => const Color(0xffbf7255),
-      'safety' => const Color(0xff608d9c),
-      _ => const Color(0xff698873),
+      'risk' => _tokens.highlight,
+      'app' => _tokens.mastReports.fill,
+      'analysis' => _tokens.mastChampagne.fill,
+      'psychology' => _tokens.mastProfile.fill,
+      'derivatives' => _tokens.negative,
+      'safety' => _tokens.positive,
+      _ => _tokens.mastLearn.fill,
     };
-    return Color.alphaBlend(base.withValues(alpha: dark ? 0.26 : 0.14), paper);
+    final amount = switch (subject) {
+      'analysis' => .65,
+      'app' => dark ? .75 : .10,
+      'psychology' => dark ? .72 : .23,
+      _ => dark ? .23 : .15,
+    };
+    return Color.alphaBlend(base.withValues(alpha: amount), surface);
   }
 
-  TextStyle title([double size = 32]) => TextStyle(
-    fontFamily: 'Georgia',
-    fontFamilyFallback: const ['serif', 'Manrope'],
-    fontSize: size,
-    height: 1.13,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.65,
-    color: forest,
-  );
+  TextStyle title([double size = 32]) =>
+      AppTypo.display(fontSize: size, height: 1.17, color: ink);
 
   TextStyle get reading => AppTypo.ui(fontSize: 17, height: 1.55, color: ink);
   TextStyle get label => AppTypo.ui(
@@ -90,7 +91,10 @@ class LearnPage extends StatelessWidget {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       BackButton(color: c.forest),
@@ -99,8 +103,10 @@ class LearnPage extends StatelessWidget {
                           header: true,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: (MediaQuery.sizeOf(context).height * 0.20)
-                                  .clamp(48.0, 128.0).toDouble(),
+                              maxHeight:
+                                  (MediaQuery.sizeOf(context).height * 0.20)
+                                      .clamp(48.0, 128.0)
+                                      .toDouble(),
                             ),
                             child: SingleChildScrollView(
                               primary: false,
@@ -218,7 +224,7 @@ class LearnRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              trailing ?? Icon(Icons.chevron_right, color: c.muted, size: 20),
+              trailing ?? AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
             ],
           ),
         ),
@@ -231,7 +237,10 @@ class LearnRow extends StatelessWidget {
 /// Hidden controls keep their values without receiving focus or touch events.
 class LearnDisclosure extends StatefulWidget {
   const LearnDisclosure({
-    super.key, required this.title, required this.child, this.subtitle,
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
   });
 
   final String title;
@@ -250,7 +259,8 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero : const Duration(milliseconds: 210);
+        ? Duration.zero
+        : const Duration(milliseconds: 210);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -262,7 +272,7 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
             trailing: AnimatedRotation(
               duration: duration,
               turns: _expanded ? .5 : 0,
-              child: Icon(Icons.expand_more, color: c.forest),
+              child: AyreIcon(AyreGlyph.down, color: c.forest),
             ),
             onTap: () => setState(() {
               _opened = true;
@@ -287,7 +297,10 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
                       enabled: _expanded,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: SizedBox(width: double.infinity, child: widget.child),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: widget.child,
+                        ),
                       ),
                     ),
                   ),
@@ -343,7 +356,8 @@ class LearnBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final maximum = items.fold<double>(
-      scale ?? 0, (high, item) => math.max(high, item.value.abs()),
+      scale ?? 0,
+      (high, item) => math.max(high, item.value.abs()),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -364,16 +378,23 @@ class LearnBars extends StatelessWidget {
             child: ColoredBox(
               color: c.line.withValues(alpha: 0.45),
               child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: maximum > 0 ? item.value.abs() / maximum : 0),
+                tween: Tween<double>(
+                  begin: 0,
+                  end: maximum > 0 ? item.value.abs() / maximum : 0,
+                ),
                 duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero : const Duration(milliseconds: 320),
+                    ? Duration.zero
+                    : const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
                 builder: (_, fraction, bar) => FractionallySizedBox(
                   alignment: AlignmentDirectional.centerStart,
                   widthFactor: fraction,
                   child: bar,
                 ),
-                child: ColoredBox(color: item.color, child: const SizedBox(height: 12)),
+                child: ColoredBox(
+                  color: item.color,
+                  child: const SizedBox(height: 12),
+                ),
               ),
             ),
           ),
@@ -405,30 +426,72 @@ class LearnPlayback extends StatefulWidget {
 
 class _LearnPlaybackState extends State<LearnPlayback>
     with SingleTickerProviderStateMixin {
-  late final _clock = AnimationController(
-    vsync: this, value: 1, duration: widget.duration,
-  )..addStatusListener((status) {
-    if (status == AnimationStatus.completed &&
-        TickerMode.valuesOf(context).enabled &&
-        ModalRoute.isCurrentOf(context) != false &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      widget.onComplete?.call();
+  late final AnimationController _clock;
+  bool _playWhenVisible = false;
+  bool _playing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = LabMemory.read(context, LabMemory.playback, -1.0);
+    _playWhenVisible = saved < 0 && widget.autoPlay;
+    _clock = AnimationController(
+      vsync: this,
+      value: saved < 0 ? 1 : saved.clamp(0.0, 1.0),
+      duration: widget.duration,
+    )..addStatusListener(_onStatus);
+  }
+
+  void _remember() => LabMemory.save(context, LabMemory.playback, _clock.value);
+
+  void _onStatus(AnimationStatus status) {
+    if (!_playing || status != AnimationStatus.completed) return;
+    _playing = false;
+    _remember();
+    if (widget.onComplete == null ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) == false ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
     }
-  });
-  bool _started = false;
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.attached && box.hasSize) {
+      final bounds = box.localToGlobal(Offset.zero) & box.size;
+      if (bounds.overlaps(Offset.zero & MediaQuery.sizeOf(context))) {
+        widget.onComplete?.call();
+      }
+    }
+  }
+
+  void _play() {
+    _playWhenVisible = false;
+    _playing = true;
+    _clock.forward(from: _clock.isCompleted ? 0 : _clock.value);
+  }
+
+  void _pause({bool resume = false}) {
+    _playing = false;
+    _playWhenVisible = resume;
+    _clock.stop();
+    _remember();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final visible =
+        LabFields.isActive(context) &&
+        TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false;
     if (MediaQuery.disableAnimationsOf(context)) {
-      if (_clock.isAnimating) _clock.value = 1;
-      _started = true;
-    } else if (!TickerMode.valuesOf(context).enabled ||
-        ModalRoute.isCurrentOf(context) == false) {
-      _clock.stop();
-    } else if (!_started && widget.autoPlay) {
-      _started = true;
-      _clock.forward(from: 0);
+      if (_playing || _playWhenVisible) {
+        _playing = _playWhenVisible = false;
+        _clock.value = 1;
+      }
+    } else if (!visible && _playing) {
+      _pause(resume: true);
+    } else if (visible && _playWhenVisible) {
+      _play();
     }
   }
 
@@ -460,16 +523,25 @@ class _LearnPlaybackState extends State<LearnPlayback>
               children: [
                 if (!reduceMotion)
                   IconButton(
-                    tooltip: playing ? 'Pause' : _clock.isCompleted ? 'Replay' : 'Play',
+                    tooltip: playing
+                        ? 'Pause'
+                        : _clock.isCompleted
+                        ? 'Replay'
+                        : 'Play',
                     onPressed: () => setState(() {
                       if (playing) {
-                        _clock.stop();
+                        _pause();
                       } else {
-                        _clock.forward(from: _clock.isCompleted ? 0 : _clock.value);
+                        _play();
                       }
                     }),
-                    icon: Icon(playing ? Icons.pause : _clock.isCompleted
-                        ? Icons.replay : Icons.play_arrow),
+                    icon: AyreIcon(
+                      playing
+                          ? AyreGlyph.pause
+                          : _clock.isCompleted
+                          ? AyreGlyph.refresh
+                          : AyreGlyph.play,
+                    ),
                   ),
                 Expanded(
                   child: AyreSlider(
@@ -480,7 +552,11 @@ class _LearnPlaybackState extends State<LearnPlayback>
                     step: .01,
                     value: _clock.value,
                     format: (v) => '${(v * 100).round()}%',
-                    onChanged: (value) => _clock.value = value,
+                    onChanged: (value) {
+                      _playing = _playWhenVisible = false;
+                      _clock.value = value;
+                      _remember();
+                    },
                   ),
                 ),
               ],

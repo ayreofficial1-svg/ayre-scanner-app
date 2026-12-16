@@ -53,6 +53,21 @@ enum AyreGlyph {
   check,
   refresh,
 
+  // Reader controls and diagram annotations
+  bookmark,
+  history,
+  down,
+  up,
+  swap,
+  external,
+  gain,
+  loss,
+  node,
+  flag,
+  pause,
+  play,
+  handle,
+
   // Market and data
   trendUp,
   trendDown,
@@ -240,6 +255,100 @@ class _AyreIconPainter extends CustomPainter {
 
   void _draw(Canvas c, Paint s, Paint f) {
     switch (glyph) {
+      case AyreGlyph.bookmark:
+        c.drawPath(
+          Path()
+            ..moveTo(5, 3)
+            ..lineTo(19, 3)
+            ..lineTo(19, 21)
+            ..lineTo(12, 16.5)
+            ..lineTo(5, 21)
+            ..close(),
+          filled ? f : s,
+        );
+      case AyreGlyph.history:
+        c.drawCircle(const Offset(12, 12), 9, s);
+        c.drawPath(
+          Path()
+            ..moveTo(12, 6)
+            ..lineTo(12, 12)
+            ..lineTo(16, 14),
+          s,
+        );
+      case AyreGlyph.down:
+      case AyreGlyph.up:
+        final down = glyph == AyreGlyph.down;
+        c.drawPath(
+          Path()
+            ..moveTo(5, down ? 9 : 15)
+            ..lineTo(12, down ? 16 : 8)
+            ..lineTo(19, down ? 9 : 15),
+          s,
+        );
+      case AyreGlyph.swap:
+        c.drawPath(
+          Path()
+            ..moveTo(3, 8)
+            ..lineTo(20, 8)
+            ..lineTo(16, 4)
+            ..moveTo(21, 16)
+            ..lineTo(4, 16)
+            ..lineTo(8, 20),
+          s,
+        );
+      case AyreGlyph.external:
+        c.drawPath(
+          Path()
+            ..moveTo(10, 5)
+            ..lineTo(4, 5)
+            ..lineTo(4, 20)
+            ..lineTo(19, 20)
+            ..lineTo(19, 14)
+            ..moveTo(10, 14)
+            ..lineTo(20, 4)
+            ..moveTo(13, 4)
+            ..lineTo(20, 4)
+            ..lineTo(20, 11),
+          s,
+        );
+      case AyreGlyph.gain:
+      case AyreGlyph.loss:
+        c.drawCircle(const Offset(12, 12), 9, s);
+        c.drawLine(const Offset(8, 12), const Offset(16, 12), s);
+        if (glyph == AyreGlyph.gain) {
+          c.drawLine(const Offset(12, 8), const Offset(12, 16), s);
+        }
+      case AyreGlyph.node:
+        c.drawCircle(const Offset(12, 12), 6, s);
+      case AyreGlyph.flag:
+        c.drawLine(const Offset(5, 3), const Offset(5, 21), s);
+        c.drawPath(
+          Path()
+            ..moveTo(5, 4)
+            ..lineTo(20, 4)
+            ..lineTo(16, 9)
+            ..lineTo(20, 14)
+            ..lineTo(5, 14)
+            ..close(),
+          filled ? f : s,
+        );
+      case AyreGlyph.pause:
+        for (final x in [9.0, 15.0]) {
+          c.drawLine(Offset(x, 5), Offset(x, 19), s);
+        }
+      case AyreGlyph.play:
+        c.drawPath(
+          Path()
+            ..moveTo(6, 4)
+            ..lineTo(20, 12)
+            ..lineTo(6, 20)
+            ..close(),
+          s,
+        );
+      case AyreGlyph.handle:
+        for (final y in [9.0, 15.0]) {
+          c.drawLine(Offset(5, y), Offset(19, y), s);
+        }
       case AyreGlyph.bell:
       case AyreGlyph.sliders:
       case AyreGlyph.shield:

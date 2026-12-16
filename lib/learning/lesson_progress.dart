@@ -22,7 +22,6 @@ class LessonProgressSnapshot {
   LessonProgressSnapshot();
 
   final completed = <String>{};
-  bool hindiTerms = false;
   bool readingMode = false;
   final days = <String>{};
   final labValues = <String, Map<String, Object>>{};
@@ -37,9 +36,11 @@ class LessonProgressSnapshot {
   String? week;
   int readingSeconds = 0;
 
-  static String weekOf(DateTime day) =>
-      DateTime.utc(day.year, day.month, day.day - day.weekday + 1)
-          .toIso8601String().substring(0, 10);
+  static String weekOf(DateTime day) => DateTime.utc(
+    day.year,
+    day.month,
+    day.day - day.weekday + 1,
+  ).toIso8601String().substring(0, 10);
 
   int get weeklyMinutes =>
       week == weekOf(DateTime.now()) ? readingSeconds ~/ 60 : 0;
@@ -74,6 +75,19 @@ class LessonProgressSnapshot {
         ..clear()
         ..addAll(migrated);
     }
+    // Card IDs end in /<edition>/<position>. The lesson ID can itself
+    // contain slashes, so only the last two fields are outside the alias.
+    for (final id in reviews.keys.toList()) {
+      final position = id.lastIndexOf('/');
+      if (position <= 0) continue;
+      final edition = id.lastIndexOf('/', position - 1);
+      if (edition <= 0) continue;
+      final lesson = id.substring(0, edition);
+      final canonical = resolve(lesson);
+      if (lesson == canonical) continue;
+      final old = reviews.remove(id)!;
+      reviews.putIfAbsent('$canonical${id.substring(edition)}', () => old);
+    }
     for (final entry in aliases.entries) {
       final old = entry.key;
       if (old == entry.value) continue;
@@ -88,7 +102,6 @@ class LessonProgressSnapshot {
 
   Map<String, Object> toJson() => {
     'completed': completed.toList(),
-    'hindiTerms': hindiTerms,
     'readingMode': readingMode,
     'days': days.toList(),
     'labs': labValues,
@@ -127,7 +140,6 @@ class LessonProgressSnapshot {
     }
 
     result.completed.addAll(strings('completed'));
-    result.hindiTerms = data['hindiTerms'] == true;
     result.readingMode = data['readingMode'] == true;
     result.days.addAll(strings('days'));
     if (data['labs'] case final Map<String, dynamic> labs) {
@@ -135,7 +147,9 @@ class LessonProgressSnapshot {
         if (entry.value case final Map<String, dynamic> fields) {
           result.labValues[entry.key] = {
             for (final item in fields.entries)
-              if (item.value is String || item.value is bool || item.value is num)
+              if (item.value is String ||
+                  item.value is bool ||
+                  item.value is num)
                 item.key: item.value as Object,
           };
         }
@@ -183,7 +197,9 @@ abstract final class LessonProgress {
   static Future<LessonProgressSnapshot> load(String uid) async {
     await _pending;
     final preferences = await SharedPreferences.getInstance();
-    return LessonProgressSnapshot.decode(preferences.getString(_preferenceKey(uid)));
+    return LessonProgressSnapshot.decode(
+      preferences.getString(_preferenceKey(uid)),
+    );
   }
 
   static Future<void> clearForAccount(String uid) => _queue(() async {

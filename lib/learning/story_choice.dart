@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../widgets/ayre_icons.dart';
 import 'learn_design.dart';
 
 class StoryChoice extends StatelessWidget {
@@ -18,7 +20,8 @@ class StoryChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero : const Duration(milliseconds: 150);
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
     return Semantics(
       button: true,
       selected: selected,
@@ -26,7 +29,10 @@ class StoryChoice extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
+          onTap: () {
+            if (duration != Duration.zero) HapticFeedback.selectionClick();
+            onTap();
+          },
           child: AnimatedContainer(
             duration: duration,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -39,16 +45,19 @@ class StoryChoice extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedSize(
+                // Reserve the marker's width so toggling a choice doesn't
+                // push the next one to a new row under the learner's finger.
+                AnimatedOpacity(
+                  opacity: selected ? 1 : 0,
                   duration: duration,
-                  child: selected
-                      ? Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Icon(Icons.check, size: 16, color: c.forest),
-                        )
-                      : const SizedBox.shrink(),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: AyreIcon(AyreGlyph.check, size: 16, color: c.forest),
+                  ),
                 ),
-                Flexible(child: Text(label, style: c.label.copyWith(fontSize: 14))),
+                Flexible(
+                  child: Text(label, style: c.label.copyWith(fontSize: 14)),
+                ),
               ],
             ),
           ),

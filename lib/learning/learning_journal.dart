@@ -1,13 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../screens/learning_library.dart' show openLesson;
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
+import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
+import '../widgets/spring.dart';
 import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_repository.dart';
@@ -17,7 +20,54 @@ typedef _Draft = ({String title, String note, String? emotion});
 
 const _emotions = ['Calm', 'FOMO', 'Fear', 'Overconfidence', 'Frustration'];
 
-Future<void> clearTradeJournalForAccount(String uid) => _JournalStore.clear(uid);
+Future<void> clearTradeJournalForAccount(String uid) =>
+    _JournalStore.clear(uid);
+
+/// A recap is a starting point. Only a confirmed entry goes into the journal.
+Future<void> saveLessonTakeaway(
+  BuildContext context,
+  String title,
+  String takeaway,
+) async {
+  final uid = AuthService.instance.currentUser?.uid;
+  void notice(String text) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  if (uid == null || !_JournalStore.isActiveAccount(uid)) {
+    notice('Sign in to keep a journal on this device.');
+    return;
+  }
+  final draft = await showAyreSheet<_Draft>(
+    context: context,
+    builder: (_) => _EntryEditor(
+      uid: uid,
+      original: null,
+      lessonTitle: title,
+      takeaway: takeaway,
+    ),
+  );
+  if (draft == null || !_JournalStore.isActiveAccount(uid)) return;
+  try {
+    await _JournalStore.update(
+      uid,
+      (entries) => _JournalStore.prepend(entries, draft),
+    );
+    if (_JournalStore.isActiveAccount(uid)) {
+      if (context.mounted && !MediaQuery.disableAnimationsOf(context)) {
+        HapticFeedback.lightImpact();
+      }
+      notice('Saved in your journal on this device.');
+    }
+  } catch (_) {
+    if (_JournalStore.isActiveAccount(uid)) {
+      notice('Couldn’t save your journal entry.');
+    }
+  }
+}
 
 class TradeJournalLab extends StatelessWidget {
   const TradeJournalLab({super.key});
@@ -100,7 +150,8 @@ class _AccountJournalState extends State<_AccountJournal> {
     try {
       final draft = await showAyreSheet<_Draft>(
         context: context,
-        builder: (_) => _EntryEditor(original: original, uid: widget.uid, weekly: weekly),
+        builder: (_) =>
+            _EntryEditor(original: original, uid: widget.uid, weekly: weekly),
       );
       if (!_isCurrent || draft == null) return;
       final entries = await _JournalStore.update(widget.uid, (entries) {
@@ -248,16 +299,13 @@ class _AccountJournalState extends State<_AccountJournal> {
             onPressed: _editing ? null : () => _edit(),
           ),
           TextButton.icon(
-            icon: const Icon(Icons.date_range_outlined),
+            icon: const AyreIcon(AyreGlyph.history),
             onPressed: _editing ? null : () => _edit(weekly: true),
             label: const Text('Reflect on this week'),
           ),
           const SizedBox(height: AppSpace.s13),
           if (entries.isEmpty) ...[
-            const SizedBox(
-              height: 115,
-              child: LearnArt(subject: 'psychology'),
-            ),
+            const SizedBox(height: 115, child: LearnArt(subject: 'psychology')),
             const SizedBox(height: AppSpace.s13),
             Text('A place for your observations', style: AppTypo.rowLabel(t)),
             Text(
@@ -270,13 +318,13 @@ class _AccountJournalState extends State<_AccountJournal> {
               textInputAction: TextInputAction.search,
               onChanged: (_) => setState(() => _visibleEntries = _pageSize),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const AyreIcon(AyreGlyph.search),
                 hintText: 'Search notes or emotions',
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
+                        icon: const AyreIcon(AyreGlyph.close),
                         onPressed: () => setState(() {
                           _search.clear();
                           _visibleEntries = _pageSize;
@@ -301,20 +349,27 @@ class _AccountJournalState extends State<_AccountJournal> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SelectableText(entry.note, style: LearnColors.of(context).reading),
+                        SelectableText(
+                          entry.note,
+                          style: LearnColors.of(context).reading,
+                        ),
                         if (entry.emotion case final emotion?)
                           _EmotionLesson(emotion: emotion),
                         Wrap(
                           spacing: AppSpace.s8,
                           children: [
                             TextButton(
-                              onPressed: _editing ? null : () => _edit(original: entry),
+                              onPressed: _editing
+                                  ? null
+                                  : () => _edit(original: entry),
                               child: const Text('Edit entry'),
                             ),
                             TextButton(
                               onPressed: _editing ? null : () => _delete(entry),
-                              child: Text('Delete entry',
-                                  style: AppTypo.body(t, color: t.negativeText)),
+                              child: Text(
+                                'Delete entry',
+                                style: AppTypo.body(t, color: t.negativeText),
+                              ),
                             ),
                           ],
                         ),
@@ -360,12 +415,19 @@ class _EmotionLesson extends StatelessWidget {
 
 class _EntryEditor extends StatefulWidget {
   const _EntryEditor({
-    required this.original, required this.uid, this.checklist, this.weekly = false,
+    required this.original,
+    required this.uid,
+    this.checklist,
+    this.weekly = false,
+    this.lessonTitle,
+    this.takeaway,
   });
 
   final bool weekly;
 
   final String? checklist;
+  final String? lessonTitle;
+  final String? takeaway;
 
   final _JournalEntry? original;
   final String uid;
@@ -377,19 +439,37 @@ class _EntryEditor extends StatefulWidget {
 class _EntryEditorState extends State<_EntryEditor> {
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(
-    text: widget.original?.title ??
-        (widget.weekly ? 'Weekly reflection' : widget.checklist == null ? '' : 'My review'),
+    text:
+        widget.original?.title ??
+        widget.lessonTitle?.characters.take(100).toString() ??
+        (widget.weekly
+            ? 'Weekly reflection'
+            : widget.checklist == null
+            ? ''
+            : 'My review'),
   );
-  late final _note = TextEditingController(text: widget.original?.note ?? widget.checklist);
+  late final _note = TextEditingController(
+    text:
+        widget.original?.note ??
+        widget.checklist ??
+        widget.takeaway?.characters.take(1400).toString(),
+  );
   late String? _emotion = widget.original?.emotion;
   static const _prompts = [
+    'What do I want to remember from this lesson?',
     'What did I expect to happen?',
     'What changed my view?',
     'How did I feel in the moment?',
     'What would I look at next time?',
     'Which feeling came up most often this week, and what changed when it did?',
   ];
-  late int? _prompt = widget.weekly ? _prompts.length - 1 : null;
+  late int _prompt = widget.weekly
+      ? _prompts.length - 1
+      : widget.takeaway != null
+      ? 0
+      : widget.checklist != null
+      ? 4
+      : 1;
 
   @override
   void dispose() {
@@ -402,7 +482,9 @@ class _EntryEditorState extends State<_EntryEditor> {
     if (!_JournalStore.isActiveAccount(widget.uid)) return;
     if (_form.currentState?.validate() != true) return;
     Navigator.pop(context, (
-      title: _title.text.trim(),
+      title: _title.text.trim().isEmpty
+          ? _prompts[_prompt]
+          : _title.text.trim(),
       note: _note.text.trim(),
       emotion: _emotion,
     ));
@@ -422,33 +504,64 @@ class _EntryEditorState extends State<_EntryEditor> {
 
   Widget _formSheet() {
     return AyreSheet(
-      title: widget.original == null ? 'New journal entry' : 'Edit entry',
+      title: widget.original != null
+          ? 'Edit entry'
+          : widget.takeaway != null
+          ? 'Save a takeaway'
+          : 'New journal entry',
       child: Form(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextFormField(
-              controller: _title,
-              decoration: const InputDecoration(labelText: 'Title'),
-              textInputAction: TextInputAction.next,
-              maxLength: 100,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter a title.'
-                  : null,
+            Semantics(
+              liveRegion: true,
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                child: Text(
+                  _prompts[_prompt],
+                  key: ValueKey(_prompt),
+                  style: LearnColors.of(context).title(23),
+                ),
+              ),
             ),
-            const SizedBox(height: AppSpace.xs),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () =>
+                    setState(() => _prompt = (_prompt + 1) % _prompts.length),
+                child: const Text('Another prompt'),
+              ),
+            ),
             TextFormField(
               controller: _note,
-              decoration: const InputDecoration(labelText: 'Your note'),
+              decoration: InputDecoration(
+                labelText: widget.takeaway == null
+                    ? 'Your note'
+                    : 'Your takeaway',
+                hintText: 'One sentence is enough',
+              ),
               minLines: 3,
               maxLines: 7,
               maxLength: 1600,
+              textCapitalization: TextCapitalization.sentences,
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Enter a note.'
                   : null,
             ),
-            Text('How did it feel? (optional)', style: AppTypo.rowLabel(context.tokens)),
+            const SizedBox(height: AppSpace.xs),
+            TextFormField(
+              controller: _title,
+              decoration: const InputDecoration(labelText: 'Title (optional)'),
+              maxLength: 100,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'How did it feel? (optional)',
+              style: AppTypo.rowLabel(context.tokens),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -464,22 +577,11 @@ class _EntryEditorState extends State<_EntryEditor> {
                   ),
               ],
             ),
-            TextButton(
-              onPressed: () => setState(() {
-                _prompt = ((_prompt ?? -1) + 1) % _prompts.length;
-              }),
-              child: Text(
-                _prompt == null ? 'Show a writing prompt' : 'Another prompt',
-              ),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'Saved only on this device. Leave out sensitive details.',
+              style: LearnColors.of(context).meta,
             ),
-            if (_prompt case final index?)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _prompts[index],
-                  style: AppTypo.reading(context.tokens),
-                ),
-              ),
             const SizedBox(height: AppSpace.xs),
             AyreButton(label: 'Save entry', onPressed: _submit),
           ],
@@ -513,8 +615,12 @@ class _JournalEntry {
       if (time != null) {
         final emotion = value['emotion'];
         return _JournalEntry(
-          at: time, title: title, note: note,
-          emotion: emotion is String && _emotions.contains(emotion) ? emotion : null,
+          at: time,
+          title: title,
+          note: note,
+          emotion: emotion is String && _emotions.contains(emotion)
+              ? emotion
+              : null,
         );
       }
     }
@@ -532,19 +638,26 @@ class _JournalEntry {
 abstract final class _JournalStore {
   static Future<void> _writes = Future<void>.value();
   static final revision = ValueNotifier<int>(0);
+  static final checklistRevision = ValueNotifier<int>(0);
 
   static String _key(String uid) => 'learning_trade_journal_v1::$uid';
 
   static String _marksKey(String uid) => 'learning_review_v1::$uid';
 
-  static List<_JournalEntry> prepend(List<_JournalEntry> entries, _Draft draft) {
+  static List<_JournalEntry> prepend(
+    List<_JournalEntry> entries,
+    _Draft draft,
+  ) {
     var at = DateTime.now().toUtc();
     if (entries.isNotEmpty && !at.isAfter(entries.first.at)) {
       at = entries.first.at.add(const Duration(microseconds: 1));
     }
     return [
       _JournalEntry(
-        at: at, title: draft.title, note: draft.note, emotion: draft.emotion,
+        at: at,
+        title: draft.title,
+        note: draft.note,
+        emotion: draft.emotion,
       ),
       ...entries,
     ];
@@ -554,15 +667,30 @@ abstract final class _JournalStore {
     await _writes;
     final prefs = await SharedPreferences.getInstance();
     if (!isActiveAccount(uid)) throw StateError('The account changed');
-    final saved = prefs.getStringList(_marksKey(uid)) ?? const [];
-    return List.generate(_prompts.length, (i) =>
-        i < saved.length && _states.contains(saved[i]) ? saved[i] : '');
+    return _marks(prefs, uid);
   }
 
-  static Future<void> writeMarks(String uid, List<String> marks) {
+  static List<String> _marks(SharedPreferences prefs, String uid) {
+    final saved = prefs.getStringList(_marksKey(uid)) ?? const [];
+    return List.generate(
+      _prompts.length,
+      (i) => i < saved.length && _states.contains(saved[i]) ? saved[i] : '',
+    );
+  }
+
+  // The lesson and the standalone checklist can both be mounted. Apply only
+  // the edited row, on the same queue as journal changes and account deletion.
+  static Future<List<String>> writeMarks(
+    String uid, {
+    int? index,
+    String value = '',
+  }) {
     final write = _writes.then((_) async {
       final prefs = await SharedPreferences.getInstance();
       if (!isActiveAccount(uid)) throw StateError('The account changed');
+      final marks = index == null
+          ? List.filled(_prompts.length, '')
+          : (_marks(prefs, uid)..[index] = value);
       final saved = marks.every((mark) => mark.isEmpty)
           ? await prefs.remove(_marksKey(uid))
           : await prefs.setStringList(_marksKey(uid), marks);
@@ -570,6 +698,8 @@ abstract final class _JournalStore {
         await prefs.reload();
         throw StateError('Could not save the checklist');
       }
+      checklistRevision.value++;
+      return marks;
     });
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return write;
@@ -586,6 +716,7 @@ abstract final class _JournalStore {
         throw StateError('Could not clear the journal');
       }
       revision.value++;
+      checklistRevision.value++;
     });
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return write;
@@ -637,9 +768,8 @@ abstract final class _JournalStore {
   }
 }
 
-
 const _prompts = [
-  'What is the idea, and where did it come from?',
+  'What is my plan, and where did it come from?',
   'What evidence would change my view?',
   'How might an order fill if the price jumps?',
   'How much is at risk, including costs and a possible gap?',
@@ -679,13 +809,25 @@ class _AccountChecklist extends StatefulWidget {
 class _AccountChecklistState extends State<_AccountChecklist> {
   List<String>? _marks;
   int _index = 0;
+  bool _single = false;
   bool _busy = false;
   String? _message;
 
   @override
   void initState() {
     super.initState();
+    _JournalStore.checklistRevision.addListener(_refreshMarks);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _JournalStore.checklistRevision.removeListener(_refreshMarks);
+    super.dispose();
+  }
+
+  void _refreshMarks() {
+    if (!_busy) _load();
   }
 
   Future<void> _load() async {
@@ -693,9 +835,11 @@ class _AccountChecklistState extends State<_AccountChecklist> {
       final marks = await _JournalStore.readMarks(widget.uid);
       if (!mounted) return;
       setState(() {
+        if (_marks == null) {
+          final remaining = marks.indexOf('');
+          _index = remaining < 0 ? 0 : remaining;
+        }
         _marks = marks;
-        final remaining = marks.indexOf('');
-        _index = remaining < 0 ? 0 : remaining;
         _message = null;
       });
     } catch (_) {
@@ -703,11 +847,18 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     }
   }
 
-  Future<void> _save(List<String> updated) async {
+  Future<void> _save({int? index, String value = ''}) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _JournalStore.writeMarks(widget.uid, updated);
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        HapticFeedback.selectionClick();
+      }
+      final updated = await _JournalStore.writeMarks(
+        widget.uid,
+        index: index,
+        value: value,
+      );
       if (!mounted) return;
       setState(() {
         _marks = updated;
@@ -730,13 +881,19 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     try {
       final draft = await showAyreSheet<_Draft>(
         context: context,
-        builder: (_) => _EntryEditor(original: null, uid: widget.uid, checklist: summary),
+        builder: (_) =>
+            _EntryEditor(original: null, uid: widget.uid, checklist: summary),
       );
       if (!mounted || draft == null) return;
-      await _JournalStore.update(widget.uid, (entries) => _JournalStore.prepend(entries, draft));
+      await _JournalStore.update(
+        widget.uid,
+        (entries) => _JournalStore.prepend(entries, draft),
+      );
       if (mounted) setState(() => _message = 'Saved a copy in your journal.');
     } catch (_) {
-      if (mounted) setState(() => _message = 'Could not add this to your journal.');
+      if (mounted) {
+        setState(() => _message = 'Could not add this to your journal.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -751,77 +908,189 @@ class _AccountChecklistState extends State<_AccountChecklist> {
           ? const Center(child: CircularProgressIndicator())
           : AyreButton(label: 'Reload checklist', onPressed: _load);
     }
-    final hasMarks = marks.any((mark) => mark.isNotEmpty);
+    final considered = marks.where((m) => m == _states.first).length;
+    final flagged = marks.where((m) => m == _states.last).length;
+    final hasMarks = considered + flagged > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        LearnCanvas(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            '$considered considered · $flagged to review',
+            style: c.title(22),
+          ),
+        ),
+        Text(
+          'Tap a row to check it off. Flag a question to revisit. Your marks stay on this device.',
+          style: c.meta,
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => setState(() => _single = !_single),
+            child: Text(_single ? 'Show all prompts' : 'One prompt at a time'),
+          ),
+        ),
+        if (_single)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Previous prompt',
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: _index == 0 ? null : () => setState(() => _index--),
-                  ),
-                  Text('Prompt ${_index + 1} of ${_prompts.length}', style: c.meta),
-                  IconButton(
-                    tooltip: 'Next prompt',
-                    icon: const Icon(Icons.arrow_forward),
-                    onPressed: _index == _prompts.length - 1
-                        ? null : () => setState(() => _index++),
-                  ),
-                ],
+              IconButton(
+                tooltip: 'Previous prompt',
+                icon: const AyreIcon(AyreGlyph.back),
+                onPressed: _index == 0 ? null : () => setState(() => _index--),
               ),
-              Semantics(
-                liveRegion: true,
-                child: Text(_prompts[_index], style: c.title(23)),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final mark in _states)
-                    StoryChoice(
-                      label: mark,
-                      selected: marks[_index] == mark,
-                      onTap: () => _save(List.of(marks)
-                        ..[_index] = marks[_index] == mark ? '' : mark),
-                    ),
-                ],
+              Text('Prompt ${_index + 1} of ${_prompts.length}', style: c.meta),
+              IconButton(
+                tooltip: 'Next prompt',
+                icon: const AyreIcon(AyreGlyph.forward),
+                onPressed: _index == _prompts.length - 1
+                    ? null
+                    : () => setState(() => _index++),
               ),
             ],
           ),
-        ),
-        Text('Your marks stay on this device. Skip any prompt or tap a mark again to clear it.',
-            style: c.meta),
+        for (final (i, prompt) in _prompts.indexed)
+          if (!_single || i == _index)
+            _CheckRow(
+              key: ValueKey(i),
+              prompt: prompt,
+              mark: marks[i],
+              onTap: _busy
+                  ? null
+                  : (value) =>
+                        _save(index: i, value: marks[i] == value ? '' : value),
+            ),
         if (_message case final message?)
           Semantics(liveRegion: true, child: Text(message, style: c.reading)),
         if (hasMarks) ...[
-          for (final (i, mark) in marks.indexed)
-            if (mark.isNotEmpty)
-              LearnRow(
-                title: _prompts[i],
-                subtitle: mark,
-                leading: Icon(mark == 'Considered' ? Icons.check_circle_outline : Icons.schedule),
-                onTap: () => setState(() => _index = i),
-              ),
           AyreButton(
             label: 'Add to journal',
             onPressed: _busy ? null : _attach,
           ),
           TextButton(
-            onPressed: _busy ? null : () => _save(List.filled(_prompts.length, '')),
+            onPressed: _busy ? null : () => _save(),
             child: const Text('Clear marks'),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    super.key,
+    required this.prompt,
+    required this.mark,
+    this.onTap,
+  });
+  final String prompt;
+  final String mark;
+  final ValueChanged<String>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final checked = mark == _states.first;
+    final flagged = mark == _states.last;
+    final ink = checked
+        ? c.forest
+        : flagged
+        ? c.gold
+        : c.muted;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    final radius = BorderRadius.circular(16);
+    return AnimatedContainer(
+      duration: duration,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: checked || flagged ? ink : c.line),
+        color: checked
+            ? c.sage
+            : flagged
+            ? c.gold.withValues(alpha: .08)
+            : c.paper,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                checked: checked,
+                enabled: onTap != null,
+                label: prompt,
+                value: mark,
+                excludeSemantics: true,
+                onTap: onTap == null ? null : () => onTap!(_states.first),
+                child: InkWell(
+                  onTap: onTap == null ? null : () => onTap!(_states.first),
+                  borderRadius: radius,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 14, 4, 14),
+                    child: Row(
+                      children: [
+                        SpringValue(
+                          value: checked ? 1.0 : .82,
+                          spring: AppSpring.toggleKnob,
+                          builder: (_, scale, child) =>
+                              Transform.scale(scale: scale, child: child),
+                          child: AnimatedContainer(
+                            duration: duration,
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: checked ? ink : c.paper,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: ink, width: 1.5),
+                            ),
+                            child: checked
+                                ? AyreIcon(
+                                    AyreGlyph.check,
+                                    size: 20,
+                                    color: c.paper,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              Text(prompt, style: c.label),
+                              if (mark.isNotEmpty)
+                                Text(mark, style: c.meta.copyWith(color: ink)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: flagged ? 'Remove review flag' : 'Mark for review',
+              isSelected: flagged,
+              selectedIcon: AyreIcon(
+                AyreGlyph.flag,
+                filled: true,
+                color: c.gold,
+              ),
+              icon: AyreIcon(AyreGlyph.flag, color: c.muted),
+              onPressed: onTap == null ? null : () => onTap!(_states.last),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

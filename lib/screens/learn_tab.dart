@@ -9,6 +9,11 @@ import '../learning/learning_glossary.dart';
 import '../learning/learning_repository.dart';
 import '../services/app_lifecycle.dart';
 import '../widgets/ayre_charts.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ayre_components.dart';
+import '../widgets/ayre_masthead.dart';
+import '../widgets/ayre_icons.dart';
+import 'practice_screen.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import 'daily_concept_screen.dart';
 import 'learning_library.dart';
@@ -80,155 +85,202 @@ class _LearnTabState extends State<LearnTab> {
     final library = LearningScope.of(context);
     final c = LearnColors.of(context);
     final suggestion = library.upNext;
-    final total = library.articles.length;
-    final done = library.articles.where(library.explored).length;
-    final featured = library.find('gap_stop')!;
-    return ColoredBox(
-      color: c.paper,
-      child: SafeArea(
-        bottom: false,
-        child: AyreTabScroll(
-          controller: widget.scrollController,
-          maxWidth: 760,
-          onRefresh: library.refresh,
+    final done = library.articles.where(library.explored).toList();
+    final labs = library.articles.where((item) => item.hasLab);
+    final featured =
+        labs.where((lesson) => !library.explored(lesson)).firstOrNull ??
+        labs.firstOrNull;
+    final mast = context.tokens.mastLearn;
+    final days = library.progress.days.length;
+    return AyreTabScroll(
+      controller: widget.scrollController,
+      maxWidth: 760,
+      onRefresh: library.refresh,
+      header: AyreMasthead.tab(
+        tone: AyreMastTone.learn,
+        height: 146,
+        overlap: 26,
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(child: Semantics(
-                  header: true,
-                  child: Text('Learn', style: c.title(36)),
-                )),
-                IconButton(
-                  tooltip: 'Search Learn',
-                  icon: Icon(Icons.search_rounded, color: c.forest),
-                  onPressed: () => showLearnPage(context, const LearningSearch()),
-                ),
-                IconButton(
-                  tooltip: 'Your library',
-                  icon: Icon(Icons.bookmarks_outlined, color: c.forest),
-                  onPressed: () => showLearnPage(context, const SavedLibrary()),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                ProgressRing(
-                  value: total == 0 ? 0 : done / total,
-                  size: 28, thickness: 3, showPercent: false,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '$done of $total lessons  ·  ${library.progress.weeklyMinutes} min this week',
-                    style: c.meta,
-                  ),
-                ),
-              ],
-            ),
-            if (library.historyNotice case final message?) ...[
-              const SizedBox(height: 8),
-              Text(message, style: c.meta),
-            ],
-            const SizedBox(height: 18),
-            DailyConceptHero(day: _day),
-            if (suggestion != null)
-              _UpNext(lesson: suggestion, resume: library.resume != null)
-            else if (total > 0)
-              LearnRow(
-                title: 'All caught up',
-                subtitle: 'Revisit a lesson or explore a saved note.',
-                onTap: () => showLearnPage(context, const SavedLibrary()),
-              ),
-            LearnHeading(
-              'Learning paths',
-              action: 'View all',
-              onTap: () => showLearnPage(context, const BrowseLessons()),
-            ),
-            _PathRail(subjects: library.collections.toList()),
-            LearnHeading(
-              'Learn by doing',
-              action: 'All labs',
-              onTap: () => showLearnPage(context, const BrowseLessons(labs: true)),
-            ),
-            Material(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => openLesson(context, featured, lab: true),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 124,
-                        child: LearnArt(
-                          subject: featured.subject.id,
-                          concept: featured.key,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(featured.guide!.hook, style: c.title(23)),
-                      const SizedBox(height: 8),
-                      Text('Move the opening price and watch where the order fills.',
-                          style: c.reading),
-                      const SizedBox(height: 12),
-                      Text('Explore the gap  →', style: c.label),
-                    ],
-                  ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Learn',
+                  style: AppTypo.pageTitle(context.tokens, color: mast.ink),
                 ),
               ),
             ),
-            const LearnHeading('Tools and reflection'),
-            LearnRow(
-              title: 'Glossary',
-              leading: Icon(Icons.menu_book_outlined, color: c.forest),
-              onTap: () => showLearnPage(context, const GlossaryScreen()),
+            MastIconButton(
+              tone: AyreMastTone.learn,
+              semanticLabel: 'Search Learn',
+              child: AyreIcon(AyreGlyph.search, color: mast.ink),
+              onTap: () => showLearnPage(context, const LearningSearch()),
             ),
-            ...toolRows(context),
-            if (library.delayed)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text('Showing offline lessons. Pull down to refresh.',
-                    style: c.meta),
-              ),
-            const SizedBox(height: 24),
+            MastIconButton(
+              tone: AyreMastTone.learn,
+              semanticLabel: 'Your library',
+              child: AyreIcon(AyreGlyph.learn, color: mast.ink),
+              onTap: () => showLearnPage(context, const SavedLibrary()),
+            ),
           ],
         ),
       ),
+      children: [
+        Entrance(
+          child: DailyConceptHero(day: _day, suggestion: suggestion),
+        ),
+        if (library.historyNotice case final message?) ...[
+          const SizedBox(height: 8),
+          Text(message, style: c.meta),
+        ],
+        LearnHeading(
+          'Learning paths',
+          action: 'View all',
+          onTap: () => showLearnPage(context, const BrowseLessons()),
+        ),
+        if (library.collections.isNotEmpty)
+          Entrance(
+            index: 1,
+            child: _PathRail(subjects: library.collections.toList()),
+          ),
+        const LearnHeading('Tools'),
+        const _Tools(),
+        if (featured != null) ...[
+          LearnHeading(
+            'Learn by doing',
+            action: 'All labs',
+            onTap: () =>
+                showLearnPage(context, const BrowseLessons(labs: true)),
+          ),
+          AyreCard(
+            onTap: () => openLesson(context, featured, lab: true),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  height: 82,
+                  child: LearnArt(
+                    subject: featured.subject.id,
+                    concept: featured.heroKey,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(featured.title, style: c.label),
+                      const SizedBox(height: 6),
+                      Text(featured.metadata, style: c.meta),
+                    ],
+                  ),
+                ),
+                AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
+              ],
+            ),
+          ),
+        ],
+        if (done.isNotEmpty) ...[
+          LearnHeading(
+            'Concepts you’ve learned',
+            action: 'All ${done.length}',
+            onTap: () => showLearnPage(context, const CollectedConcepts()),
+          ),
+          for (final lesson in done.reversed.take(3))
+            LessonRow(lesson: lesson, note: lesson.summary),
+        ],
+        if (days > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              '$days ${days == 1 ? "day" : "days"} learned  ·  ${library.progress.weeklyMinutes} min this week',
+              style: c.meta,
+            ),
+          ),
+        if (library.delayed)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'Showing offline lessons. Pull down to refresh.',
+              style: c.meta,
+            ),
+          ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 }
 
-class _UpNext extends StatelessWidget {
-  const _UpNext({required this.lesson, required this.resume});
-
-  final Lesson lesson;
-  final bool resume;
+class _Tools extends StatelessWidget {
+  const _Tools();
 
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
-    final path = library.inSubject(lesson.subject);
-    final done = path.where(library.explored).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LearnHeading(resume ? 'Continue' : 'Up next'),
-        LearnRow(
-          title: lesson.title,
-          subtitle: '${lesson.minutes} min  ·  ${lesson.subject.title}\n'
-              '$done of ${path.length} lessons complete',
-          leading: ProgressRing(
-            value: path.isEmpty ? 0 : done / path.length,
-            size: 44, thickness: 4, showPercent: false,
-            label: Icon(Icons.play_arrow_rounded, color: LearnColors.of(context).forest),
-          ),
-          onTap: () => openLesson(context, lesson, resume: true),
-        ),
-      ],
+    final c = LearnColors.of(context);
+    final tools = <(String, AyreGlyph, Widget)>[
+      ('Glossary', AyreGlyph.learn, const GlossaryScreen()),
+      if (library.find('trade_journal') case final journal?)
+        ('Journal', AyreGlyph.edit, ReflectionTool(lesson: journal)),
+      if (library.find('pretrade_checklist') case final checklist?)
+        ('Checklist', AyreGlyph.check, ReflectionTool(lesson: checklist)),
+      ('Practice', AyreGlyph.refresh, const PracticeScreen()),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final count =
+            box.maxWidth < 290 ||
+                MediaQuery.textScalerOf(context).scale(13) > 16
+            ? 2
+            : 4;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (name, glyph, page) in tools)
+              SizedBox(
+                width: (box.maxWidth - (count - 1) * 8) / count,
+                child: AyreCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 12,
+                  ),
+                  radius: 16,
+                  onTap: () => showLearnPage(context, page),
+                  child: Column(
+                    spacing: 8,
+                    children: [
+                      AyreIcon(glyph, color: c.forest, size: 24),
+                      Text(
+                        name,
+                        textAlign: TextAlign.center,
+                        style: c.meta.copyWith(color: c.ink),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class CollectedConcepts extends StatelessWidget {
+  const CollectedConcepts({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final library = LearningScope.of(context);
+    return LearnPage(
+      title: 'Concepts you’ve learned',
+      child: LearnList(
+        children: [
+          for (final lesson in library.articles.where(library.explored))
+            LessonRow(lesson: lesson, note: lesson.summary),
+        ],
+      ),
     );
   }
 }
@@ -261,13 +313,17 @@ class _PathRailState extends State<_PathRail> {
       final offset = position.pixels;
       final nearest = (offset / stride).round() * stride;
       final target = (end - offset).abs() < (nearest - offset).abs()
-          ? end : nearest.clamp(0.0, end).toDouble();
+          ? end
+          : nearest.clamp(0.0, end).toDouble();
       if ((target - offset).abs() < 1) return;
       if (MediaQuery.disableAnimationsOf(context)) {
         _scroll.jumpTo(target);
       } else {
-        _scroll.animateTo(target,
-            duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+        _scroll.animateTo(
+          target,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -277,9 +333,9 @@ class _PathRailState extends State<_PathRail> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-        final width = (250.0 * scale).clamp(
-          constraints.maxWidth * 0.38, constraints.maxWidth * 0.86,
-        ).toDouble();
+        final width = (250.0 * scale)
+            .clamp(constraints.maxWidth * 0.38, constraints.maxWidth * 0.86)
+            .toDouble();
         const gap = 12.0;
         return NotificationListener<ScrollEndNotification>(
           onNotification: (notice) {
@@ -295,8 +351,12 @@ class _PathRailState extends State<_PathRail> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final subject in widget.subjects) ...[
-                    if (subject != widget.subjects.first) const SizedBox(width: gap),
-                    SizedBox(width: width, child: _PathCard(subject: subject)),
+                    if (subject != widget.subjects.first)
+                      const SizedBox(width: gap),
+                    SizedBox(
+                      width: width,
+                      child: _PathCard(subject: subject),
+                    ),
                   ],
                 ],
               ),
@@ -320,44 +380,49 @@ class _PathCard extends StatelessWidget {
     final lessons = library.inSubject(subject);
     final done = lessons.where(library.explored).length;
     final minutes = lessons.fold<int>(0, (sum, item) => sum + item.minutes);
-    final radius = BorderRadius.circular(18);
-    return Material(
+
+    return AyreCard(
       color: c.tint(subject.id),
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 80,
-                      child: LearnArt(subject: subject.id, compact: true),
-                    ),
+      padding: EdgeInsets.zero,
+      onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 80,
+                    child: LearnArt(subject: subject.id, compact: true),
                   ),
-                  const SizedBox(width: 10),
-                  SizedBox.square(
-                    dimension: 32,
-                    child: ProgressRing(
-                      value: lessons.isEmpty ? 0 : done / lessons.length,
-                      size: 32, thickness: 3, showPercent: false,
-                    ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox.square(
+                  dimension: 32,
+                  child: ProgressRing(
+                    value: lessons.isEmpty ? 0 : done / lessons.length,
+                    size: 32,
+                    thickness: 3,
+                    showPercent: false,
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(subject.title, style: c.title(22)),
-              const Spacer(),
-              const SizedBox(height: 6),
-              Text('$done of ${lessons.length} complete  ·  $minutes min', style: c.meta),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (subject == library.collections.first)
+              Text('Start here', style: c.meta),
+            Text(subject.title, style: c.title(22)),
+            const Spacer(),
+            const SizedBox(height: 6),
+            Text(subject.level, style: c.meta),
+            Text(
+              '$done of ${lessons.length} lessons  ·  $minutes min',
+              style: c.meta,
+            ),
+          ],
         ),
       ),
     );
