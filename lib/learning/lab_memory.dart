@@ -1,0 +1,85 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'learning_repository.dart';
+
+/// A draft shared by both reading modes. A drag may update many times per frame.
+/// Non-listening lookup lets controls restore their values during initState.
+class LabMemory extends StatefulWidget {
+  const LabMemory({super.key, required this.lessonId, required this.library, required this.child});
+
+  final String lessonId;
+  final LearningRepository library;
+  final Widget child;
+
+  static T read<T>(BuildContext context, String field, T fallback) {
+    final value = context.findAncestorStateOfType<_LabMemoryState>()?._values[field];
+    if (value is T) return value;
+    if (value is num && T == double) return value.toDouble() as T;
+    return fallback;
+  }
+
+  static void save(BuildContext context, String field, Object value) {
+    final draft = context.findAncestorStateOfType<_LabMemoryState>();
+    if (draft == null || draft._values[field] == value) return;
+    draft._values[field] = value;
+    draft._timer?.cancel();
+    draft._timer = Timer(const Duration(milliseconds: 180), draft._flush);
+  }
+
+  static void reset(BuildContext context) =>
+      context.findAncestorStateOfType<_LabMemoryState>()?._reset();
+
+  @override
+  State<LabMemory> createState() => _LabMemoryState();
+}
+
+class _LabMemoryState extends State<LabMemory> with WidgetsBindingObserver {
+  late final Map<String, Object> _values;
+  Timer? _timer;
+  late final String? _reader;
+  late final LearningRepository _library;
+  late final String _id;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _reader = widget.library.reader;
+    _library = widget.library;
+    _id = widget.lessonId;
+    _values = {...?_library.progress.labValues[_id]};
+  }
+
+  void _reset() {
+    _values.clear();
+    _flush();
+  }
+
+  void _flush() {
+    _timer?.cancel();
+    _timer = null;
+    if (_reader == null || _reader != _library.reader) return;
+    unawaited(_library.saveLab(_id, Map.of(_values)).catchError((Object _) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Couldn’t save the exercise on this device.')),
+        );
+      }
+    }));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _timer != null) _flush();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_timer != null) _flush();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

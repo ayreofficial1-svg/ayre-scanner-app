@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../learning/daily_concepts.dart';
 import '../theme/app_theme.dart';
 import 'api_service.dart';
 import 'app_lifecycle.dart';
@@ -123,11 +124,23 @@ class PushService extends ChangeNotifier {
     return TimeOfDay(hour: hour, minute: minute);
   }
 
-  Future<bool> setDailyReminderTime(TimeOfDay time) async =>
-      await _learningCall<bool>('setReminderTime', {
-        'hour': time.hour,
-        'minute': time.minute,
-      }) == true;
+  // Only bundled public titles cross the channel. Android can then show
+  // the right topic even after a reboot or several days away from the app.
+  Future<void> _syncDailyTopics() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await _learningCall<bool>('setDailyTopics', {
+      'startDay': dailyStartDay,
+      'titles': [for (final concept in dailyConcepts) concept.headline],
+    });
+  }
+
+  Future<bool> setDailyReminderTime(TimeOfDay time) async {
+    await _syncDailyTopics();
+    return await _learningCall<bool>('setReminderTime', {
+      'hour': time.hour,
+      'minute': time.minute,
+    }) == true;
+  }
 
   Future<bool> cancelDailyReminder() async =>
       await _learningCall<bool>('cancelReminder') == true;
@@ -171,6 +184,7 @@ class PushService extends ChangeNotifier {
         }
       });
       unawaited(_consumeNativeDailyConcept());
+      unawaited(_syncDailyTopics());
       AppLifecycleService.instance.addListener(_onDailyReminderResume);
     }
 

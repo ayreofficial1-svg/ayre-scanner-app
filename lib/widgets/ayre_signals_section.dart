@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
 import '../services/app_lifecycle.dart';
 import '../services/market_data_service.dart';
 import '../services/market_models.dart';
@@ -173,7 +174,8 @@ class _SignalsSectionState extends State<SignalsSection> {
       children: [
         const SectionLabel(
           label: 'Recommendations',
-          padding: EdgeInsets.only(bottom: AppSpace.sm),
+          trailing: ContextualLearning(LearnContext.recommendations, iconOnly: true),
+          padding: EdgeInsets.only(bottom: AppSpace.xxs),
         ),
         ..._board(columns),
       ],
@@ -263,7 +265,7 @@ class _SignalList extends StatelessWidget {
     return Entrance(
       index: index,
       animate: animate,
-      child: _SignalCard(
+      child: RecommendationCard(
         signal: signal,
         current: current,
         claimDraw: () => claimDraw(signal),
@@ -313,13 +315,22 @@ class _SignalList extends StatelessWidget {
   }
 }
 
-class _SignalCard extends StatelessWidget {
-  const _SignalCard({
+enum RecommendationField { identity, stop, entry, exit, rationale, gauge }
+
+typedef RecommendationMarker = Widget Function(RecommendationField, Widget);
+
+/// Live recommendations and the fictional walkthrough share the same layout.
+/// Only the walkthrough supplies a marker for the interactive callouts.
+class RecommendationCard extends StatelessWidget {
+  const RecommendationCard({
+    super.key,
+    this.marker,
     required this.signal,
     required this.current,
     required this.claimDraw,
   });
 
+  final RecommendationMarker? marker;
   final Signal signal;
   final bool current;
   final bool Function() claimDraw;
@@ -364,94 +375,97 @@ class _SignalCard extends StatelessWidget {
     );
     const active = AyreChip(label: 'Active', tone: ChipTone.success, dot: true);
 
-    return MergeSemantics(
-      child: AyreCard(
-        padding: const EdgeInsets.all(AppSpace.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                if (!current) return identity;
-                final tickerWidth =
-                    logoSize +
-                    AppSpace.s8 +
-                    singleLineTextWidth(context, signal.symbol, symbolStyle);
-                final badgeWidth = active.singleLineWidth(context);
-                if (constraints.maxWidth <
-                    tickerWidth + AppSpace.s8 + badgeWidth) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      identity,
-                      const SizedBox(height: AppSpace.s8),
-                      active,
-                    ],
-                  );
-                }
-                return Row(
+    Widget mark(RecommendationField part, Widget child) =>
+        marker?.call(part, child) ?? child;
+
+    final card = AyreCard(
+      padding: const EdgeInsets.all(AppSpace.cardPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          mark(RecommendationField.identity, LayoutBuilder(
+            builder: (context, constraints) {
+              if (!current) return identity;
+              final tickerWidth =
+                  logoSize +
+                  AppSpace.s8 +
+                  singleLineTextWidth(context, signal.symbol, symbolStyle);
+              final badgeWidth = active.singleLineWidth(context);
+              if (constraints.maxWidth <
+                  tickerWidth + AppSpace.s8 + badgeWidth) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: identity),
-                    const SizedBox(width: AppSpace.s8),
-                    SizedBox(width: badgeWidth, child: active),
+                    identity,
+                    const SizedBox(height: AppSpace.s8),
+                    active,
                   ],
                 );
-              },
-            ),
-            if (prices.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.md),
-              _Levels(prices: prices),
-            ],
-            if (signal.rationale.trim().isNotEmpty) ...[
-              const SizedBox(height: AppSpace.s13),
-              const HairlineDivider(),
-              const SizedBox(height: AppSpace.s13),
-              Text(signal.rationale, style: AppTypo.body(t)),
-            ],
-            if (range != null) ...[
-              const SizedBox(height: AppSpace.md),
-              InkPanel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.s13,
-                  vertical: AppSpace.s13,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.s8,
-                      runSpacing: AppSpace.xxs,
-                      children: [
-                        Text('Risk / reward', style: AppTypo.hint(t)),
-                        Text(
-                          '1 : ${range.rewardLabel}',
-                          style: AppTypo.value(t, fontSize: 16),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.s13),
-                    _RangeGauge(
-                      key: ValueKey((
-                        signal.symbol,
-                        signal.stop,
-                        signal.entry,
-                        signal.exitPrice,
-                        signal.addedOn,
-                      )),
-                      position: range.entryPosition,
-                      claimDraw: claimDraw,
-                      animate: current,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              }
+              return Row(
+                children: [
+                  Expanded(child: identity),
+                  const SizedBox(width: AppSpace.s8),
+                  SizedBox(width: badgeWidth, child: active),
+                ],
+              );
+            },
+          )),
+          if (prices.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            _Levels(prices: prices, marker: marker),
           ],
-        ),
+          if (signal.rationale.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpace.s13),
+            const HairlineDivider(),
+            const SizedBox(height: AppSpace.s13),
+            mark(RecommendationField.rationale,
+                Text(signal.rationale, style: AppTypo.body(t))),
+          ],
+          if (range != null) ...[
+            const SizedBox(height: AppSpace.md),
+            mark(RecommendationField.gauge, InkPanel(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s13,
+                vertical: AppSpace.s13,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.xxs,
+                    children: [
+                      Text('Risk / reward', style: AppTypo.hint(t)),
+                      Text(
+                        '1 : ${range.rewardLabel}',
+                        style: AppTypo.value(t, fontSize: 16),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s13),
+                  RecommendationRangeGauge(
+                    key: ValueKey((
+                      signal.symbol,
+                      signal.stop,
+                      signal.entry,
+                      signal.exitPrice,
+                      signal.addedOn,
+                    )),
+                    position: range.entryPosition,
+                    claimDraw: claimDraw,
+                    animate: current,
+                  ),
+                ],
+              ),
+            )),
+          ],
+        ],
       ),
     );
+    return marker == null ? MergeSemantics(child: card) : card;
   }
 }
 
@@ -509,8 +523,8 @@ class _RecommendationRange {
 }
 
 /// A semicircle showing entry's position between stop and exit.
-class _RangeGauge extends StatefulWidget {
-  const _RangeGauge({
+class RecommendationRangeGauge extends StatefulWidget {
+  const RecommendationRangeGauge({
     super.key,
     required this.position,
     required this.claimDraw,
@@ -522,10 +536,10 @@ class _RangeGauge extends StatefulWidget {
   final bool animate;
 
   @override
-  State<_RangeGauge> createState() => _RangeGaugeState();
+  State<RecommendationRangeGauge> createState() => _RangeGaugeState();
 }
 
-class _RangeGaugeState extends State<_RangeGauge>
+class _RangeGaugeState extends State<RecommendationRangeGauge>
     with SingleTickerProviderStateMixin {
   static const _maxRadius = 102.0;
   static const _buyLabel = 'Strong buy';
@@ -558,7 +572,7 @@ class _RangeGaugeState extends State<_RangeGauge>
   }
 
   @override
-  void didUpdateWidget(_RangeGauge oldWidget) {
+  void didUpdateWidget(RecommendationRangeGauge oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.animate && oldWidget.animate) _controller.value = 1;
   }
@@ -745,9 +759,19 @@ class _RangeGaugePainter extends CustomPainter {
 }
 
 class _Levels extends StatelessWidget {
-  const _Levels({required this.prices});
+  const _Levels({required this.prices, this.marker});
 
   final List<_Level> prices;
+  final RecommendationMarker? marker;
+
+  Widget _mark(_Level level, Widget child) {
+    final field = switch (level.label) {
+      'Stop' => RecommendationField.stop,
+      'Entry' => RecommendationField.entry,
+      _ => RecommendationField.exit,
+    };
+    return marker?.call(field, child) ?? child;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -810,8 +834,8 @@ class _Levels extends StatelessWidget {
             children: [
               for (var i = 0; i < prices.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppSpace.s8),
-                if (fitsInRows)
-                  Row(
+                _mark(prices[i], fitsInRows
+                  ? Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
@@ -820,8 +844,7 @@ class _Levels extends StatelessWidget {
                       values(prices[i], CrossAxisAlignment.end),
                     ],
                   )
-                else
-                  column(prices[i], CrossAxisAlignment.start),
+                  : column(prices[i], CrossAxisAlignment.start)),
               ],
             ],
           );
@@ -833,11 +856,11 @@ class _Levels extends StatelessWidget {
             for (var i = 0; i < prices.length; i++) ...[
               if (i > 0) const SizedBox(width: gap),
               Expanded(
-                child: column(prices[i], switch (i) {
+                child: _mark(prices[i], column(prices[i], switch (i) {
                   0 => CrossAxisAlignment.start,
                   _ when i == prices.length - 1 => CrossAxisAlignment.end,
                   _ => CrossAxisAlignment.center,
-                }),
+                })),
               ),
             ],
           ],

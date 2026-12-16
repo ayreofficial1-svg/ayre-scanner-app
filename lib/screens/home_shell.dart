@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import '../learning/learning_repository.dart';
 import '../services/auth_service.dart';
 import '../services/gated_market_data_service.dart';
 import '../services/market_data_service.dart';
@@ -63,6 +64,15 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   static const _learnIndex = 2;
+  late final _learning = LearningRepository(
+    widget.marketData,
+    openProduct: (reports) {
+      final target = reports ? 1 : 0;
+      _navKeys[target].currentState?.popUntil((route) => route.isFirst);
+      _select(target);
+      if (!reports) setState(() => _signalsFocusToken++);
+    },
+  );
 
   int _index = 0;
   double _tabSwipeDistance = 0;
@@ -142,6 +152,7 @@ class _HomeShellState extends State<HomeShell> {
     PushService.instance.openDailyConceptRequests.removeListener(
       _onOpenDailyConceptRequested,
     );
+    _learning.dispose();
     for (final c in _scrollControllers) {
       c.dispose();
     }
@@ -412,7 +423,7 @@ class _HomeShellState extends State<HomeShell> {
             scrollController: controller,
           ),
           _learnIndex => LearnTab(
-            marketData: widget.marketData,
+            repository: _learning,
             active: scope.index == _learnIndex,
             scrollController: controller,
           ),
@@ -505,7 +516,7 @@ class _HomeShellState extends State<HomeShell> {
         // Pushed screens own their keyboard handling; the shell must not also
         // lift the dock.
         resizeToAvoidBottomInset: false,
-        body: body,
+        body: LearningScope(repository: _learning, child: body),
         bottomNavigationBar: showDock
             ? AyreBottomNav(
                 selectedIndex: _index,

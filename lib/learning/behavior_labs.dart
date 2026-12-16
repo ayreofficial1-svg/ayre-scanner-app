@@ -1,347 +1,254 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import '../widgets/ayre_components.dart';
+import 'lab_memory.dart';
+import 'learn_art.dart';
+import 'swipe_stack.dart';
+import 'learn_design.dart';
 import 'learning_journal.dart';
+import 'story_choice.dart';
 
 Widget? buildBehaviorLab(String key) => switch (key) {
-  'behavior_scenarios' => const _ChoiceDeck(
-    prompts: _scenarios,
-    instructions: 'Read each situation and choose what best explains it.',
-  ),
-  'pretrade_checklist' => const _PreTradeChecklist(),
+  'behavior_scenarios' => const _StoryDeck(key: ValueKey('stories')),
+  'pretrade_checklist' => const ReviewChecklist(),
   'trade_journal' => const TradeJournalLab(),
-  'match_roles' => const _ChoiceDeck(
-    prompts: _roles,
-    instructions: 'Match each description to the financial professional.',
-  ),
-  'myth_fact' => const _ChoiceDeck(
-    prompts: _myths,
-    instructions:
-        'Choose Myth or Fact. Swipe or use the buttons to change cards.',
-    swipe: true,
-  ),
+  'match_roles' => const _MarketRoles(),
+  'myth_fact' => const _StoryDeck(key: ValueKey('myths'), myths: true),
   _ => null,
 };
 
-class _Prompt {
-  const _Prompt({
-    required this.title,
-    required this.question,
-    required this.options,
-    required this.answer,
-    required this.explanation,
-  });
-
-  final String title;
-  final String question;
-  final List<String> options;
-  final int answer;
-  final String explanation;
-}
-
-const _scenarios = [
-  _Prompt(
-    title: 'Price reaches the stop',
-    question:
-        'An example trade reaches its planned ₹95 stop. The trader wants to '
-        'move the stop because taking a loss feels worse than sticking to the '
-        'original plan. What is shaping that reaction?',
-    options: ['Fear of missing out', 'Loss aversion', 'Overconfidence'],
-    answer: 1,
-    explanation:
-        'Loss aversion is the strong urge to avoid the pain of a loss. Moving '
-        'a stop farther away changes how much money is at risk.',
-  ),
-  _Prompt(
-    title: 'Everyone in the chat is excited',
-    question:
-        'A group chat is full of messages about one stock. A reader feels '
-        'rushed to join in even though they cannot explain the idea. What '
-        'feeling is driving the rush?',
-    options: ['Fear of missing out', 'Sunk cost', 'Loss aversion'],
-    answer: 0,
-    explanation:
-        'Fear of missing out, or FOMO, makes other people’s excitement feel '
-        'like a deadline. Excitement gives you no information about the risk.',
-  ),
-  _Prompt(
-    title: 'Two wins in a row',
-    question:
-        'After two winning examples, a trader becomes sure that the next '
-        'one will work too. What are they showing?',
-    options: ['Revenge trading', 'Sunk cost', 'Overconfidence'],
-    answer: 2,
-    explanation:
-        'Overconfidence means feeling more certain than the evidence supports. '
-        'A short winning streak tells you little about the next outcome.',
-  ),
-  _Prompt(
-    title: 'I have already spent so much time',
-    question:
-        'The reason for an example trade has changed. The trader keeps the '
-        'same view because they spent hours researching it. What is getting '
-        'in the way of a fresh look?',
-    options: ['Fear of missing out', 'Sunk cost', 'A change in fees'],
-    answer: 1,
-    explanation:
-        'A sunk cost is time or money you have already spent. It cannot be '
-        'recovered by ignoring information that changes the idea.',
-  ),
-  _Prompt(
-    title: 'Trying to make a loss back',
-    question:
-        'After losing money, a trader wants to take a much larger position '
-        'just to get back to even. What best describes the motive?',
-    options: ['Revenge trading', 'Diversification', 'Sunk cost'],
-    answer: 0,
-    explanation:
-        'Revenge trading is chasing a quick recovery after a loss. Increasing '
-        'the size adds risk, regardless of how much was lost earlier.',
-  ),
-  _Prompt(
-    title: 'Removing a stop',
-    question:
-        'A trader cancels an example stop without replacing it. What changed '
-        'in their plan?',
-    options: [
-      'The original stop still triggers',
-      'The position now has a guaranteed fill',
-      'The original stop order is gone',
-    ],
-    answer: 2,
-    explanation:
-        'A cancelled stop no longer triggers. A different stop level changes '
-        'the planned risk. Even an active stop may fill at a different price.',
-  ),
-];
-
-const _roleOptions = [
-  'Stockbroker',
-  'Research analyst (RA)',
-  'Investment adviser (IA)',
-  'Portfolio manager',
-];
-
-const _roles = [
-  _Prompt(
-    title: 'Research and reports',
-    question: 'Who publishes research and recommendations about securities?',
-    options: _roleOptions,
-    answer: 1,
-    explanation:
-        'A research analyst publishes research and recommendations. '
-        'Investee offers general research for readers with different needs.',
-  ),
-  _Prompt(
-    title: 'An order on an exchange',
-    question: 'Who can place orders in the market on a client’s instructions?',
-    options: _roleOptions,
-    answer: 0,
-    explanation:
-        'A stockbroker provides access to an exchange and executes client orders.',
-  ),
-  _Prompt(
-    title: 'Advice for an individual',
-    question:
-        'Who provides personal investment advice after considering a client’s '
-        'goals, finances and comfort with risk?',
-    options: _roleOptions,
-    answer: 2,
-    explanation:
-        'An investment adviser offers advice shaped around the individual '
-        'client’s circumstances.',
-  ),
-  _Prompt(
-    title: 'Managing a portfolio',
-    question:
-        'Who manages a client’s investment portfolio under a service agreement?',
-    options: _roleOptions,
-    answer: 3,
-    explanation:
-        'A portfolio manager manages investments within an agreed service. '
-        'The agreement sets out who makes decisions and who places orders.',
-  ),
-];
-
-const _mythOptions = ['Myth', 'Fact'];
-
 const _myths = [
-  _Prompt(
-    title: 'Potential return',
-    question: 'A potential return figure tells me how much I will earn.',
-    options: _mythOptions,
-    answer: 0,
-    explanation:
-        'Potential return measures the distance from the example entry to '
-        'the exit. A real price can take a different path.',
+  (
+    'Potential return',
+    '“That percentage is how much I’ll earn.”',
+    'A 10% gap between entry and exit price tells you the size of a move. '
+    'The price could also stay flat or fall.',
   ),
-  _Prompt(
-    title: 'Stop orders',
-    question: 'A stop order can fill at a different price from its trigger.',
-    options: _mythOptions,
-    answer: 1,
-    explanation:
-        'The trigger starts the order process. Gaps, low trading activity '
-        'and the order type can affect if and where the order fills.',
+  (
+    'Stop orders',
+    '“My order will fill exactly at the stop.”',
+    'A stop can trigger at ₹90 and a market order might fill at ₹88. '
+    'The next available price matters. A stop-limit order may go unfilled.',
   ),
-  _Prompt(
-    title: 'Loss and recovery',
-    question: 'After a 50% loss, a 50% gain brings the money back.',
-    options: _mythOptions,
-    answer: 0,
-    explanation:
-        'In an illustrative example, ₹100 falls to ₹50. A 50% gain adds ₹25. '
-        'Getting from ₹50 to ₹100 takes a 100% gain.',
+  (
+    'Loss and recovery',
+    '“Even after a 50% rise, I can still be behind after losing half.”',
+    '₹100 falls to ₹50. A 50% rise now adds ₹25, leaving ₹75. '
+    'Getting from ₹50 back to ₹100 takes a 100% rise.',
   ),
-  _Prompt(
-    title: 'Fees and returns',
-    question: 'Costs can turn a small gain before fees into a loss.',
-    options: _mythOptions,
-    answer: 1,
-    explanation:
-        'Fees and slippage reduce what you keep. If they add up to more '
-        'than the gain, the result after costs is a loss.',
+  (
+    'Costs',
+    '“A winning trade before costs can lose money after charges.”',
+    'A ₹12 gain before costs becomes a ₹3 loss if charges total ₹15.',
   ),
-  _Prompt(
-    title: 'Guaranteed claims',
-    question:
-        'A guaranteed-profit promise in a chat group proves a tip is safe.',
-    options: _mythOptions,
-    answer: 0,
-    explanation:
-        'A promise in a message gives you no proof of safety. Registration '
-        'can be checked against SEBI’s directory. Market returns can vary.',
+  (
+    'Winning streaks',
+    '“Two wins make the third one more likely.”',
+    'In a model where each result is independent, the chances stay the same '
+    'after each win. A short streak alone tells us little about real odds.',
+  ),
+  (
+    'Guaranteed claims',
+    '“The message says guaranteed, so there’s no risk.”',
+    'A promise in a group chat is easy to make. Even a real registration '
+    'number can be copied into a fake message.',
   ),
 ];
 
-class _ChoiceDeck extends StatefulWidget {
-  const _ChoiceDeck({
-    required this.prompts,
-    required this.instructions,
-    this.swipe = false,
-  });
+const _stories = [
+  (
+    'The stop is getting close',
+    'Asha’s example starts at ₹100 with a stop at ₹90. At ₹92, '
+    'the stop is just ₹2 away.',
+    ['Original plan', 'Move to ₹85', 'Remove stop'],
+  ),
+  (
+    'A chat fills with tips',
+    'Dev sees a claim that a company has won a big order. More messages '
+    'arrive, each forwarding the same post.',
+    ['1 message', '6 messages', '18 messages'],
+  ),
+  (
+    'The last two went well',
+    'Noor looks at the last two entries in a ten-entry journal. Both are wins.',
+    ['Last two', 'Last five', 'All ten'],
+  ),
+  (
+    'Time already spent',
+    'Maya’s plan depended on a new store opening this month. The company '
+    'has just announced a delay.',
+    ['1 hour', '4 hours', '8 hours'],
+  ),
+  (
+    'Trying to get back to even',
+    'Ravi has just lost ₹100. He considers a bigger position to recover it. '
+    'Compare another ₹4 fall per share before costs.',
+    ['10 shares', '20 shares', '40 shares'],
+  ),
+];
 
-  final List<_Prompt> prompts;
-  final String instructions;
-  final bool swipe;
+class _StoryDeck extends StatefulWidget {
+  const _StoryDeck({super.key, this.myths = false});
+
+  final bool myths;
 
   @override
-  State<_ChoiceDeck> createState() => _ChoiceDeckState();
+  State<_StoryDeck> createState() => _StoryDeckState();
 }
 
-class _ChoiceDeckState extends State<_ChoiceDeck> {
-  final _answers = <int, int>{};
-  int _index = 0;
-  double _dragDistance = 0;
+class _StoryDeckState extends State<_StoryDeck> {
+  late final _variants = <int,int>{
+    for(var i=0;i<_stories.length;i++) i:LabMemory.read(context,'story.$i',0).clamp(0,2),
+  };
+  late int _index=LabMemory.read(context,'index',0).clamp(0,_count-1);
+  late bool _revealed=LabMemory.read(context,'revealed.$_index',false);
+
+  int get _count => widget.myths ? _myths.length : _stories.length;
 
   void _move(int direction) {
     final next = _index + direction;
-    if (next >= 0 && next < widget.prompts.length) {
-      setState(() => _index = next);
-    }
-  }
-
-  void _finishSwipe(TextDirection direction) {
-    if (_dragDistance.abs() < 36) return;
-    final forward = direction == TextDirection.ltr
-        ? _dragDistance < 0
-        : _dragDistance > 0;
-    _move(forward ? 1 : -1);
+    if (next < 0 || next >= _count) return;
+    setState(() {
+      _index = next;
+      _revealed = LabMemory.read(context, "revealed.$_index",false);
+      LabMemory.save(context, "index", _index);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final prompt = widget.prompts[_index];
-    final selected = _answers[_index];
-    final total = widget.prompts.length;
-    final card = InkPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Card ${_index + 1} of $total', style: AppTypo.meta(t)),
-          const SizedBox(height: AppSpace.xs),
-          Text(prompt.title, style: AppTypo.sectionTitle(t)),
-          const SizedBox(height: AppSpace.xs),
-          Text(prompt.question, style: AppTypo.reading(t)),
-          const SizedBox(height: AppSpace.s13),
-          for (var i = 0; i < prompt.options.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpace.xxs),
-            Semantics(
-              selected: selected == i,
-              child: AyreButton(
-                label: prompt.options[i],
-                kind: selected == i
-                    ? AyreButtonKind.primary
-                    : AyreButtonKind.outline,
-                onPressed: () => setState(() => _answers[_index] = i),
-              ),
-            ),
-          ],
-          if (selected != null) ...[
-            const SizedBox(height: AppSpace.s13),
-            Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    selected == prompt.answer
-                        ? 'That’s right'
-                        : 'Answer · ${prompt.options[prompt.answer]}',
-                    style: AppTypo.bodyStrong(t),
-                  ),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(prompt.explanation, style: AppTypo.body(t)),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-
+    final title = widget.myths ? _myths[_index].$1 : _stories[_index].$1;
+    final intro = widget.myths ? _myths[_index].$2 : _stories[_index].$2;
+    final variant = _variants[_index] ?? 0;
+    final c = LearnColors.of(context);
+    final motion = MediaQuery.disableAnimationsOf(context);
+    const scenes = ['gap_stop', 'volume', 'small_sample', 'trading_day', 'leverage_lots'];
+    const gallery = [
+      'potential_return', 'gap_stop', 'loss_recovery', 'cost_drag', 'small_sample', 'scams',
+    ];
+    const feelings = [
+      'Asha wants to avoid admitting a loss.',
+      'Dev worries he will be left behind.',
+      'Noor’s recent wins make the next one seem certain.',
+      'Maya wants those hours to count.',
+      'Ravi wants to undo yesterday’s loss in one go.',
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.instructions, style: AppTypo.body(t)),
-        const SizedBox(height: AppSpace.s13),
-        if (widget.swipe)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (_) => _dragDistance = 0,
-            onHorizontalDragUpdate: (details) =>
-                _dragDistance += details.delta.dx,
-            onHorizontalDragEnd: (_) =>
-                _finishSwipe(Directionality.of(context)),
-            child: card,
-          )
-        else
-          card,
-        const SizedBox(height: AppSpace.xs),
+        Text(widget.myths ? 'Tap to reveal. Swipe to change cards.' : 'Pick a response, then swipe for another story.', style:c.meta),
+        const SizedBox(height:8),
+        SwipeStack(
+          key:ValueKey(_index),
+          onPrevious:_index==0?null:()=>_move(-1),
+          onNext:_index==_count-1?null:()=>_move(1),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  header: true,
+                  child: Text(title, style: AppTypo.sectionTitle(t)),
+                ),
+                const SizedBox(height: AppSpace.s13),
+                if (widget.myths)
+                  Material(
+                    color: c.sage,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: (){
+                        setState(()=>_revealed=!_revealed);
+                        LabMemory.save(context,'revealed.$_index',_revealed);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: AnimatedSwitcher(
+                          duration: motion ? Duration.zero : const Duration(milliseconds: 180),
+                          transitionBuilder: (child, animation) => ScaleTransition(
+                            scale: Tween(begin: .93, end: 1.0).animate(animation),
+                            child: FadeTransition(opacity: animation, child: child),
+                          ),
+                          child: Column(
+                            key: ValueKey((_index, _revealed)),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 10,
+                            children: [
+                              Text(_revealed ? (_index==2 || _index==3 ? 'Fact' : 'Myth') : 'Myth or fact?',style:c.label),
+                              SizedBox(
+                                height: 98,
+                                child: LearnArt(subject: 'psychology', concept: gallery[_index]),
+                              ),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _revealed ? _myths[_index].$3 : intro,
+                                  style: _revealed ? c.reading : c.title(23),
+                                ),
+                              ),
+                              Text(_revealed ? 'Show the claim' : 'See why', style: c.label),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  SizedBox(
+                    height: 90,
+                    child: LearnArt(subject: 'psychology', concept: scenes[_index]),
+                  ),
+                  Text(intro, style: c.reading),
+                  const SizedBox(height: 12),
+                  Text(feelings[_index], style: c.title(21)),
+                  const SizedBox(height: 16),
+                  Text('Compare what happens', style: c.meta),
+                  Wrap(
+                    spacing: AppSpace.xs,
+                    runSpacing: AppSpace.xxs,
+                    children: [
+                      for (final (i, label) in _stories[_index].$3.indexed)
+                        StoryChoice(
+                          label: label,
+                          selected: i == variant,
+                          onTap: (){
+                            setState(()=>_variants[_index]=i);
+                            LabMemory.save(context,'story.$_index',i);
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s13),
+                  Semantics(
+                    liveRegion: true,
+                    child: AnimatedSwitcher(
+                      duration:motion?Duration.zero:const Duration(milliseconds:220),
+                      child:_Consequences(key:ValueKey(variant),story:_index,variant:variant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+        ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
-          spacing: AppSpace.xs,
-          runSpacing: AppSpace.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextButton(
-              onPressed: _index > 0 ? () => _move(-1) : null,
-              child: const Text('Previous card'),
+            IconButton(
+              tooltip: 'Previous',
+              onPressed: _index == 0 ? null : () => _move(-1),
+              icon: const Icon(Icons.arrow_back),
             ),
-            if (_index < total - 1)
-              TextButton(
-                onPressed: () => _move(1),
-                child: const Text('Next card'),
-              )
-            else
-              TextButton(
-                onPressed: () => setState(() {
-                  _answers.clear();
-                  _index = 0;
-                }),
-                child: const Text('Start again'),
-              ),
+            Text(
+              '${widget.myths ? 'Myth' : 'Story'} ${_index + 1} of $_count',
+              style: AppTypo.meta(t),
+            ),
+            IconButton(
+              tooltip: 'Next',
+              onPressed: _index == _count - 1 ? null : () => _move(1),
+              icon: const Icon(Icons.arrow_forward),
+            ),
           ],
         ),
       ],
@@ -349,70 +256,274 @@ class _ChoiceDeckState extends State<_ChoiceDeck> {
   }
 }
 
-class _PreTradeChecklist extends StatefulWidget {
-  const _PreTradeChecklist();
+class _Consequences extends StatelessWidget {
+  const _Consequences({super.key, required this.story, required this.variant});
 
-  @override
-  State<_PreTradeChecklist> createState() => _PreTradeChecklistState();
-}
-
-class _PreTradeChecklistState extends State<_PreTradeChecklist> {
-  static const _items = [
-    'I can explain the idea and what would change my mind.',
-    'I understand the order type and how it may fill.',
-    'I know the planned amount at risk and what a price gap could change.',
-    'I have included fees and the difference between planned and actual prices.',
-    'I have considered upcoming events and other positions that may move together.',
-    'I know whether excitement or the urge to recover a loss is affecting me.',
-  ];
-
-  final _checked = <int>{};
+  final int story;
+  final int variant;
 
   @override
   Widget build(BuildContext context) {
+    final colors = LearnColors.of(context);
     final t = context.tokens;
-    return InkPanel(
-      child: Column(
+    late final Widget visual;
+    late final String result;
+    late final String explanation;
+    switch (story) {
+      case 0:
+        final stop = [90, 85, null][variant];
+        visual = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 104,
+              child: RepaintBoundary(child:CustomPaint(
+                painter: _StopPlot(stop, colors.ink, colors.line, colors.loss),
+              )),
+            ),
+            Text(
+              'Solid line · ₹100 to ₹92\n'
+              '${stop == null ? 'No active stop' : 'Dashed line · stop at ₹$stop'}',
+              style: AppTypo.meta(t),
+            ),
+          ],
+        );
+        result = stop == null
+            ? 'No stop in the plan'
+            : '₹${100 - stop} planned loss per share';
+        explanation = switch (variant) {
+          0 => 'At ₹90 the planned loss is ₹10. A gap could make the actual '
+              'loss larger. Loss aversion can make a small loss feel hard to accept.',
+          1 => 'At ₹85 the planned loss is ₹5 larger. The price is still ₹92. '
+              'Moving the stop only changes the plan.',
+          _ => 'A cancelled stop cannot trigger. A fall to ₹80 would mean a '
+              '₹20 loss per share from entry, with further losses possible.',
+        };
+      case 1:
+        final messages = [1, 6, 18][variant];
+        visual = Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var i = 0; i < messages; i++)
+              Icon(
+                i == 0 ? Icons.chat_bubble_outline : Icons.forward,
+                color: colors.ink,
+              ),
+          ],
+        );
+        result = 'One original claim';
+        explanation = 'Fear of missing out can make repetition feel like '
+            'confirmation. Following the thread leads back to a single source.';
+      case 2:
+        const history = [
+          false, true, false, false, true, false, true, false, true, true,
+        ];
+        final count = [2, 5, 10][variant];
+        final visible = history.skip(history.length - count);
+        final wins = visible.where((won) => won).length;
+        visual = Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final win in visible)
+              Icon(
+                win ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                semanticLabel: win ? 'Win' : 'Loss',
+                color: win ? colors.gain : colors.loss,
+              ),
+          ],
+        );
+        result = '$wins wins in $count examples';
+        explanation = 'The last two wins are real in every view. Overconfidence '
+            'can grow when the earlier losses are easy to forget.';
+      case 3:
+        final hours = [1, 4, 8][variant];
+        visual = Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (var i = 0; i < hours; i++)
+              Icon(Icons.schedule, color: colors.ink),
+          ],
+        );
+        result = 'The store is still delayed';
+        explanation = 'The ${hours == 1 ? 'hour' : '$hours hours'} already '
+            'spent cannot be recovered. This is a sunk cost. The evidence '
+            'for opening this month has changed.';
+      default:
+        final loss = [40, 80, 160][variant];
+        visual = LearnBars(items: [
+          (
+            label: 'Earlier loss',
+            value: 100.0,
+            display: '−₹100',
+            color: colors.muted,
+          ),
+          (
+            label: 'New loss',
+            value: loss.toDouble(),
+            display: '−₹$loss',
+            color: colors.loss,
+          ),
+        ]);
+        result = '₹${100 + loss} combined loss';
+        explanation = 'The price move is the same in each example. The larger '
+            'position magnifies the loss. Chasing a quick recovery is often '
+            'called revenge trading.';
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        visual,
+        const SizedBox(height: AppSpace.s13),
+        Text(result, style: AppTypo.sectionTitle(t)),
+        const SizedBox(height: AppSpace.xs),
+        Text(explanation, style: AppTypo.reading(t)),
+      ],
+    );
+  }
+}
+
+class _StopPlot extends CustomPainter {
+  const _StopPlot(this.stop, this.ink, this.line, this.loss);
+
+  final int? stop;
+  final Color ink;
+  final Color line;
+  final Color loss;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width < 16) return;
+    double y(int price) => 6 + (100 - price) * (size.height - 12) / 20;
+    final pen = Paint()..color = line;
+    for (final price in [100, 95, 90, 85, 80]) {
+      canvas.drawLine(Offset(0, y(price)), Offset(size.width, y(price)), pen);
+    }
+    final chart = Path();
+    const prices = [100, 98, 99, 95, 96, 92];
+    for (final (i, price) in prices.indexed) {
+      final x = 5 + i * (size.width - 10) / (prices.length - 1);
+      if (i == 0) {
+        chart.moveTo(x, y(price));
+      } else {
+        chart.lineTo(x, y(price));
+      }
+    }
+    pen
+      ..color = ink
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(chart, pen);
+    pen.style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(5, y(100)), 4, pen);
+    canvas.drawCircle(Offset(size.width - 5, y(92)), 4, pen);
+    if (stop case final price?) {
+      pen.color = loss;
+      for (var x = 0.0; x + 8 <= size.width; x += 12) {
+        canvas.drawLine(Offset(x, y(price)), Offset(x + 8, y(price)), pen);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StopPlot oldDelegate) =>
+      oldDelegate.stop != stop ||
+      oldDelegate.ink != ink ||
+      oldDelegate.line != line ||
+      oldDelegate.loss != loss;
+}
+
+class _MarketRoles extends StatefulWidget {
+  const _MarketRoles();
+
+  @override
+  State<_MarketRoles> createState() => _MarketRolesState();
+}
+
+class _MarketRolesState extends State<_MarketRoles> {
+  late int _selected=LabMemory.read(context,"service",0).clamp(0,_services.length-1);
+  static const _services = [
+    (
+      Icons.description_outlined,
+      'Research analyst',
+      'Research reports',
+      'An analyst studies a company and publishes research. Readers with '
+          'very different goals can receive the same report.',
+    ),
+    (
+      Icons.forum_outlined,
+      'Investment adviser',
+      'Personal advice',
+      'An adviser considers a client’s goals, finances and comfort with '
+          'risk when giving individual advice.',
+    ),
+    (
+      Icons.swap_horiz,
+      'Stockbroker',
+      'Orders on an exchange',
+      'A broker routes a client’s order to an exchange. The broker may '
+          'report a complete fill, a partial fill or no fill.',
+    ),
+    (
+      Icons.work_outline,
+      'Portfolio manager',
+      'Portfolio services',
+      'The agreement sets out how the client’s investments are managed '
+          'and who makes decisions.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = LearnColors.of(context);
+    final t = context.tokens;
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Use these questions to review an example trade plan.',
-            style: AppTypo.body(t),
+          Text('Who works with an investor?', style: AppTypo.sectionTitle(t)),
+          const SizedBox(height: AppSpace.s13),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (i, role) in _services.indexed)
+                StoryChoice(
+                  label: role.$2,
+                  selected: _selected == i,
+                  onTap: (){
+                    setState(()=>_selected=i);
+                    LabMemory.save(context,'service',i);
+                  },
+                ),
+            ],
           ),
-          const SizedBox(height: AppSpace.xs),
-          for (final (i, item) in _items.indexed)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(item, style: AppTypo.reading(t)),
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _checked.contains(i),
-              onChanged: (checked) => setState(() {
-                if (checked == true) {
-                  _checked.add(i);
-                } else {
-                  _checked.remove(i);
-                }
-              }),
-            ),
-          const HairlineDivider(),
-          const SizedBox(height: AppSpace.xs),
+          const SizedBox(height: 20),
           Semantics(
             liveRegion: true,
-            child: Text(
-              '${_checked.length} of ${_items.length} reviewed',
-              style: AppTypo.bodyStrong(t),
+            child: Column(
+              spacing: 8,
+              children: [
+                Icon(_services[_selected].$1, color: colors.forest, size: 38),
+                Text(_services[_selected].$2, style: colors.label),
+                Icon(Icons.south, color: colors.muted),
+                Text(_services[_selected].$3, style: colors.title(22),
+                    textAlign: TextAlign.center),
+                Icon(Icons.south, color: colors.muted),
+                Text(const [
+                  'Readers of the report',
+                  'The individual client',
+                  'The exchange, with fills reported back to the client',
+                  'The client’s portfolio',
+                ][_selected], style: colors.label, textAlign: TextAlign.center),
+                Text(_services[_selected].$4, style: colors.reading),
+              ],
             ),
           ),
-          if (_checked.isNotEmpty)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => setState(_checked.clear),
-                child: const Text('Reset checklist'),
-              ),
-            ),
+          const SizedBox(height:8),
+          Text('One firm may offer several services. Check the role and registration for each one.',style:colors.meta),
         ],
-      ),
     );
   }
 }

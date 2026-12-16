@@ -80,7 +80,7 @@ class ProfileTourStep {
 
 /// The main tutorial, in the order a person meets the app. Each line describes
 /// what the screen actually contains (Home: Recommendations with Entry/Exit/Stop
-/// levels and desk notes; Reports: the Weekly Report; Learn: the subject filter
+/// levels and desk notes; Reports: the Weekly Report; Learn: illustrated collections
 /// and lessons; Profile: account, alerts, Settings, help).
 ///
 /// Built lazily because the nav keys come from a function, not a constant.
@@ -114,8 +114,8 @@ List<AppTourStep> buildAppTourSteps() => [
     target: navDestinationKey('Learn'),
     title: 'Learn',
     body:
-        'Short courses and lessons on how the stock market works. Filter '
-        'them by subject to find what you need.',
+        'Explore a daily idea, try an interactive diagram or search for a '
+        'market term. Bookmark lessons to return to them later.',
   ),
   AppTourStep(
     tab: 3,

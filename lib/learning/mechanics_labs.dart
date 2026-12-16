@@ -4,7 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/figure.dart';
+import 'package:flutter/services.dart';
+
+import '../widgets/spring.dart';
+import 'lab_memory.dart';
+import 'story_choice.dart';
+import 'learn_design.dart';
+import 'risk_graphics.dart';
 
 Widget? buildMechanicsLab(String key) => switch (key) {
   'trading_day' => const _TradingDayLab(),
@@ -24,60 +30,218 @@ class _TradingDayLab extends StatefulWidget {
 class _TradingDayLabState extends State<_TradingDayLab> {
   static const _stages = [
     (
-      name: 'Pre-open',
-      description:
-          'In segments with a pre-open auction, the exchange collects orders and '
-          'uses them to find an opening price. Order rules can differ from the '
-          'regular session.',
+      'Pre-open',
+      Icons.wb_twilight,
+      'An opening auction collects orders to find a starting price.',
     ),
     (
-      name: 'Regular session',
-      description:
-          'The exchange matches buy and sell orders as they arrive. An order '
-          'needs a matching order on the other side to become a trade.',
+      'Regular session',
+      Icons.sync_alt,
+      'A buyer and seller agree on ₹100 for one share. Their orders match.',
     ),
     (
-      name: 'Close',
-      description:
-          'The regular session ends. The exchange works out an official closing '
-          'price using the rules for that market. Some segments also have a '
-          'separate closing session.',
+      'During trading · possible pause',
+      Icons.pause,
+      'A market-wide circuit breaker can pause trading. A price band can limit the prices for one share.',
     ),
     (
-      name: 'T+1 settlement',
-      description:
-          'T is the day of the trade. In a T+1 settlement cycle, shares and money '
-          'are due to change hands one settlement day later. A market holiday '
-          'can move that date.',
+      'Close',
+      Icons.wb_sunny_outlined,
+      'Trading ends for the regular session. The exchange works out a closing price.',
     ),
     (
-      name: 'Circuits',
-      description:
-          'Circuits can apply during the trading day. A price band can limit '
-          'where an individual stock trades. A market-wide circuit breaker can '
-          'temporarily pause trading across the market.',
+      'T+1 settlement',
+      Icons.account_balance_outlined,
+      'T is the trade date. In this example, cash and shares change hands one settlement day later. A holiday can move that date.',
     ),
   ];
+  late int _index = LabMemory.read(context, 'day', 0).clamp(0, 4);
 
-  int _selected = 0;
+  void _choose(int next) {
+    setState(() => _index = next);
+    LabMemory.save(context, 'day', next);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final current = _stages[_selected];
+    final c = LearnColors.of(context);
+    final stage = _stages[_index];
+    final (first, second, icon) = switch (_index) {
+      0 => ('Bids', 'Asks', Icons.gavel),
+      1 => ('Buyer', 'Seller', Icons.handshake_outlined),
+      2 => ('Orders', 'Trades', Icons.pause),
+      3 => ('Trades', 'Close', Icons.calculate_outlined),
+      _ => ('Buyer', 'Seller', Icons.currency_rupee),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
       children: [
-        Text('Explore the trading day', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        _Choices(
-          labels: [for (final stage in _stages) stage.name],
-          selected: _selected,
-          onSelect: (index) => setState(() => _selected = index),
+        Semantics(liveRegion: true, child: Text(stage.$1, style: c.title(23))),
+        RepaintBoundary(
+          child: SpringValue(
+            value: _index / 4,
+            builder: (_, progress, child) =>
+                CustomPaint(painter: _DayTrack(progress, c), child: child),
+            child: Row(
+              textDirection: TextDirection.ltr,
+              children: [
+                for (final (index, item) in _stages.indexed)
+                  Expanded(
+                    child: Semantics(
+                      selected: index == _index,
+                      button: true,
+                      label: item.$1,
+                      child: InkWell(
+                        onTap: () => _choose(index),
+                        child: SizedBox(
+                          height: 52,
+                          child: Center(
+                            child: CircleAvatar(
+                              radius: 17,
+                              backgroundColor: index == _index
+                                  ? c.forest
+                                  : c.surface,
+                              child: Icon(
+                                item.$2,
+                                size: 20,
+                                color: index == _index ? c.paper : c.muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpace.s8),
-        _Readout(heading: current.name, text: current.description),
+        AyreSlider(
+          title: 'Trading timeline',
+          min: 0,
+          max: 4,
+          value: _index.toDouble(),
+          format: (n) => 'Stage ${n.round() + 1} / 5',
+          onChanged: (n) => _choose(n.round()),
+        ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Text(first, style: c.label),
+            Text(second, style: c.label),
+          ],
+        ),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_index),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 900),
+          tween: Tween(begin: 0, end: 1),
+          curve: Curves.easeInOut,
+          builder: (_, t, _) => ExcludeSemantics(
+            child: Column(
+              children: [
+                _Transfer(
+                  icon: icon,
+                  position: _index == 2
+                      ? .5
+                      : _index == 4
+                      ? t
+                      : t / 2,
+                  halted: _index == 2,
+                ),
+                if (_index == 4)
+                  _Transfer(
+                    icon: Icons.description_outlined,
+                    position: 1 - t,
+                    reverse: true,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_index == 4)
+          Text('₹100 to the seller  ·  1 share to the buyer', style: c.label),
+        Text(stage.$3, style: c.reading),
       ],
+    );
+  }
+}
+
+class _DayTrack extends CustomPainter {
+  const _DayTrack(this.progress, this.c);
+  final double progress;
+  final LearnColors c;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final start = Offset(size.width * .1, size.height / 2);
+    final end = Offset(size.width * .9, size.height / 2);
+    final paint = Paint()
+      ..strokeWidth = 3
+      ..color = c.line;
+    canvas.drawLine(start, end, paint);
+    canvas.drawLine(
+      start,
+      Offset.lerp(start, end, progress)!,
+      paint..color = c.forest,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DayTrack old) =>
+      old.progress != progress || old.c.dark != c.dark;
+}
+
+class _Transfer extends StatelessWidget {
+  const _Transfer({
+    required this.icon,
+    required this.position,
+    this.reverse = false,
+    this.halted = false,
+  });
+
+  final IconData icon;
+  final double position;
+  final bool reverse;
+  final bool halted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    return SizedBox(
+      height: 42,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            left: 8,
+            right: 8,
+            child: Container(height: 2, color: c.line),
+          ),
+          if (!halted)
+            Align(
+              alignment: reverse ? Alignment.centerLeft : Alignment.centerRight,
+              child: Icon(
+                reverse ? Icons.arrow_back : Icons.arrow_forward,
+                size: 18,
+                color: c.muted,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Align(
+              alignment: Alignment(position * 2 - 1, 0),
+              child: CircleAvatar(
+                backgroundColor: c.ink,
+                foregroundColor: c.paper,
+                radius: 18,
+                child: Icon(icon, size: 20),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -91,123 +255,297 @@ class _OrderTypesLab extends StatefulWidget {
 
 class _OrderTypesLabState extends State<_OrderTypesLab> {
   static const _orders = [
-    (
-      name: 'Market',
-      description:
-          'Asks to trade at the available price. The actual price can differ '
-          'from the last price you saw. Matching volume and exchange rules affect '
-          'what can fill.',
-    ),
-    (
-      name: 'Limit',
-      description:
-          'Sets a price boundary. A buy can fill at the limit or lower, and a '
-          'sell at the limit or higher. Some or all of the order may remain unfilled.',
-    ),
-    (
-      name: 'SL',
-      description:
-          'A stop-limit order becomes a limit order when the trigger is reached. '
-          'A gap past the limit can leave the new order waiting for a match.',
-    ),
-    (
-      name: 'SL-M',
-      description:
-          'A stop-market order becomes a market order when triggered. The fill '
-          'can differ from the trigger price. Availability depends on the '
-          'instrument and exchange rules.',
-    ),
-    (
-      name: 'GTT',
-      description:
-          'Good Till Triggered is a feature some brokers offer. The broker '
-          'submits an order when the condition is met. Broker rules determine how '
-          'long a trigger lasts and what order is sent. The order still needs a match to fill.',
-    ),
+    'Market buy',
+    'Limit buy · ₹40',
+    'SL sell',
+    'SL-M sell',
+    'GTT sell',
   ];
+  late int _order = LabMemory.read(context, 'type', 0).clamp(0, 4);
+  late int _ask = LabMemory.read(context, 'ask', 42).clamp(36, 46);
+  late int _bid = LabMemory.read(context, 'bid', 92).clamp(88, 102);
+  late bool _sent = LabMemory.read(context, 'sent', false);
+  int _round = 0;
 
-  static const _cases = [
-    (
-      prompt:
-          'A seller is offering one share at ₹104. There are no cheaper offers. '
-          'Which order could buy the share now?',
-      choices: ['A market buy', 'A buy limit at ₹102', 'Neither order'],
-      answer: 0,
-      reason:
-          'The market buy can match the ₹104 offer in this example. A limit of '
-          '₹102 would need a seller at ₹102 or less.',
-    ),
-    (
-      prompt:
-          'A price gap triggers a sell stop at ₹95. In this example the '
-          'instrument allows SL-M, and ₹92 is the only bid. Which order can fill at ₹92?',
-      choices: ['SL with a ₹95 limit', 'SL-M', 'Both orders'],
-      answer: 1,
-      reason:
-          'SL-M becomes a market order and can match the ₹92 bid in this '
-          'example. The stop-limit order still requires ₹95 or more.',
-    ),
-  ];
-
-  int _order = 0;
-  int _caseIndex = 0;
-  int? _answer;
+  bool get _buy => _order < 2;
+  void _adjust(String key, int value) {
+    setState(() {
+      switch (key) {
+        case 'type':
+          _order = value;
+        case 'ask':
+          _ask = value;
+        case 'bid':
+          _bid = value;
+      }
+      _sent = false;
+    });
+    LabMemory.save(context, key, value);
+    LabMemory.save(context, 'sent', false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final order = _orders[_order];
-    final quiz = _cases[_caseIndex];
-    final answer = _answer;
-
+    final c = LearnColors.of(context);
+    final bid = _buy ? _ask - 1 : _bid;
+    final ask = bid + 1;
+    final trigger = !_buy && bid <= 95;
+    final fills = switch (_order) {
+      0 => true,
+      1 => ask <= 40,
+      3 => trigger,
+      _ => trigger && bid >= 94,
+    };
+    final reason = switch (_order) {
+      0 => 'The market buy takes the lowest price a seller offers.',
+      1 =>
+        fills
+            ? 'The seller accepts ₹40 or less.'
+            : 'The lowest ask is above the ₹40 limit.',
+      _ when !trigger => 'The latest trade is above the ₹95 trigger.',
+      3 => 'At ₹95 or below, the market sell takes the best bid.',
+      _ =>
+        fills
+            ? 'The trigger fired and the bid meets the ₹94 minimum.'
+            : 'The order triggered but the bid is below ₹94.',
+    };
+    final result = fills
+        ? 'Filled at ₹${_buy ? ask : bid}'
+        : !trigger && !_buy
+        ? 'Waiting for ₹95'
+        : _buy
+        ? 'Waiting for ₹40 or less'
+        : 'Waiting for ₹94 or more';
+    final price = _buy ? ask : bid;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
-        Text('Compare order types', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        _Choices(
-          labels: [for (final type in _orders) type.name],
-          selected: _order,
-          onSelect: (index) => setState(() => _order = index),
+        Text(_buy ? 'Buy one share' : 'Sell one share', style: c.title(23)),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var i = 0; i < 2; i++)
+              StoryChoice(
+                label: _orders[i],
+                selected: _order == i,
+                onTap: () => _adjust('type', i),
+              ),
+          ],
         ),
-        const SizedBox(height: AppSpace.s8),
-        _Readout(heading: order.name, text: order.description),
-        const SizedBox(height: AppSpace.s21),
-        Text('Which order fills?', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        Text(quiz.prompt, style: AppTypo.reading(t)),
-        const SizedBox(height: AppSpace.s8),
-        _Choices(
-          labels: quiz.choices,
-          selected: answer,
-          onSelect: (index) => setState(() => _answer = index),
+        LearnDisclosure(
+          title: 'Explore sell triggers',
+          subtitle: _buy ? 'SL, SL-M and GTT' : _orders[_order],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 2; i < _orders.length; i++)
+                    StoryChoice(
+                      label: _orders[i],
+                      selected: _order == i,
+                      onTap: () => _adjust('type', i),
+                    ),
+                ],
+              ),
+              Text(
+                'Here the first trade equals the best bid. At ₹95 or below, SL releases a ₹94 limit sell and SL-M a market sell. For GTT, the broker sends the ₹94 limit sell. Trigger rules vary.',
+                style: c.meta,
+              ),
+            ],
+          ),
         ),
-        if (answer != null) ...[
-          const SizedBox(height: AppSpace.s8),
-          Semantics(
-            liveRegion: true,
-            child: _Readout(
-              heading: answer == quiz.answer
-                  ? 'That fits the example'
-                  : 'Here is what happens',
-              text: quiz.reason,
-            ),
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              onPressed: () => setState(() {
-                _caseIndex = (_caseIndex + 1) % _cases.length;
-                _answer = null;
-              }),
-              child: const Text('Next example'),
-            ),
-          ),
-        ],
+        TweenAnimationBuilder<double>(
+          key: ValueKey((_round, _sent)),
+          duration: !_sent || _round == 0 || reduced
+              ? Duration.zero
+              : AppMotion.chartDraw,
+          tween: Tween(begin: 0, end: _sent ? 1 : 0),
+          curve: Curves.easeInOutCubic,
+          builder: (context, t, _) {
+            final done = _sent && t >= 1;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    done
+                        ? result
+                        : _sent
+                        ? 'Sending…'
+                        : _orders[_order],
+                    style: c.title(22),
+                  ),
+                ),
+                Row(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Bids',
+                        style: c.label,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Asks',
+                        style: c.label,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _BookDepth(c, _buy, t, fills),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < 3; i++)
+                          Row(
+                            textDirection: TextDirection.ltr,
+                            children: [
+                              for (final buySide in [true, false])
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      '₹${buySide ? bid - i : ask + i}',
+                                      textAlign: TextAlign.center,
+                                      style: i == 0 ? c.label : c.meta,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        const SizedBox(height: 44),
+                      ],
+                    ),
+                  ),
+                ),
+                if (done)
+                  Text(reason, style: c.reading)
+                else
+                  Text('Best ${_buy ? 'ask' : 'bid'} · ₹$price', style: c.meta),
+              ],
+            );
+          },
+        ),
+        AyreSlider(
+          title: _buy ? 'Lowest ask' : 'Opening bid',
+          min: _buy ? 36 : 88,
+          max: _buy ? 46 : 102,
+          value: price.toDouble(),
+          onChanged: (v) => _adjust(_buy ? 'ask' : 'bid', v.round()),
+        ),
+        AyreButton(
+          label: 'Send order',
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            setState(() {
+              _sent = true;
+              _round++;
+            });
+            LabMemory.save(context, 'sent', true);
+          },
+        ),
+        Text(
+          _buy
+              ? 'Switch between market and limit with the same ask to compare the two orders.'
+              : 'Try ₹92 and ₹95. Which sell orders can find a match?',
+          style: c.meta,
+        ),
       ],
     );
   }
+}
+
+class _BookDepth extends CustomPainter {
+  const _BookDepth(this.c, this.buy, this.progress, this.fills);
+  final LearnColors c;
+  final bool buy;
+  final double progress;
+  final bool fills;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width / 2;
+    final row = (size.height - 44) / 3;
+    final pen = Paint();
+    for (var i = 0; i < 3; i++) {
+      for (final bid in [true, false]) {
+        final width = (w - 5) * (bid ? [.56, .82, .69] : [.8, .57, 1.0])[i];
+        final rect = Rect.fromLTWH(
+          bid ? w - width - 2 : w + 2,
+          i * row + 2,
+          width,
+          row - 4,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+          pen..color = (bid ? c.gain : c.loss).withValues(alpha: .13),
+        );
+      }
+    }
+    final start = Offset(w, size.height - 22);
+    final end = Offset(w * (buy ? 1.85 : .15), row / 2);
+    final at = Offset.lerp(start, end, fills ? progress : progress * .17)!;
+    canvas.drawLine(
+      start,
+      at,
+      pen
+        ..color = c.gold
+        ..strokeWidth = 2,
+    );
+    canvas.drawCircle(at, 10, pen..color = c.paper);
+    canvas.drawCircle(
+      at,
+      7,
+      pen..color = fills && progress == 1 ? c.forest : c.gold,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BookDepth old) =>
+      c.dark != old.c.dark ||
+      progress != old.progress ||
+      buy != old.buy ||
+      fills != old.fills;
+}
+
+class _NumberControl extends StatelessWidget {
+  const _NumberControl({
+    required this.name,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String name;
+  final int min;
+  final int max;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => AyreSlider(
+    title: name,
+    min: min.toDouble(),
+    max: max.toDouble(),
+    value: value.toDouble(),
+    onChanged: (next) => onChanged(next.round()),
+  );
 }
 
 typedef _Candle = ({int open, int high, int low, int close});
@@ -226,84 +564,419 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
     (open: 106, high: 110, low: 94, close: 101),
     (open: 102, high: 112, low: 98, close: 110),
   ];
-  int _selected = 0;
+  late int _selected = LabMemory.read(context, 'candle', 1).clamp(0, 3);
+  late int _field = LabMemory.read(context, 'part', 3).clamp(0, 3);
+  late final _examples = [
+    for (final (i, c) in _candles.indexed)
+      (
+        open: LabMemory.read(context, '$i.open', c.open).clamp(86, 114),
+        high: LabMemory.read(context, '$i.high', c.high).clamp(86, 114),
+        low: LabMemory.read(context, '$i.low', c.low).clamp(86, 114),
+        close: LabMemory.read(context, '$i.close', c.close).clamp(86, 114),
+      ),
+  ];
+
+  static const _fields = ['Open', 'High', 'Low', 'Close'];
+
+  void _choose(int i) {
+    setState(() => _selected = i);
+    LabMemory.save(context, 'candle', i);
+  }
+
+  void _select(int i) {
+    if (i == _field) return;
+    setState(() => _field = i);
+    LabMemory.save(context, 'part', i);
+  }
+
+  void _update(_Candle next) {
+    setState(() => _examples[_selected] = next);
+    LabMemory.save(context, '$_selected.open', next.open);
+    LabMemory.save(context, '$_selected.high', next.high);
+    LabMemory.save(context, '$_selected.low', next.low);
+    LabMemory.save(context, '$_selected.close', next.close);
+  }
+
+  void _move(int field, int value) {
+    final current = _examples[_selected];
+    final open = field == 0 ? value : current.open;
+    final close = field == 3 ? value : current.close;
+    _select(field);
+    _update((
+      open: open,
+      close: close,
+      high: math.max(field == 1 ? value : current.high, math.max(open, close)),
+      low: math.min(field == 2 ? value : current.low, math.min(open, close)),
+    ));
+  }
+
+  // Trace one possible sequence. A finished candle cannot reveal the order
+  // in which the high and low were reached.
+  _Candle _formation(_Candle candle, double progress) {
+    final prices = [candle.open, candle.low, candle.high, candle.close];
+    final step = (progress * 3).floor().clamp(0, 2);
+    final previous = prices[step];
+    final last =
+        (previous + (prices[step + 1] - previous) * (progress * 3 - step))
+            .round();
+    final seen = [...prices.take(step + 1), last];
+    return (
+      open: candle.open,
+      high: seen.reduce(math.max),
+      low: seen.reduce(math.min),
+      close: last,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final candle = _candles[_selected];
+    final c = LearnColors.of(context);
+    final candle = _examples[_selected];
+    final values = [candle.open, candle.high, candle.low, candle.close];
+    final lower = [86, math.max(candle.open, candle.close), 86, 86];
+    final upper = [114, 114, math.min(candle.open, candle.close), 114];
+    final direction = candle.close == candle.open
+        ? 'Flat'
+        : candle.close > candle.open
+        ? 'Up'
+        : 'Down';
+    final difference = (candle.close - candle.open).abs();
+    const explanations = [
+      'Body · The first trade sets the opening price. The body runs from open to close.',
+      'Upper wick · The top marks the highest price reached.',
+      'Lower wick · The bottom marks the lowest price reached.',
+      'Body · The last trade sets the closing price. Drag it below the open to see a falling candle.',
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
       children: [
-        Text('Tap a candle to see its prices', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        InkPanel(
-          child: LayoutBuilder(
-            builder: (context, constraints) => ExcludeSemantics(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) {
-                  final fraction =
-                      details.localPosition.dx / constraints.maxWidth;
-                  setState(
-                    () => _selected = (fraction * _candles.length)
-                        .floor()
-                        .clamp(0, _candles.length - 1),
-                  );
-                },
-                child: SizedBox(
-                  height: 150,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _CandlePainter(_candles, _selected, t),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'Candle ${_selected + 1}  ·  $direction ₹$difference',
+            style: c.title(23),
+          ),
+        ),
+        Text(
+          'Drag a price label up or down. Tap a wick or the body to inspect it.',
+          style: c.meta,
+        ),
+        LayoutBuilder(
+          builder: (_, constraints) {
+            const height = 268.0;
+            const px = (height - 56) / 28;
+            final width = constraints.maxWidth;
+            final rail = math.min(92.0, width * .35);
+            final points = [
+              for (final price in values) 28 + (114 - price) * px,
+            ];
+            final labels = [...points];
+            // Keep handles apart even when the open, close and extremes coincide.
+            void separate(int a, int b) {
+              if (labels[a] > labels[b]) {
+                separate(b, a);
+                return;
+              }
+              if (labels[b] - labels[a] >= 52) return;
+              final middle = ((labels[a] + labels[b]) / 2).clamp(
+                52.0,
+                height - 52,
+              );
+              labels[a] = middle - 26;
+              labels[b] = middle + 26;
+            }
+
+            separate(1, 2);
+            separate(0, 3);
+            return SizedBox(
+              height: height,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      excludeFromSemantics: true,
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (event) {
+                        final y = event.localPosition.dy;
+                        final start = math.min(points.first, points.last);
+                        final end = math.max(points.first, points.last);
+                        _select(
+                          y < start
+                              ? 1
+                              : y > end
+                              ? 2
+                              : (points.first - y).abs() <
+                                    (points.last - y).abs()
+                              ? 0
+                              : 3,
+                        );
+                      },
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _Anatomy(c, rail, points, labels, _field),
+                        ),
+                      ),
+                    ),
                   ),
+                  for (var i = 0; i < 4; i++)
+                    Positioned(
+                      key: ValueKey(i),
+                      left: i == 1 || i == 2 ? 0 : width - rail,
+                      top: labels[i] - 24,
+                      width: rail,
+                      height: 48,
+                      child: _PriceHandle(
+                        label: _fields[i],
+                        value: values[i],
+                        min: lower[i],
+                        max: upper[i],
+                        selected: i == _field,
+                        pixelsPerRupee: px,
+                        onSelected: () => _select(i),
+                        onChanged: (value) => _move(i, value),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(explanations[_field], style: c.reading),
+        ),
+        _NumberControl(
+          name: _fields[_field],
+          value: values[_field],
+          min: lower[_field],
+          max: upper[_field],
+          onChanged: (v) => _move(_field, v),
+        ),
+        _Choices(
+          labels: [for (var i = 1; i <= _examples.length; i++) 'Candle $i'],
+          selected: _selected,
+          onSelect: _choose,
+        ),
+        LearnDisclosure(
+          title: 'Replay one possible path',
+          child: LearnPlayback(
+            key: ValueKey((_selected, candle)),
+            builder: (context, progress) {
+              final frame = _formation(candle, progress);
+              final prices = [..._examples]..[_selected] = frame;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Text(
+                    'Latest ₹${frame.close}  ·  High ₹${frame.high}  ·  Low ₹${frame.low}',
+                    style: c.meta,
+                  ),
+                  LayoutBuilder(
+                    builder: (context, constraints) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTapUp: (event) {
+                        final slot =
+                            event.localPosition.dx / constraints.maxWidth;
+                        _choose(
+                          (slot * prices.length).floor().clamp(
+                            0,
+                            prices.length - 1,
+                          ),
+                        );
+                      },
+                      child: SizedBox(
+                        height: 144,
+                        width: double.infinity,
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _CandlePainter(
+                              prices,
+                              _selected,
+                              context.tokens,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        AyreButton(
+          kind: AyreButtonKind.outline,
+          onPressed: () => _update(_candles[_selected]),
+          label: 'Reset this candle',
+        ),
+      ],
+    );
+  }
+}
+
+class _Anatomy extends CustomPainter {
+  const _Anatomy(this.c, this.rail, this.points, this.labels, this.part);
+  final LearnColors c;
+  final double rail;
+  final List<double> points;
+  final List<double> labels;
+  final int part;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    final half = math.min(21.0, (x - rail) * .46);
+    final fill = points[0] == points[3]
+        ? c.ink
+        : points[0] > points[3]
+        ? c.gain
+        : c.loss;
+    final brush = Paint()
+      ..color = fill
+      ..strokeWidth = 3;
+    canvas.drawLine(Offset(x, points[1]), Offset(x, points[2]), brush);
+    canvas.drawRect(
+      Rect.fromLTRB(
+        x - half,
+        math.min(points.first, points.last) - 1,
+        x + half,
+        math.max(points.first, points.last) + 1,
+      ),
+      brush,
+    );
+    for (var i = 0; i < 4; i++) {
+      final wick = i == 1 || i == 2;
+      final handle = Offset(wick ? rail : size.width - rail, labels[i]);
+      final point = Offset(wick ? x : x + half, points[i]);
+      brush
+        ..color = i == part ? c.gold : c.muted
+        ..strokeWidth = i == part ? 2 : 1;
+      canvas.drawLine(handle, point, brush);
+      canvas.drawCircle(point, i == part ? 6 : 3, brush);
+      if (i == part) canvas.drawCircle(point, 2.5, brush..color = c.paper);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Anatomy old) =>
+      old.points != points || old.part != part || old.c.dark != c.dark;
+}
+
+/// The chart can still scroll vertically outside the individual handles.
+/// Deltas in global pixels avoid jumps when a handle moves under the finger.
+class _PriceHandle extends StatefulWidget {
+  const _PriceHandle({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.pixelsPerRupee,
+    required this.selected,
+    required this.onSelected,
+    required this.onChanged,
+  });
+  final String label;
+  final int value, min, max;
+  final double pixelsPerRupee;
+  final bool selected;
+  final VoidCallback onSelected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_PriceHandle> createState() => _PriceHandleState();
+}
+
+class _PriceHandleState extends State<_PriceHandle> {
+  int _startValue = 0;
+  int _last = 0;
+  double? _startY;
+
+  void _end() => setState(() => _startY = null);
+  void _move(int next) {
+    if (next < widget.min || next > widget.max) return;
+    HapticFeedback.selectionClick();
+    widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final raised = _startY != null;
+    final ink = widget.selected ? c.paper : c.ink;
+    final up = widget.value < widget.max;
+    final down = widget.value > widget.min;
+    return Semantics(
+      slider: true,
+      label: widget.label,
+      value: '₹${widget.value}',
+      selected: widget.selected,
+      onTap: widget.onSelected,
+      increasedValue: up ? '₹${widget.value + 1}' : null,
+      decreasedValue: down ? '₹${widget.value - 1}' : null,
+      onIncrease: up ? () => _move(widget.value + 1) : null,
+      onDecrease: down ? () => _move(widget.value - 1) : null,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onSelected,
+        onVerticalDragStart: (event) {
+          widget.onSelected();
+          _last = _startValue = widget.value;
+          setState(() => _startY = event.globalPosition.dy);
+        },
+        onVerticalDragCancel: _end,
+        onVerticalDragEnd: (_) => _end(),
+        onVerticalDragUpdate: (event) {
+          if (_startY == null) return;
+          final delta =
+              (_startY! - event.globalPosition.dy) / widget.pixelsPerRupee;
+          final next = (_startValue + delta.round()).clamp(
+            widget.min,
+            widget.max,
+          );
+          if (_last != next) {
+            _last = next;
+            _move(next);
+          }
+        },
+        child: SpringValue(
+          spring: AppSpring.toggleKnob,
+          value: raised ? 1.07 : 1.0,
+          builder: (_, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: widget.selected ? c.forest : c.paper,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: widget.selected ? c.forest : c.line),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  children: [
+                    Text(widget.label, style: c.meta.copyWith(color: ink)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.unfold_more, size: 14, color: ink),
+                        Text(
+                          '₹${widget.value}',
+                          style: c.label.copyWith(color: ink),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: AppSpace.s8),
-        _Choices(
-          labels: [for (var i = 1; i <= _candles.length; i++) 'Candle $i'],
-          selected: _selected,
-          onSelect: (index) => setState(() => _selected = index),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Semantics(
-          liveRegion: true,
-          child: InkPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Candle ${_selected + 1}', style: AppTypo.rowLabel(t)),
-                const SizedBox(height: AppSpace.s8),
-                Wrap(
-                  spacing: AppSpace.s13,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    Text('Open ₹${candle.open}', style: AppTypo.body(t)),
-                    Text('High ₹${candle.high}', style: AppTypo.body(t)),
-                    Text('Low ₹${candle.low}', style: AppTypo.body(t)),
-                    Text('Close ₹${candle.close}', style: AppTypo.body(t)),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Text(
-                  candle.close >= candle.open
-                      ? 'The close is above the open. The body joins the open and close.'
-                      : 'The close is below the open. The body joins the open and close.',
-                  style: AppTypo.body(t),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  'The thin line, called the wick, reaches the high and low.',
-                  style: AppTypo.body(t),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -345,6 +1018,16 @@ class _CandlePainter extends CustomPainter {
         Offset(center, y(candle.low)),
         fill..strokeWidth = 2,
       );
+      canvas.drawLine(
+        Offset(center - halfWidth * 1.55, y(candle.open)),
+        Offset(center, y(candle.open)),
+        fill,
+      );
+      canvas.drawLine(
+        Offset(center, y(candle.close)),
+        Offset(center + halfWidth * 1.55, y(candle.close)),
+        fill,
+      );
       canvas.drawRect(
         Rect.fromLTRB(
           center - halfWidth,
@@ -359,7 +1042,9 @@ class _CandlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CandlePainter oldDelegate) =>
-      oldDelegate.selected != selected || oldDelegate.tokens != tokens;
+      oldDelegate.selected != selected ||
+      oldDelegate.tokens != tokens ||
+      oldDelegate.candles[selected] != candles[selected];
 }
 
 enum _Guide {
@@ -380,10 +1065,30 @@ class _SupportTrendLab extends StatefulWidget {
 }
 
 class _SupportTrendLabState extends State<_SupportTrendLab> {
-  _Guide _guide = _Guide.support;
-  double _support = 92;
-  double _resistance = 111;
-  double _trendEnd = 106;
+  late bool _reveal = LabMemory.read(context, 'reveal', false);
+  late _Guide _guide =
+      _Guide.values[LabMemory.read(context, 'guide', 0).clamp(0, 2)];
+  late double _support = LabMemory.read(
+    context,
+    'support',
+    92.0,
+  ).clamp(80.0, 118.0);
+  late double _resistance = LabMemory.read(
+    context,
+    'resistance',
+    111.0,
+  ).clamp(_support + 2, 120.0);
+  late double _trendEnd = LabMemory.read(
+    context,
+    'trend',
+    106.0,
+  ).clamp(80.0, 120.0);
+
+  void _choose(_Guide guide) {
+    if (guide == _guide) return;
+    setState(() => _guide = guide);
+    LabMemory.save(context, 'guide', guide.index);
+  }
 
   double get _minimum => _guide == _Guide.resistance ? _support + 2 : 80;
   double get _maximum => _guide == _Guide.support ? _resistance - 2 : 120;
@@ -393,7 +1098,8 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
     _Guide.trend => _trendEnd,
   };
 
-  void _move(double value) {
+  void _move(double value, [_Guide? guide]) {
+    if (guide != null) _choose(guide);
     final bounded = value.roundToDouble().clamp(_minimum, _maximum);
     setState(() {
       switch (_guide) {
@@ -405,12 +1111,13 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           _trendEnd = bounded;
       }
     });
+    LabMemory.save(context, _guide.name, bounded);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final steps = (_maximum - _minimum).round();
+    final c = LearnColors.of(context);
     final description = switch (_guide) {
       _Guide.support =>
         'Support describes an area where prices have tended to stop falling in the past.',
@@ -419,65 +1126,144 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
       _Guide.trend =>
         'A trend line shows the direction you see in a stretch of prices. Move its far end to change the slope.',
     };
+    final support = 'Support ₹${_support.round()}';
+    final resistance = 'Resistance ₹${_resistance.round()}';
+    final trend = 'Trend ₹87 to ₹${_trendEnd.round()}';
+    final outcome = [
+      if (_resistance < 113) '₹113 rises above your resistance.',
+      if (_support > 88) '₹88 falls below your support.',
+      if (_resistance >= 113 && _support <= 88)
+        'Both new prices stay within your guides.',
+    ].join(' ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
-        Text('Draw guides on a sample chart', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
+        Text(
+          '${_guide.label}  ·  ₹${_chosenValue.round()}',
+          style: c.title(23),
+        ),
+        Text(
+          'Drag one of the three labels up or down. The trend starts at ₹87.',
+          style: c.meta,
+        ),
+        Semantics(
+          label:
+              'Prices from ₹80 to ₹120. Series rises from ₹94 to ₹105. '
+              '${_reveal ? outcome : 'The last two points are hidden.'}',
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final w = math.min(78.0, box.maxWidth / 3);
+              const height = _GuidePainter.height;
+              const pixels = (height - 2 * _GuidePainter.inset) / 40;
+              return SizedBox(
+                height: height,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: _reveal ? 1 : 0),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotion.chartDraw,
+                          builder: (_, fraction, _) => CustomPaint(
+                            painter: _GuidePainter(
+                              support: _support,
+                              resistance: _resistance,
+                              trendEnd: _trendEnd,
+                              selected: _guide,
+                              tokens: t,
+                              reveal: fraction,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (final (guide, x, v) in [
+                      (_Guide.support, 0.0, _support),
+                      (_Guide.resistance, (box.maxWidth - w) / 2, _resistance),
+                      (_Guide.trend, box.maxWidth - w, _trendEnd),
+                    ])
+                      Positioned(
+                        left: x,
+                        top: _GuidePainter.inset + (120 - v) * pixels - 24,
+                        height: 48,
+                        width: w,
+                        child: _PriceHandle(
+                          label: guide.label,
+                          min: guide == _Guide.resistance
+                              ? _support.round() + 2
+                              : 80,
+                          max: guide == _Guide.support
+                              ? _resistance.round() - 2
+                              : 120,
+                          selected: guide == _guide,
+                          value: v.round(),
+                          pixelsPerRupee: pixels,
+                          onSelected: () => _choose(guide),
+                          onChanged: (n) => _move(n.toDouble(), guide),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        Text('$support  ·  $resistance  ·  $trend', style: c.meta),
+        if (_reveal) Text(outcome, style: c.label),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AyreButton(
+            kind: AyreButtonKind.outline,
+            expand: false,
+            onPressed: () {
+              setState(() => _reveal = !_reveal);
+              LabMemory.save(context, 'reveal', _reveal);
+            },
+            label: _reveal
+                ? 'Hide the next two prices'
+                : 'Reveal the next two prices',
+          ),
+        ),
         _Choices(
           labels: [for (final guide in _Guide.values) guide.label],
           selected: _guide.index,
-          onSelect: (index) => setState(() => _guide = _Guide.values[index]),
+          onSelect: (index) => _choose(_Guide.values[index]),
         ),
-        const SizedBox(height: AppSpace.s8),
-        InkPanel(
-          child: ExcludeSemantics(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (details) => _move(
-                120 -
-                    (details.localPosition.dy - _GuidePainter.inset) /
-                        (_GuidePainter.height - 2 * _GuidePainter.inset) *
-                        40,
+        _NumberControl(
+          name: _guide.label,
+          value: _chosenValue.round(),
+          min: _minimum.round(),
+          max: _maximum.round(),
+          onChanged: (value) => _move(value.toDouble()),
+        ),
+        Text(description, style: c.reading),
+        Text('Compare two readings of the same prices', style: c.label),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (name, lower, upper, end) in [
+              ('Recent turns', 98.0, 110.0, 114.0),
+              ('Wider range', 92.0, 111.0, 106.0),
+            ])
+              AyreFilterChip(
+                label: name,
+                selected:
+                    _support == lower &&
+                    _resistance == upper &&
+                    _trendEnd == end,
+                onTap: () => setState(() {
+                  _support = lower;
+                  _resistance = upper;
+                  _trendEnd = end;
+                  LabMemory.save(context, "support", lower);
+                  LabMemory.save(context, "resistance", upper);
+                  LabMemory.save(context, "trend", end);
+                }),
               ),
-              child: SizedBox(
-                height: _GuidePainter.height,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _GuidePainter(
-                    support: _support,
-                    resistance: _resistance,
-                    trendEnd: _trendEnd,
-                    selected: _guide,
-                    tokens: t,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Text(
-          '${_guide.label} at ₹${formatPrice(_chosenValue, decimals: 0)}',
-          style: AppTypo.rowLabel(t),
-        ),
-        Slider(
-          min: _minimum,
-          max: _maximum,
-          divisions: steps > 0 ? steps : null,
-          value: _chosenValue,
-          semanticFormatterCallback: (value) =>
-              '${_guide.label}, ${value.round()} rupees',
-          onChanged: _move,
-        ),
-        Text(
-          'Drag the selected guide on the chart or adjust the slider.',
-          style: AppTypo.body(t),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        _Readout(
-          heading: _guide.label,
-          text: '$description Prices can cross these lines.',
+          ],
         ),
       ],
     );
@@ -491,10 +1277,12 @@ class _GuidePainter extends CustomPainter {
     required this.trendEnd,
     required this.selected,
     required this.tokens,
+    required this.reveal,
   });
 
-  static const height = 150.0;
-  static const inset = 10.0;
+  final double reveal;
+  static const height = 272.0;
+  static const inset = 26.0;
 
   final double support;
   final double resistance;
@@ -504,15 +1292,27 @@ class _GuidePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const sample = [89, 96, 91, 103, 99, 108, 101, 110, 105, 113];
+    const sample = [94, 96, 92, 103, 98, 108, 101, 110, 105, 113, 88];
     final left = math.min(size.width / 3, inset);
     final width = size.width - left * 2;
     double y(num price) =>
         inset + (120 - price) / 40 * (size.height - inset * 2);
     final path = Path()..moveTo(left, y(sample.first));
-    for (var i = 1; i < sample.length; i++) {
+    final visible = sample.length;
+    if (reveal > 0) {
+      final split = left + (sample.length - 2.5) / (sample.length - 1) * width;
+      canvas.drawRect(
+        Rect.fromLTRB(split, 0, size.width, size.height),
+        Paint()..color = tokens.accentSoft,
+      );
+    }
+    for (var i = 1; i < visible; i++) {
       path.lineTo(left + i / (sample.length - 1) * width, y(sample[i]));
     }
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTWH(0, 0, left + width * (.8 + .2 * reveal) + 1, size.height),
+    );
     canvas.drawPath(
       path,
       Paint()
@@ -521,6 +1321,8 @@ class _GuidePainter extends CustomPainter {
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round,
     );
+
+    canvas.restore();
 
     void guide(_Guide id, Color color, num from, num to) {
       final end = Offset(left + width, y(to));
@@ -540,6 +1342,7 @@ class _GuidePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GuidePainter oldDelegate) =>
+      oldDelegate.reveal != reveal ||
       oldDelegate.support != support ||
       oldDelegate.resistance != resistance ||
       oldDelegate.trendEnd != trendEnd ||
@@ -565,34 +1368,12 @@ class _Choices extends StatelessWidget {
       runSpacing: AppSpace.xs,
       children: [
         for (var i = 0; i < labels.length; i++)
-          ChoiceChip(
-            label: Text(labels[i], softWrap: true),
+          AyreFilterChip(
+            label: labels[i],
             selected: selected == i,
-            onSelected: (_) => onSelect(i),
+            onTap: () => onSelect(i),
           ),
       ],
-    );
-  }
-}
-
-class _Readout extends StatelessWidget {
-  const _Readout({required this.heading, required this.text});
-
-  final String heading;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return InkPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(heading, style: AppTypo.rowLabel(t)),
-          const SizedBox(height: AppSpace.xs),
-          Text(text, style: AppTypo.reading(t)),
-        ],
-      ),
     );
   }
 }

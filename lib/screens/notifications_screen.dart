@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
 import '../services/settings_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
@@ -64,6 +65,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   child: const Text('Clear all', textAlign: TextAlign.center),
                 ),
           children: [
+            if (entries.isNotEmpty)
+              const ContextualLearning(LearnContext.updates),
             if (entries.isEmpty)
               StatePanel.empty(
                 headline: 'Nothing recorded yet',

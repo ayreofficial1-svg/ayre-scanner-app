@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
 import '../legal/legal_content.dart';
 import '../services/market_data_service.dart';
 import '../services/market_models.dart';
@@ -108,6 +109,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
               ],
             ),
           ),
+        const ContextualLearning(LearnContext.registration),
         if (info != null) ...[
           const SizedBox(height: AppSpace.xl),
           SelectableText(info.disclaimer, style: AppTypo.reading(t)),

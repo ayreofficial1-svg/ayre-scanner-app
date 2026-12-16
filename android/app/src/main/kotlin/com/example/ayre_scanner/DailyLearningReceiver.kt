@@ -12,6 +12,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONException
 
 internal object DailyLearningReminder {
     const val OPEN_ACTION = "com.example.ayre_scanner.OPEN_DAILY_CONCEPT"
@@ -23,6 +26,31 @@ internal object DailyLearningReminder {
 
     private fun preferences(context: Context) =
         context.getSharedPreferences("daily_learning", Context.MODE_PRIVATE)
+
+    fun setTopics(context: Context, startDay: Int, titles: List<String>) {
+        preferences(context).edit()
+            .putInt("startDay", startDay)
+            .putString("topics", JSONArray(titles).toString())
+            .apply()
+    }
+
+    private fun topicToday(context: Context): String? {
+        val saved = preferences(context)
+        val json = saved.getString("topics", null) ?: return null
+        val topics = try {
+            JSONArray(json)
+        } catch (_: JSONException) {
+            return null
+        }
+        val count = topics.length()
+        if (count == 0) return null
+        val now = Calendar.getInstance()
+        val offset = now.timeZone.getOffset(now.timeInMillis)
+        val localDay = TimeUnit.MILLISECONDS.toDays(now.timeInMillis + offset)
+        val day = localDay - saved.getInt("startDay", 0)
+        val index = ((day % count + count) % count).toInt()
+        return topics.optString(index).takeIf { it.isNotBlank() }
+    }
 
     fun time(context: Context): Pair<Int, Int>? {
         val saved = preferences(context)
@@ -127,12 +155,14 @@ internal object DailyLearningReminder {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val topic = topicToday(context) ?: "Open Investee for today’s concept."
         manager.notify(
             NOTIFICATION_ID,
             builder
                 .setSmallIcon(R.drawable.ic_stat_ayre)
                 .setContentTitle("Your one-minute lesson")
-                .setContentText("Open Investee for today’s concept.")
+                .setContentText(topic)
+                .setStyle(Notification.BigTextStyle().bigText(topic))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../learning/contextual_learning.dart';
 import '../services/market_models.dart';
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
@@ -114,7 +115,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           Entrance(
             index: i,
             animate: animate && i < widget.collapsedCount,
-            child: _StockCard(stock: stock, report: report),
+            child: WeeklyResultCard(stock: stock, report: report),
           ),
         ],
       ],
@@ -137,7 +138,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
         overlapChild: _ReportSummary(stocks: stocks, animate: animate),
       ),
       children: [
-        const SizedBox(height: AppSpace.s13),
+        const ContextualLearning(LearnContext.reports),
         if (widget.stale) ...[
           Text(
             'Showing the last available reports.',
@@ -552,8 +553,19 @@ class _WeekPickerSheet extends StatelessWidget {
   }
 }
 
-class _StockCard extends StatelessWidget {
-  const _StockCard({required this.stock, required this.report});
+enum ReportField { identity, returns, entry, outcome, exit }
+
+typedef ReportMarker = Widget Function(ReportField, Widget);
+
+class WeeklyResultCard extends StatelessWidget {
+  const WeeklyResultCard({
+    super.key,
+    required this.stock,
+    required this.report,
+    this.marker,
+  });
+
+  final ReportMarker? marker;
 
   final WeeklyReportStock stock;
   final WeeklyReport report;
@@ -640,10 +652,12 @@ class _StockCard extends StatelessWidget {
       ],
     );
 
+    final header = marker?.call(ReportField.identity, identity) ?? identity;
+    final result = marker?.call(ReportField.returns, returns) ?? returns;
     return Semantics(
       container: true,
-      excludeSemantics: true,
-      label: [
+      excludeSemantics: marker == null,
+      label: marker != null ? null : [
         stock.symbol,
         if (hasName) name,
         if (pct.isFinite) '${pct.toStringAsFixed(2)} percent',
@@ -676,23 +690,24 @@ class _StockCard extends StatelessWidget {
                 constraints.maxWidth) {
               return Row(
                 children: [
-                  Expanded(child: identity),
+                  Expanded(child: header),
                   const SizedBox(width: AppSpace.s8),
-                  SizedBox(width: returnWidth, child: returns),
+                  SizedBox(width: returnWidth, child: result),
                 ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                identity,
+                header,
                 const SizedBox(height: AppSpace.s8),
-                returns,
+                result,
               ],
             );
           },
         ),
         details: _StockDetails(
+          marker: marker,
           fields: [
             (label: entryLabel, value: entryValue, color: t.textPrimary),
             (label: 'Outcome', value: outcome, color: outcomeColor),
@@ -767,7 +782,10 @@ class _ReportStockFrame extends StatelessWidget {
 }
 
 class _StockDetails extends StatelessWidget {
-  const _StockDetails({required this.fields});
+  const _StockDetails({required this.fields, this.marker});
+
+  final ReportMarker? marker;
+  static const _parts = [ReportField.entry, ReportField.outcome, ReportField.exit];
 
   final List<({String label, String value, Color color})> fields;
 
@@ -835,7 +853,7 @@ class _StockDetails extends StatelessWidget {
             children: [
               for (final (i, field) in fields.indexed) ...[
                 if (i > 0) const SizedBox(height: AppSpace.s8),
-                detail(field),
+                marker?.call(_parts[i], detail(field)) ?? detail(field),
               ],
             ],
           );
@@ -852,6 +870,30 @@ class _StockDetails extends StatelessWidget {
                 for (final minimum in minimums)
                   minimum + (available - required) / minimums.length,
               ];
+
+        // Pair a label with its value in one tap target for the walkthrough.
+        final mark = marker;
+        if (mark != null) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, field) in fields.indexed) ...[
+                if (i > 0) const SizedBox(width: gap),
+                SizedBox(
+                  width: widths[i],
+                  child: mark(_parts[i], Column(
+                    children: [
+                      Text(field.label, style: labelStyle, textAlign: TextAlign.center),
+                      const SizedBox(height: 3),
+                      Text(field.value, style: valueStyle.copyWith(color: field.color),
+                          textAlign: TextAlign.center),
+                    ],
+                  )),
+                ),
+              ],
+            ],
+          );
+        }
 
         Widget row({required bool labels}) => Row(
           crossAxisAlignment: CrossAxisAlignment.start,

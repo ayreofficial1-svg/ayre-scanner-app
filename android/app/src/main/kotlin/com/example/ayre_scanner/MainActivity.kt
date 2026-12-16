@@ -57,6 +57,16 @@ class MainActivity : FlutterActivity() {
                         val time = DailyLearningReminder.time(this)
                         result.success(time?.let { mapOf("hour" to it.first, "minute" to it.second) })
                     }
+                    "setDailyTopics" -> {
+                        val startDay = call.argument<Int>("startDay")
+                        val titles = call.argument<List<String>>("titles")
+                        if (startDay == null || titles.isNullOrEmpty()) {
+                            result.success(false)
+                        } else {
+                            DailyLearningReminder.setTopics(this, startDay, titles)
+                            result.success(true)
+                        }
+                    }
                     "setReminderTime" -> {
                         val hour = call.argument<Int>("hour")
                         val minute = call.argument<Int>("minute")

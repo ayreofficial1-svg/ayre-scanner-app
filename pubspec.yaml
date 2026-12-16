@@ -14,6 +14,7 @@ dependencies:
   shared_preferences: ^2.2.2
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
+  flutter_svg: ^2.0.10+1
   # Push notifications (FCM). See lib/services/push_service.dart.
   firebase_core: ^4.13.0
   firebase_messaging: ^16.4.3
@@ -47,6 +48,7 @@ flutter:
     # covering Nifty 500 + Sensex 30 + Bank Nifty. Declaring the directory
     # (trailing slash) bundles every file inside it.
     - assets/logos/
+    - assets/learn/
 
   # Manrope (SIL OFL 1.1, see assets/fonts/OFL.txt): static instances cut from
   # the official variable font so all four weights render offline, including

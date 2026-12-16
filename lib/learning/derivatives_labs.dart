@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/figure.dart';
+import 'lab_memory.dart';
+import 'learn_design.dart';
+import 'story_choice.dart';
+import 'risk_graphics.dart';
 
 Widget? buildDerivativesLab(String key) => switch (key) {
   'option_label' => const _OptionLabelLab(),
@@ -27,75 +30,217 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
       part: 'BUY',
       title: 'Action',
       text:
-          'The label describes buying the option. A buyer pays a premium to '
-          'get the right in the contract. SELL describes selling the option, '
-          'which can create an obligation.',
+          'A buyer pays for a right. A seller who opens a position takes on an obligation.',
+    ),
+    (
+      part: 'ABC',
+      title: 'Underlying',
+      text: 'This option follows the price of a fictional share called ABC.',
     ),
     (
       part: 'SEP',
       title: 'Expiry',
       text:
-          'SEP refers to September. The exact date and year come from the '
-          'contract. Expiry is the point at which the contract ends.',
+          'This contract ends in September. The full contract gives you the exact date and year.',
     ),
     (
-      part: '3850',
+      part: '100',
       title: 'Strike',
       text:
-          '3,850 is the strike price. The strike is the level written into '
-          'the contract. It is a separate number from the premium you pay.',
+          '₹100 is the price written into the contract. The fee for the option is a separate amount called the premium.',
     ),
     (
       part: 'CE',
       title: 'Option type',
-      text:
-          'CE stands for Call European. A call gives the buyer the right to '
-          'buy at the strike. PE stands for Put European, which gives the '
-          'buyer the right to sell at the strike. For a European-style '
-          'contract, the right can be exercised only at expiry.',
+      text: 'European-style options can be exercised only at expiry.',
     ),
   ];
 
-  int _part = 0;
+  late int _part = LabMemory.read(context, 'part', 0).clamp(0, 4);
+  late bool _put = LabMemory.read(context, 'put', false);
 
   @override
   Widget build(BuildContext context) {
+    final colors = LearnColors.of(context);
     final t = context.tokens;
     final selected = _parts[_part];
+    final inks = [
+      colors.forest,
+      colors.ink,
+      colors.muted,
+      colors.ink,
+      colors.gold,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.s13,
       children: [
-        Text(
-          'Tap each part of BUY SEP 3850 CE',
-          style: AppTypo.sectionTitle(t),
+        Text('Tap a word on the contract', style: colors.meta),
+        ClipPath(
+          clipper: const _TicketClipper(),
+          child: ColoredBox(
+            color: colors.paper,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Text('ABC  ·  Option ticket', style: colors.meta),
+                      Text('₹6 per unit', style: colors.label),
+                    ],
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    runSpacing: 6,
+                    children: [
+                      for (final (index, item) in _parts.indexed)
+                        _LabelSegment(
+                          text: index == 4 && _put ? 'PE' : item.part,
+                          description: item.title,
+                          ink: inks[index],
+                          selected: _part == index,
+                          onTap: () {
+                            setState(() => _part = index);
+                            LabMemory.save(context, 'part', index);
+                          },
+                        ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < 21; i++)
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            height: 1,
+                            color: colors.line,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    _put ? 'Right to sell at ₹100' : 'Right to buy at ₹100',
+                    style: colors.label,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpace.s8),
         Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.xs,
+          spacing: AppSpace.xs,
+          runSpacing: 6,
           children: [
-            for (var i = 0; i < _parts.length; i++)
-              ChoiceChip(
-                selected: i == _part,
-                label: Text(_parts[i].part),
-                onSelected: (_) => setState(() => _part = i),
+            for (final put in [false, true])
+              StoryChoice(
+                label: put ? 'PE · Put' : 'CE · Call',
+                selected: _put == put,
+                onTap: () {
+                  setState(() {
+                    _put = put;
+                    _part = 4;
+                  });
+                  LabMemory.save(context, 'part', 4);
+                  LabMemory.save(context, 'put', put);
+                },
               ),
           ],
         ),
-        const SizedBox(height: AppSpace.s8),
-        InkPanel(
+        Semantics(
+          liveRegion: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 5,
             children: [
-              Text(selected.title, style: AppTypo.rowLabel(t)),
-              const SizedBox(height: AppSpace.xs),
-              Text(selected.text, style: AppTypo.reading(t)),
+              Text(selected.title, style: AppTypo.cardTitle(t)),
+              Text(
+                _part == 4
+                    ? '${_put ? 'PE means Put European.' : 'CE means Call European.'} ${selected.text}'
+                    : selected.text,
+                style: colors.reading,
+              ),
             ],
           ),
         ),
       ],
     );
   }
+}
+
+class _TicketClipper extends CustomClipper<Path> {
+  const _TicketClipper();
+  @override
+  Path getClip(Size size) {
+    final ticket = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)),
+      );
+    final notches = Path();
+    for (final x in [0.0, size.width]) {
+      notches.addOval(
+        Rect.fromCircle(center: Offset(x, size.height * .5), radius: 9),
+      );
+    }
+    return Path.combine(PathOperation.difference, ticket, notches);
+  }
+
+  @override
+  bool shouldReclip(_TicketClipper oldClipper) => false;
+}
+
+class _LabelSegment extends StatelessWidget {
+  const _LabelSegment({
+    required this.text,
+    required this.description,
+    required this.ink,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String text;
+  final String description;
+  final Color ink;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$text, $description',
+    selected: selected,
+    button: true,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: Material(
+      color: ink.withValues(alpha: selected ? .13 : .04),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppSpace.minTarget,
+            minWidth: AppSpace.minTarget,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? ink : ink.withValues(alpha: .25),
+                width: 3,
+              ),
+            ),
+          ),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: AppTypo.num(fontSize: 21, color: ink),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 enum _OptionType {
@@ -107,6 +252,13 @@ enum _OptionType {
   final String label;
 }
 
+// Illustrative smoothing of intrinsic value, with a known gap at the strike.
+// At zero time value the result is exactly max(distance, 0) for both rights.
+double _illustrativeValue(double distance, double timeAtStrike) =>
+    (distance +
+        math.sqrt(distance * distance + 4 * timeAtStrike * timeAtStrike)) /
+    2;
+
 class _OptionPayoffLab extends StatefulWidget {
   const _OptionPayoffLab();
 
@@ -115,193 +267,264 @@ class _OptionPayoffLab extends StatefulWidget {
 }
 
 class _OptionPayoffLabState extends State<_OptionPayoffLab> {
-  final _priceRange = (min: 60.0, max: 140.0);
-  _OptionType _type = _OptionType.call;
-  double _strike = 100;
-  double _premium = 6;
-  double _expiryPrice = 110;
-  double _days = 0;
+  // This range contains every possible strike ± premium in the controls.
+  static const _low = 50.0;
+  static const _high = 150.0;
+  late _OptionType _type =
+      _OptionType.values[LabMemory.read(context, 'type', 0).clamp(0, 1)];
+  late double _strike = LabMemory.read(
+    context,
+    'strike',
+    100.0,
+  ).clamp(80.0, 120.0);
+  late double _premium = LabMemory.read(
+    context,
+    'premium',
+    6.0,
+  ).clamp(1.0, 25.0);
+  late double _expiryPrice = LabMemory.read(
+    context,
+    'price',
+    110.0,
+  ).clamp(_low, _high);
 
-  double _intrinsicValue(double price) {
+  void _price(double value) {
+    setState(() => _expiryPrice = value);
+    LabMemory.save(context, 'price', value);
+  }
+
+  double _pnl(double price) {
     final distance = _type == _OptionType.call
         ? price - _strike
         : _strike - price;
-    return math.max(0.0, distance);
+    return math.max(0.0, distance) - _premium;
   }
-
-  double _pnl(double price) => _intrinsicValue(price) - _premium;
 
   @override
   Widget build(BuildContext context) {
+    final colors = LearnColors.of(context);
     final t = context.tokens;
     final result = _pnl(_expiryPrice);
     final breakEven = _type == _OptionType.call
         ? _strike + _premium
         : _strike - _premium;
-    final low = _priceRange.min;
-    final high = _priceRange.max;
-
+    final prices = List.generate(
+      (_high - _low).round() + 1,
+      (index) => _pnl(_low + index),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.sm,
       children: [
-        Text('Option buyer at expiry', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
+        RiskResult('Result at expiry per unit', labMoney(result)),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_type),
+          tween: Tween(begin: 0, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.chartDraw,
+          curve: Curves.easeOutCubic,
+          builder: (_, t, _) => RiskPlot(
+            series: [
+              RiskSeries(
+                prices,
+                colors.forest,
+                '${_type.label} at ${labMoney(_expiryPrice)} · ${labMoney(result)}',
+              ),
+            ],
+            description:
+                'The horizontal line marks zero. The break-even price is ${labMoney(breakEven)}. The most the buyer can lose on the option before costs is ${labMoney(_premium)}.',
+            axis: 'Underlying price · ${labMoney(_low)} to ${labMoney(_high)}',
+            format: labMoney,
+            square: Offset(_strike - _low, -_premium),
+            diamond: Offset(breakEven - _low, 0),
+            highlightLoss: true,
+            reveal: t,
+            cursor: (_expiryPrice - _low) / (_high - _low),
+            onSelect: (fraction) =>
+                _price((_low + fraction * (_high - _low)).roundToDouble()),
+          ),
+        ),
         Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.xs,
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xxs,
+          children: [
+            Text('■  Strike ${labMoney(_strike)}', style: AppTypo.body(t)),
+            Text(
+              '◆  Break-even ${labMoney(breakEven)}',
+              style: AppTypo.body(t),
+            ),
+          ],
+        ),
+        Text(
+          'Above zero is profit. The striped area below zero shows a loss.',
+          style: colors.meta,
+        ),
+        Wrap(
+          spacing: AppSpace.xs,
           children: [
             for (final type in _OptionType.values)
-              ChoiceChip(
+              AyreFilterChip(
                 selected: type == _type,
-                label: Text(type.label),
-                onSelected: (_) => setState(() => _type = type),
+                label: type.label,
+                onTap: () {
+                  setState(() => _type = type);
+                  LabMemory.save(context, 'type', type.index);
+                },
               ),
           ],
         ),
-        const SizedBox(height: AppSpace.s8),
-        _LabSlider(
-          title: 'Premium per unit',
-          value: _premium,
-          min: 1,
-          max: 25,
-          format: _money,
-          onChanged: (value) => setState(() => _premium = value),
-        ),
-        _LabSlider(
-          title: 'Strike',
-          value: _strike,
-          min: 80,
-          max: 120,
-          format: _money,
-          onChanged: (value) => setState(() => _strike = value),
-        ),
-        _LabSlider(
+        AyreSlider(
           title: 'Underlying price at expiry',
           value: _expiryPrice,
-          min: low,
-          max: high,
-          format: _money,
-          onChanged: (value) => setState(() => _expiryPrice = value),
+          min: _low,
+          max: _high,
+          format: labMoney,
+          onChanged: _price,
         ),
-        _LabSlider(
-          title: 'Days to expiry',
-          value: _days,
-          min: 0,
-          max: 30,
-          format: _formatDays,
-          onChanged: (value) => setState(() => _days = value),
-        ),
-        _LineChart(
-          points: [
-            Offset(low, _pnl(low)),
-            Offset(_strike, _pnl(_strike)),
-            Offset(high, _pnl(high)),
-          ],
-          selected: Offset(_expiryPrice, result),
-          minY: -_premium - 3,
-          maxY: math.max(0.0, math.max(_pnl(low), _pnl(high))) + 3,
-          label: 'Underlying price from ${_money(low)} to ${_money(high)}',
-        ),
-        const SizedBox(height: AppSpace.s8),
-        InkPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Profit or loss at expiry per unit  ${_money(result)}',
-                style: AppTypo.rowLabel(t),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'Break-even at expiry  ${_money(breakEven)}',
-                style: AppTypo.body(t),
-              ),
-              Text(
-                'Maximum option loss per unit  ${_money(_premium)}',
-                style: AppTypo.body(t),
-              ),
-              if (_days > 0) ...[
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  'Sample time value per unit  '
-                  '${_money(_illustrativeTimeValue(_days), decimals: 2)}',
-                  style: AppTypo.body(t),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
         Text(
-          'The horizontal line marks zero profit or loss. The chart shows '
-          'the option position at expiry before fees, taxes and '
-          'any exercise or settlement costs. A buyer can lose the full premium. '
-          'The days slider shows how much time value is left in this example. '
-          'Time value reaches zero at expiry. The underlying price is the price '
-          'of the asset the contract refers to.',
-          style: AppTypo.body(t),
+          'The option is worth ${labMoney(result + _premium)}. Subtract your ${labMoney(_premium)} premium to get ${labMoney(result)} per unit before fees and taxes.',
+          style: colors.reading,
+        ),
+        RiskControls(
+          label: 'Change premium and strike',
+          children: [
+            AyreSlider(
+              title: 'Premium paid per unit',
+              value: _premium,
+              min: 1,
+              max: 25,
+              format: labMoney,
+              onChanged: (value) {
+                setState(() => _premium = value);
+                LabMemory.save(context, 'premium', value);
+              },
+            ),
+            AyreSlider(
+              title: 'Strike',
+              value: _strike,
+              min: 80,
+              max: 120,
+              format: labMoney,
+              onChanged: (value) {
+                setState(() => _strike = value);
+                LabMemory.save(context, 'strike', value);
+              },
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _TimeDecayLab extends StatefulWidget {
+class _TimeDecayLab extends StatelessWidget {
   const _TimeDecayLab();
 
-  @override
-  State<_TimeDecayLab> createState() => _TimeDecayLabState();
-}
+  static final _curve = List.generate(
+    31,
+    (elapsed) => 20 * math.sqrt((30 - elapsed) / 30),
+  );
 
-class _TimeDecayLabState extends State<_TimeDecayLab> {
-  double _days = 30;
+  // A stylised rounded call value. Its extra value is largest at the
+  // strike and vanishes at expiry for every underlying price.
+  static final _expiry = List.generate(81, (i) => math.max(0.0, i - 40.0));
+
+  List<double> _valueCurve(double timeValue) => List.generate(81, (i) {
+    final distance = i - 40.0;
+    return _illustrativeValue(distance, timeValue);
+  });
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Watch the time value change', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        _LabSlider(
-          title: 'Days to expiry',
-          value: _days,
-          min: 0,
-          max: 30,
-          format: _formatDays,
-          onChanged: (value) => setState(() => _days = value),
-        ),
-        _LineChart(
-          points: [
-            for (var i = 0; i <= 30; i++)
-              Offset(i.toDouble(), _illustrativeTimeValue(i.toDouble())),
-          ],
-          selected: Offset(_days, _illustrativeTimeValue(_days)),
-          minY: 0,
-          maxY: 22,
-          label: 'Time remaining from 0 to 30 days',
-        ),
-        const SizedBox(height: AppSpace.s8),
-        InkPanel(
-          child: Text(
-            'Sample premium per unit  '
-            '${_money(_illustrativeTimeValue(_days), decimals: 2)}',
-            style: AppTypo.rowLabel(t),
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Text(
-          'The underlying stays at ₹100 and the strike stays at ₹100, so this '
-          'option has only time value in the example. The model shows time value '
-          'falling to zero at expiry, with other factors held fixed. In the '
-          'market, changes in price or expected volatility can move the premium '
-          'up or down along the way.',
-          style: AppTypo.body(t),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.sm,
+    children: [
+      LearnPlayback(
+        autoPlay: true,
+        duration: const Duration(seconds: 8),
+        builder: (context, t) {
+          final elapsed = (30 * t).round();
+          final left = 30 - elapsed;
+          final timeLabel = left == 0
+              ? 'At expiry'
+              : (left == 1 ? '1 day left' : '$left days left');
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.xs,
+            children: [
+              RiskResult(
+                '$timeLabel · Time value per unit',
+                labMoney(_curve[elapsed], decimals: 2),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: ColoredBox(
+                  color: LearnColors.of(context).line,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: _curve[elapsed] / 20,
+                      child: ColoredBox(
+                        color: LearnColors.of(context).gold,
+                        child: const SizedBox(height: 14),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              RiskPlot(
+                series: [
+                  RiskSeries(
+                    _curve,
+                    LearnColors.of(context).gain,
+                    'The premium falls from ₹20 to zero over 30 days.',
+                  ),
+                ],
+                description:
+                    'The curve drops more steeply near expiry. '
+                    'The selected day has ${labMoney(_curve[elapsed], decimals: 2)} '
+                    'of time value per unit.',
+                axis: '30 days left → Expiry',
+                format: labMoney,
+                cursor: elapsed / 30,
+              ),
+              LearnDisclosure(
+                title: 'Why the share price matters',
+                subtitle: 'Compare a call today and at expiry',
+                child: RiskPlot(
+                  series: [
+                    RiskSeries(
+                      _valueCurve(_curve[elapsed]),
+                      LearnColors.of(context).forest,
+                      '$timeLabel · sample call value',
+                    ),
+                    RiskSeries(
+                      _expiry,
+                      LearnColors.of(context).gold,
+                      'Value at expiry · ₹100 strike',
+                      dashed: true,
+                    ),
+                  ],
+                  description: left == 0
+                      ? 'Both curves now coincide at every price.'
+                      : 'The solid curve sits above the dashed expiry value. '
+                            'Their gap at ₹100 is ${labMoney(_curve[elapsed], decimals: 2)}.',
+                  axis: 'Share price · ₹60 to ₹140',
+                  cursor: .5,
+                  format: labMoney,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      Text(
+        'At the ₹100 strike, this sample call has ₹20 of time value at first. The gold bar shrinks faster near expiry. Real prices can also change as volatility moves.',
+        style: LearnColors.of(context).reading,
+      ),
+    ],
+  );
 }
 
 class _LeverageLab extends StatefulWidget {
@@ -312,240 +535,178 @@ class _LeverageLab extends StatefulWidget {
 }
 
 class _LeverageLabState extends State<_LeverageLab> {
-  static const _price = 100.0;
-  double _lots = 1;
-  double _lotSize = 25;
-  double _marginPercent = 20;
+  late double _lots = LabMemory.read(context, 'lots', 1.0).clamp(1.0, 5.0);
+  late double _lotSize = LabMemory.read(
+    context,
+    'lotSize',
+    25.0,
+  ).clamp(5.0, 100.0);
+  late double _marginPercent = LabMemory.read(
+    context,
+    'marginPercent',
+    20.0,
+  ).clamp(10.0, 100.0);
+  late int _move = LabMemory.read(context, 'move', 0).clamp(-1, 1);
+  int _pulse = 0;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final colors = LearnColors.of(context);
     final units = _lots.round() * _lotSize.round();
-    final notional = units * _price;
+    final notional = units * 100.0;
     final margin = notional * _marginPercent / 100;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.s13,
       children: [
-        Text('Exposure and margin', style: AppTypo.sectionTitle(t)),
-        const SizedBox(height: AppSpace.s8),
-        Text(
-          'This fictional futures contract uses ₹100 per unit.',
-          style: AppTypo.reading(t),
+        RiskResult(
+          'Futures exposure · $units units at ₹100',
+          labMoney(notional),
         ),
-        const SizedBox(height: AppSpace.s8),
-        _LabSlider(
-          title: 'Number of lots',
-          value: _lots,
-          min: 1,
-          max: 5,
-          format: (value) => '${value.round()} lots',
-          onChanged: (value) => setState(() => _lots = value),
+        LearnBars(
+          scale: notional,
+          items: [
+            (
+              label: 'Notional exposure',
+              value: notional,
+              display: labMoney(notional),
+              color: colors.forest,
+            ),
+            (
+              label: 'Margin deposit',
+              value: margin,
+              display: labMoney(margin),
+              color: colors.gold,
+            ),
+          ],
         ),
-        _LabSlider(
-          title: 'Sample lot size',
-          value: _lotSize,
-          min: 5,
-          max: 100,
-          step: 5,
-          format: (value) => '${value.round()} units per lot',
-          onChanged: (value) => setState(() => _lotSize = value),
+        Text('Move the price by ₹1', style: colors.label),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final shift in [-1, 1])
+              StoryChoice(
+                label: shift < 0 ? 'Down ₹1' : 'Up ₹1',
+                selected: shift == _move,
+                onTap: () {
+                  setState(() {
+                    _move = shift;
+                    _pulse++;
+                  });
+                  LabMemory.save(context, 'move', shift);
+                },
+              ),
+          ],
         ),
-        _LabSlider(
+        if (_move != 0)
+          TweenAnimationBuilder<double>(
+            key: ValueKey(_pulse),
+            duration: MediaQuery.disableAnimationsOf(context) || _pulse == 0
+                ? Duration.zero
+                : AppMotion.chartDraw,
+            tween: Tween(begin: 0, end: 1),
+            builder: (_, t, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                RepaintBoundary(
+                  child: SizedBox(
+                    height: 56,
+                    child: CustomPaint(
+                      painter: _Ripple(
+                        t,
+                        _move > 0 ? colors.gain : colors.loss,
+                        units,
+                      ),
+                    ),
+                  ),
+                ),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${_move < 0 ? 'Loss' : 'Gain'} of ${labMoney(units)} · ${(units / margin * 100).toStringAsFixed(1)}% of margin',
+                    style: colors.label,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        AyreSlider(
           title: 'Sample margin rate',
           value: _marginPercent,
           min: 10,
           max: 100,
           step: 5,
           format: (value) => '${value.round()}%',
-          onChanged: (value) => setState(() => _marginPercent = value),
+          onChanged: (value) {
+            setState(() => _marginPercent = value);
+            LabMemory.save(context, 'marginPercent', value);
+          },
         ),
-        InkPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$units units in total', style: AppTypo.body(t)),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'Notional exposure  ${_money(notional)}',
-                style: AppTypo.rowLabel(t),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'Margin deposit  ${_money(margin)}',
-                style: AppTypo.rowLabel(t),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'A ₹1 move changes the position’s value by ${_money(units)}.',
-                style: AppTypo.body(t),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
         Text(
-          'One lot is a set number of units. The full exposure is all the units '
-          'times the price. Margin is the deposit in the example. A loss can '
-          'be larger than that deposit, and actual lot sizes and margin rules '
-          'vary by contract.',
-          style: AppTypo.body(t),
+          'Each unit moves by the same ₹1. A large loss can exceed the deposit.',
+          style: colors.reading,
         ),
-      ],
-    );
-  }
-}
-
-String _money(num value, {int decimals = 0}) =>
-    '${value < 0 ? '−' : ''}₹${formatPrice(value.abs(), decimals: decimals)}';
-
-String _formatDays(double value) =>
-    value == 1 ? '1 day' : '${value.round()} days';
-
-double _illustrativeTimeValue(double days) => 20 * math.sqrt(days / 30);
-
-class _LabSlider extends StatelessWidget {
-  const _LabSlider({
-    required this.title,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.format,
-    required this.onChanged,
-    this.step = 1,
-  });
-
-  final String title;
-  final double value;
-  final double min;
-  final double max;
-  final String Function(double) format;
-  final ValueChanged<double> onChanged;
-  final int step;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('$title  ${format(value)}', style: AppTypo.rowLabel(t)),
-        Slider(
-          min: min,
-          max: max,
-          divisions: ((max - min) / step).round(),
-          value: value,
-          onChanged: onChanged,
-          semanticFormatterCallback: (value) => '$title, ${format(value)}',
-        ),
-      ],
-    );
-  }
-}
-
-class _LineChart extends StatelessWidget {
-  const _LineChart({
-    required this.points,
-    required this.selected,
-    required this.minY,
-    required this.maxY,
-    required this.label,
-  });
-
-  final List<Offset> points;
-  final Offset selected;
-  final double minY;
-  final double maxY;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return InkPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExcludeSemantics(
-            child: SizedBox(
-              height: 140,
-              child: CustomPaint(
-                painter: _LinePainter(points, selected, minY, maxY, t),
-              ),
+        RiskControls(
+          label: 'Change the sample contract',
+          children: [
+            AyreSlider(
+              title: 'Number of lots',
+              value: _lots,
+              min: 1,
+              max: 5,
+              format: (value) => '${value.round()}',
+              onChanged: (value) {
+                setState(() => _lots = value);
+                LabMemory.save(context, 'lots', value);
+              },
             ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(label, textAlign: TextAlign.center, style: AppTypo.meta(t)),
-        ],
-      ),
+            AyreSlider(
+              title: 'Units per lot',
+              value: _lotSize,
+              min: 5,
+              max: 100,
+              step: 5,
+              format: (value) => '${value.round()}',
+              onChanged: (value) {
+                setState(() => _lotSize = value);
+                LabMemory.save(context, 'lotSize', value);
+              },
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _LinePainter extends CustomPainter {
-  const _LinePainter(
-    this.points,
-    this.selected,
-    this.minY,
-    this.maxY,
-    this.tokens,
-  );
-
-  final List<Offset> points;
-  final Offset selected;
-  final double minY;
-  final double maxY;
-  final AppThemeTokens tokens;
+class _Ripple extends CustomPainter {
+  const _Ripple(this.progress, this.ink, this.quantity);
+  final double progress;
+  final Color ink;
+  final int quantity;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padding = 8.0;
-    if (size.width <= 2 * padding) return;
-    final plot = Offset.zero & size;
-    final inner = plot.deflate(padding);
-    final minX = points.first.dx;
-    final maxX = points.last.dx;
-
-    Offset project(Offset point) => Offset(
-      inner.left + (point.dx - minX) / (maxX - minX) * inner.width,
-      inner.bottom - (point.dy - minY) / (maxY - minY) * inner.height,
-    );
-
-    final zero = project(Offset(minX, 0)).dy;
-    final axes = Paint()
-      ..color = tokens.foregroundSubtle
-      ..strokeWidth = 1;
-    canvas.drawLine(Offset(inner.left, zero), Offset(inner.right, zero), axes);
-
-    final first = project(points.first);
-    final path = Path()..moveTo(first.dx, first.dy);
-    for (final point in points.skip(1)) {
-      final projected = project(point);
-      path.lineTo(projected.dx, projected.dy);
+    final columns = math.max(1, (size.width / 8).floor());
+    final rows = (quantity / columns).ceil();
+    final dx = size.width / columns;
+    final dy = size.height / rows;
+    final radius = math.min(4.0, math.min(dx, dy) * .36);
+    final pen = Paint();
+    for (var i = 0; i < quantity; i++) {
+      final point = Offset((i % columns + .5) * dx, (i ~/ columns + .5) * dy);
+      final t = ((progress - .62 * i / quantity) / .38).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        point,
+        radius * (.5 + .5 * t + .44 * math.sin(t * math.pi)),
+        pen..color = ink.withValues(alpha: .17 + .83 * t),
+      );
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = tokens.accentInk
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke,
-    );
-    final marker = project(selected);
-    canvas.drawLine(
-      Offset(marker.dx, inner.top),
-      Offset(marker.dx, inner.bottom),
-      Paint()..color = tokens.accentInk.withValues(alpha: 0.26),
-    );
-    canvas.drawCircle(marker, 6, Paint()..color = tokens.surfaceSunken);
-    canvas.drawCircle(marker, 4, Paint()..color = tokens.accentInk);
   }
 
   @override
-  bool shouldRepaint(_LinePainter oldDelegate) =>
-      oldDelegate.points != points ||
-      oldDelegate.selected != selected ||
-      oldDelegate.minY != minY ||
-      oldDelegate.maxY != maxY ||
-      oldDelegate.tokens != tokens;
+  bool shouldRepaint(_Ripple old) =>
+      old.progress != progress || old.ink != ink || old.quantity != quantity;
 }

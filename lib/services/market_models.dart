@@ -112,7 +112,14 @@ class Course {
     required this.body,
     this.id,
     this.widgetKey,
+    this.version = 1,
+    this.reviewedOn,
+    this.minutes,
+    this.related = const [],
+    this.keywords = const [],
     this.blocks = const [],
+    this.pages = const [],
+    this.heroKey,
     this.questions = const [],
     this.references = const [],
     this.lessonsTotal,
@@ -124,13 +131,39 @@ class Course {
   final String category;
   final String body;
   final String? widgetKey;
+  final int version;
+  final String? reviewedOn;
+  final int? minutes;
+  final List<String> related;
+  final List<String> keywords;
   final List<LessonBlock> blocks;
+  final List<LessonPage> pages;
+  final String? heroKey;
   final List<LessonQuestion> questions;
   final List<LessonReference> references;
   final int? lessonsTotal;
   final int? lessonsDone;
 
-  String get learningKey => id ?? '$category:$title';
+  String get legacyKey => '$category:$title';
+
+  // Older articles sometimes have neither an ID nor a slug. Use the content
+  // as a deterministic fallback so renaming a subject preserves its bookmarks.
+  String get learningKey {
+    if (id != null) return id!;
+    final content = [
+      body, widgetKey ?? '',
+      for (final page in pages) ...[page.id, page.label, page.heroKey ?? '',
+        for (final block in page.blocks) ...[block.body, block.widgetKey ?? ''],
+      ],
+      for (final block in blocks) ...[block.body, block.widgetKey ?? ''],
+    ].join('|');
+    if (content.replaceAll('|', '').isEmpty) return legacyKey;
+    var hash = 5381;
+    for (final unit in content.codeUnits) {
+      hash = (hash * 33 + unit) & 0x7fffffff;
+    }
+    return 'article/${hash.toRadixString(36)}';
+  }
 
   double? get progress {
     final total = lessonsTotal;
@@ -139,21 +172,30 @@ class Course {
     return (done / total).clamp(0.0, 1.0);
   }
 
-  /// Adds published references and progress to a bundled lesson.
   Course withPublishedDetails(Course published) {
-    final updatedReferences = {
-      for (final reference in references) reference.url: reference,
-      for (final reference in published.references) reference.url: reference,
+    if (published.version < version) return this;
+    final updated = published.body.isNotEmpty || published.blocks.isNotEmpty || published.pages.isNotEmpty;
+    final sources = {
+      for (final source in references) source.url: source,
+      for (final source in published.references) source.url: source,
     };
     return Course(
       id: id,
-      title: title,
+      title: updated ? published.title : title,
       category: category,
-      body: body,
-      widgetKey: widgetKey,
-      blocks: blocks,
-      questions: questions,
-      references: updatedReferences.values.toList(growable: false),
+      version: published.version,
+      reviewedOn: published.reviewedOn ?? (updated ? null : reviewedOn),
+      minutes: published.minutes ?? minutes,
+      related: published.related.isEmpty ? related : published.related,
+      keywords: {...keywords, ...published.keywords}.toList(),
+      body: updated ? published.body : body,
+      widgetKey: published.widgetKey ??
+          (published.blocks.any((block) => block.widgetKey != null) ? null : widgetKey),
+      blocks: updated ? published.blocks : blocks,
+      pages: updated ? published.pages : pages,
+      heroKey: published.heroKey ?? heroKey,
+      questions: published.questions,
+      references: sources.values.toList(growable: false),
       lessonsTotal: published.lessonsTotal ?? lessonsTotal,
       lessonsDone: published.lessonsDone ?? lessonsDone,
     );
@@ -162,13 +204,35 @@ class Course {
   static Course? tryParse(Map<String, dynamic> json) {
     final title = _str(json, const ['title', 'name']);
     if (title == null || title.isEmpty) return null;
+    int? positiveInt(String key) {
+      final value = int.tryParse(json[key]?.toString() ?? '');
+      return value != null && value > 0 ? value : null;
+    }
+    List<String> strings(String key) {
+      final values = json[key];
+      return values is List
+          ? values.whereType<String>().take(32).toList()
+          : const [];
+    }
+
+    final reviewed = _str(json, const ['reviewed_on']);
     return Course(
-      id: _str(json, const ['id']),
+      id: _str(json, const ['id', 'lesson_id', 'slug']) ??
+          (json['id'] is int ? json['id'].toString() : null),
+      version: positiveInt('version') ?? 1,
+      reviewedOn: reviewed != null && DateTime.tryParse(reviewed) != null
+          ? reviewed
+          : null,
+      minutes: positiveInt('minutes'),
+      related: strings('related'),
+      keywords: strings('keywords'),
       title: title,
       category:
           _str(json, const ['category', 'eyebrow', 'subject']) ?? 'Lesson',
       body: _str(json, const ['body', 'description', 'summary']) ?? '',
-      widgetKey: _str(json, const ['widget']),
+      widgetKey: lessonWidget(json['widget']),
+      heroKey: _str(json, const ['hero_key', 'hero']),
+      pages: LessonPage.parseList(json['steps'] ?? json['pages']),
       blocks: parseLessonItems(json['blocks'], LessonBlock.tryParse, limit: 20),
       questions: parseLessonItems(
         json['questions'],
@@ -195,16 +259,23 @@ class Course {
 
   /// Round-trips through [tryParse]; see [Signal.toJson].
   Map<String, dynamic> toJson() => {
-    if (id != null) 'id': id,
+    'id': ?id,
+    'version': version,
+    'reviewed_on': ?reviewedOn,
+    'minutes': ?minutes,
+    if (related.isNotEmpty) 'related': related,
+    if (keywords.isNotEmpty) 'keywords': keywords,
     'title': title,
     'category': category,
     'body': body,
-    if (widgetKey != null) 'widget': widgetKey,
+    'widget': ?widgetKey,
+    'hero_key': ?heroKey,
+    if (pages.isNotEmpty) 'steps': pages.map((page) => page.toJson()).toList(),
     if (blocks.isNotEmpty) 'blocks': blocks.map((block) => block.toJson()).toList(),
     if (questions.isNotEmpty) 'questions': questions.map((question) => question.toJson()).toList(),
     if (references.isNotEmpty) 'references': references.map((reference) => reference.toJson()).toList(),
-    if (lessonsTotal != null) 'lessons': lessonsTotal,
-    if (lessonsDone != null) 'completed': lessonsDone,
+    'lessons': ?lessonsTotal,
+    'completed': ?lessonsDone,
   };
 }
 
