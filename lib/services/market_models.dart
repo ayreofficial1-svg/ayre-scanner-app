@@ -44,6 +44,8 @@ class ComplianceInfo {
   };
 }
 
+typedef SignalPriceRange = ({num low, num high});
+
 /// An analyst recommendation (`GET /api/signals`). Every field is typed by the
 /// research analyst: symbol, name, rationale and the three levels. Nothing
 /// here is sourced from an exchange feed, and any such field that an older
@@ -52,21 +54,31 @@ class ComplianceInfo {
 class Signal {
   const Signal({
     required this.symbol,
+    this.id,
     this.rationale = '',
     this.name,
     this.entry,
+    this.entryRange,
     this.exitPrice,
+    this.exitRange,
     this.stop,
     this.addedOn,
   });
 
   final String symbol;
+  final String? id;
   final String rationale;
   final String? name;
   final num? entry;
+  final SignalPriceRange? entryRange;
   final num? exitPrice;
+  final SignalPriceRange? exitRange;
   final num? stop;
   final String? addedOn;
+
+  // Two recommendations for the same symbol can have different lifetimes.
+  // Older saved copies and payloads may only identify the symbol.
+  String get seenKey => id?.isNotEmpty == true ? 'id:$id' : symbol;
 
   double? get potentialReturnPct {
     final entry = this.entry;
@@ -76,16 +88,31 @@ class Signal {
     return change.isFinite ? change : null;
   }
 
+  static SignalPriceRange? _range(Map<String, dynamic> json, String kind) {
+    final low = _num(json, ['${kind}_low']);
+    final high = _num(json, ['${kind}_high']);
+    if (low == null || high == null || !low.isFinite || !high.isFinite ||
+        low <= 0 || low > high) {
+      return null;
+    }
+    return (low: low, high: high);
+  }
+
   static Signal? tryParse(Map<String, dynamic> json) {
     final symbol = _str(json, const ['symbol', 'ticker', 'scrip']);
     if (symbol == null || symbol.isEmpty) return null;
     return Signal(
       symbol: symbol,
+      id: _str(json, const ['id', 'signal_id']),
       rationale:
           _str(json, const ['rationale', 'reason', 'note', 'body']) ?? '',
       name: _str(json, const ['name', 'companyName', 'company_name']),
+      // The backend supplies the entry midpoint and a separate exit target.
+      // Keep those levels for calculations even if a range is also present.
       entry: _num(json, const ['entry_price', 'entry']),
+      entryRange: _range(json, 'entry'),
       exitPrice: _num(json, const ['exit_price', 'exitPrice']),
+      exitRange: _range(json, 'exit'),
       stop: _num(json, const ['stop_loss', 'stoploss', 'stop']),
       addedOn: _str(json, const ['date_added', 'added_on', 'created_at']),
     );
@@ -95,10 +122,19 @@ class Signal {
   /// persistent cache never holds anything derived from market data.
   Map<String, dynamic> toJson() => {
     'symbol': symbol,
+    if (id != null) 'id': id,
     'rationale': rationale,
     if (name != null) 'name': name,
     if (entry != null) 'entry_price': entry,
+    if (entryRange case final range?) ...{
+      'entry_low': range.low,
+      'entry_high': range.high,
+    },
     if (exitPrice != null) 'exit_price': exitPrice,
+    if (exitRange case final range?) ...{
+      'exit_low': range.low,
+      'exit_high': range.high,
+    },
     if (stop != null) 'stop_loss': stop,
     if (addedOn != null) 'date_added': addedOn,
   };

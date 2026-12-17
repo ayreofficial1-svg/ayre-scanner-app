@@ -33,7 +33,7 @@ class SignalsSectionController {
 ///
 /// One view of every analyst-published stock pick the backend has published.
 /// Each card shows the analyst's entry, exit and stop alongside their
-/// rationale. Any illustrated range is calculated from those levels. All
+/// rationale and any published price ranges. All
 /// picks sit together under a single "Recommendations" heading and are drawn with the
 /// same card, so no stock outranks another: there is no featured pick and no
 /// "also on watch" tier, and there are deliberately no filters or per-card
@@ -41,8 +41,7 @@ class SignalsSectionController {
 /// Order is exactly what `GET /api/signals` returns.
 ///
 /// This widget **owns** the signals fetch, `keepingLastGood`, the
-/// [SeenSignalsStore] diff and the [NotificationLog] write, so that logic runs
-/// exactly once per load wherever the section is mounted. It draws a plain
+/// [SeenSignalsStore] diff and the [NotificationLog] write. It draws a plain
 /// Column — no scrolling, refresh indicator or page title; the host supplies
 /// those.
 class SignalsSection extends StatefulWidget {
@@ -75,6 +74,7 @@ class SignalsSection extends StatefulWidget {
 
 class _SignalsSectionState extends State<SignalsSection> {
   DataResult<List<Signal>>? _result;
+  int _request = 0;
   bool _loading = true;
   bool _lastLoadFailed = false;
   bool _hasShownRecommendations = false;
@@ -115,14 +115,15 @@ class _SignalsSectionState extends State<SignalsSection> {
       }
       widget.controller?._state = this;
     }
-    if (!oldWidget.active && widget.active && _result == null) {
+    if (!oldWidget.active && widget.active && _request == 0) {
       _load(initial: true);
     }
   }
 
   Future<void> _load({bool initial = false}) async {
+    final request = ++_request;
     final incoming = await widget.marketData.getSignals();
-    if (!mounted) return;
+    if (!mounted || request != _request) return;
     final result = incoming.keepingLastGood(_result);
     setState(() {
       _result = result;
@@ -138,13 +139,16 @@ class _SignalsSectionState extends State<SignalsSection> {
     });
     // A5: no completion haptic after a refresh.
 
-    final signals = result.value;
-    if (signals == null) return;
-    final fresh = await SeenSignalsStore.diffAndRecord(signals.map((s) => s.symbol));
-    if (fresh.isEmpty) return;
-    final newPick = fresh.length == 1
-        ? signals.firstWhere((signal) => signal.symbol == fresh.first)
-        : null;
+    // A successful empty board establishes a baseline too. Never record a
+    // saved copy as newly published or send internal IDs to the UI.
+    if (incoming.stale || incoming.isFailed) return;
+    final byKey = {
+      for (final signal in incoming.value ?? const <Signal>[])
+        signal.seenKey: signal,
+    };
+    final fresh = await SeenSignalsStore.diffAndRecord(byKey.keys);
+    if (!mounted || request != _request || fresh.isEmpty) return;
+    final newPick = fresh.length == 1 ? byKey[fresh.first] : null;
     final name = newPick?.name?.trim();
     final single = newPick == null
         ? null
@@ -155,10 +159,11 @@ class _SignalsSectionState extends State<SignalsSection> {
     await NotificationLog.instance.add(
       Notice(
         kind: NoticeKind.signal,
+        signalKey: newPick?.seenKey,
         title: single?.title ?? '${fresh.length} new recommendations',
         body:
             single?.body ??
-            '${fresh.take(4).join(', ')}'
+            '${fresh.take(4).map((key) => byKey[key]!.symbol).join(', ')}'
                 '${fresh.length > 4 ? ', and more' : ''}',
         at: DateTime.now(),
       ),
@@ -346,11 +351,22 @@ class RecommendationCard extends StatelessWidget {
       if (signal.stop case final stop? when stop.isFinite)
         _Level(RecommendationField.stop, 'Stop', stop,
             change: range?.stopPct, tone: t.negativeText),
-      if (signal.entry case final entry? when entry.isFinite)
-        _Level(RecommendationField.entry, 'Entry price', entry),
-      if (signal.exitPrice case final exit? when exit.isFinite)
-        _Level(RecommendationField.exit, 'Exit price', exit,
-            change: range?.exitPct, tone: t.positiveText),
+      if (signal.entryRange != null || signal.entry?.isFinite == true)
+        _Level(
+          RecommendationField.entry,
+          signal.entryRange == null ? 'Entry price' : 'Entry range',
+          signal.entry,
+          range: signal.entryRange,
+        ),
+      if (signal.exitRange != null || signal.exitPrice?.isFinite == true)
+        _Level(
+          RecommendationField.exit,
+          signal.exitRange == null ? 'Exit price' : 'Exit range',
+          signal.exitPrice,
+          range: signal.exitRange,
+          change: range?.exitPct,
+          tone: t.positiveText,
+        ),
     ];
 
     final identity = Row(
@@ -790,6 +806,10 @@ class _Levels extends StatelessWidget {
       crossAxisAlignment: alignment,
       children: [
         Text(level.price, style: priceStyle),
+        if (level.reference case final reference?) ...[
+          const SizedBox(height: 2),
+          Text(reference, style: labelStyle),
+        ],
         if (level.delta case final delta?) ...[
           const SizedBox(height: 2),
           Text(delta, style: changeStyle.copyWith(color: level.tone)),
@@ -822,6 +842,12 @@ class _Levels extends StatelessWidget {
             widestValue,
             singleLineTextWidth(context, level.price, priceStyle),
           );
+          if (level.reference case final reference?) {
+            widestValue = math.max(
+              widestValue,
+              singleLineTextWidth(context, reference, labelStyle),
+            );
+          }
           final delta = level.delta;
           if (delta != null) {
             widestValue = math.max(
@@ -876,15 +902,34 @@ class _Levels extends StatelessWidget {
 }
 
 class _Level {
-  const _Level(this.field, this.label, this.value, {this.change, this.tone});
+  const _Level(
+    this.field,
+    this.label,
+    this.value, {
+    this.range,
+    this.change,
+    this.tone,
+  });
 
   final RecommendationField field;
   final String label;
-  final num value;
+  final num? value;
+  final SignalPriceRange? range;
   final double? change;
   final Color? tone;
 
-  String get price => '₹${formatPrice(value)}';
+  String get price {
+    final bounds = range;
+    if (bounds == null) return '₹${formatPrice(value)}';
+    return '₹${formatPrice(bounds.low)} – ₹${formatPrice(bounds.high)}';
+  }
+
+  String? get reference {
+    if (range == null || value?.isFinite != true) return null;
+    final name = field == RecommendationField.entry ? 'Midpoint' : 'Target';
+    return '$name ₹${formatPrice(value)}';
+  }
+
   String? get delta => change == null ? null : formatDelta(change!);
 }
 

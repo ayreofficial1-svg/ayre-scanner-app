@@ -4,7 +4,7 @@
 
 # Firebase / push notifications (per-project config downloaded from the
 # Firebase console). Not a password, but tied to your project — keep it out of
-# public repos. The build still works without it; push is simply off.
+# public repos. Supply matching local files for sign-in and push on each platform.
 google-services.json
 **/google-services.json
 GoogleService-Info.plist

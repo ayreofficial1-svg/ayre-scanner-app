@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../learning/daily_concepts.dart';
 import '../theme/app_theme.dart';
 import 'api_service.dart';
 import 'app_lifecycle.dart';
 import 'auth_service.dart';
+import 'device_info.dart';
 import 'firebase_bootstrap.dart';
 import 'notification_copy.dart';
 import 'recommendation_access.dart';
@@ -24,9 +26,7 @@ import 'settings_store.dart';
 ///  * **Background / terminated** — the OS shows the notification itself (the
 ///    backend sends an FCM `notification` payload). Four kinds arrive, told
 ///    apart by the `type` in the message data:
-///      - `signal`        a new pick → tap opens Home, scrolled to Signals. The Alerts
-///                        list fills in through the [SeenSignalsStore] diff
-///                        when Signals loads, so there is no duplicate entry.
+///      - `signal`        a new pick → tap records it and opens Home at Signals.
 ///      - `signal_update` an already-announced pick that changed → tap opens
 ///                        Home (Signals) and the change is added to Alerts.
 ///      - `exit`          a call to exit a pick (`symbol`, `profit`,
@@ -46,10 +46,8 @@ import 'settings_store.dart';
 ///    subscription, the device registers with `signals: false`, pick and exit
 ///    pushes leave no banner or log entry, and an exit tap opens Home.
 ///
-/// Everything here degrades to a no-op. If Firebase isn't configured for this
-/// build (no `google-services.json` / `GoogleService-Info.plist`), or the
-/// platform has no FCM (desktop, web), [init] returns quietly and the rest of
-/// the app behaves exactly as it did before push existed.
+/// Settings distinguishes permission, transport and server registration.
+/// An unavailable push service must never block sign-in.
 class PushService extends ChangeNotifier {
   PushService._();
 
@@ -76,8 +74,20 @@ class PushService extends ChangeNotifier {
   static const _learningChannel = MethodChannel('investee/daily_learning');
 
   bool _started = false;
-  bool _available = false;
-  bool _permissionChecked = false;
+  bool _listening = false;
+  bool _acceptLaunchTap = true;
+  bool _quiet = false;
+  String? _uid;
+  int _session = 0;
+  Timer? _retryTimer;
+  int _attempts = 0;
+  bool _dirty = false;
+  bool _askAgain = false;
+  bool _asked = false;
+  Future<void>? _syncing;
+  Future<int>? _registration;
+  String _status = 'Checking notification access…';
+  bool _canRetry = false;
   bool _denied = false;
   bool _pendingOpenSignals = false;
   bool _pendingOpenAlerts = false;
@@ -85,8 +95,17 @@ class PushService extends ChangeNotifier {
   String? _token;
   String? _lastSynced;
 
-  /// True when this build can receive push at all.
-  bool get available => _available;
+  bool get available => FirebaseBootstrap.platformSupported;
+  String get status => _status;
+  bool get canRetry => _canRetry;
+  bool get quiet => _quiet;
+
+  /// For an explicit single-device Firebase console send during development.
+  /// Never log the token or expose it in profile or release builds.
+  String? get debugToken => kDebugMode && _signedIn &&
+          SettingsStore.instance.pushEnabled && !_denied
+      ? _token
+      : null;
 
   /// True when push is wanted but the OS permission was refused, so Settings
   /// can point the user at the system settings instead of a dead switch.
@@ -136,10 +155,13 @@ class PushService extends ChangeNotifier {
 
   Future<bool> setDailyReminderTime(TimeOfDay time) async {
     await _syncDailyTopics();
-    return await _learningCall<bool>('setReminderTime', {
+    final saved = await _learningCall<bool>('setReminderTime', {
       'hour': time.hour,
       'minute': time.minute,
     }) == true;
+    // A local reminder can also be the first OS permission request.
+    _queue();
+    return saved;
   }
 
   Future<bool> cancelDailyReminder() async =>
@@ -172,159 +194,416 @@ class PushService extends ChangeNotifier {
     return pending;
   }
 
-  /// Call once after [SettingsStore.load] has completed.
-  Future<void> init() async {
-    if (_started) return;
+  /// Install process-wide listeners once. Registration starts only after
+  /// AccountSession has finished clearing any previous user's local data.
+  void init() {
+    if (_started || !available) return;
     _started = true;
+    _learningChannel.setMethodCallHandler((call) async {
+      if (call.method == 'dailyConceptOpened') {
+        await _consumeNativeDailyConcept();
+      }
+    });
+    unawaited(_consumeNativeDailyConcept());
+    unawaited(_syncDailyTopics());
+    SettingsStore.instance.addListener(_queue);
+    RecommendationAccess.instance.addListener(_queue);
+    AuthService.instance.user.addListener(_queue);
+    AppLifecycleService.instance.addListener(_onResumed);
+  }
 
-    if (dailyReminderAvailable) {
-      _learningChannel.setMethodCallHandler((call) async {
-        if (call.method == 'dailyConceptOpened') {
-          await _consumeNativeDailyConcept();
-        }
-      });
-      unawaited(_consumeNativeDailyConcept());
-      unawaited(_syncDailyTopics());
-      AppLifecycleService.instance.addListener(_onDailyReminderResume);
+  bool get _signedIn =>
+      _uid != null &&
+      AuthService.instance.phase.value == AuthPhase.signedIn &&
+      AuthService.instance.currentUser?.uid == _uid;
+
+  bool _active(int session) => session == _session && _signedIn;
+  bool get _recommendationsLocked => RecommendationAccess.instance.isLocked;
+
+  void startSession(String uid) {
+    if (!available || AuthService.instance.currentUser?.uid != uid) return;
+    _session++;
+    _uid = uid;
+    _lastSynced = null;
+    _asked = false;
+    _report('Checking notification access…');
+    _queue();
+  }
+
+  void _endSession() {
+    _session++;
+    _acceptLaunchTap = false;
+    _uid = null;
+    _dirty = false;
+    _askAgain = false;
+    _retryTimer?.cancel();
+    _lastSynced = null;
+    _pendingOpenSignals = false;
+    _pendingOpenAlerts = false;
+    _pendingOpenDailyConcept = false;
+    messengerKey.currentState?.clearSnackBars();
+  }
+
+  /// Called when authentication confirms sign-out, including an expired
+  /// session that could not unregister with the server first.
+  Future<void> signedOut() async {
+    final expired = _uid != null;
+    _endSession();
+    if (!available) return;
+    final session = _session;
+    _token = null;
+    try {
+      await DeviceInfo.channel.invokeMethod<void>('clearDeliveredNotifications');
+    } catch (_) {
+      // A platform restriction must not interfere with signing out.
     }
-
-    if (kIsWeb) return;
-    if (defaultTargetPlatform != TargetPlatform.android &&
-        defaultTargetPlatform != TargetPlatform.iOS) {
-      return;
+    if (!expired || !_listening || session != _session) return;
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+      if (session == _session) await _setRegistrationPending(false);
+    } catch (_) {
+      // There may be no network at the time of session expiry.
     }
+  }
 
-    // Firebase is normally already initialised by authentication at startup;
-    // this is idempotent.
-    if (!await FirebaseBootstrap.ensureInitialised()) {
-      // No Firebase config in this build. Push stays off; nothing else cares.
-      debugPrint('Push disabled — Firebase is not configured.');
-      return;
-    }
-
-    _available = true;
-    final messaging = FirebaseMessaging.instance;
-
+  void _listen(FirebaseMessaging messaging, int session) {
+    if (_listening) return;
+    _listening = true;
     FirebaseMessaging.onMessage.listen(_onForegroundMessage);
     FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpened);
     messaging.onTokenRefresh.listen((token) {
+      if (token.isEmpty || _token == token) return;
       _token = token;
-      unawaited(_sync());
+      _queue();
+    }, onError: (Object _) {
+      if (_signedIn) _retryLater('Firebase couldn’t refresh this device.');
     });
-
-    SettingsStore.instance.addListener(_onSettingsChanged);
-    // Whether this device is registered for pick pushes follows the access to
-    // recommendations, so a change re-registers.
-    RecommendationAccess.instance.addListener(_onAccessChanged);
-    // A registration that failed offline is retried whenever the app returns.
-    AppLifecycleService.instance.addListener(_onResumed);
-
-    // The notification that launched the app from a terminated state.
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) _onMessageOpened(initial);
-
-    // Push registration only happens while someone is signed in.
-    AuthService.instance.phase.addListener(_onAuthChanged);
-    _onAuthChanged();
+    unawaited(_readInitialMessage(messaging, session));
   }
 
-  bool get _signedIn => AuthService.instance.phase.value == AuthPhase.signedIn;
-
-  void _onDailyReminderResume() => unawaited(_consumeNativeDailyConcept());
-
-  void _onAuthChanged() {
-    if (!_signedIn) return;
-    // A different account may now own this device: register again.
-    _lastSynced = null;
-    if (SettingsStore.instance.pushEnabled && !_permissionChecked) {
-      unawaited(_enable());
-    } else {
-      unawaited(_sync());
-    }
-  }
-
-  /// Best-effort removal of this device's token, called just before sign out
-  /// (while the sign-in is still valid).
-  Future<void> unregisterForSignOut() async {
-    final token = _token;
-    if (!_available || token == null) return;
-    final ok = await ApiService.unregisterDevice(token);
-    if (ok) _lastSynced = 'off|$token';
-  }
-
-  // ── Registration ─────────────────────────────────────────────────────────
-
-  Future<void> _enable() async {
-    _permissionChecked = true;
-    final messaging = FirebaseMessaging.instance;
+  Future<void> _readInitialMessage(FirebaseMessaging messaging, int session) async {
     try {
-      // Shows the system prompt on Android 13+ and iOS; a no-op grant on older
-      // Android.
-      final settings = await messaging.requestPermission();
-      final denied = settings.authorizationStatus == AuthorizationStatus.denied;
-      if (denied != _denied) {
-        _denied = denied;
-        notifyListeners();
+      final message = await messaging.getInitialMessage();
+      if (_acceptLaunchTap && message != null && _active(session)) {
+        _onMessageOpened(message);
       }
-      if (denied) return;
-      _token = await messaging.getToken();
-    } catch (e) {
-      // On iOS the APNs token can arrive after the first call; onTokenRefresh
-      // covers that case, so a failure here is not fatal.
-      debugPrint('Push token unavailable: $e');
-    }
-    await _sync();
-  }
-
-  void _onSettingsChanged() {
-    if (!_signedIn) return;
-    final settings = SettingsStore.instance;
-    if (settings.pushEnabled && !_permissionChecked) {
-      unawaited(_enable());
-    } else {
-      unawaited(_sync());
+    } catch (_) {
+      // A failed lookup must not prevent token acquisition.
+      debugPrint('Could not read the launch notification.');
     }
   }
-
-  void _onAccessChanged() {
-    if (_signedIn) unawaited(_sync());
-  }
-
-  /// True while recommendations are locked on this device.
-  bool get _recommendationsLocked => RecommendationAccess.instance.isLocked;
 
   void _onResumed() {
-    if (_signedIn) unawaited(_sync());
+    unawaited(_consumeNativeDailyConcept());
+    _lastSynced = null;
+    _queue();
   }
 
-  /// Brings the backend's record of this device in line with Settings. Cheap
-  /// to call repeatedly: it does nothing unless something actually changed
-  /// since the last successful sync.
-  Future<void> _sync() async {
-    final token = _token;
-    if (!_available || token == null || !_signedIn) return;
+  void retry() {
+    _askAgain = true;
+    _lastSynced = null;
+    _queue();
+  }
 
+  void _report(
+    String message, {
+    bool blocked = false,
+    bool quiet = false,
+    bool retry = false,
+  }) {
+    if (_status == message &&
+        _denied == blocked &&
+        _quiet == quiet &&
+        _canRetry == retry) {
+      return;
+    }
+    _status = message;
+    _quiet = quiet;
+    _denied = blocked;
+    _canRetry = retry;
+    notifyListeners();
+  }
+
+  // Only one request at a time. If permission, token or preferences change
+  // during a write, reconcile again with the latest values afterwards.
+  void _queue() {
+    if (!_signedIn) return;
+    _attempts = 0;
+    _enqueue();
+  }
+
+  void _enqueue() {
+    if (!_signedIn) return;
+    _retryTimer?.cancel();
+    _dirty = true;
+    _syncing ??= _drain().whenComplete(() {
+      _syncing = null;
+      if (_dirty && _signedIn) _enqueue();
+    });
+  }
+
+  void _retryLater(String reason, {bool blocked = false}) {
+    if (!_signedIn || _dirty) return;
+    final willRetry = _attempts < 5;
+    _report(
+      willRetry ? '$reason Retrying…' : reason,
+      blocked: blocked,
+      retry: !willRetry,
+    );
+    if (willRetry) {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(Duration(seconds: 1 << _attempts), _enqueue);
+      _attempts++;
+    }
+  }
+
+  Future<void> _drain() async {
+    while (_dirty && _signedIn) {
+      _dirty = false;
+      final session = _session;
+      try {
+        await _sync(session);
+      } catch (_) {
+        if (_active(session)) {
+          _retryLater('Couldn’t check notification access on this device.');
+        }
+      }
+    }
+  }
+
+  static const _nativeTimeout = Duration(seconds: 10);
+
+  Future<void> _sync(int session) async {
+    if (!await FirebaseBootstrap.ensureInitialised().timeout(_nativeTimeout)) {
+      if (_active(session)) _retryLater('Firebase is unavailable.');
+      return;
+    }
+    if (!_active(session)) return;
+    final messaging = FirebaseMessaging.instance;
+    _listen(messaging, session);
     final settings = SettingsStore.instance;
-    final wantPush = settings.pushEnabled && !_denied;
-    final access = RecommendationAccess.instance;
-    // While the entitlement is still being worked out, keep whatever is
-    // registered; the access listener syncs again once it is known.
-    if (wantPush && access.isResolving) return;
-    // New-pick and revised-pick pushes only for devices that may have them.
-    final signals = settings.newSignalAlerts && access.isUnlocked;
-    final signature = wantPush ? '$token|$signals' : 'off|$token';
-    if (signature == _lastSynced) return;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    final explicit = _askAgain;
+    _askAgain = false;
 
-    final ok = wantPush
-        ? await ApiService.registerDevice(
-            token: token,
-            platform: defaultTargetPlatform == TargetPlatform.iOS
-                ? 'ios'
-                : 'android',
-            signals: signals,
-          )
-        : await ApiService.unregisterDevice(token);
-    if (ok) _lastSynced = signature;
+    if (!settings.pushEnabled) {
+      await _removeDevice(session, 'Off on this device.');
+      return;
+    }
+
+    var permission = await messaging.getNotificationSettings()
+        .timeout(_nativeTimeout);
+    if (!_active(session) || !settings.pushEnabled) return;
+    final status = permission.authorizationStatus;
+    if ((status == AuthorizationStatus.notDetermined && (!_asked || explicit)) ||
+        (!ios && explicit && status == AuthorizationStatus.denied)) {
+      _asked = true;
+      _report('Allow notifications in the system prompt.');
+      permission = await messaging.requestPermission()
+          .timeout(const Duration(minutes: 2));
+      if (!_active(session) || !settings.pushEnabled) return;
+    }
+
+    final provisional = permission.authorizationStatus == AuthorizationStatus.provisional;
+    final granted = permission.authorizationStatus == AuthorizationStatus.authorized ||
+        provisional;
+    final channelEnabled = ios || !granted ||
+        await DeviceInfo.channel.invokeMethod<bool>('arePushNotificationsEnabled')
+            .timeout(_nativeTimeout) == true;
+    if (!_active(session) || !settings.pushEnabled) return;
+    if (!granted || !channelEnabled) {
+      final canAsk = permission.authorizationStatus == AuthorizationStatus.notDetermined ||
+          (!ios && permission.authorizationStatus == AuthorizationStatus.denied);
+      await _removeDevice(
+        session,
+        channelEnabled
+            ? 'Blocked by your device. Allow notifications for Investee.'
+            : 'Turn on Signals and alerts in device settings.',
+        blocked: true,
+        canAsk: canAsk,
+      );
+      return;
+    }
+
+    if (ios) {
+      // FlutterFire rejects getToken until Apple's asynchronous registration
+      // has supplied an APNs token. onTokenRefresh alone may never fire.
+      String? appleToken;
+      try {
+        appleToken = await messaging.getAPNSToken().timeout(_nativeTimeout);
+      } catch (_) {
+        // Same recovery path as a delayed APNs response.
+      }
+      if (!_active(session) || !settings.pushEnabled) return;
+      if (appleToken == null || appleToken.isEmpty) {
+        if (_attempts == 0) {
+          try {
+            await DeviceInfo.channel.invokeMethod<void>('retryApplePushRegistration')
+                .timeout(_nativeTimeout);
+          } catch (_) {
+            // Continue polling for the original registration callback.
+          }
+          if (!_active(session)) return;
+        }
+        _retryLater('Waiting for Apple push registration (APNs).');
+        return;
+      }
+    }
+
+    String? token;
+    try {
+      token = await messaging.getToken().timeout(_nativeTimeout);
+    } catch (_) {
+      // Do not print tokens or provider exceptions to logs.
+    }
+    if (!_active(session) || !settings.pushEnabled) return;
+    if (token == null || token.isEmpty) {
+      _retryLater('Firebase couldn’t get a messaging token.');
+      return;
+    }
+    _token = token;
+    final access = RecommendationAccess.instance;
+    if (access.isResolving) {
+      _report('Checking which alerts are available…');
+      return;
+    }
+    if (!ApiService.configured) {
+      _report('This build has an invalid server address.', retry: true);
+      return;
+    }
+    final signals = settings.newSignalAlerts && access.isUnlocked;
+    final signature = '$token|$signals';
+    if (signature != _lastSynced) {
+      _report('Registering this device with Investee…');
+      // Remember a potential server write across process death, including a
+      // lost response. Firebase itself retains the token.
+      await _setRegistrationPending(true);
+      if (!_active(session) || !settings.pushEnabled || _dirty) return;
+      final registration = ApiService.registerDevice(
+        token: token,
+        platform: ios ? 'ios' : 'android',
+        signals: signals,
+        appVersion: DeviceInfo.version,
+      );
+      _registration = registration;
+      final code = await registration;
+      _registration = null;
+      if (!_active(session)) return;
+      if (code != 200) {
+        if (code == -1) {
+          _report('Unexpected reply from the registration server.', retry: true);
+        } else if (code == 403 && ApiService.verificationRequired.value) {
+          _report('Verify your email to register this device.', retry: true);
+        } else if (code == 400) {
+          _report('Device rejected. Check the token or device limit.', retry: true);
+        } else if (code >= 400 && code < 500 && code != 429) {
+          _report('Server refused registration (HTTP $code).', retry: true);
+        } else {
+          _retryLater(code == 0
+              ? 'Couldn’t reach the registration server.'
+              : 'Registration failed (HTTP $code).');
+        }
+        return;
+      }
+      _lastSynced = signature;
+    }
+    final quiet = ios &&
+        (provisional || permission.alert == AppleNotificationSetting.disabled);
+    _report(
+      quiet
+          ? 'Registered. Turn on banners in device settings for visible alerts.'
+          : signals
+              ? 'Registered for messages and signal alerts.'
+              : 'Registered for messages. Signal alerts are off.',
+      quiet: quiet,
+    );
+  }
+
+  static const _registrationKey = 'push_registration_possible';
+
+  Future<void> _setRegistrationPending(bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_registrationKey) != value) {
+        await prefs.setBool(_registrationKey, value);
+      }
+    } catch (_) {
+      // The current session still knows its token.
+    }
+  }
+
+  Future<void> _removeDevice(
+    int session,
+    String reason, {
+    bool blocked = false,
+    bool canAsk = false,
+  }) async {
+    _report(reason, blocked: blocked, retry: canAsk);
+    if (_token == null) {
+      // Resume a removal interrupted by closing the app or going offline.
+      final prefs = await SharedPreferences.getInstance();
+      if (!_active(session) || prefs.getBool(_registrationKey) != true) return;
+      try {
+        final current = await FirebaseMessaging.instance.getToken()
+            .timeout(_nativeTimeout);
+        if (!_active(session)) return;
+        _token = current;
+      } catch (_) {
+        // APNs or Firebase may not yet be available.
+      }
+      if (!_active(session)) return;
+      if (_token == null) {
+        _retryLater('Server removal is pending.', blocked: blocked);
+        return;
+      }
+    }
+    final token = _token;
+    if (token == null || _lastSynced == 'off|$token') return;
+    final ok = await ApiService.unregisterDevice(token);
+    if (!_active(session)) return;
+    if (ok) {
+      _lastSynced = 'off|$token';
+      await _setRegistrationPending(false);
+    } else {
+      _retryLater('Server removal is pending.', blocked: blocked);
+    }
+  }
+
+  /// The account deletion endpoint removes every device. Let a registration
+  /// already in flight finish before requesting that removal.
+  Future<void> prepareForDeletion() async {
+    _endSession();
+    await _registration;
+  }
+
+  /// Stop new registrations before removing the old account's device.
+  /// The caller bounds the wait so signing out also works offline.
+  Future<void> unregisterForSignOut() async {
+    final uid = _uid;
+    _endSession();
+    final session = _session;
+    if (uid == null || !_listening) return;
+    final pending = _registration;
+    if (pending != null) {
+      await pending.timeout(const Duration(seconds: 2), onTimeout: () => 0);
+    }
+    if (_session != session || AuthService.instance.currentUser?.uid != uid) return;
+    final token = _token;
+    if (token != null && await ApiService.unregisterDevice(token)
+        .timeout(const Duration(seconds: 2), onTimeout: () => false)) {
+      if (_session == session) await _setRegistrationPending(false);
+      return;
+    }
+    if (_session != session || AuthService.instance.currentUser?.uid != uid) return;
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+      if (_session == session) {
+        _token = null;
+        await _setRegistrationPending(false);
+      }
+    } catch (_) {
+      // Token invalidation is also best effort if the phone is offline.
+    }
   }
 
   // ── Incoming messages ────────────────────────────────────────────────────
@@ -335,6 +614,24 @@ class PushService extends ChangeNotifier {
   static const _typeDailyConcept = 'daily_concept';
   /// Retired push type; messages of this type are ignored.
   static const _typeEntryReached = 'entry_reached';
+
+  bool _accept(RemoteMessage message) {
+    if (!_signedIn || !SettingsStore.instance.pushEnabled) return false;
+    final type = message.data['type'];
+    if (type == _typeEntryReached) return false;
+    if ((type == _typeSignal || type == _typeRevised) &&
+        !SettingsStore.instance.newSignalAlerts) {
+      return false;
+    }
+    final expiry = DateTime.tryParse(message.data['expires_at']?.toString() ?? '');
+    return expiry == null || expiry.isAfter(DateTime.now());
+  }
+
+  DateTime _sentAt(RemoteMessage message) =>
+      (message.sentTime ??
+              DateTime.tryParse(message.data['sent_at']?.toString() ?? '') ??
+              DateTime.now())
+          .toLocal();
 
   /// Turns a push into an Alerts entry. The wording the backend put in the
   /// notification is used as-is, so the list matches what the phone showed;
@@ -358,6 +655,7 @@ class PushService extends ChangeNotifier {
       case _typeRevised:
         if (symbol.isEmpty) return null;
         final name = data['stock_name']?.toString().trim() ?? '';
+        final id = data['signal_id']?.toString().trim() ?? '';
         final fallback = NotificationCopy.signal(
           stock: name.isEmpty ? symbol : name,
           revised: type == _typeRevised,
@@ -367,9 +665,10 @@ class PushService extends ChangeNotifier {
         );
         return Notice(
           kind: type == _typeSignal ? NoticeKind.signal : NoticeKind.revised,
+          signalKey: id.isEmpty ? symbol : 'id:$id',
           title: title.isNotEmpty ? title : fallback.title,
           body: body.isNotEmpty ? body : fallback.body,
-          at: DateTime.now(),
+          at: _sentAt(message),
         );
 
       case _typeEntryReached:
@@ -383,7 +682,7 @@ class PushService extends ChangeNotifier {
             kind: NoticeKind.exit,
             title: title,
             body: body,
-            at: DateTime.now(),
+            at: _sentAt(message),
           );
         }
         final profit = NotificationCopy.parseAmount(data['profit']);
@@ -396,7 +695,7 @@ class PushService extends ChangeNotifier {
           kind: NoticeKind.exit,
           title: copy.title,
           body: copy.body,
-          at: DateTime.now(),
+          at: _sentAt(message),
         );
     }
 
@@ -405,85 +704,54 @@ class PushService extends ChangeNotifier {
       kind: NoticeKind.general,
       title: title,
       body: body,
-      at: DateTime.now(),
+      at: _sentAt(message),
     );
   }
 
-  Future<void> _onForegroundMessage(RemoteMessage message) async {
-    if (message.data['type']?.toString() == _typeDailyConcept) {
-      if (_signedIn && SettingsStore.instance.pushEnabled) {
-        _showBanner(
-          Notice(
-            kind: NoticeKind.general,
-            title: 'Your one-minute lesson',
-            body: 'Open Investee for today’s concept.',
-            at: DateTime.now(),
-          ),
-          onOpen: _requestOpenDailyConcept,
-        );
-      }
+  void _record(Notice notice) {
+    final key = notice.signalKey;
+    if (notice.kind == NoticeKind.signal && key != null) {
+      unawaited(SeenSignalsStore.markSeen([key]));
+    }
+    unawaited(NotificationLog.instance.add(notice));
+  }
+
+  void _onForegroundMessage(RemoteMessage message) {
+    if (!_accept(message) || _denied) return;
+    if (message.data['type'] == _typeDailyConcept) {
+      _showBanner(
+        Notice(
+          kind: NoticeKind.general,
+          title: 'Your one-minute lesson',
+          body: 'Open Investee for today’s concept.',
+          at: _sentAt(message),
+        ),
+        onOpen: _requestOpenDailyConcept,
+      );
       return;
     }
     final notice = _noticeFrom(message);
     if (notice == null) return;
-
-    final settings = SettingsStore.instance;
-    if (!settings.pushEnabled) return;
-    final isSignalKind =
-        notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised;
-    if (isSignalKind && !settings.newSignalAlerts) return;
-
-    await NotificationLog.instance.add(notice);
-    if (notice.kind == NoticeKind.signal && !_recommendationsLocked) {
-      // Already recorded above; stop Signals from recording it a second time
-      // when it next loads.
-      await SeenSignalsStore.markSeen([
-        (message.data['symbol'] ?? '').toString().trim().toUpperCase(),
-      ]);
-    }
+    _record(notice);
     _showBanner(notice);
   }
 
   /// A notification was tapped while the app was closed or in the background.
   void _onMessageOpened(RemoteMessage message) {
-    switch (message.data['type']?.toString()) {
-      case _typeSignal:
-        // Signals records this one itself when it loads (see class doc).
-        _requestOpenSignals();
-      case _typeRevised:
-        // Signals can't tell a revision from a pick it already knows, so the
-        // entry is recorded here, from the tap.
-        _recordFromTap(message);
-        _requestOpenSignals();
-      case _typeEntryReached:
-        // Retired type: nothing to record or open.
-        return;
-      case _typeDailyConcept:
-        _requestOpenDailyConcept();
-      case _typeExit:
-        if (_recommendationsLocked) {
-          // Nothing about the exit is shown or recorded while locked; land on
-          // Home, where the locked panel is, rather than an empty Alerts list.
-          _requestOpenSignals();
-          return;
-        }
-        _recordFromTap(message);
-        _requestOpenAlerts();
-      default:
-        // A custom message (`general`, or any type this build doesn't know)
-        // tapped from the background or a closed app: record it and show it
-        // in Alerts, the same as an exit call.
-        final notice = _noticeFrom(message);
-        if (notice == null) return;
-        _recordFromTap(message);
-        _requestOpenAlerts();
+    if (!_accept(message)) return;
+    final type = message.data['type'];
+    if (type == _typeDailyConcept) {
+      _requestOpenDailyConcept();
+      return;
     }
-  }
-
-  void _recordFromTap(RemoteMessage message) {
     final notice = _noticeFrom(message);
-    if (notice == null || !SettingsStore.instance.pushEnabled) return;
-    unawaited(NotificationLog.instance.add(notice));
+    if (notice != null) _record(notice);
+    if (type == _typeSignal || type == _typeRevised ||
+        (type == _typeExit && _recommendationsLocked)) {
+      _requestOpenSignals();
+    } else if (notice != null) {
+      _requestOpenAlerts();
+    }
   }
 
   void _requestOpenSignals() {

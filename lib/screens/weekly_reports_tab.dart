@@ -38,6 +38,7 @@ class WeeklyReportsTab extends StatefulWidget {
 
 class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
   DataResult<List<WeeklyReport>>? _result;
+  int _request = 0;
   bool _loading = true;
 
   @override
@@ -66,19 +67,17 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
   @override
   void didUpdateWidget(WeeklyReportsTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active && _result == null) {
+    if (!oldWidget.active && widget.active && _request == 0) {
       _load();
     }
   }
 
   Future<void> _load() async {
+    final request = ++_request;
     final incoming = await widget.marketData.getWeeklyReports();
-    if (!mounted) return;
+    if (!mounted || request != _request) return;
     setState(() {
-      final resolved = incoming.keepingLastGood(_result);
-      _result = incoming.isFailed && resolved.isReady
-          ? DataResult.ready(resolved.value, stale: true)
-          : resolved;
+      _result = incoming.keepingLastGood(_result);
       _loading = false;
     });
   }

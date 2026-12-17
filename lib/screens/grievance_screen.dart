@@ -41,12 +41,22 @@ class GrievanceScreen extends StatelessWidget {
     ('Average time taken to resolve (days)', '[0]'),
   ];
 
-  Future<void> _open(String url) async {
+  Future<void> _open(BuildContext context, String url) async {
     HapticFeedback.selectionClick();
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {
+      // A browser may be unavailable or restricted by device policy.
     }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Couldn’t open $url.'),
+        action: SnackBarAction(label: 'Copy link', onPressed: () => _copy(context, url)),
+      ),
+    );
   }
 
   Future<void> _copy(BuildContext context, String value) async {
@@ -132,7 +142,7 @@ class GrievanceScreen extends StatelessWidget {
               glyph: AyreGlyph.document,
               title: 'scores.sebi.gov.in',
               subtitle: 'Open the SCORES portal',
-              onTap: () => _open(_scoresUrl),
+              onTap: () => _open(context, _scoresUrl),
             ),
             SettingRow(
               glyph: AyreGlyph.support,
@@ -164,7 +174,7 @@ class GrievanceScreen extends StatelessWidget {
               glyph: AyreGlyph.document,
               title: 'smartodr.in',
               subtitle: 'Open the SMART ODR portal',
-              onTap: () => _open(_smartOdrUrl),
+              onTap: () => _open(context, _smartOdrUrl),
             ),
           ],
         ),

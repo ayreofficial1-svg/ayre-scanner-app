@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -75,6 +77,7 @@ class _HomeTabState extends State<HomeTab> {
   // (`/api/insights`). Editorial content that changes a few times a day at
   // most, so it loads in `_load` and on resume after a long absence.
   DataResult<List<InsightNote>>? _notes;
+  int _notesRequest = 0;
   // The signals section owns its own fetch (see [SignalsSection]); Home only
   // holds a controller so pull-to-refresh can reload it.
   final SignalsSectionController _signalsController =
@@ -108,6 +111,9 @@ class _HomeTabState extends State<HomeTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.signalsFocusToken != widget.signalsFocusToken &&
         widget.signalsFocusToken > 0) {
+      // A push can arrive with Home already mounted and no resume event.
+      // If the section mounts later it makes its own initial request.
+      unawaited(_signalsController.reload(silent: true));
       _requestSignalsFocus();
     }
   }
@@ -150,8 +156,9 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _load() async {
+    final request = ++_notesRequest;
     final notes = await widget.marketData.getInsightNotes();
-    if (!mounted) return;
+    if (!mounted || request != _notesRequest) return;
 
     final name = AuthService.instance.currentUser?.shownName ?? '';
 
@@ -483,6 +490,11 @@ class _InsightSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionLabel(label: 'Market insight'),
+        if (r.stale)
+          Text(
+            'Showing saved insights. Pull down to refresh.',
+            style: AppTypo.hint(context.tokens),
+          ),
         AyreInsightCarousel(notes: notes, onReadMore: onReadMore),
       ],
     );

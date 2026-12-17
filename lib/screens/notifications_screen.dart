@@ -71,7 +71,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               StatePanel.empty(
                 headline: 'Nothing recorded yet',
                 message: SettingsStore.instance.inAppAlerts
-                    ? 'New picks, updates and exit alerts appear here as they happen.'
+                    ? 'New picks and alerts you open or receive while using the app appear here.'
                     : 'In-app alerts are switched off in Settings, so nothing is being recorded.',
                 glyph: AyreGlyph.bell,
                 pullToRefreshHint: false,

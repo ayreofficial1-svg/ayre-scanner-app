@@ -1,0 +1,3 @@
+// Temporary identity from the local Firebase Apple app. Replace together with
+// Runner/GoogleService-Info.plist and the matching Apple App ID.
+INVESTEE_BUNDLE_ID = com.example.Investee

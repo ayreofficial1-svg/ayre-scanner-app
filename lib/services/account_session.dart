@@ -24,6 +24,8 @@ class AccountSession {
   /// is signed out. Local clean-up runs when the signed-out state arrives
   /// (see [clearLocalData]), so it also covers sessions ended elsewhere.
   static Future<void> signOut() async {
+    final auth = AuthService.instance;
+    final uid = auth.currentUser?.uid;
     try {
       await PushService.instance.unregisterForSignOut().timeout(
         const Duration(seconds: 6),
@@ -31,7 +33,9 @@ class AccountSession {
     } catch (_) {
       // Best-effort: a failure here must never keep the user signed in.
     }
-    await AuthService.instance.signOut();
+    if (uid == null || auth.currentUser?.uid != uid) return;
+    await auth.signOut();
+    if (auth.currentUser?.uid == uid) PushService.instance.startSession(uid);
   }
 
   /// Permanently deletes the signed-in account.
@@ -50,13 +54,18 @@ class AccountSession {
     if (uid == null || auth.currentUser?.uid != uid) {
       throw const AuthFailure(AuthFailureKind.unknown, 'Your sign-in changed. Try again.');
     }
-    final problem = await ApiService.deleteAccount();
+    await PushService.instance.prepareForDeletion();
+    final problem = await ApiService.deleteAccount(uid: uid);
     if (problem != null) {
+      if (auth.currentUser?.uid == uid) PushService.instance.startSession(uid);
       throw AuthFailure(AuthFailureKind.unknown, problem);
     }
     final currentUid = auth.currentUser?.uid;
     if (currentUid == null || currentUid == uid) {
       await auth.endSessionAfterDeletion();
+      if (auth.currentUser == null || auth.currentUser?.uid == uid) {
+        await PushService.instance.cancelDailyReminder();
+      }
     }
     try {
       await Future.wait([
@@ -79,7 +88,11 @@ class AccountSession {
     await prefs.setString(_ownerKey, uid);
     // After the owner key is set, so a different account's cached entitlement
     // is never read.
-    await SubscriptionService.instance.attachUser(uid);
+    if (AuthService.instance.currentUser?.uid == uid) {
+      // Store refresh can require a network round trip. Local ownership is
+      // established and the app can show its usual resolving state now.
+      unawaited(SubscriptionService.instance.attachUser(uid));
+    }
   }
 
   /// Removes data that belongs to the previous account: cached content, the
@@ -89,7 +102,7 @@ class AccountSession {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_ownerKey);
     await ApiService.clearContentCaches();
-    await MarketDataCache.clear('signals');
+    await MarketDataCache.clearPrefix('');
     await NotificationLog.instance.clear();
     await SeenSignalsStore.clear();
     EmailVerificationService.instance.reset();

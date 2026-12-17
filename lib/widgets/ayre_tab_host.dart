@@ -34,12 +34,12 @@ class AyreDockClearance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clearance = AyreTabHost.clearanceOf(context);
-    if (clearance <= 0) return child;
+    // Preserve the page and its focused fields while the keyboard hides the dock.
     return Padding(
       padding: EdgeInsets.only(bottom: clearance),
       child: MediaQuery.removePadding(
         context: context,
-        removeBottom: true,
+        removeBottom: clearance > 0,
         child: child,
       ),
     );

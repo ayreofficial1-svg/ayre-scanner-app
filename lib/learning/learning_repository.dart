@@ -432,10 +432,10 @@ class LearningRepository extends ChangeNotifier {
     final request = ++_request;
     final result = await _market.getCourses();
     if (_disposed || request != _request) return;
-    if (result.failure?.requiresReauth == true) {
+    if (result.invalidatesCache) {
       _byId.clear();
       _setCatalogue(const []);
-    } else if (result.isReady || result.isEmpty) {
+    } else if (result.isReady) {
       _setCatalogue(result.value ?? const []);
     }
     delayed = result.stale || result.isFailed;

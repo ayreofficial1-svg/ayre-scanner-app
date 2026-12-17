@@ -4,39 +4,8 @@ import 'market_data_cache.dart';
 import 'market_data_service.dart';
 import 'market_models.dart';
 
-/// Wraps any [MarketDataService] with on-device persistence, so every
-/// surface — signals, courses, insight notes, weekly reports and
-/// compliance info — falls back to
-/// the most recently seen good reading instead of an empty or failed state.
-/// That applies whether the backend is
-/// temporarily unreachable, the device is offline, or the app was
-/// force-quit and relaunched — anything that would otherwise leave a screen
-/// with nothing to show before the network has had a chance to answer.
-///
-/// How it works: every call runs against [inner] first, unchanged.
-///
-///  * A **ready** result is cached to disk under a key for that surface
-///    (fire-and-forget — this never delays returning the fresh data to the
-///    caller) and returned as-is. New data always replaces what was saved
-///    before, so the cache never lags behind the last good reading the app
-///    actually saw.
-///  * An **empty or failed** result is instead served from that surface's
-///    saved cache, if any, re-stamped `stale: true` so it renders through
-///    the UI's existing "delayed" treatment.
-///  * If nothing was ever cached for that surface (a genuinely first-ever
-///    launch with no connectivity), the original empty/failed result passes
-///    through unchanged — there is nothing to fall back to yet.
-///  * A **session failure** (`DataFailure.requiresReauth`) always passes
-///    through untouched, exactly like the existing in-memory
-///    `DataResult.keepingLastGood` already carves out: that failure changes
-///    what the app does (routes to sign-in), not just what a screen shows,
-///    so it must never be masked by cached data.
-///
-/// This sits entirely behind the [MarketDataService] interface. No screen or
-/// widget changes, and the existing in-memory `keepingLastGood` pattern each
-/// screen already applies on top of its result keeps working exactly as
-/// before — it now simply has less to ever paper over, because a cold start
-/// or a dead backend rarely reaches it as `empty`/`failed` at all.
+/// Saves published content for use during outages. An authoritative empty
+/// response or denial of access retires the saved copy immediately.
 class PersistentMarketDataService implements MarketDataService {
   /// Cached payloads hold analyst-published content only (see
   /// `LegacyCachePurge` for the one-time removal of older market caches).
@@ -53,27 +22,38 @@ class PersistentMarketDataService implements MarketDataService {
 
   // ── generic plumbing ─────────────────────────────────────────────────────
 
-  /// Runs [fetch]. A ready result is saved under [key] and returned as-is.
-  /// An empty/failed result (other than a session failure) is instead served
-  /// from [key]'s saved value, marked stale, when one exists.
   Future<DataResult<T>> _persisted<T>(
     String key,
     Future<DataResult<T>> Function() fetch,
     Object? Function(T value) encode,
     T? Function(dynamic json) decode,
   ) async {
+    final request = MarketDataCache.beginRequest(key);
     final result = await fetch();
+    // A superseded reply cannot establish an empty notification baseline.
+    if (!MarketDataCache.isCurrent(key, request)) {
+      return DataResult<T>.empty(stale: true);
+    }
 
+    if (result.invalidatesCache) {
+      // clear() invalidates synchronously. Retire the previous on-screen
+      // copy without waiting for the platform's disk operation.
+      unawaited(MarketDataCache.clear(key));
+      return result;
+    }
     if (result.isReady) {
-      unawaited(MarketDataCache.save(key, encode(result.value as T)));
+      if (!result.stale) {
+        unawaited(
+          MarketDataCache.save(key, encode(result.value as T), request: request),
+        );
+      }
       return result;
     }
 
-    // Changes what the app does (sign-in redirect), not just what this
-    // screen shows — must never be masked by a cached reading.
-    if (result.isFailed && result.failure!.requiresReauth) return result;
-
     final cached = await MarketDataCache.load<T>(key, decode);
+    if (!MarketDataCache.isCurrent(key, request)) {
+      return DataResult<T>.empty(stale: true);
+    }
     if (cached != null) return DataResult<T>.ready(cached, stale: true);
     return result;
   }

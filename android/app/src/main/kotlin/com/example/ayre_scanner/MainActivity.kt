@@ -41,10 +41,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_SETTINGS_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method == "openNotificationSettings") {
-                    result.success(openNotificationSettings())
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "openNotificationSettings" -> result.success(openNotificationSettings())
+                    "arePushNotificationsEnabled" -> result.success(arePushNotificationsEnabled())
+                    "clearDeliveredNotifications" -> {
+                        getSystemService(NotificationManager::class.java).cancelAll()
+                        result.success(null)
+                    }
+                    "getAppVersion" -> result.success(appVersion())
+                    else -> result.notImplemented()
                 }
             }
         learningChannel = MethodChannel(
@@ -121,6 +126,34 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_SETTINGS_CHANNEL)
             .setMethodCallHandler(null)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun appVersion(): String? {
+        val info = try {
+            packageManager.getPackageInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return null
+        }
+        val name = info.versionName?.takeIf { it.isNotBlank() } ?: return null
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+        return "$name+$code"
+    }
+
+    private fun arePushNotificationsEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        val manager = getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        // Users may block signals independently of the daily learning channel.
+        val channel = manager.getNotificationChannel(PUSH_CHANNEL_ID) ?: return false
+        return channel.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun openNotificationSettings(): Boolean {

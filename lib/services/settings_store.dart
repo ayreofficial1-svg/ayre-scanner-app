@@ -53,6 +53,9 @@ class SettingsStore extends ChangeNotifier {
     // Dropped rather than migrated, because it may belong to a previous
     // account that used this phone.
     if (prefs.containsKey(_kDisplayName)) await prefs.remove(_kDisplayName);
+    if (prefs.containsKey('seen_signal_symbols')) {
+      await prefs.remove('seen_signal_symbols');
+    }
     final storedSize = prefs.getString(_kTextSize);
     _textSize = AppTextSize.values.firstWhere(
       (size) => size.name == storedSize,
@@ -119,18 +122,21 @@ class Notice {
     required this.title,
     required this.body,
     required this.at,
+    this.signalKey,
   });
 
   final NoticeKind kind;
   final String title;
   final String body;
   final DateTime at;
+  final String? signalKey;
 
   Map<String, dynamic> toJson() => {
     'kind': kind.name,
     'title': title,
     'body': body,
     'at': at.toIso8601String(),
+    'signalKey': ?signalKey,
   };
 
   static Notice? tryParse(Map<String, dynamic> json) {
@@ -146,6 +152,7 @@ class Notice {
       title: json['title']?.toString() ?? '',
       body: json['body']?.toString() ?? '',
       at: at,
+      signalKey: json['signalKey']?.toString(),
     );
   }
 }
@@ -189,16 +196,23 @@ class NotificationLog extends ChangeNotifier {
     final seen = prefs.getString(_seenKey);
     _lastSeen = seen == null ? null : DateTime.tryParse(seen);
 
-    final raw = prefs.getString(_key);
-    if (raw != null) {
-      final decoded = jsonDecode(raw);
-      if (decoded is List) {
-        _entries = decoded
-            .whereType<Map<String, dynamic>>()
-            .map(Notice.tryParse)
-            .whereType<Notice>()
-            .toList();
+    _entries = const [];
+    try {
+      final raw = prefs.getString(_key);
+      if (raw != null) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          _entries = decoded
+              .whereType<Map<String, dynamic>>()
+              .map(Notice.tryParse)
+              .whereType<Notice>()
+              .take(_maxEntries)
+              .toList()
+            ..sort((a, b) => b.at.compareTo(a.at));
+        }
       }
+    } on FormatException {
+      await prefs.remove(_key);
     }
     notifyListeners();
   }
@@ -224,20 +238,31 @@ class NotificationLog extends ChangeNotifier {
 
     // Collapse a repeat of the same entry inside a short window, so a couple of
     // refreshes in a row don't read as several separate events.
-    final latest = _entries.isEmpty ? null : _entries.first;
-    if (latest != null &&
-        latest.title == notice.title &&
-        notice.at.difference(latest.at).abs() < _dedupeWindow) {
+    if (_entries.any((entry) {
+      if (entry.kind != notice.kind) return false;
+      if (notice.kind == NoticeKind.signal &&
+          notice.signalKey != null && entry.signalKey != null) {
+        return entry.signalKey == notice.signalKey;
+      }
+      return entry.title == notice.title &&
+          entry.body == notice.body &&
+          notice.at.difference(entry.at).abs() < _dedupeWindow;
+    })) {
       return;
     }
 
-    _entries = [notice, ..._entries].take(_maxEntries).toList();
+    final sorted = [notice, ..._entries]..sort((a, b) => b.at.compareTo(a.at));
+    _entries = sorted.take(_maxEntries).toList();
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key,
-      jsonEncode(_entries.map((e) => e.toJson()).toList()),
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _key,
+        jsonEncode(_entries.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {
+      // Keep the in-memory entry and let the foreground banner proceed.
+    }
   }
 
   /// Forgets every entry. Called when the account that owns them goes away.
@@ -290,55 +315,65 @@ class NotificationLog extends ChangeNotifier {
 
   Future<void> markAllSeen() async {
     if (_entries.isEmpty) return;
-    _lastSeen = _entries.first.at;
+    final seen = _entries.first.at;
+    _lastSeen = seen;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_seenKey, _lastSeen!.toIso8601String());
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_lastSeen == seen) {
+        await prefs.setString(_seenKey, seen.toIso8601String());
+      }
+    } catch (_) {
+      // Retain the in-memory marker.
+    }
   }
 }
 
-/// Remembers which signal symbols have already been seen, so "new pick" alerts
-/// fire on genuinely new entries rather than on every refresh.
+/// Signals with the same symbol can be published more than once. Use the
+/// server ID when available and the symbol for older feeds.
 class SeenSignalsStore {
   const SeenSignalsStore._();
 
-  static const _key = 'seen_signal_symbols';
+  static const _key = 'seen_signal_ids_v2';
+  static int _generation = 0;
 
   /// Forgets what was seen, so the next account starts from a fresh baseline.
   static Future<void> clear() async {
+    _generation++;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);
+    await prefs.remove('seen_signal_symbols');
   }
 
-  /// Returns the symbols in [symbols] that hadn't been seen before, and records
-  /// all of them as seen.
-  static Future<List<String>> diffAndRecord(Iterable<String> symbols) async {
-    final prefs = await SharedPreferences.getInstance();
-    final known = prefs.getStringList(_key)?.toSet() ?? <String>{};
-
-    // First run just establishes the baseline — the whole existing board isn't
-    // "new" the first time the app opens.
-    final baseline = known.isEmpty;
-    final fresh = symbols.where((s) => !known.contains(s)).toList();
-
-    await prefs.setStringList(_key, {...known, ...symbols}.toList());
-    return baseline ? const [] : fresh;
+  /// An empty successful reading counts as a baseline. Only a missing key
+  /// means this is the first reading for the account.
+  static Future<List<String>> diffAndRecord(Iterable<String> keys) async {
+    final generation = _generation;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (generation != _generation) return const [];
+      final known = prefs.getStringList(_key)?.toSet();
+      final fresh = keys.toSet().difference(known ?? const <String>{});
+      if (known != null && fresh.isEmpty) return const [];
+      await prefs.setStringList(_key, [...?known, ...fresh]);
+      return known == null || generation != _generation ? const [] : fresh.toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
-  /// Records [symbols] as seen without reporting them as new — used when a push
-  /// for a pick has already produced its alert, so Signals doesn't add a second
-  /// one when it next loads.
-  ///
-  /// Does nothing until the baseline exists: writing a symbol into an empty set
-  /// would make the *next* [diffAndRecord] mistake the whole existing board for
-  /// new picks.
-  static Future<void> markSeen(Iterable<String> symbols) async {
-    final prefs = await SharedPreferences.getInstance();
-    final known = prefs.getStringList(_key)?.toSet() ?? <String>{};
-    if (known.isEmpty) return;
-    await prefs.setStringList(
-      _key,
-      {...known, ...symbols.where((s) => s.isNotEmpty)}.toList(),
-    );
+  /// Suppress a second alert for a push without creating the first baseline.
+  static Future<void> markSeen(Iterable<String> keys) async {
+    final generation = _generation;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
+      final known = prefs.getStringList(_key)?.toSet();
+      if (known == null) return;
+      known.addAll(keys.where((s) => s.isNotEmpty));
+      await prefs.setStringList(_key, known.toList());
+    } catch (_) {
+      // This affects deduplication only.
+    }
   }
 }

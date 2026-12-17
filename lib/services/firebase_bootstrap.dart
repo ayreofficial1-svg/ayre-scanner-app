@@ -9,7 +9,7 @@ class FirebaseBootstrap {
 
   static Future<bool>? _pending;
 
-  /// True when this platform can use Firebase at all (Android now; iOS later).
+  /// True on the two mobile platforms with native Firebase configuration.
   static bool get platformSupported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||

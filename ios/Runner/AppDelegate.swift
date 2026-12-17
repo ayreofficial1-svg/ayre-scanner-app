@@ -8,7 +8,12 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    UNUserNotificationCenter.current().delegate = self
+    // Messaging forwards foreground and tap callbacks to this delegate.
+    // Keep it out of the Flutter application delegate chain so that each
+    // notification has exactly one owner of its completion handler.
+    UNUserNotificationCenter.current().delegate = DailyLearningNotifications.shared
+    // With UIScene the engine registers plugins only after launch returns.
+    FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -22,11 +27,39 @@ import UserNotifications
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
     settings.setMethodCallHandler { call, result in
+      if call.method == "retryApplePushRegistration" {
+        // Permission is checked in Dart. The original APNs request may
+        // have failed while offline. Firebase receives the async callback.
+        UIApplication.shared.registerForRemoteNotifications()
+        result(nil)
+        return
+      }
+      if call.method == "clearDeliveredNotifications" {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        result(nil)
+        return
+      }
+      if call.method == "getAppVersion" {
+        let info = Bundle.main.infoDictionary
+        if let version = info?["CFBundleShortVersionString"] as? String,
+           let build = info?["CFBundleVersion"] as? String {
+          result("\(version)+\(build)")
+        } else {
+          result(nil)
+        }
+        return
+      }
       guard call.method == "openNotificationSettings" else {
         result(FlutterMethodNotImplemented)
         return
       }
-      guard let url = URL(string: UIApplication.openSettingsURLString) else {
+      let settingsURL: String
+      if #available(iOS 16.0, *) {
+        settingsURL = UIApplication.openNotificationSettingsURLString
+      } else {
+        settingsURL = UIApplication.openSettingsURLString
+      }
+      guard let url = URL(string: settingsURL) else {
         result(false)
         return
       }
@@ -37,8 +70,8 @@ import UserNotifications
   }
 }
 
-final class DailyLearningNotifications: NSObject, FlutterPlugin {
-  private static let shared = DailyLearningNotifications()
+final class DailyLearningNotifications: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = DailyLearningNotifications()
   private static let requestID = "investee.daily-learning"
   private var channel: FlutterMethodChannel?
   private var pendingOpen = false
@@ -50,7 +83,6 @@ final class DailyLearningNotifications: NSObject, FlutterPlugin {
       binaryMessenger: registrar.messenger()
     )
     shared.channel = channel
-    registrar.addApplicationDelegate(shared)
     channel.setMethodCallHandler { call, result in
       shared.handle(call, result: result)
     }
@@ -132,7 +164,8 @@ final class DailyLearningNotifications: NSObject, FlutterPlugin {
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    if Self.capture(response) { completionHandler() }
+    _ = Self.capture(response)
+    completionHandler()
   }
 
   func userNotificationCenter(
@@ -141,11 +174,10 @@ final class DailyLearningNotifications: NSObject, FlutterPlugin {
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if notification.request.identifier == Self.requestID {
-      if #available(iOS 14.0, *) {
-        completionHandler([.banner, .list, .sound])
-      } else {
-        completionHandler([.alert, .sound])
-      }
+      completionHandler([.banner, .list, .sound])
+    } else {
+      // PushService displays the foreground alert using the user's preferences.
+      completionHandler([])
     }
   }
 }

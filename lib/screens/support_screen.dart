@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/device_info.dart';
 import '../services/tour_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
@@ -11,10 +12,6 @@ import 'settings_screen.dart';
 // TEMPORARY (testing) — remove before production
 import 'testing/replay_onboarding_row.dart';
 
-/// Keep in step with `pubspec.yaml`'s `version:` field. Held here rather than
-/// read at runtime so the app doesn't take a plugin dependency for a string.
-const String kAppVersion = '2.1.0';
-const String kAppBuild = '2';
 const String kSupportAddress = 'support@ayrescanner.app';
 
 /// A real destination for Help and Support: the address to write to, copyable
@@ -109,14 +106,14 @@ class SupportScreen extends StatelessWidget {
             SettingRow(
               glyph: AyreGlyph.about,
               title: 'Version',
-              subtitle: '$kAppVersion ($kAppBuild) · Tap to copy',
+              subtitle: '${DeviceInfo.versionLabel} · Tap to copy',
               trailing: AyreIcon(
                 AyreGlyph.copy,
                 size: 16,
                 color: t.foregroundMuted,
               ),
               onTap: () =>
-                  _copy(context, '$kAppVersion ($kAppBuild)', 'Version copied'),
+                  _copy(context, DeviceInfo.versionLabel, 'Version copied'),
             ),
           ],
         ),

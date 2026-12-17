@@ -12,6 +12,7 @@ import 'services/account_session.dart';
 import 'services/api_service.dart';
 import 'services/app_lifecycle.dart';
 import 'services/auth_service.dart';
+import 'services/device_info.dart';
 import 'services/email_verification.dart';
 import 'services/legacy_cache_purge.dart';
 import 'services/onboarding_store.dart';
@@ -42,17 +43,21 @@ class AyreScannerApp extends StatefulWidget {
   State<AyreScannerApp> createState() => _AyreScannerAppState();
 }
 
+enum _AccountState { preparing, ready, failed }
+
 class _AyreScannerAppState extends State<AyreScannerApp> {
   static const _themeModeKey = 'theme_mode';
 
   ThemeMode _themeMode = ThemeMode.light;
   bool _splashComplete = false;
   AuthPhase? _lastPhase;
+  Future<void> _accountWork = Future<void>.value();
+  final _accountState = ValueNotifier(_AccountState.preparing);
+  int _session = 0;
 
   @override
   void initState() {
     super.initState();
-    _bootstrap();
     // Sign-in, sign-out and a session ended elsewhere all arrive here; the
     // gate below swaps screens by itself, so nothing pushes a login by hand.
     AuthService.instance.phase.addListener(_onAuthPhase);
@@ -60,11 +65,13 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     // see ReachabilityStore's doc for why a root-level setState here was a
     // problem.
     ApiService.onReachabilityChanged = ReachabilityStore.instance.setReachable;
+    unawaited(_bootstrap());
   }
 
   @override
   void dispose() {
     AuthService.instance.phase.removeListener(_onAuthPhase);
+    _accountState.dispose();
     ApiService.onReachabilityChanged = null;
     super.dispose();
   }
@@ -74,6 +81,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     final previous = _lastPhase;
     _lastPhase = phase;
     if (phase == previous) return;
+    _session++;
 
     // Anything pushed over the gate (Register, Forgot password, Profile
     // sub-pages) must not outlive the state change.
@@ -82,8 +90,13 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         (route) => route.isFirst,
       );
     }
-    if (phase == AuthPhase.signedOut && previous == AuthPhase.signedIn) {
-      unawaited(AccountSession.clearLocalData());
+    if (phase == AuthPhase.signedOut) {
+      unawaited(PushService.instance.signedOut());
+      if (previous == AuthPhase.signedIn) {
+        _accountWork = _accountWork.then(
+          (_) => _optional(AccountSession.clearLocalData()),
+        );
+      }
     }
     // Anyone who reaches the app signed in has no use for the first-run tour.
     // This also covers an updated install whose user was already signed in, so
@@ -95,16 +108,47 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     // different account (or a cut-short sign-out) is shown to them.
     final uid = AuthService.instance.currentUser?.uid;
     if (phase == AuthPhase.signedIn && uid != null) {
-      unawaited(AccountSession.onSignedIn(uid));
+      _prepareAccount(uid);
+    }
+  }
+
+  void _prepareAccount(String uid) {
+    final session = _session;
+    _accountState.value = _AccountState.preparing;
+    _accountWork = _accountWork.then((_) async {
+      if (!mounted || session != _session) return;
+      try {
+        await AccountSession.onSignedIn(uid);
+      } catch (_) {
+        if (mounted && session == _session) {
+          _accountState.value = _AccountState.failed;
+        }
+        return;
+      }
+      if (!mounted || session != _session) return;
+      PushService.instance.startSession(uid);
+      _accountState.value = _AccountState.ready;
+    });
+  }
+
+  void _retryAccount() {
+    final uid = AuthService.instance.currentUser?.uid;
+    if (uid != null) _prepareAccount(uid);
+  }
+
+  Future<void> _optional(Future<void> work) async {
+    try {
+      await work;
+    } catch (_) {
+      debugPrint('Could not read or clear local app preferences.');
     }
   }
 
   Future<void> _bootstrap() async {
-    // Firebase and the auth state come first: the first screen decision
-    // depends on them. Push init follows, once someone could be signed in.
+    // Finish local migrations before auth can expose any account's screens.
     EmailVerificationService.instance.init();
-    final authReady = AuthService.instance.init();
-    await Future.wait([
+    await Future.wait(<Future<void>>[
+      DeviceInfo.load(),
       _loadThemeMode(),
       SettingsStore.instance.load(),
       OnboardingStore.instance.load(),
@@ -113,18 +157,16 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
       LegacyCachePurge.run(),
       // TEMPORARY (paywall test toggle) — remove before production
       PaywallTestSwitch.instance.load(),
-    ]);
+    ].map(_optional));
+    if (!mounted) return;
     // Subscribed at start-up, not when the paywall opens, so purchases that
     // finish while the app was closed, pending approvals and renewals are
     // received. Not awaited: first paint never waits on the store, and
     // failures are contained inside the service.
     SubscriptionService.instance.useGateway(StoreSubscriptionGateway());
     unawaited(SubscriptionService.instance.init());
-    await authReady;
-    // Deliberately not awaited into the UI path: the permission prompt and
-    // token fetch must never hold up first paint. Failures are contained
-    // inside PushService.
-    unawaited(PushService.instance.init());
+    PushService.instance.init();
+    await AuthService.instance.init();
   }
 
   Future<void> _loadThemeMode() async {
@@ -226,6 +268,8 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         home: _StartupGate(
           onSplashComplete: _onSplashComplete,
           splashComplete: _splashComplete,
+          accountState: _accountState,
+          retryAccount: _retryAccount,
         ),
       ),
     );
@@ -284,9 +328,14 @@ class AppThemeController extends InheritedWidget {
 /// Blocking screen shown when sign-in cannot start (for example Firebase is not
 /// configured in this build). The app is never entered unauthenticated.
 class AuthUnavailableScreen extends StatelessWidget {
-  const AuthUnavailableScreen({super.key, required this.onRetry});
+  const AuthUnavailableScreen({
+    super.key,
+    required this.onRetry,
+    this.localDataError = false,
+  });
 
   final VoidCallback onRetry;
+  final bool localDataError;
 
   @override
   Widget build(BuildContext context) {
@@ -324,15 +373,16 @@ class AuthUnavailableScreen extends StatelessWidget {
                     header: true,
                     liveRegion: true,
                     child: Text(
-                      'Sign-in unavailable',
+                      localDataError ? 'Couldn’t open your account' : 'Sign-in unavailable',
                       textAlign: TextAlign.center,
                       style: AppTypo.sectionTitle(t),
                     ),
                   ),
                   const SizedBox(height: AppSpace.s8),
                   Text(
-                    "We couldn't start sign-in. Check your connection and "
-                    'try again.',
+                    localDataError
+                        ? 'Check that your device has available storage and try again.'
+                        : 'We couldn’t start sign-in. Check your connection and try again.',
                     textAlign: TextAlign.center,
                     style: AppTypo.body(t),
                   ),
@@ -356,8 +406,12 @@ class _StartupGate extends StatelessWidget {
   const _StartupGate({
     required this.onSplashComplete,
     required this.splashComplete,
+    required this.accountState,
+    required this.retryAccount,
   });
 
+  final ValueNotifier<_AccountState> accountState;
+  final VoidCallback retryAccount;
   final VoidCallback onSplashComplete;
   final bool splashComplete;
 
@@ -399,7 +453,19 @@ class _StartupGate extends StatelessWidget {
                 },
               ),
             AuthPhase.signedOut => const LoginScreen(),
-            AuthPhase.signedIn => HomeShell(),
+            AuthPhase.signedIn => ValueListenableBuilder<_AccountState>(
+              valueListenable: accountState,
+              builder: (context, state, _) => switch (state) {
+                _AccountState.preparing => const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
+                _AccountState.failed => AuthUnavailableScreen(
+                  onRetry: retryAccount,
+                  localDataError: true,
+                ),
+                _AccountState.ready => HomeShell(),
+              },
+            ),
           };
         },
       ),

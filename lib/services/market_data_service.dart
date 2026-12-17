@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-
 import 'api_service.dart';
+import 'auth_service.dart';
 import 'fault_injection.dart';
 import 'market_models.dart';
 
@@ -14,10 +14,9 @@ class DataResult<T> {
     : failure = null,
       isEmpty = false;
 
-  const DataResult.empty()
+  const DataResult.empty({this.stale = false})
     : value = null,
       failure = null,
-      stale = false,
       isEmpty = true;
 
   const DataResult.failed(this.failure)
@@ -36,16 +35,19 @@ class DataResult<T> {
   bool get isReady => value != null;
   bool get isFailed => failure != null;
 
-  /// If this result is a failure and [previous] holds good data, keep the good
-  /// data instead. A transient failure (e.g. reconnecting after the app was
-  /// backgrounded) must not wipe what is already on screen; the failed state
-  /// only shows when there is nothing to show. Session failures always pass
-  /// through, since those change what the app does.
+  /// An empty feed, lost access or an expired session supersedes any copy
+  /// of this content, including a copy already on screen.
+  bool get invalidatesCache =>
+      isEmpty ||
+      failure?.requiresReauth == true ||
+      failure?.statusCode == 401 ||
+      failure?.statusCode == 403;
+
+  /// Keep a clearly identified saved copy during a temporary outage.
   DataResult<T> keepingLastGood(DataResult<T>? previous) {
-    if (!isFailed) return this;
-    if (failure!.requiresReauth) return this;
+    if (!isFailed || invalidatesCache) return this;
     if (previous == null || !previous.isReady) return this;
-    return previous;
+    return DataResult<T>.ready(previous.value, stale: true);
   }
 
   DataPhaseSnapshot get phase {
@@ -149,14 +151,25 @@ class RemoteMarketDataService implements MarketDataService {
   /// with a short backoff. The app is only reported offline once every attempt
   /// has failed.
   Future<String> _get(String path) async {
+    final uid = AuthService.instance.currentUser?.uid;
+    void checkAccount() {
+      if (uid == null || AuthService.instance.currentUser?.uid != uid) {
+        throw const DataFailure.session();
+      }
+    }
+
     DataFailure? lastFailure;
     for (var attempt = 0; attempt < _maxAttempts; attempt++) {
       if (attempt > 0) await Future<void>.delayed(_retryDelays[attempt - 1]);
+      // Each retry creates a new authenticated request. Never let one
+      // continue under a different account after the backoff.
+      checkAccount();
       try {
         final response = await ApiService.authedGet(
           Uri.parse('$baseUrl$path'),
           timeout: timeout,
         );
+        checkAccount();
         // ApiService has already refreshed the token once and, if the server
         // still refuses it, returned the user to Sign in.
         if (response.statusCode == 401) {
@@ -175,6 +188,8 @@ class RemoteMarketDataService implements MarketDataService {
         }
         ApiService.notifyReachable(true);
         return response.body;
+      } on ApiSessionChanged {
+        throw const DataFailure.session();
       } on DataFailure {
         rethrow;
       } on TimeoutException {
@@ -186,6 +201,7 @@ class RemoteMarketDataService implements MarketDataService {
         lastFailure = const DataFailure.offline();
       }
     }
+    checkAccount();
     final failure = lastFailure ?? const DataFailure.offline();
     if (failure.reason == DataFailureReason.offline) {
       ApiService.notifyReachable(false);
@@ -241,7 +257,9 @@ class RemoteMarketDataService implements MarketDataService {
         final parsed = parse(entry.cast<String, dynamic>());
         if (parsed != null) rows.add(parsed);
       }
-      if (rows.isEmpty) return DataResult<List<T>>.empty();
+      if (list.isEmpty) return DataResult<List<T>>.empty();
+      // A nonempty response with no parseable rows is not a withdrawal.
+      if (rows.isEmpty) throw const DataFailure.malformed();
       return DataResult.ready(rows);
     }, onEmpty: () => DataResult<List<T>>.empty());
   }

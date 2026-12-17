@@ -955,11 +955,12 @@ final List<LegalFaq> kLegalFaqs = [
     'How do I stop notifications?',
     'Open Profile > Settings and turn off push notifications or new-signal '
         'alerts. You can also change notification permission in your phone’s '
-        'settings.',
+        'settings. Turn off the separate daily reminder on the daily lesson screen.',
   ),
   const LegalFaq(
     'How do I close my account or have my data erased?',
-    'Write to the privacy contact in the Privacy Policy. Records that SEBI '
+    'Open Profile > Settings > Delete account. For other erasure requests, '
+        'write to the privacy contact in the Privacy Policy. Records that SEBI '
         'regulations require the Research Analyst to keep will be retained '
         'for the required period.',
   ),

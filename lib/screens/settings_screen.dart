@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../main.dart';
 import '../onboarding/tour_content.dart';
 import '../services/auth_service.dart';
+import '../services/device_info.dart';
 import '../services/push_service.dart';
 import '../services/recommendation_access.dart';
 import '../services/settings_store.dart';
@@ -21,7 +23,6 @@ import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'paywall_screen.dart';
 import 'subscription_status_screen.dart';
-import 'support_screen.dart' show kAppVersion, kAppBuild;
 // TEMPORARY (paywall test toggle) — remove before production
 import 'testing/paywall_toggle_row.dart';
 
@@ -50,8 +51,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const _deviceSettings = MethodChannel('investee/device_settings');
-
   static final Uri _logoCreditUrl = Uri.parse(
     'https://www.allinvestview.com/tools/ticker-logos/',
   );
@@ -162,7 +161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _openNotificationSettings() async {
     HapticFeedback.selectionClick();
     try {
-      final opened = await _deviceSettings.invokeMethod<bool>(
+      final opened = await DeviceInfo.channel.invokeMethod<bool>(
         'openNotificationSettings',
       );
       if (opened == true) {
@@ -178,11 +177,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _showDebugToken() async {
+    if (!kDebugMode) return;
+    final token = PushService.instance.debugToken;
+    if (token == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Firebase test device'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Use this token only in your Firebase console to test this '
+                'device. Keep it out of messages and screenshots.',
+              ),
+              const SizedBox(height: AppSpace.md),
+              SelectableText(token),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openLogoCredit() async {
     HapticFeedback.selectionClick();
     try {
-      await launchUrl(_logoCreditUrl, mode: LaunchMode.externalApplication);
+      if (await launchUrl(_logoCreditUrl, mode: LaunchMode.externalApplication)) {
+        return;
+      }
     } catch (_) {}
+    if (mounted) _toast('Couldn’t open $_logoCreditUrl');
   }
 
   /// Opens the logo designer's Instagram profile: the Instagram app when it is
@@ -197,11 +231,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (opened) return;
     } catch (_) {}
     try {
-      await launchUrl(
+      final opened = await launchUrl(
         _logoDesignerWebUri,
         mode: LaunchMode.externalApplication,
       );
+      if (opened) return;
     } catch (_) {}
+    if (mounted) _toast('Couldn’t open $_logoDesignerWebUri');
   }
 
   @override
@@ -305,28 +341,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     RowGroup(
                       children: [
-                        // Only offered on builds that can actually receive
-                        // push (Android/iOS with Firebase configured) — a
-                        // switch that changes nothing is worse than none.
                         if (push.available)
                           _SwitchRow(
                             glyph: AyreGlyph.bell,
                             title: 'Push notifications',
-                            subtitle: pushBlocked
-                                ? 'Blocked by your device. Allow notifications '
-                                      'for Investee in your device settings.'
-                                : 'Get alerts on this device, even when the '
-                                      'app is closed.',
+                            subtitle: push.status,
                             value: settings.pushEnabled,
                             onChanged: settings.setPushEnabled,
                           ),
-                        if (push.available && pushBlocked)
+                        if (push.available && push.canRetry)
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Retry notification setup',
+                            onTap: push.retry,
+                          ),
+                        if (push.available && (pushBlocked || push.quiet))
                           SettingRow(
                             glyph: AyreGlyph.sliders,
                             title: 'Open device settings',
                             subtitle:
                                 'Reopen Investee after changing notification access.',
                             onTap: _openNotificationSettings,
+                          ),
+                        if (kDebugMode && push.debugToken != null)
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Show Firebase test token',
+                            subtitle: 'For private single-device testing only.',
+                            onTap: _showDebugToken,
                           ),
                         _SwitchRow(
                           glyph: AyreGlyph.alerts,
@@ -453,7 +495,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Version',
                 subtitle: 'Include this when you contact support.',
                 trailing: Text(
-                  '$kAppVersion ($kAppBuild)',
+                  DeviceInfo.versionLabel,
                   style: AppTypo.num(
                     fontSize: AppTextScale.hint,
                     color: t.foregroundMuted,

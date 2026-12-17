@@ -5,7 +5,8 @@ publish_to: 'none'
 version: 2.1.0+2
 
 environment:
-  sdk: ^3.12.2
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
 
 dependencies:
   flutter:
@@ -17,7 +18,7 @@ dependencies:
   flutter_svg: ^2.0.10+1
   # Push notifications (FCM). See lib/services/push_service.dart.
   firebase_core: ^4.13.0
-  firebase_messaging: ^16.4.3
+  firebase_messaging: ^16.7.0
   # Account sign-in (email + password). Only lib/services/auth_service.dart
   # talks to this package.
   firebase_auth: ^6.1.0

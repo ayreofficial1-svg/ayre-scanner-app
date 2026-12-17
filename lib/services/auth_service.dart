@@ -147,6 +147,7 @@ class FirebaseAuthService implements AuthService {
   final ValueNotifier<AuthUser?> _userNotifier = ValueNotifier(null);
 
   StreamSubscription<fb.User?>? _sub;
+  Timer? _initialUserTimeout;
   bool _explicitSignOut = false;
   bool _holdPublish = false;
   bool _seenFirstEvent = false;
@@ -183,23 +184,38 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> init() async {
-    await _sub?.cancel();
-    _sub = null;
+    _initialUserTimeout?.cancel();
     _seenFirstEvent = false;
     _phase.value = AuthPhase.initializing;
-
-    final ok = await FirebaseBootstrap.ensureInitialised();
-    if (!ok) {
-      _phase.value = AuthPhase.unavailable;
-      return;
+    const timeout = Duration(seconds: 15);
+    try {
+      await _sub?.cancel();
+      _sub = null;
+      final ok = await FirebaseBootstrap.ensureInitialised().timeout(timeout);
+      if (!ok) {
+        _phase.value = AuthPhase.unavailable;
+        return;
+      }
+      _initialUserTimeout = Timer(timeout, _initialUserFailed);
+      _sub = fb.FirebaseAuth.instance.userChanges().listen(
+        _onUser,
+        onError: (Object _) => _initialUserFailed(),
+        onDone: _initialUserFailed,
+      );
+    } catch (_) {
+      _initialUserFailed();
     }
-    _sub = fb.FirebaseAuth.instance.userChanges().listen(
-      _onUser,
-      onError: (Object e) => debugPrint('Auth stream error: $e'),
-    );
+  }
+
+  void _initialUserFailed() {
+    _initialUserTimeout?.cancel();
+    if (!_seenFirstEvent) {
+      _phase.value = AuthPhase.unavailable;
+    }
   }
 
   void _onUser(fb.User? user) {
+    _initialUserTimeout?.cancel();
     final first = !_seenFirstEvent;
     _seenFirstEvent = true;
     _userNotifier.value = user == null ? null : _map(user);
@@ -368,9 +384,10 @@ class FirebaseAuthService implements AuthService {
     required String currentPassword,
     required String newPassword,
   }) async {
+    final uid = _auth?.currentUser?.uid;
     await reauthenticate(password: currentPassword);
     final user = _auth?.currentUser;
-    if (user == null) {
+    if (user == null || user.uid != uid) {
       throw const AuthFailure(
         AuthFailureKind.unknown,
         'You need to be signed in to do this.',
