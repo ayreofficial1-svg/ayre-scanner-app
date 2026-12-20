@@ -159,8 +159,8 @@ class _NoticeRow extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s21,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.gutterOf(context),
         vertical: AppSpace.hairlineRowPadding,
       ),
       child: Row(
@@ -183,7 +183,7 @@ class _NoticeRow extends StatelessWidget {
               children: [
                 Wrap(
                   spacing: AppSpace.s8,
-                  runSpacing: 3,
+                  runSpacing: AppSpace.xxs,
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
@@ -191,17 +191,19 @@ class _NoticeRow extends StatelessWidget {
                     Text(
                       time,
                       style: AppTypo.num(
-                        fontSize: 12,
+                        fontSize: AppTextScale.notice,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
                         color: t.foregroundSubtle,
                       ),
                     ),
                   ],
                 ),
                 if (notice.body.isNotEmpty) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpace.xxs),
                   Text(
                     notice.body,
-                    style: AppTypo.body(t),
+                    style: AppTypo.body(t, color: t.foregroundMuted),
                   ),
                 ],
               ],

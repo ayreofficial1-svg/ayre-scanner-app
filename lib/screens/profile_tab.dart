@@ -30,11 +30,13 @@ class ProfileTab extends StatefulWidget {
     super.key,
     required this.accountName,
     required this.marketData,
+    this.onPreviewTutorial,
     this.scrollController,
   });
 
   final String accountName;
   final MarketDataService marketData;
+  final VoidCallback? onPreviewTutorial;
 
   /// Optional controller for the tab's scroll view (A2: re-tap scrolls to
   /// top). Null keeps the previous behaviour.
@@ -113,8 +115,6 @@ class _ProfileTabState extends State<ProfileTab> {
             header: true,
             child: Text(
               'Profile',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppTypo.pageTitle(t, color: p.ink),
             ),
           ),
@@ -219,7 +219,9 @@ class _ProfileTabState extends State<ProfileTab> {
               glyph: AyreGlyph.support,
               title: 'Help and support',
               subtitle: 'Contact us or replay the introduction',
-              onTap: () => _push(const SupportScreen()),
+              onTap: () => _push(
+                SupportScreen(onPreviewTutorial: widget.onPreviewTutorial),
+              ),
             ),
             SettingRow(
               glyph: AyreGlyph.about,

@@ -1320,21 +1320,58 @@ GlossaryTerm? _termFor(Match match, String key) {
   return _termsByName[lower];
 }
 
-String annotateLesson(String key, String body) {
-  return body.replaceAllMapped(_words, (match) {
+// The page index and the displayed text need the same matches. Keep only
+// recent short passages, without retaining contexts or gesture recognizers.
+typedef _Mention = ({int start, int end, String word, GlossaryTerm? term});
+final _annotations = <(String, String), String>{};
+final _passages = <String, List<_Mention>>{};
+
+V _rememberPassage<K, V extends Object>(
+  Map<K, V> cache,
+  K key,
+  int length,
+  V Function() parse,
+) {
+  if (length > 4096) return parse();
+  final cached = cache[key];
+  if (cached != null) return cached;
+  if (cache.length >= 128) cache.remove(cache.keys.first);
+  return cache[key] = parse();
+}
+
+String annotateLesson(String key, String body) => _rememberPassage(
+  _annotations,
+  (key, body),
+  body.length,
+  () => body.replaceAllMapped(_words, (match) {
     final term = _termFor(match, key);
     if (term == null || match.group(1) != null) return match[0]!;
     return '{{${term.name}|${match[0]}}}';
-  });
-}
+  }),
+);
+
+List<_Mention> _mentions(String text) => _rememberPassage(
+  _passages,
+  text,
+  text.length,
+  () => [
+    for (final match in _words.allMatches(text))
+      (
+        start: match.start,
+        end: match.end,
+        word: match.group(2) ?? match[0]!,
+        term: _termFor(match, ''),
+      ),
+  ],
+);
 
 Set<String> glossaryMatches(String text) => {
-  for (final match in _words.allMatches(text))
-    if (_termFor(match, '') case final term?) term.name,
+  for (final match in _mentions(text))
+    if (match.term case final term?) term.name,
 };
 
 void showDefinition(BuildContext context, GlossaryTerm term) {
-  final library = LearningScope.of(context);
+  final library = LearningScope.catalogueOf(context);
   unawaited(library.viewTerm(term.name));
   final current = context.findAncestorWidgetOfExactType<LessonScreen>()?.lesson;
   final lesson = library.find(term.lessonKey);
@@ -1522,9 +1559,9 @@ class _LessonTextState extends State<LessonText> {
     final text = widget.text;
     final seen = {...widget.seen};
     var start = 0;
-    for (final match in _words.allMatches(text)) {
-      final term = _termFor(match, '');
-      final word = match.group(2) ?? match[0]!;
+    for (final match in _mentions(text)) {
+      final term = match.term;
+      final word = match.word;
       if (start < match.start) {
         spans.add(TextSpan(text: text.substring(start, match.start)));
       }

@@ -17,12 +17,13 @@ enum BlockKind {
   example,
 }
 
+final _inlineLessonLink = RegExp(r'\{\{[^{}|]+\|([^{}|\n]+)\}\}');
+
 /// Render authored links as their visible words in previews, notes and
 /// search results, where the full lesson's inline recognizers are absent.
-String plainLessonText(String value) => value.replaceAllMapped(
-  RegExp(r'\{\{[^{}|]+\|([^{}|\n]+)\}\}'),
-  (match) => match[1]!,
-);
+String plainLessonText(String value) => value.contains('{{')
+    ? value.replaceAllMapped(_inlineLessonLink, (match) => match[1]!)
+    : value;
 
 /// Keep the publisher's calendar date. DateTime.tryParse on its own also
 /// accepts dates such as 31 February by rolling them over into March.

@@ -405,7 +405,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
             height: 104,
             child: LearnArt(
               subject:
-                  LearningScope.of(context).find(g.key)?.subject.id ??
+                  LearningScope.catalogueOf(context).find(g.key)?.subject.id ??
                   'library',
               concept: g.key,
             ),

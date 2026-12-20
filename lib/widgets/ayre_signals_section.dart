@@ -13,6 +13,7 @@ import 'ayre_instrument_tile.dart';
 import 'figure.dart';
 import 'recommendation_heading.dart';
 import 'recommendation_levels.dart';
+import 'recommendation_style.dart';
 import 'responsive.dart';
 import 'state_views.dart';
 
@@ -257,7 +258,7 @@ class _SignalList extends StatelessWidget {
     return Entrance(
       key: ValueKey((signal.seenKey, signal.addedOn)),
       index: index,
-      animate: animate,
+      animate: animate && index < 3,
       child: RecommendationCard(signal: signal, current: current),
     );
   }
@@ -342,6 +343,7 @@ class RecommendationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     final name = signal.name?.trim();
     final symbolStyle = AppTypo.cardTitle(t);
     final range = _RecommendationRange.fromSignal(signal);
@@ -434,7 +436,7 @@ class RecommendationCard extends StatelessWidget {
           ),
         ],
         if (hasEntry || hasExit || stop != null) ...[
-          SizedBox(height: sample ? AppSpace.s8 : AppSpace.md),
+          SizedBox(height: sample ? AppSpace.s8 : AppSpace.s13),
           if (marker case final markField?)
             _WalkthroughLevels(
               signal: signal,
@@ -455,7 +457,14 @@ class RecommendationCard extends StatelessWidget {
     );
 
     final card = AyreCard(
-      padding: EdgeInsets.all(sample ? AppSpace.s13 : AppSpace.cardPadding),
+      color: palette.cardFill,
+      borderColor: palette.cardBorder,
+      padding: EdgeInsets.symmetric(
+        horizontal: sample || AppBreakpoints.isCompact(context)
+            ? AppSpace.s13
+            : AppSpace.cardPadding,
+        vertical: sample ? AppSpace.s13 : AppSpace.cardPadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -474,7 +483,7 @@ class RecommendationCard extends StatelessWidget {
             ),
           ],
           if (range != null && !sample) ...[
-            const SizedBox(height: AppSpace.md),
+            const SizedBox(height: AppSpace.s13),
             mark(
               RecommendationField.riskReward,
               RecommendationRiskReward(
@@ -538,27 +547,34 @@ class _RationaleState extends State<_Rationale> {
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         painter.dispose();
+        final text = Text(
+          widget.text,
+          style: style,
+          maxLines: _expanded ? null : lines,
+          overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+        );
+        if (!overflows) return text;
+        final reduced = MediaQuery.disableAnimationsOf(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.text,
-              style: style,
-              maxLines: _expanded ? null : lines,
-              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            AnimatedSize(
+              alignment: AlignmentDirectional.topStart,
+              duration: reduced ? Duration.zero : AppMotion.expand,
+              curve: AppMotion.easeInOut,
+              child: text,
             ),
-            if (overflows)
-              Semantics(
-                expanded: _expanded,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: t.accentInk,
-                    minimumSize: const Size.square(AppSpace.minTarget),
-                  ),
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                  child: Text(_expanded ? 'Read less' : 'Read more'),
+            Semantics(
+              expanded: _expanded,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: t.accentInk,
+                  minimumSize: const Size.square(AppSpace.minTarget),
                 ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(_expanded ? 'Read less' : 'Read more'),
               ),
+            ),
           ],
         );
       },
@@ -669,6 +685,7 @@ class _Level {
     this.label,
     this.icon,
     this.tone,
+    this.fill,
     this.price, {
     this.change,
   });
@@ -677,6 +694,7 @@ class _Level {
   final String label;
   final AyreGlyph icon;
   final Color tone;
+  final Color fill;
   final String price;
   final double? change;
 }
@@ -699,6 +717,7 @@ class _WalkthroughLevels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     final prices = <_Level>[
       if (signal.entry case final entry? when entry.isFinite)
         _Level(
@@ -706,6 +725,7 @@ class _WalkthroughLevels extends StatelessWidget {
           'Entry price',
           AyreGlyph.entry,
           t.textPrimary,
+          palette.entryFill,
           '₹${formatPrice(entry)}',
         ),
       if (signal.stop case final stop? when stop.isFinite)
@@ -714,15 +734,17 @@ class _WalkthroughLevels extends StatelessWidget {
           'Stop loss',
           AyreGlyph.shield,
           t.negativeText,
+          palette.stopFill,
           '₹${formatPrice(stop, decimals: stop % 1 == 0 ? 0 : 2)}',
           change: range?.stopPct,
         ),
       if (signal.exitPrice case final exit? when exit.isFinite)
         _Level(
           RecommendationField.target,
-          'Exit price',
+          'Target',
           AyreGlyph.target,
           t.positiveText,
+          palette.targetFill,
           '₹${formatPrice(exit)}',
           change: range?.exitPct,
         ),
@@ -731,12 +753,21 @@ class _WalkthroughLevels extends StatelessWidget {
       prices.insert(0, prices.removeAt(1));
     }
     final labelStyle = AppTypo.hint(t).copyWith(fontWeight: FontWeight.w700);
-    final priceStyle = AppTypo.value(t, fontSize: 16);
+    final priceStyle = AppTypo.value(t, fontSize: compact ? 16 : 18);
     const iconSize = 18.0;
     const leading = iconSize + AppSpace.xs;
+    const inset = AppSpace.s13;
 
-    return InkPanel(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s13),
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: palette.cardFill,
+        borderRadius: AppShape.field,
+      ),
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: palette.border),
+        borderRadius: AppShape.field,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Switch the whole group together so the labels and prices stay
@@ -760,7 +791,7 @@ class _WalkthroughLevels extends StatelessWidget {
                     AppTypo.value(t, fontSize: 12),
                   );
             final width = valueWidth > deltaWidth ? valueWidth : deltaWidth;
-            return leading + labelWidth + AppSpace.sm + width <=
+            return 2 * inset + leading + labelWidth + AppSpace.sm + width <=
                 constraints.maxWidth;
           });
 
@@ -771,7 +802,7 @@ class _WalkthroughLevels extends StatelessWidget {
                   ? CrossAxisAlignment.end
                   : CrossAxisAlignment.start,
               children: [
-                Text(level.price, style: priceStyle),
+                Text(level.price, style: priceStyle.copyWith(color: level.tone)),
                 if (!compact && level.change != null)
                   Text(
                     formatDelta(level.change!),
@@ -796,7 +827,9 @@ class _WalkthroughLevels extends StatelessWidget {
                     ],
                   );
             final content = Padding(
-              padding: EdgeInsets.symmetric(vertical: compact ? AppSpace.xs : AppSpace.sm),
+              padding: EdgeInsets.symmetric(
+                vertical: compact ? AppSpace.xs : AppSpace.sm,
+              ),
               child: Row(
                 crossAxisAlignment: inline
                     ? CrossAxisAlignment.center
@@ -808,14 +841,22 @@ class _WalkthroughLevels extends StatelessWidget {
                 ],
               ),
             );
+            // Keep Learn's selected marker above the fill and inside the rim.
+            final markedRow = ColoredBox(
+              color: level.fill,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: inset),
+                child: marker(level.field, content),
+              ),
+            );
             final animation = reveal;
-            if (animation == null) return marker(level.field, content);
+            if (animation == null) return markedRow;
             final start = prices.indexOf(level) * _rowStagger;
             return FadeTransition(
               opacity: animation.drive(CurveTween(
                 curve: Interval(start / _revealMs, (start + _rowStagger) / _revealMs),
               )),
-              child: marker(level.field, content),
+              child: markedRow,
             );
           }
 
@@ -823,7 +864,11 @@ class _WalkthroughLevels extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < prices.length; i++) ...[
-                if (i > 0) const HairlineDivider(indent: leading),
+                if (i > 0)
+                  ColoredBox(
+                    color: palette.border,
+                    child: const SizedBox(height: 1),
+                  ),
                 row(prices[i]),
               ],
             ],

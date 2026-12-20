@@ -87,9 +87,8 @@ abstract final class AyreNavMetrics {
   }
 
   static double _dockContentWidthOf(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return dockWidthFor(media.size.width) -
-        media.viewPadding.horizontal -
+    return dockWidthFor(MediaQuery.sizeOf(context).width) -
+        MediaQuery.viewPaddingOf(context).horizontal -
         2 * horizontalPadding;
   }
 
@@ -144,10 +143,9 @@ abstract final class AyreNavMetrics {
   /// not `MediaQuery.padding`, which a `Scaffold` with `extendBody` already
   /// rewrites to include the bar.
   static double clearanceOf(BuildContext context, {double? bottomInset}) {
-    final media = MediaQuery.of(context);
-    if (usesRail(media.size.width)) return 0;
+    if (usesRail(MediaQuery.sizeOf(context).width)) return 0;
     return barHeightFor(
-      bottomInset: bottomInset ?? media.viewPadding.bottom,
+      bottomInset: bottomInset ?? MediaQuery.viewPaddingOf(context).bottom,
       labelHeight: dockLabelHeightOf(context),
     );
   }

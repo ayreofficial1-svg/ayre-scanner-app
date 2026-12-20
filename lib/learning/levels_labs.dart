@@ -780,6 +780,7 @@ class _PricePlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final motion = !MediaQuery.disableAnimationsOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
     return Semantics(
       label: description,
       image: true,
@@ -800,7 +801,7 @@ class _PricePlot extends StatelessWidget {
                 height: gap ? 200 : 235,
                 width: double.infinity,
                 child: CustomPaint(
-                  painter: _PricePainter(values, progress, gap, c, hit, pulse),
+                  painter: _PricePainter(values, progress, gap, c, hit, pulse, scaler),
                 ),
               ),
             ),
@@ -829,6 +830,7 @@ class _PricePainter extends CustomPainter {
     this.c,
     this.hit,
     this.pulse,
+    this.scaler,
   );
 
   final List<double> values;
@@ -837,6 +839,7 @@ class _PricePainter extends CustomPainter {
   final LearnColors c;
   final bool hit;
   final double pulse;
+  final TextScaler scaler;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -873,8 +876,9 @@ class _PricePainter extends CustomPainter {
       final label = TextPainter(
         text: TextSpan(text: 'Closed', style: c.meta),
         textDirection: TextDirection.ltr,
+        textScaler: scaler,
       )..layout();
-      if (label.width < closed.width) {
+      if (label.width + 4 <= closed.width && label.height + 6 <= closed.height) {
         label.paint(
           canvas,
           Offset(closed.center.dx - label.width / 2, closed.top + 6),
@@ -942,9 +946,8 @@ class _PricePainter extends CustomPainter {
       old.values != values ||
       old.progress != progress ||
       old.gap != gap ||
-      old.c.dark != c.dark ||
-      old.c.loss != c.loss ||
-      old.c.gain != c.gain ||
+      old.c != c ||
+      old.scaler != scaler ||
       old.pulse != pulse ||
       old.hit != hit;
 }
@@ -1228,9 +1231,9 @@ class _RecommendationLab extends StatelessWidget {
                 'The stop loss is ₹10 below your entry. That ₹10 is the loss you plan for. Your order could still be filled at a lower price.',
           ),
           RecommendationField.target: (
-            label: 'Exit price · ₹120',
+            label: 'Target · ₹120',
             explanation:
-                'The exit price is ₹20 above your entry. The 20% shows how far apart those two prices are. It cannot tell you how likely it is that the price gets there.',
+                'The target is ₹20 above your entry. The 20% shows how far apart those two prices are. It cannot tell you how likely it is that the price gets there.',
           ),
           RecommendationField.rationale: (
             label: 'Why the analyst published the recommendation',
@@ -1240,7 +1243,7 @@ class _RecommendationLab extends StatelessWidget {
           RecommendationField.riskReward: (
             label: 'Risk and reward · 1 to 2',
             explanation:
-                'The stop loss is ₹10 from your entry, and the exit price is ₹20 away. The needle sits one third of the way from the stop loss to the exit price. This gauge only compares distances. It cannot predict which level the price will reach.',
+                'The stop loss is ₹10 from your entry, and the target is ₹20 away. The needle sits one third of the way from the stop loss to the target. This gauge only compares distances. It cannot predict which level the price will reach.',
           ),
         },
         card: (mark) => RecommendationCard(

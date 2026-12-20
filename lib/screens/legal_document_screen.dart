@@ -57,13 +57,19 @@ class LegalDocumentBody extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.s13),
           ],
-          for (final p in section.paragraphs) ...[
+          for (final (index, p) in section.paragraphs.indexed) ...[
+            if (index > 0) const SizedBox(height: AppSpace.s13),
             SelectableText(p, style: AppTypo.reading(t)),
-            const SizedBox(height: AppSpace.s13),
           ],
-          for (final b in section.bullets) _Bullet(text: b),
-          for (final p in section.closing) ...[
+          if (section.paragraphs.isNotEmpty && section.bullets.isNotEmpty)
             const SizedBox(height: AppSpace.s13),
+          for (final (index, b) in section.bullets.indexed) ...[
+            if (index > 0) const SizedBox(height: AppSpace.sm),
+            _Bullet(text: b),
+          ],
+          for (final (index, p) in section.closing.indexed) ...[
+            if (index > 0 || section.paragraphs.isNotEmpty || section.bullets.isNotEmpty)
+              const SizedBox(height: AppSpace.s13),
             SelectableText(p, style: AppTypo.reading(t)),
           ],
         ],
@@ -82,19 +88,16 @@ class _Bullet extends StatelessWidget {
     final t = context.tokens;
     // Numbered items (MITC) already carry their own number.
     final numbered = RegExp(r'^\d+\. ').hasMatch(text);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!numbered)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpace.sm, top: 1),
-              child: Text('•', style: AppTypo.reading(t)),
-            ),
-          Expanded(child: SelectableText(text, style: AppTypo.reading(t))),
-        ],
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!numbered)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
+            child: Text('•', style: AppTypo.reading(t)),
+          ),
+        Expanded(child: SelectableText(text, style: AppTypo.reading(t))),
+      ],
     );
   }
 }

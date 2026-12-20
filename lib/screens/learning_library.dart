@@ -149,33 +149,37 @@ class SubjectScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(pathLabel, style: c.kicker.copyWith(color: accent)),
-                          const SizedBox(height: 6),
-                          Semantics(
-                            header: true,
-                            child: Text(subject.title, style: c.pageTitle),
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    final scaled = MediaQuery.textScalerOf(context).scale(16);
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(pathLabel, style: c.kicker.copyWith(color: accent)),
+                              const SizedBox(height: 6),
+                              Semantics(
+                                header: true,
+                                child: Text(subject.title, style: c.pageTitle),
+                              ),
+                              const SizedBox(height: 6),
+                              Text('${subject.level}  ·  $minutes min', style: c.meta),
+                            ],
                           ),
-                          const SizedBox(height: 6),
-                          Text('${subject.level}  ·  $minutes min', style: c.meta),
+                        ),
+                        if (bounds.maxWidth >= 102 + 12 * scaled) ...[
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 92,
+                            height: 84,
+                            child: LearnArt(subject: subject.id, compact: true),
+                          ),
                         ],
-                      ),
-                    ),
-                    if (MediaQuery.textScalerOf(context).scale(16) <= 20 &&
-                        MediaQuery.sizeOf(context).width >= 370) ...[
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 92,
-                        height: 84,
-                        child: LearnArt(subject: subject.id, compact: true),
-                      ),
-                    ],
-                  ],
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 14),
                 Text(subject.summary, style: c.reading),

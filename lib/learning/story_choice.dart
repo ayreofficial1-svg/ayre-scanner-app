@@ -21,7 +21,7 @@ class StoryChoice extends StatelessWidget {
     final c = LearnColors.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 150);
+        : AppMotion.buttonPress;
     return Semantics(
       button: true,
       selected: selected,
@@ -32,6 +32,7 @@ class StoryChoice extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: duration,
+            curve: AppMotion.easeInOut,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
@@ -47,6 +48,7 @@ class StoryChoice extends StatelessWidget {
                 AnimatedOpacity(
                   opacity: selected ? 1 : 0,
                   duration: duration,
+                  curve: AppMotion.ease,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: AyreIcon(AyreGlyph.check, size: 16, color: c.forest),

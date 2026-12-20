@@ -91,7 +91,9 @@ class _AyreSplashScreenState extends State<AyreSplashScreen>
                     padding: EdgeInsets.symmetric(horizontal: gutter),
                     clipBehavior: Clip.none,
                     child: AnimatedBuilder(
-                      animation: _controller,
+                      animation: reduceMotion
+                          ? const AlwaysStoppedAnimation<double>(1)
+                          : _controller,
                       builder: (context, child) {
                         if (reduceMotion) return child!;
                         // A short rise and fade in, then a fade out as the app

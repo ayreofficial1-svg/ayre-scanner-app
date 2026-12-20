@@ -306,8 +306,10 @@ class _PlotPainter extends CustomPainter {
             textScaler: scaler,
           )..layout();
           // The same figures are always shown in the full-size key below.
-          if (tp.width + 16 < grid.width / 2 && tp.height + 8 < grid.height) {
-            final left = right ? peak.dx + 8 : peak.dx - tp.width - 8;
+          final left = right ? peak.dx + 8 : peak.dx - tp.width - 8;
+          if (left - 3 >= grid.left &&
+              left + tp.width + 3 <= grid.right &&
+              tp.height + 8 <= grid.height) {
             final top = ((peak.dy + trough.dy - tp.height) / 2).clamp(
               grid.top,
               grid.bottom - tp.height,
@@ -473,7 +475,5 @@ class PriceLadderPainter extends CustomPainter {
       old.entry != entry ||
       old.exit != exit ||
       old.active != active ||
-      old.colors.dark != colors.dark ||
-      old.colors.gain != colors.gain ||
-      old.colors.loss != colors.loss;
+      old.colors != colors;
 }

@@ -32,10 +32,11 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final notes = [
-      ...widget.notes.where((note) => note.featured),
-      ...widget.notes.where((note) => !note.featured),
-    ].take(AyreInsightCarousel.maxNotes).toList();
+    final notes = widget.notes
+        .where((note) => note.featured)
+        .followedBy(widget.notes.where((note) => !note.featured))
+        .take(AyreInsightCarousel.maxNotes)
+        .toList(growable: false);
     if (notes.isEmpty) return const SizedBox.shrink();
 
     final t = context.tokens;
@@ -45,7 +46,7 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
     final index = _resolved(count);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : AppMotion.expand;
+        : AppMotion.controlChange;
 
     return AyreCard(
       padding: EdgeInsets.zero,
@@ -69,7 +70,12 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSpace.s21),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppBreakpoints.isCompact(context)
+                    ? AppSpace.s13
+                    : AppSpace.s21,
+                vertical: AppSpace.s21,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

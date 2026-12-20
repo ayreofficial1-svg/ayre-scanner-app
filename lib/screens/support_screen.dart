@@ -14,7 +14,18 @@ const String kSupportAddress = 'support@ayrescanner.app';
 /// without leaving the app, the build details a reply will ask for, and the
 /// introduction for anyone who would like to see it again.
 class SupportScreen extends StatelessWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.onPreviewTutorial});
+
+  final VoidCallback? onPreviewTutorial;
+
+  void _previewOnboarding(BuildContext context) {
+    Navigator.of(context, rootNavigator: true).push(
+      terminalRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const OnboardingFlow.preview(),
+      ),
+    );
+  }
 
   Future<void> _copy(
     BuildContext context,
@@ -54,6 +65,25 @@ class SupportScreen extends StatelessWidget {
                 ),
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.sectionGap),
+        const SectionLabel(label: 'Testing', eyebrow: true),
+        RowGroup(
+          children: [
+            SettingRow(
+              glyph: AyreGlyph.learn,
+              title: 'Replay onboarding',
+              subtitle: 'Preview all four pages and the trial button. No account changes.',
+              onTap: () => _previewOnboarding(context),
+            ),
+            if (onPreviewTutorial != null)
+              SettingRow(
+                glyph: AyreGlyph.play,
+                title: 'App tutorial',
+                subtitle: 'Try a sample alert and explore the four tabs.',
+                onTap: onPreviewTutorial,
+              ),
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),

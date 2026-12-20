@@ -197,7 +197,7 @@ class _DayTrack extends CustomPainter {
 
   @override
   bool shouldRepaint(_DayTrack old) =>
-      old.progress != progress || old.c.dark != c.dark;
+      old.progress != progress || old.c != c;
 }
 
 class _Transfer extends StatelessWidget {
@@ -527,7 +527,7 @@ class _BookDepth extends CustomPainter {
 
   @override
   bool shouldRepaint(_BookDepth old) =>
-      c.dark != old.c.dark ||
+      c != old.c ||
       progress != old.progress ||
       buy != old.buy ||
       fills != old.fills;
@@ -886,7 +886,7 @@ class _Anatomy extends CustomPainter {
 
   @override
   bool shouldRepaint(_Anatomy old) =>
-      old.points != points || old.part != part || old.c.dark != c.dark;
+      old.points != points || old.part != part || old.c != c;
 }
 
 /// The chart can still scroll vertically outside the individual handles.

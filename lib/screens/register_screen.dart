@@ -174,14 +174,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       FinanceIcon(
                         FinanceGlyph.check,
                         size: 14,
-                        color: t.accentInk,
+                        color: t.positiveText,
                         strokeWidth: 2,
                       ),
                       const SizedBox(width: AppSpace.xs),
                       Flexible(
                         child: Text(
                           'Passwords match',
-                          style: AppTypo.caption(t, color: t.accentInk),
+                          style: AppTypo.caption(t, color: t.positiveText),
                         ),
                       ),
                     ],

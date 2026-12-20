@@ -348,10 +348,17 @@ class _SectionPicker extends StatelessWidget {
                               color: focused ? ink : Colors.transparent,
                             ),
                           ),
-                          child: Text(
-                            section.label,
-                            textAlign: TextAlign.center,
-                            style: c.label.copyWith(color: ink),
+                          child: AnimatedScale(
+                            scale: section == selected ? 1.035 : 1,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : AppMotion.buttonPress,
+                            curve: AppMotion.ease,
+                            child: Text(
+                              section.label,
+                              textAlign: TextAlign.center,
+                              style: c.label.copyWith(color: ink),
+                            ),
                           ),
                         );
                       },

@@ -19,6 +19,7 @@ import '../widgets/ayre_signals_section.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/pressable_scale.dart';
 import '../widgets/recommendations_gate.dart';
+import '../widgets/responsive.dart' show singleLineTextWidth;
 import '../widgets/state_views.dart';
 import 'home_shell.dart' show initialsFor;
 import 'insight_note_screen.dart';
@@ -139,7 +140,7 @@ class _HomeTabState extends State<HomeTab> {
     if (!_loading) _focusPending = false;
     Scrollable.ensureVisible(
       target,
-      // Pin the heading below the collapsed mast even for a long list.
+      // The Home mast scrolls away, leaving the heading at the top.
       alignment: 0,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -181,7 +182,7 @@ class _HomeTabState extends State<HomeTab> {
 
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
-      compactTitle: 'Home',
+      scrollAwayHeader: true,
       eager: true,
       header: AyreMasthead.tab(
         tone: AyreMastTone.home,
@@ -256,6 +257,33 @@ String _greetingFor(DateTime now) {
   return 'Good evening';
 }
 
+String _dateFor(DateTime now) {
+  const weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+}
+
 class _Header extends StatelessWidget {
   const _Header({required this.name, required this.onOpenProfile});
 
@@ -267,7 +295,31 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     final mast = t.mastHome;
     final resolved = name.trim();
-    final greeting = _greetingFor(DateTime.now());
+    final now = DateTime.now();
+    final date = _dateFor(now);
+    const brand = 'investee';
+    const brandMarkWidth = 23.0;
+    final brandStyle = AppTypo.display(
+      fontSize: 22,
+      height: 1,
+      color: mast.ink,
+    );
+    final wordmark = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          'assets/brand/investee_mark_on_dark.png',
+          width: brandMarkWidth,
+          height: 17,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+        ),
+        const SizedBox(width: AppSpace.s8),
+        Flexible(
+          child: Text(brand, semanticsLabel: 'Investee', style: brandStyle),
+        ),
+      ],
+    );
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -276,6 +328,7 @@ class _Header extends StatelessWidget {
           builder: (context, _) {
             final unread = NotificationLog.instance.hasUnread;
             return MastIconButton(
+              key: const ValueKey<String>('tutorial-home-alerts'),
               tone: AyreMastTone.home,
               filled: true,
               semanticLabel: unread ? 'Alerts, unread' : 'Alerts',
@@ -312,47 +365,66 @@ class _Header extends StatelessWidget {
       ],
     );
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final brandWidth =
+                brandMarkWidth +
+                AppSpace.s8 +
+                singleLineTextWidth(context, brand, brandStyle);
+            const controlsWidth = 2 * AppSpace.minTarget + AppSpace.xxs;
+            if (brandWidth + AppSpace.s8 + controlsWidth <=
+                constraints.maxWidth) {
+              return Row(
+                children: [
+                  Expanded(child: wordmark),
+                  const SizedBox(width: AppSpace.s8),
+                  controls,
+                ],
+              );
+            }
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Image.asset(
-                      'assets/brand/investee_mark_on_dark.png',
-                      width: 23,
-                      height: 17,
-                      semanticLabel: 'Investee',
-                    ),
-                    const SizedBox(width: AppSpace.s8),
-                    Expanded(
-                      child: Text(
-                        greeting,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypo.subtitle(t, color: mast.muted),
-                      ),
-                    ),
-                  ],
+                wordmark,
+                const SizedBox(height: AppSpace.xxs),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: controls,
                 ),
-                if (resolved.isNotEmpty)
-                  Text(
-                    resolved,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypo.homeName(t, color: mast.ink),
-                  ),
               ],
-            ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpace.s13),
+        Semantics(
+          header: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _greetingFor(now),
+                style: AppTypo.subtitle(t, color: mast.muted),
+              ),
+              if (resolved.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(resolved, style: AppTypo.homeName(t, color: mast.ink)),
+              ],
+            ],
           ),
         ),
-        const SizedBox(width: AppSpace.s8),
-        controls,
+        SizedBox(height: resolved.isNotEmpty ? AppSpace.s8 : AppSpace.xxs),
+        Text(
+          date,
+          style: AppTypo.ui(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: mast.muted,
+          ),
+        ),
       ],
     );
   }
@@ -430,11 +502,13 @@ class _InsightSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionLabel(label: 'Market insight'),
-        if (r.stale)
+        if (r.stale) ...[
           Text(
             'Showing saved insights. Pull down to refresh.',
-            style: AppTypo.hint(context.tokens),
+            style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
           ),
+          const SizedBox(height: AppSpace.s8),
+        ],
         AyreInsightCarousel(notes: notes, onReadMore: onReadMore),
       ],
     );

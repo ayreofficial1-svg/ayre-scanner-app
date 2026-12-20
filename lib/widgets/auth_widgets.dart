@@ -8,7 +8,6 @@ import 'ayre_icons.dart';
 import 'ayre_logo.dart';
 import 'ayre_masthead.dart';
 import 'finance_icons.dart';
-import 'responsive.dart';
 
 /// A labelled text field for the sign-in flow: 12/700 label, a 6 gap, then a
 /// card-filled 55-high field with a 1px line, radius 13, a 20 leading glyph and
@@ -69,7 +68,9 @@ class _AuthFieldState extends State<AuthField> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final hasError = widget.errorText != null;
-    final iconColor = hasError ? t.negativeText : t.foregroundMuted;
+    final iconColor = !widget.enabled
+        ? t.textDisabled
+        : hasError ? t.negativeText : t.foregroundMuted;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +92,10 @@ class _AuthFieldState extends State<AuthField> {
             textInputAction: widget.textInputAction,
             textCapitalization: widget.textCapitalization,
             autofillHints: widget.autofillHints,
-            style: AppTypo.fieldValue(t),
+            style: AppTypo.fieldValue(
+              t,
+              color: widget.enabled ? t.textPrimary : t.textDisabled,
+            ),
             cursorColor: t.accentInk,
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
@@ -140,7 +144,7 @@ class _AuthFieldState extends State<AuthField> {
                       icon: FinanceIcon(
                         _hidden ? FinanceGlyph.eye : FinanceGlyph.eyeOff,
                         size: 20,
-                        color: t.foregroundMuted,
+                        color: widget.enabled ? t.foregroundMuted : t.textDisabled,
                       ),
                       onPressed: widget.enabled
                           ? () => setState(() => _hidden = !_hidden)
@@ -167,13 +171,16 @@ class AuthMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final success = glyph == AyreGlyph.check;
     return Semantics(
       liveRegion: true,
       container: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpace.md),
         decoration: BoxDecoration(
-          color: glyph != null || notice ? t.surfaceRaised : t.negativeSoft,
+          color: success
+              ? t.positiveSoft
+              : glyph != null || notice ? t.surfaceRaised : t.negativeSoft,
           border: Border.all(color: t.hairline),
           borderRadius: AppShape.field,
         ),
@@ -183,7 +190,7 @@ class AuthMessage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 1),
               child: glyph != null
-                  ? AyreIcon(glyph!, size: 16, color: t.accentInk)
+                  ? AyreIcon(glyph!, size: 16, color: success ? t.positiveText : t.accentInk)
                   : Icon(
                       notice ? Icons.info_outline : Icons.error_outline,
                       size: 18,
@@ -243,12 +250,23 @@ class _Row extends StatelessWidget {
       t,
       color: ok ? t.textPrimary : t.foregroundMuted,
     );
-    final firstLineHeight = measureText(
-      context,
-      text,
-      style,
-      maxLines: 1,
-    ).height;
+    final firstLineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    final indicator = ok
+        ? FinanceIcon(
+            FinanceGlyph.check,
+            size: 14,
+            color: t.positiveText,
+            strokeWidth: 2,
+          )
+        : Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: t.foregroundMuted,
+            ),
+          );
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xxs + 1),
       child: Semantics(
@@ -261,20 +279,12 @@ class _Row extends StatelessWidget {
               width: 16,
               height: math.max(16, firstLineHeight),
               child: Center(
-                child: ok
-                    ? FinanceIcon(
-                        FinanceGlyph.check,
-                        size: 14,
-                        color: t.accentInk,
-                        strokeWidth: 2,
-                      )
-                    : Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: t.foregroundMuted,
-                        ),
+                child: MediaQuery.disableAnimationsOf(context)
+                    ? indicator
+                    : AnimatedSwitcher(
+                        duration: AppMotion.buttonPress,
+                        switchInCurve: AppMotion.ease,
+                        child: indicator,
                       ),
               ),
             ),
@@ -306,7 +316,7 @@ class AuthTextLink extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        highlightColor: t.surfaceRaised,
+        highlightColor: t.accentInk.withValues(alpha: .10),
         borderRadius: AppShape.field,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -381,7 +391,7 @@ class AuthScaffold extends StatelessWidget {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom > 0;
     final compactMast = keyboard || media.size.height < 600;
-    final height = compactMast ? AppShape.mastRegister : mastHeight;
+    final height = compactMast ? 0.0 : mastHeight;
     final gap = compactMast ? AppSpace.s21 : titleGap;
     final titleStyle = largeTitle
         ? AppTypo.signInTitle(t, color: p.ink)
@@ -406,7 +416,7 @@ class AuthScaffold extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpace.xs),
                 ],
-                LogoMark(placement: LogoPlacement.auth, color: p.ink),
+                Flexible(child: LogoMark(placement: LogoPlacement.auth, color: p.ink)),
               ],
             ),
             SizedBox(height: gap),
@@ -440,19 +450,23 @@ class AuthScaffold extends StatelessWidget {
               ),
               child: mastChild,
             ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxWidth),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    bodyTop,
-                    gutter,
-                    AppSpace.s34 + media.padding.bottom,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
+            SafeArea(
+              top: false,
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxWidth),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      bodyTop,
+                      gutter,
+                      AppSpace.s34 + media.padding.bottom,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
                   ),
                 ),
               ),

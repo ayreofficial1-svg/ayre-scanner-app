@@ -1,86 +1,124 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
+import '../widgets/ayre_icons.dart';
 import '../widgets/onboarding_progress.dart';
 import '../widgets/responsive.dart';
 import 'onboarding_pages.dart';
+import 'onboarding_start.dart';
 
-enum OnboardingExit { createAccount, signIn }
+export 'onboarding_start.dart' show OnboardingExit;
 
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({
     super.key,
-    required void Function(OnboardingExit, bool) onFinished,
-  }) : onFinished = onFinished;
+    required void Function(OnboardingExit, bool) this.onFinished,
+  }) : preview = false;
 
-  const OnboardingFlow.replay({super.key}) : onFinished = null;
+  const OnboardingFlow.replay({super.key}) : onFinished = null, preview = false;
+
+  /// The Help preview shows the full design even on a device without a store.
+  /// It cannot load plans, start authentication or change first-run settings.
+  const OnboardingFlow.preview({super.key}) : onFinished = null, preview = true;
 
   final void Function(OnboardingExit exit, bool notificationsIntent)? onFinished;
+  final bool preview;
 
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
 }
 
-class _OnboardingFlowState extends State<OnboardingFlow>
-    with SingleTickerProviderStateMixin {
+class _OnboardingFlowState extends State<OnboardingFlow> {
   final _pages = PageController(keepPage: false);
-  late final AnimationController _reveal = AnimationController(
-    vsync: this,
-    duration: AppMotion.entranceStagger * 3 + AppMotion.rangeDraw,
-  );
-
-  bool get _replay => widget.onFinished == null;
+  bool get _replay => widget.onFinished == null && !widget.preview;
   int get _total => _replay ? 3 : 4;
-  bool _started = false;
-  bool _notifications = false;
   int _index = 0;
+  bool _notifications = false;
+  bool _moving = false;
+  bool _finished = false;
   double _drag = 0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _reveal.value = 1;
-    } else if (!_started) {
-      _reveal.forward();
-    }
-    _started = true;
-  }
 
   @override
   void dispose() {
     _pages.dispose();
-    _reveal.dispose();
     super.dispose();
   }
 
   void _changePage(int page) {
     setState(() => _index = page);
-    if (page == 3) {
-      final store = SubscriptionService.instance;
-      if (store.plans.isEmpty) unawaited(store.loadPlans());
+    if (page == 3 && widget.onFinished != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _index != 3) return;
+        final store = SubscriptionService.instance;
+        if (!store.busy && store.plans.isEmpty) unawaited(store.loadPlans());
+      });
     }
   }
 
-  void _go(int page) {
-    if (!_pages.hasClients || page < 0 || page >= _total) return;
+  Future<void> _go(int page) async {
+    if (_moving ||
+        !_pages.hasClients ||
+        _finished ||
+        page < 0 ||
+        page >= _total ||
+        page == _index) {
+      return;
+    }
     if (MediaQuery.disableAnimationsOf(context) || (_index - page).abs() > 1) {
-      // Skip never announces the intervening pages.
+      // Skip goes straight to the comparison without announcing extra pages.
       _pages.jumpToPage(page);
-    } else {
-      _pages.animateToPage(
+      return;
+    }
+    _moving = true;
+    try {
+      await _pages.animateToPage(
         page,
         duration: AppMotion.pageTransition,
         curve: AppMotion.easeInOut,
       );
+    } finally {
+      _moving = false;
     }
   }
 
-  void _swipe(DragEndDetails details) {
+  void _finish(OnboardingExit exit) {
+    if (_finished || _moving || _index != 3 ||
+        (_pages.hasClients && _pages.position.isScrollingNotifier.value)) {
+      return;
+    }
+    _finished = true;
+    final finish = widget.onFinished;
+    if (finish == null) {
+      Navigator.of(context).pop();
+    } else {
+      finish(exit, _notifications);
+    }
+  }
+
+  void _skip() {
+    if (_moving || _finished) return;
+    if (_replay) {
+      _finished = true;
+      Navigator.of(context).pop();
+    } else {
+      _go(3);
+    }
+  }
+
+  void _next() {
+    if (_replay && _index == 2) {
+      _skip();
+    } else {
+      _go(_index + 1);
+    }
+  }
+
+  void _reducedMotionSwipe(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
     if (_drag.abs() < 40 && velocity.abs() < 400) return;
     final left = (_drag.abs() >= 40 ? _drag : velocity) < 0;
@@ -88,11 +126,22 @@ class _OnboardingFlowState extends State<OnboardingFlow>
     _go(_index + (forward ? 1 : -1));
   }
 
-  void _closeReplay() => Navigator.of(context).pop();
+  Widget _actions(int page) => page == 3
+      ? OnboardingStart(
+          preview: widget.preview,
+          onFinish: _finish,
+        )
+      : _StoryActions(
+          page: page,
+          total: _total,
+          onNext: _next,
+        );
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -100,134 +149,148 @@ class _OnboardingFlowState extends State<OnboardingFlow>
       },
       child: Scaffold(
         backgroundColor: t.background,
-        body: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  // A committed swipe has the same duration as Continue. With
-                  // reduced motion both switch pages without any sliding.
-                  onHorizontalDragStart: (_) => _drag = 0,
-                  onHorizontalDragUpdate: (event) => _drag += event.delta.dx,
-                  onHorizontalDragEnd: _swipe,
-                  child: PageView.builder(
-                    controller: _pages,
-                    physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: _changePage,
-                    itemCount: _total,
-                    itemBuilder: (context, page) => OnboardingPage(
-                      index: page,
-                      total: _total,
-                      controller: _pages,
-                      reveal: _reveal,
-                      notifications: _notifications,
-                      onNotificationsChanged: (value) {
-                        setState(() => _notifications = value);
-                      },
-                      onBack: () => _go(page - 1),
-                      onSkip: _replay ? _closeReplay : () => _go(3),
-                    ),
-                  ),
-                ),
-              ),
-              ConstrainedBox(
-                // Leave room for scrollable copy even in short landscape
-                // windows when both app and system text sizes are enlarged.
-                constraints: BoxConstraints(
-                  maxHeight: constraints.maxHeight * .7,
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: SingleChildScrollView(
-                    primary: false,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                    child: ContentWidth(
-                      maxWidth: 480,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppSpace.gutterOf(context),
+        body: CallbackShortcuts(
+          bindings: {
+            SingleActivator(rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight):
+                () => _go(_index + 1),
+            SingleActivator(rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft):
+                () => _go(_index - 1),
+            if (widget.onFinished == null)
+              const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+          },
+          child: FocusScope(
+            autofocus: true,
+            child: LayoutBuilder(
+              builder: (context, viewport) {
+                // Keep a single reading order and scroll area when a fixed
+                // footer would leave too little room for the introduction.
+                final inline = viewport.maxHeight < 620 ||
+                    MediaQuery.textScalerOf(context).scale(15) > 21;
+                return Column(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragStart: reduced ? (_) => _drag = 0 : null,
+                        onHorizontalDragUpdate: reduced
+                            ? (event) => _drag += event.delta.dx
+                            : null,
+                        onHorizontalDragEnd: reduced ? _reducedMotionSwipe : null,
+                        child: PageView.builder(
+                          controller: _pages,
+                          physics: reduced
+                              ? const NeverScrollableScrollPhysics()
+                              : const ClampingScrollPhysics(),
+                          itemCount: _total,
+                          onPageChanged: _changePage,
+                          itemBuilder: (context, page) => OnboardingPage(
+                            index: page,
+                            total: _total,
+                            active: page == _index,
+                            notifications: _notifications,
+                            onNotificationsChanged: (value) {
+                              setState(() => _notifications = value);
+                            },
+                            onBack: () => _go(page - 1),
+                            onSkip: _skip,
+                            onSignIn: () => _finish(OnboardingExit.signIn),
+                            footer: inline ? _actions(page) : null,
+                          ),
                         ),
-                        child: _bottomBar(context),
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                    if (!inline)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: viewport.maxHeight * .48),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: AnimatedSize(
+                            duration: reduced ? Duration.zero : AppMotion.expand,
+                            curve: AppMotion.easeInOut,
+                            alignment: Alignment.bottomCenter,
+                            child: _actions(_index),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _bottomBar(BuildContext context) {
+class _StoryActions extends StatelessWidget {
+  const _StoryActions({
+    required this.page,
+    required this.total,
+    required this.onNext,
+  });
+
+  final int page;
+  final int total;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.tokens;
-    final progress = OnboardingProgress(page: _index, total: _total);
-    if (_index == 3) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Align(alignment: AlignmentDirectional.centerStart, child: progress),
-          const SizedBox(height: AppSpace.s13),
-          AyreButton(
-            label: 'Create account',
-            onPressed: () => widget.onFinished!(
-              OnboardingExit.createAccount,
-              _notifications,
-            ),
+    final done = page == total - 1;
+    final label = done ? 'Done' : page == 2 ? 'Get started' : 'Next';
+    final progress = OnboardingProgress(page: page, total: total);
+    return SafeArea(
+      top: false,
+      child: ContentWidth(
+        maxWidth: 512,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpace.gutterOf(context),
+            vertical: AppSpace.md,
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: t.accentInk,
-              minimumSize: const Size.square(AppSpace.minTarget),
-            ),
-            onPressed: () => widget.onFinished!(
-              OnboardingExit.signIn,
-              _notifications,
-            ),
-            child: const Text(
-              'I already have an account',
-              textAlign: TextAlign.center,
-            ),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final step = '${page + 1} of $total';
+              final stepWidth = singleLineTextWidth(context, step, AppTypo.meta(t));
+              final indicatorWidth = stepWidth > progress.width ? stepWidth : progress.width;
+              final labelWidth = singleLineTextWidth(context, label, AppTypo.button(t));
+              // Account for the button's padding, outline and leading glyph.
+              final buttonWidth = 2 * AppSpace.s21 + 2 + labelWidth + AppSpace.sm + 18;
+              final stack = bounds.maxWidth < indicatorWidth + AppSpace.s26 + buttonWidth;
+              final button = AyreButton(
+                label: label,
+                glyph: done ? AyreGlyph.check : AyreGlyph.forward,
+                onPressed: onNext,
+              );
+              final indicator = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(
+                    child: Text(step, style: AppTypo.meta(t)),
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                  FittedBox(fit: BoxFit.scaleDown, child: progress),
+                ],
+              );
+              if (stack) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [indicator, const SizedBox(height: AppSpace.md), button],
+                );
+              }
+              return Row(
+                children: [
+                  indicator,
+                  const SizedBox(width: AppSpace.s26),
+                  Expanded(child: button),
+                ],
+              );
+            },
           ),
-        ],
-      );
-    }
-    final done = _replay && _index == _total - 1;
-    final label = done ? 'Done' : 'Continue';
-    final button = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 144),
-      child: AyreButton(
-        label: label,
-        expand: false,
-        onPressed: done ? _closeReplay : () => _go(_index + 1),
+        ),
       ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final buttonWidth =
-            singleLineTextWidth(context, label, AppTypo.button(t)) +
-            2 * AppSpace.s21 +
-            2;
-        final space = constraints.maxWidth - progress.width - AppSpace.s13;
-        if (space < 144 || space < buttonWidth) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              progress,
-              const SizedBox(height: AppSpace.s8),
-              Align(alignment: AlignmentDirectional.centerEnd, child: button),
-            ],
-          );
-        }
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [progress, button],
-        );
-      },
     );
   }
 }

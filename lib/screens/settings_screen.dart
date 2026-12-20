@@ -96,6 +96,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (token == null) return;
     await showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(
+              duration: AppMotion.controlChange,
+              reverseDuration: AppMotion.buttonPress,
+              curve: AppMotion.ease,
+              reverseCurve: AppMotion.easeInOut,
+            ),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Firebase test device'),
         content: SingleChildScrollView(
@@ -158,12 +166,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: AppSpace.sm),
-                Text(switch (theme.themeMode) {
-                  ThemeMode.system =>
-                    'Follows your device’s light or dark setting.',
-                  ThemeMode.light => 'Investee always uses the light theme.',
-                  ThemeMode.dark => 'Investee always uses the dark theme.',
-                }, style: AppTypo.caption(t)),
+                AnimatedSize(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppMotion.controlChange,
+                  curve: AppMotion.ease,
+                  alignment: AlignmentDirectional.topStart,
+                  child: Text(switch (theme.themeMode) {
+                    ThemeMode.system =>
+                      'Follows your device’s light or dark setting.',
+                    ThemeMode.light => 'Investee always uses the light theme.',
+                    ThemeMode.dark => 'Investee always uses the dark theme.',
+                  }, style: AppTypo.caption(t)),
+                ),
                 const SizedBox(height: AppSpace.s21),
                 Text('Text size', style: AppTypo.rowLabel(t)),
                 const SizedBox(height: AppSpace.s8),

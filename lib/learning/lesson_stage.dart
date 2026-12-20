@@ -52,40 +52,41 @@ class LessonStage extends StatelessWidget {
   }
 
   void _showSteps(BuildContext context, String explanation) {
-    final c = LearnColors.of(context);
     final paragraphs = explanation.split('\n\n');
     showAyreSheet<void>(
       context: context,
-      builder: (_) => AyreSheet(
-        title: 'See how it works',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            for (final (i, paragraph) in paragraphs.indexed)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (paragraphs.length > 1) ...[
-                    Container(
-                      margin: const EdgeInsetsDirectional.only(top: 2, end: 12),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: c.sage,
-                        borderRadius: AppShape.field,
+      builder: (sheet) {
+        final c = LearnColors.of(sheet);
+        return AyreSheet(
+          title: 'See how it works',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              for (final (i, paragraph) in paragraphs.indexed)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (paragraphs.length > 1)
+                      Container(
+                        margin: const EdgeInsetsDirectional.only(top: 2, end: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: c.sage,
+                          borderRadius: AppShape.field,
+                        ),
+                        child: Text(
+                          (i + 1).toString(),
+                          style: c.meta.copyWith(color: c.forest),
+                        ),
                       ),
-                      child: Text(
-                        (i + 1).toString(),
-                        style: c.meta.copyWith(color: c.forest),
-                      ),
-                    ),
+                    Expanded(child: Text(paragraph, style: c.reading)),
                   ],
-                  Expanded(child: Text(paragraph, style: c.reading)),
-                ],
-              ),
-          ],
-        ),
-      ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -201,33 +202,40 @@ class LabDrawing extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => ChartDrawOn(
-    builder: (_, progress) =>
-        CustomPaint(painter: _RevealedDrawing(painter, progress), child: child),
-  );
+  Widget build(BuildContext context) {
+    // Retain the drawing while the reveal advances. Only its clip moves,
+    // and the controls above it stay outside the animated subtree.
+    final drawing = RepaintBoundary(child: CustomPaint(painter: painter));
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: ChartDrawOn(
+            builder: (_, progress) => ClipRect(
+              clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
+              clipper: _DrawingClip(progress),
+              child: drawing,
+            ),
+          ),
+        ),
+        child ?? const SizedBox.shrink(),
+      ],
+    );
+  }
 }
 
-class _RevealedDrawing extends CustomPainter {
-  const _RevealedDrawing(this.drawing, this.progress);
+class _DrawingClip extends CustomClipper<Rect> {
+  const _DrawingClip(this.progress);
 
-  final CustomPainter drawing;
   final double progress;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    if (progress < 1) {
-      canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
-    }
-    drawing.paint(canvas, size);
-    canvas.restore();
-  }
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
 
   @override
-  bool shouldRepaint(_RevealedDrawing old) =>
-      old.progress != progress ||
-      old.drawing.runtimeType != drawing.runtimeType ||
-      drawing.shouldRepaint(old.drawing);
+  bool shouldReclip(_DrawingClip old) => old.progress != progress;
 }
 
 /// The chart remains scrollable outside its handles. Keyboard and screen
@@ -542,6 +550,5 @@ class _SliderTrack extends CustomPainter {
       old.rtl != rtl ||
       old.scale != scale ||
       old.focused != focused ||
-      old.colors.dark != colors.dark ||
-      old.colors.accent != colors.accent;
+      old.colors != colors;
 }

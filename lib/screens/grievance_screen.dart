@@ -55,6 +55,7 @@ class GrievanceScreen extends StatelessWidget {
         content: Text('Couldn’t open $url.'),
         action: SnackBarAction(label: 'Copy link', onPressed: () => _copy(context, url)),
       ),
+      snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
     );
   }
 
@@ -70,6 +71,11 @@ class GrievanceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    Widget heading(String text) => Semantics(
+      header: true,
+      child: Text(text, style: AppTypo.sectionTitle(t)),
+    );
+
     return AyrePageScaffold(
       title: 'Grievance redressal',
       children: [
@@ -80,7 +86,7 @@ class GrievanceScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.xl),
 
-        Text('Step 1: the Research Analyst', style: AppTypo.sectionTitle(t)),
+        heading('Step 1: the Research Analyst'),
         const SizedBox(height: AppSpace.sm),
         Text(
           'Write or call first. The Research Analyst will strive to resolve '
@@ -123,7 +129,7 @@ class GrievanceScreen extends StatelessWidget {
         ),
 
         const SizedBox(height: AppSpace.xl),
-        Text('Step 2: SEBI SCORES', style: AppTypo.sectionTitle(t)),
+        heading('Step 2: SEBI SCORES'),
         const SizedBox(height: AppSpace.sm),
         Text(
           'If you are not satisfied, or have had no reply in 21 days, '
@@ -157,7 +163,7 @@ class GrievanceScreen extends StatelessWidget {
         ),
 
         const SizedBox(height: AppSpace.xl),
-        Text('Step 3: SMART ODR', style: AppTypo.sectionTitle(t)),
+        heading('Step 3: SMART ODR'),
         const SizedBox(height: AppSpace.sm),
         Text(
           'If the matter is still not resolved, you can use the SMART ODR '
@@ -178,12 +184,12 @@ class GrievanceScreen extends StatelessWidget {
         ),
 
         const SizedBox(height: AppSpace.xl),
-        Text('Write to SEBI', style: AppTypo.sectionTitle(t)),
+        heading('Write to SEBI'),
         const SizedBox(height: AppSpace.sm),
         SelectableText(_sebiAddress, style: AppTypo.reading(t)),
 
         const SizedBox(height: AppSpace.xl),
-        Text('Complaints about personal data', style: AppTypo.sectionTitle(t)),
+        heading('Complaints about personal data'),
         const SizedBox(height: AppSpace.sm),
         Text(
           'For privacy requests and complaints about your personal data, '
@@ -193,10 +199,7 @@ class GrievanceScreen extends StatelessWidget {
         ),
 
         const SizedBox(height: AppSpace.xl),
-        Text(
-          'Complaint data: $_complaintMonth',
-          style: AppTypo.sectionTitle(t),
-        ),
+        heading('Complaint data: $_complaintMonth'),
         const SizedBox(height: AppSpace.sm),
         Text(
           'Complaints received about this Research Analyst, as SEBI '

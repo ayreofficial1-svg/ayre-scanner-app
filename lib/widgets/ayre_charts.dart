@@ -170,7 +170,7 @@ class ProgressRing extends StatelessWidget {
             : null);
     final preferredDiameter = diameterOf(context);
 
-    return LayoutBuilder(
+    final chart = LayoutBuilder(
       builder: (context, constraints) {
         final diameter = math.min(preferredDiameter, constraints.maxWidth);
         final fitsInside = diameter >= preferredDiameter;
@@ -181,7 +181,7 @@ class ProgressRing extends StatelessWidget {
               painter: _RingPainter(
                 value: clamped * progress,
                 fill: fill,
-                track: t.surfaceRaised,
+                track: t.fieldBorder,
                 thickness: thickness,
               ),
               child: fitsInside ? Center(child: caption) : null,
@@ -198,6 +198,13 @@ class ProgressRing extends StatelessWidget {
           ],
         );
       },
+    );
+    // The percentage caption already speaks the final value. Icon-only rings
+    // need the same information independently of their colour and animation.
+    if (showPercent && label == null) return chart;
+    return Semantics(
+      value: '${(clamped * 100).round()} percent complete',
+      child: chart,
     );
   }
 }
@@ -239,7 +246,19 @@ class _RingPainter extends CustomPainter {
     final sweep = full
         ? 2 * math.pi
         : math.max(0.0, 2 * math.pi * value - geo.capRadians * 2);
-    if (sweep <= 0) return;
+    if (sweep <= 0) {
+      // A very small share can't accommodate two full round caps. Grow a
+      // single cap within its true angular span until the arc takes over.
+      final halfAngle = math.pi * value;
+      final midpoint = center +
+          Offset(math.sin(halfAngle), -math.cos(halfAngle)) * radius;
+      canvas.drawCircle(
+        midpoint,
+        radius * math.sin(halfAngle),
+        Paint()..color = fill,
+      );
+      return;
+    }
 
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),

@@ -23,6 +23,16 @@ class OnboardingStore extends ChangeNotifier {
   bool _notificationsIntent = false;
   final _tips = <String>{};
 
+  // Only the requested plan's identifier crosses the sign-in gate. Never
+  // persist a trial request or reuse product details from before sign-in.
+  String? _trialSelectionId;
+
+  String? takeTrialSelection() {
+    final id = _trialSelectionId;
+    _trialSelectionId = null;
+    return id;
+  }
+
   /// False until [load] has finished. The gate waits on this so a slow read
   /// can never flash the introduction at someone who has already seen it.
   bool get loaded => _loaded;
@@ -52,10 +62,14 @@ class OnboardingStore extends ChangeNotifier {
 
   /// The gate advances synchronously. The existing completion key also covers
   /// devices that finished the previous two-page introduction.
-  Future<void> markCompleted({bool notificationsIntent = false}) async {
+  Future<void> markCompleted({
+    bool notificationsIntent = false,
+    String? trialSelectionId,
+  }) async {
     if (_completed) return;
     _completed = true;
     _notificationsIntent = notificationsIntent;
+    _trialSelectionId = trialSelectionId;
     notifyListeners();
     await _persist((prefs) async {
       if (!await prefs.setBool(_notificationsKey, _notificationsIntent)) {

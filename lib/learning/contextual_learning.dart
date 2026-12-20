@@ -10,11 +10,11 @@ import 'learning_repository.dart';
 enum LearnContext {
   recommendations(
     'Understanding recommendations',
-    'The analyst gives an entry price, exit price and stop loss. Reading the card won’t place an order.',
+    'The analyst gives an entry price, target and stop loss. Reading the card won’t place an order.',
     'recommendation_card',
     related: {
       'levels': 'Compare planned loss and gain',
-      'potential_return': "Distance to the exit price",
+      'potential_return': 'Distance to the target',
       'rationale': 'Reasons and assumptions',
     },
   ),

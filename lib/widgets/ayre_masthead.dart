@@ -92,10 +92,13 @@ class AyreMasthead extends StatelessWidget {
     final safe = MediaQuery.paddingOf(context);
     final top = safe.top;
     final gutter = AppSpace.gutterOf(context);
-    final targetTop = _tab ? 34.0 : contentTop;
-    final minimumTopPad = _tab ? AppSpace.xxs : AppSpace.s13;
+    final home = _tab && tone == AyreMastTone.home;
+    final (targetTop, minimumTopPad, diagonal) = switch ((_tab, home)) {
+      (true, true) => (42.0, AppSpace.s8, AppShape.homeMastDiagonal),
+      (true, false) => (34.0, AppSpace.xxs, AppShape.tabMastDiagonal),
+      (false, _) => (contentTop, AppSpace.s13, AppShape.mastDiagonal),
+    };
     final topPad = math.max(minimumTopPad, targetTop - top);
-    final diagonal = _tab ? AppShape.tabMastDiagonal : AppShape.mastDiagonal;
     final resolved =
         padding ?? EdgeInsetsDirectional.fromSTEB(gutter, topPad, gutter, 0);
 
@@ -116,7 +119,7 @@ class AyreMasthead extends StatelessWidget {
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: _tab
+                minHeight: _tab && !home
                     ? math.max(height - overlap, top + kToolbarHeight + AppSpace.s8)
                     : height - overlap + math.max(0.0, top + topPad - targetTop),
               ),

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'responsive.dart';
 
-/// A semicircle showing entry's position between the stop loss and exit price.
+/// A semicircle showing entry's position between the stop loss and target.
 class RecommendationRangeGauge extends StatefulWidget {
   const RecommendationRangeGauge({
     super.key,
@@ -27,7 +27,7 @@ class RecommendationRangeGauge extends StatefulWidget {
 class _RangeGaugeState extends State<RecommendationRangeGauge>
     with SingleTickerProviderStateMixin {
   static const _maxRadius = 102.0;
-  static const _exitLabel = 'Exit price';
+  static const _targetLabel = 'Target';
   static const _stopLabel = 'Stop loss';
 
   late final _controller = AnimationController(
@@ -75,27 +75,23 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
       fontSize: 13,
       fontWeight: FontWeight.w800,
     );
+    final targetWidth = singleLineTextWidth(context, _targetLabel, labelStyle);
     final preferredLabelWidth = math.max(
-      singleLineTextWidth(context, _exitLabel, labelStyle),
+      targetWidth,
       singleLineTextWidth(context, _stopLabel, labelStyle),
-    );
-    final wrappedLabelWidth = singleLineTextWidth(
-      context,
-      'price',
-      labelStyle,
     );
 
     return Semantics(
       label:
-          '$_stopLabel on the left. $_exitLabel on the right. '
-          'The entry is $percent percent of the way from the stop loss to the exit price.',
+          '$_stopLabel on the left. $_targetLabel on the right. '
+          'The entry is $percent percent of the way from the stop loss to the target.',
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wrapLabels = preferredLabelWidth > constraints.maxWidth * 0.42;
           final labelWidth = wrapLabels
               ? math.min(
-                  wrappedLabelWidth,
+                  targetWidth,
                   math.max(0.0, (constraints.maxWidth - AppSpace.s8) / 2),
                 )
               : preferredLabelWidth;
@@ -143,7 +139,7 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         endpointLabel(_stopLabel, t.negativeText),
-                        endpointLabel(_exitLabel, t.positiveText),
+                        endpointLabel(_targetLabel, t.positiveText),
                       ],
                     ),
                   ),

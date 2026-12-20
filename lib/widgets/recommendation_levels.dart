@@ -10,6 +10,7 @@ import 'ayre_icons.dart';
 import 'ayre_tab_scroll.dart';
 import 'figure.dart';
 import 'recommendation_gauge.dart';
+import 'recommendation_style.dart';
 import 'responsive.dart';
 
 typedef _RangeText = ({String low, String high});
@@ -32,6 +33,7 @@ class RecommendationLevels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     final ranges = [entry, exit].nonNulls;
     final hasPaise = ranges.any((r) => r.low % 1 != 0 || r.high % 1 != 0);
     final decimals = hasPaise ? 2 : 0;
@@ -52,48 +54,62 @@ class RecommendationLevels extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: t.surfaceSunken,
+        color: palette.targetFill,
         borderRadius: AppShape.field,
       ),
       foregroundDecoration: BoxDecoration(
-        border: Border.all(color: t.hairline),
+        border: Border.all(color: palette.border),
         borderRadius: AppShape.field,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Both ranges share one size and one centre column, including
-          // when a price crosses a digit boundary or text is enlarged.
-          final connector = AppTypo.bodyStrong(t);
+          // Measure all four formatted bounds together, including locale,
+          // system text scaling and bold text. Keep "to" on the same axis.
+          final connector = AppTypo.body(t).copyWith(height: 1.25);
           final middleWidth =
               singleLineTextWidth(context, 'to', connector) + 2 * AppSpace.xs;
-          final sideWidth =
-              (constraints.maxWidth - 2 * AppSpace.sm - middleWidth) / 2;
-          bool fits(TextStyle style) => amounts.every(
-            (amount) =>
-                singleLineTextWidth(context, amount, style) <= sideWidth,
+          final available = constraints.maxWidth - 2 * AppSpace.sm;
+          final regular = AppTypo.levelPrice(t).copyWith(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            height: 1.22,
+            letterSpacing: -.2,
           );
+          final styles = [
+            regular,
+            regular.copyWith(fontSize: 20),
+            regular.copyWith(fontSize: 18),
+          ];
+          TextStyle? fittingStyle(double width) {
+            for (final style in styles) {
+              if (amounts.every(
+                (amount) => singleLineTextWidth(context, amount, style) <= width,
+              )) {
+                return style;
+              }
+            }
+            return null;
+          }
 
-          final regular = AppTypo.levelPrice(t).copyWith(height: 1.15);
-          final compact = !fits(regular);
-          final priceStyle = compact ? regular.copyWith(fontSize: 17) : regular;
-          final stacked = compact && !fits(priceStyle);
+          final inline = fittingStyle((available - middleWidth) / 2);
+          final stacked = inline == null;
+          // Restore the larger type when each price has a line to itself.
+          final priceStyle = inline ?? fittingStyle(available) ?? styles.last;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (amounts.isNotEmpty) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: t.surfaceSunken,
-                  ),
+                ColoredBox(
+                  color: palette.entryFill,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: AppSpace.md),
                       _RangeCaption(
-                        label: 'Entry range',
+                        label: 'Entry',
                         icon: AyreGlyph.entry,
-                        labelColor: t.textPrimary,
+                        labelColor: t.accentInk,
                         bounds: entryText,
                         priceStyle: priceStyle,
                         connectorStyle: connector.copyWith(color: t.foregroundMuted),
@@ -103,9 +119,10 @@ class RecommendationLevels extends StatelessWidget {
                         height: AppSpace.s34,
                         child: CustomPaint(
                           painter: _MarketDivider(
-                            forest: t.surfaceSunken,
+                            // Continue the target surface up to the wave.
+                            forest: palette.targetFill,
                             accent: t.accentInk,
-                            rim: t.hairline,
+                            rim: palette.divider,
                           ),
                         ),
                       ),
@@ -114,7 +131,7 @@ class RecommendationLevels extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.xs),
                 _RangeCaption(
-                  label: 'Exit price',
+                  label: 'Target',
                   icon: AyreGlyph.target,
                   labelColor: t.positiveText,
                   bounds: targetText,
@@ -131,12 +148,16 @@ class RecommendationLevels extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(AppSpace.md),
                   child: Text(
-                    'Entry and exit price ranges unavailable',
+                    'Entry and target ranges unavailable',
                     style: AppTypo.hint(t),
                     textAlign: TextAlign.center,
                   ),
                 ),
-              if (stop case final price?) _StopFooter(price: price),
+              if (stop case final price?) ...[
+                if (amounts.isNotEmpty || showRanges)
+                  Divider(height: 1, thickness: 1, color: palette.divider),
+                _StopFooter(price: price),
+              ],
             ],
           );
         },
@@ -167,6 +188,13 @@ class _RangeCaption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pair = bounds;
+    Widget price(String amount, [TextAlign align = TextAlign.center]) => Text(
+      amount,
+      style: priceStyle,
+      textAlign: align,
+      textDirection: TextDirection.ltr,
+    );
+
     return Semantics(
       label: pair == null
           ? '$label unavailable'
@@ -179,60 +207,39 @@ class _RangeCaption extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AyreIcon(icon, size: 19, color: labelColor, strokeWidth: 2.1),
-                const SizedBox(width: AppSpace.xxs),
+                AyreIcon(icon, size: 18, color: labelColor, strokeWidth: 2),
+                const SizedBox(width: AppSpace.sectionLabelBelow),
                 Flexible(
                   child: Text(
-                    label.toUpperCase(),
-                    style: AppTypo.label(
+                    label,
+                    style: AppTypo.bodyStrong(
                       context.tokens,
-                      fontSize: 13,
                       color: labelColor,
-                    ).copyWith(letterSpacing: .8),
+                    ).copyWith(height: 1.25),
                     textAlign: TextAlign.center,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.xxs),
+            const SizedBox(height: AppSpace.sectionLabelBelow),
             if (pair == null)
               Text('Unavailable', style: connectorStyle)
-            else if (stacked)
-              Text.rich(
-                TextSpan(
-                  style: priceStyle,
-                  children: [
-                    TextSpan(text: '${pair.low}\n'),
-                    TextSpan(text: 'to\u00a0', style: connectorStyle),
-                    TextSpan(text: pair.high),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-              )
-            else
+            else if (stacked) ...[
+              price(pair.low),
+              Text('to', style: connectorStyle, textAlign: TextAlign.center),
+              price(pair.high),
+            ] else
               Row(
                 textDirection: TextDirection.ltr,
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Expanded(
-                    child: Text(
-                      pair.low,
-                      style: priceStyle,
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
+                  Expanded(child: price(pair.low, TextAlign.right)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                     child: Text('to', style: connectorStyle),
                   ),
-                  Expanded(
-                    child: Text(
-                      pair.high,
-                      style: priceStyle,
-                      textAlign: TextAlign.left,
-                    ),
-                  ),
+                  Expanded(child: price(pair.high, TextAlign.left)),
                 ],
               ),
           ],
@@ -256,7 +263,7 @@ class _StopFooter extends StatelessWidget {
       label: 'Stop loss, $amount',
       excludeSemantics: true,
       child: ColoredBox(
-        color: t.surfaceSunken,
+        color: RecommendationStyle(t).stopFill,
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Wrap(
@@ -279,15 +286,21 @@ class _StopFooter extends StatelessWidget {
                     child: Text(
                       'Stop loss',
                       style: AppTypo.bodyStrong(t, color: t.negativeText)
-                          .copyWith(fontWeight: FontWeight.w800),
+                          .copyWith(height: 1.25),
                     ),
                   ),
                 ],
               ),
               Text(
                 amount,
-                style: AppTypo.levelPrice(t, color: t.negativeText)
-                    .copyWith(fontSize: 18),
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: AppTypo.levelPrice(t, color: t.negativeText).copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  height: 1.22,
+                  letterSpacing: -.2,
+                ),
               ),
             ],
           ),
@@ -366,6 +379,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : AppMotion.expand;
     final open = _expanded || !widget.interactive;
@@ -428,7 +442,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
               const SizedBox(width: AppSpace.xs),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: t.surfaceRaised,
+                  color: palette.dialFill,
                   shape: BoxShape.circle,
                 ),
                 child: Padding(
@@ -452,10 +466,10 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     );
 
     return Material(
-      color: t.surfaceSunken,
+      color: palette.riskPanel,
       shape: RoundedRectangleBorder(
         borderRadius: AppShape.field,
-        side: BorderSide(color: t.hairline),
+        side: BorderSide(color: palette.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -528,12 +542,13 @@ class _RiskRewardDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(color: t.hairline, child: const SizedBox(height: 1)),
+        ColoredBox(color: palette.border, child: const SizedBox(height: 1)),
         ColoredBox(
-          color: t.surfaceSunken,
+          color: palette.dialFill,
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.s13),
             child: RecommendationRangeGauge(
@@ -548,7 +563,7 @@ class _RiskRewardDetails extends StatelessWidget {
         ),
         ColoredBox(
           // Keep the emphasis on the two amounts when the dial is open.
-          color: t.surfaceSunken,
+          color: palette.riskPanel,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,

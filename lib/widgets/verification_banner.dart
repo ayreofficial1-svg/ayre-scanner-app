@@ -31,11 +31,11 @@ class VerificationBannerHost extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxHeight: constraints.maxHeight / 2,
                   ),
-                  child: const SafeArea(
+                  child: SafeArea(
                     bottom: false,
                     child: SingleChildScrollView(
                       primary: false,
-                      child: _VerificationBanner(),
+                      child: _VerificationBanner(service: service),
                     ),
                   ),
                 ),
@@ -100,12 +100,13 @@ Future<void> checkVerification(BuildContext context) async {
 }
 
 class _VerificationBanner extends StatelessWidget {
-  const _VerificationBanner();
+  const _VerificationBanner({required this.service});
+
+  final EmailVerificationService service;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final service = EmailVerificationService.instance;
     final email = AuthService.instance.currentUser?.email ?? '';
     final isRequired = service.isRequired;
 
@@ -143,7 +144,7 @@ class _VerificationBanner extends StatelessWidget {
                 child: AyreIcon(
                   AyreGlyph.mail,
                   size: 16,
-                  color: t.foregroundMuted,
+                  color: isRequired ? t.neutralText : t.accentInk,
                 ),
               ),
               const SizedBox(width: AppSpace.sm),

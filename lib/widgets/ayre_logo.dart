@@ -42,6 +42,7 @@ class LogoGlyph extends StatelessWidget {
       padding: EdgeInsetsDirectional.only(end: wordmarkGap ?? height * 0.3),
       child: Image.asset(
         assetPath,
+        gaplessPlayback: true,
         width: height,
         height: height,
         fit: BoxFit.contain,

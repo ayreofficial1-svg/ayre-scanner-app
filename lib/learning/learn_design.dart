@@ -10,6 +10,7 @@ import 'lab_memory.dart';
 import 'lesson_stage.dart' show AyreSlider;
 
 /// Use the same typography, surfaces and mast colours as the product tabs.
+@immutable
 class LearnColors {
   LearnColors.of(BuildContext context)
     : dark = Theme.of(context).brightness == Brightness.dark,
@@ -17,6 +18,16 @@ class LearnColors {
 
   final bool dark;
   final AppThemeTokens _tokens;
+
+  // Painters can share cached drawing commands until the theme actually
+  // changes, including each interpolated palette during a theme transition.
+  @override
+  bool operator ==(Object other) =>
+      other is LearnColors && other._tokens == _tokens && other.dark == dark;
+
+  @override
+  int get hashCode => Object.hash(_tokens, dark);
+
   Color get gain => _tokens.positiveText;
   Color get loss => _tokens.negativeText;
   Color get lossSoft => _tokens.negativeSoft;
@@ -77,47 +88,55 @@ class LearnPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final separateActions = actions.length > 1 &&
-        (MediaQuery.sizeOf(context).width < 480 ||
-            MediaQuery.textScalerOf(context).scale(15) > 20);
     return Scaffold(
       backgroundColor: context.tokens.background,
       body: SafeArea(
         top: false,
         child: ContentWidth(
           child: LayoutBuilder(
-            builder: (context, bounds) => Column(
-              children: [
-                // Let very long translated titles scroll without obscuring
-                // the lesson or its controls when text is enlarged.
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * .4),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AyrePageHeader(
-                          title: title,
-                          trailing: separateActions || actions.isEmpty
-                              ? null
-                              : Wrap(alignment: WrapAlignment.end, children: actions),
-                        ),
-                        if (separateActions)
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpace.gutterOf(context),
-                            ),
-                            child: Wrap(alignment: WrapAlignment.end, children: actions),
+            builder: (context, bounds) {
+              final separateActions = actions.length > 1 &&
+                  (bounds.maxWidth < 480 ||
+                      MediaQuery.textScalerOf(context).scale(15) > 20);
+              return Column(
+                children: [
+                  // Allow long titles and enlarged actions to scroll while
+                  // keeping the lesson body reachable.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: bounds.maxHeight * .4),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AyrePageHeader(
+                            title: title,
+                            trailing: separateActions || actions.isEmpty
+                                ? null
+                                : Wrap(
+                                    alignment: WrapAlignment.end,
+                                    children: actions,
+                                  ),
                           ),
-                      ],
+                          if (separateActions)
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppSpace.gutterOf(context),
+                              ),
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                children: actions,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Divider(height: 1, thickness: 1, color: context.tokens.hairline),
-                Expanded(child: child),
-              ],
-            ),
+                  Divider(height: 1, thickness: 1, color: context.tokens.hairline),
+                  Expanded(child: child),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -200,7 +219,7 @@ class LearnHeading extends StatelessWidget {
   }
 }
 
-/// Labels wrap. Keep the supporting preview to one line.
+/// Let previews wrap when readers enlarge the app's type.
 class LearnRow extends StatelessWidget {
   const LearnRow({
     super.key,
@@ -220,6 +239,7 @@ class LearnRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
+    final enlargedText = MediaQuery.textScalerOf(context).scale(14) > 16;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -246,7 +266,7 @@ class LearnRow extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: c.meta,
-                        maxLines: 1,
+                        maxLines: enlargedText ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -290,7 +310,7 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
     final c = LearnColors.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 210);
+        : AppMotion.controlChange;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -301,6 +321,7 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
             subtitle: widget.subtitle,
             trailing: AnimatedRotation(
               duration: duration,
+              curve: AppMotion.easeInOut,
               turns: _expanded ? .5 : 0,
               child: AyreIcon(AyreGlyph.down, color: c.forest),
             ),
@@ -321,7 +342,7 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
                   child: AnimatedAlign(
                     alignment: Alignment.topCenter,
                     heightFactor: _expanded ? 1 : 0,
-                    curve: Curves.easeOutCubic,
+                    curve: AppMotion.ease,
                     duration: duration,
                     child: TickerMode(
                       enabled: _expanded,

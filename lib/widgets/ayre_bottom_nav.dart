@@ -31,11 +31,11 @@ class AyreBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final media = MediaQuery.of(context);
+    final insets = MediaQuery.viewPaddingOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
 
     final labelHeight = AyreNavMetrics.dockLabelHeightOf(context);
-    final inset = media.viewPadding.bottom;
+    final inset = insets.bottom;
     final barHeight = AyreNavMetrics.barHeightFor(
       labelHeight: labelHeight,
       bottomInset: inset,
@@ -43,18 +43,18 @@ class AyreBottomNav extends StatelessWidget {
 
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: t.surface,
+        color: t.navBg,
         borderRadius: AppShape.sheetTop,
         border: Border.all(
-          color: highContrast ? t.foregroundMuted : t.hairline,
+          color: highContrast ? t.foregroundMuted : t.navHairline,
         ),
       ),
       child: SizedBox(
         height: barHeight,
         child: Padding(
           padding: EdgeInsets.only(
-            left: AyreNavMetrics.horizontalPadding + media.viewPadding.left,
-            right: AyreNavMetrics.horizontalPadding + media.viewPadding.right,
+            left: AyreNavMetrics.horizontalPadding + insets.left,
+            right: AyreNavMetrics.horizontalPadding + insets.right,
           ),
           child: _DockItems(
             selectedIndex: selectedIndex,
@@ -71,7 +71,7 @@ class AyreBottomNav extends StatelessWidget {
       heightFactor: 1,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: AyreNavMetrics.dockWidthFor(media.size.width),
+          maxWidth: AyreNavMetrics.dockWidthFor(MediaQuery.sizeOf(context).width),
         ),
         child: ClipRRect(borderRadius: AppShape.sheetTop, child: surface),
       ),
@@ -117,38 +117,39 @@ class _DockItems extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final slotWidth = constraints.maxWidth / count;
-        // The marker's left edge, centred on the selected item. The dock is
-        // inset by its own padding, so the marker is positioned in the same
-        // coordinate space as the items.
-        final markerLeft =
-            slotWidth * selectedIndex +
-            (slotWidth - AyreNavMetrics.markerWidth) / 2;
+        // Anchor to the first slot and translate in paint, keeping the
+        // destination rows out of layout while the marker moves.
+        final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+        final shift = direction * slotWidth * selectedIndex;
         return FocusTraversalGroup(
           policy: ReadingOrderTraversalPolicy(),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               items,
-              AnimatedPositionedDirectional(
-                duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
-                curve: AppMotion.easeInOut,
-                start: markerLeft,
+              PositionedDirectional(
+                start: (slotWidth - AyreNavMetrics.markerWidth) / 2,
                 top: 0,
                 width: AyreNavMetrics.markerWidth,
                 height: AyreNavMetrics.markerHeight,
-                child: ExcludeSemantics(
-                  child: IgnorePointer(
-                    child: Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.skewX(
-                        math.tan(
-                          AyreNavMetrics.markerSkewDegrees * math.pi / 180,
+                child: AnimatedSlide(
+                  offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
+                  duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
+                  curve: AppMotion.easeInOut,
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.skewX(
+                          math.tan(
+                            AyreNavMetrics.markerSkewDegrees * math.pi / 180,
+                          ),
                         ),
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: t.notch,
-                          borderRadius: BorderRadius.circular(1),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: t.notch,
+                            borderRadius: BorderRadius.circular(1),
+                          ),
                         ),
                       ),
                     ),
@@ -197,11 +198,10 @@ class AyreNavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final media = MediaQuery.of(context);
     final width = AyreNavMetrics.railWidthOf(context);
     final labelHeight = AyreNavMetrics.labelHeightFor(context, width);
 
-    final duration = media.disableAnimations
+    final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMotion.navMarker;
     const gap = AppSpace.xxs;
@@ -211,13 +211,14 @@ class AyreNavRail extends StatelessWidget {
       16 + AyreNavMetrics.slotHeight + AyreNavMetrics.labelGap + labelHeight,
     );
     final leftToRight = Directionality.of(context) == TextDirection.ltr;
-    final leadingInset = leftToRight ? media.padding.left : media.padding.right;
+    final padding = MediaQuery.paddingOf(context);
+    final leadingInset = leftToRight ? padding.left : padding.right;
 
     return Container(
       width: width + leadingInset,
       decoration: BoxDecoration(
-        color: t.surface,
-        border: BorderDirectional(end: BorderSide(color: t.hairline)),
+        color: t.navBg,
+        border: BorderDirectional(end: BorderSide(color: t.navHairline)),
       ),
       child: SafeArea(
         left: leftToRight,
@@ -255,22 +256,24 @@ class AyreNavRail extends StatelessWidget {
                     ],
                   ),
                 ),
-                AnimatedPositionedDirectional(
-                  duration: duration,
-                  curve: AppMotion.easeInOut,
+                PositionedDirectional(
                   start: 0,
-                  top:
-                      railTop +
-                      gap +
-                      8 +
-                      selectedIndex * (itemHeight + 2 * gap),
+                  top: railTop + gap + 8,
                   width: AyreNavMetrics.markerHeight,
                   height: AyreNavMetrics.slotHeight,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: t.notch,
-                        borderRadius: BorderRadius.circular(2),
+                  child: AnimatedSlide(
+                    duration: duration,
+                    curve: AppMotion.easeInOut,
+                    offset: Offset(
+                      0,
+                      selectedIndex * (itemHeight + 2 * gap) / AyreNavMetrics.slotHeight,
+                    ),
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: t.notch,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                   ),
@@ -357,10 +360,17 @@ class _NavItemState extends State<_NavItem> {
               ),
             ),
           ),
-          AyreIcon(
-            widget.destination.glyph,
-            size: AyreNavMetrics.glyphSize,
-            color: color,
+          AnimatedScale(
+            scale: reduceMotion ? 1 : (_pressed ? 0.93 : (selected ? 1.045 : 1)),
+            duration: reduceMotion
+                ? Duration.zero
+                : (_pressed ? AppMotion.pressIn : AppMotion.controlChange),
+            curve: AppMotion.ease,
+            child: AyreIcon(
+              widget.destination.glyph,
+              size: AyreNavMetrics.glyphSize,
+              color: color,
+            ),
           ),
         ],
       ),

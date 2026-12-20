@@ -23,9 +23,10 @@ List<LessonPage> lessonPages(Lesson lesson) {
           (pages.isEmpty
               ? page.blocks.firstOrNull?.art ?? course.heroKey
               : null);
-      final explicitRecap = page.blocks.any(
-        (block) => block.kind == BlockKind.takeaway && block.body.isNotEmpty,
-      );
+      final promoteRecap = page.id == 'takeaway' &&
+          !page.blocks.any(
+            (block) => block.kind == BlockKind.takeaway && block.body.isNotEmpty,
+          );
       for (final block in page.blocks) {
         if (block.reference case final source?) {
           sourceLinks.add(
@@ -50,9 +51,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
               LessonBlock(
                 kind: switch (block.kind) {
                   BlockKind.illustration when covered => BlockKind.paragraph,
-                  BlockKind.paragraph
-                      when page.id == 'takeaway' && !explicitRecap =>
-                    BlockKind.takeaway,
+                  BlockKind.paragraph when promoteRecap => BlockKind.takeaway,
                   BlockKind.lab || BlockKind.reference => BlockKind.paragraph,
                   _ => block.kind,
                 },
@@ -175,10 +174,12 @@ List<LessonPage> lessonPages(Lesson lesson) {
   final intro = <LessonBlock>[];
   final idea = <LessonBlock>[];
   final play = <LessonBlock>[];
+  final playKeys = <String>{};
   final pitfalls = <LessonBlock>[];
   final takeaway = <LessonBlock>[];
   if (course.body.isNotEmpty) idea.add(LessonBlock(body: course.body));
   if (course.widgetKey case final key?) {
+    playKeys.add(key);
     play.add(LessonBlock(kind: BlockKind.lab, widgetKey: key));
   }
   for (final block in course.blocks) {
@@ -214,7 +215,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
       );
     }
     if (block.widgetKey case final key?) {
-      if (!play.any((item) => item.widgetKey == key)) {
+      if (playKeys.add(key)) {
         play.add(
           LessonBlock(id: block.id, kind: BlockKind.lab, widgetKey: key),
         );

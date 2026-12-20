@@ -24,6 +24,7 @@ class FaqScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.sectionGap),
         RowGroup(
+          indent: AppSpace.gutterOf(context),
           children: [for (final entry in kLegalFaqs) _FaqTile(entry: entry)],
         ),
       ],
@@ -66,8 +67,8 @@ class _FaqTileState extends State<_FaqTile> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.s21,
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpace.gutterOf(context),
                   vertical: AppSpace.hairlineRowPadding,
                 ),
                 child: Row(
@@ -98,10 +99,10 @@ class _FaqTileState extends State<_FaqTile> {
         AnimatedCrossFade(
           firstChild: const SizedBox(width: double.infinity),
           secondChild: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.s21,
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.gutterOf(context),
               0,
-              AppSpace.s21,
+              AppSpace.gutterOf(context),
               AppSpace.s13,
             ),
             child: Text(widget.entry.answer, style: AppTypo.reading(t)),

@@ -134,12 +134,10 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
     // of tile colour around the artwork. The plate behind it is only what
     // shows through a transparent logo, and is chosen so the artwork stays
     // legible (see [StockLogoService.needsDarkPlate]).
-    // The known light-on-transparent exceptions need dark contrast. All
-    // other marks get an ivory plate at night and a white plate by day.
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Keep each transparent mark on a readable plate throughout a theme change.
     final plate = StockLogoService.needsDarkPlate(widget.symbol)
         ? t.mast.fill
-        : dark ? t.textPrimary : t.surface;
+        : t.homeAvatarFill;
     final radius = BorderRadius.circular(AppRadius.iconTile);
     return ExcludeSemantics(
       child: SizedBox(
@@ -161,6 +159,9 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
               child: Image.asset(
                 logoUrl,
                 key: ValueKey(logoUrl),
+                cacheWidth: size > 0
+                    ? (size * MediaQuery.devicePixelRatioOf(context)).ceil()
+                    : null,
                 width: double.infinity,
                 height: double.infinity,
                 // Aspect ratio is always preserved. For the square artwork

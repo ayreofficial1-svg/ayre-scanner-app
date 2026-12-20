@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../onboarding/trial_offer.dart';
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
@@ -20,14 +21,17 @@ enum _Attempt { purchase, restore }
 ///
 /// Someone who is already subscribed sees the status screen instead.
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key});
+  const PaywallScreen({super.key, this.trialSelectionId});
+
+  /// Home has just refreshed and matched this trial after sign-in.
+  final String? trialSelectionId;
 
   /// Opens the paywall above everything, including the dock.
-  static Future<void> open(BuildContext context) {
+  static Future<void> open(BuildContext context, {String? trialSelectionId}) {
     return Navigator.of(context, rootNavigator: true).push<void>(
       terminalRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => const PaywallScreen(),
+        builder: (_) => PaywallScreen(trialSelectionId: trialSelectionId),
       ),
     );
   }
@@ -50,9 +54,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedId = widget.trialSelectionId;
+    _loadedOnce = widget.trialSelectionId != null;
     _openedActive = _service.entitlement == EntitlementState.active;
     _service.addListener(_onService);
-    if (!_openedActive) {
+    if (!_openedActive && !_loadedOnce) {
       // After the first frame so listeners elsewhere are not notified while
       // the tree is building.
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadPlans());
@@ -91,15 +97,28 @@ class _PaywallScreenState extends State<PaywallScreen> {
   SubscriptionPlan? get _selectedPlan {
     final plans = _service.plans;
     if (plans.isEmpty) return null;
-    for (final plan in plans) {
-      if (plan.selectionId == _selectedId) return plan;
+    final requested = widget.trialSelectionId;
+    final trial = requested != null && _selectedId == requested;
+    // Preserve the selection during the store sheet. Before checkout, a
+    // matching base plan alone isn't enough to honor a trial request.
+    if (trial && !_service.busy && _service.entitlement != EntitlementState.pending) {
+      return eligibleTrial(_service, selectionId: requested);
     }
-    return _service.suggestedPlan;
+    for (final plan in plans) {
+      if (plan.selectionId == _selectedId && (!trial || plan.trial != null)) {
+        return plan;
+      }
+    }
+    return requested == null ? _service.suggestedPlan : null;
   }
 
   Future<void> _purchase() async {
     final plan = _selectedPlan;
     if (plan == null || _service.busy) return;
+    if (widget.trialSelectionId != null &&
+        _service.entitlement != EntitlementState.inactive) {
+      return;
+    }
     setState(() {
       _failedAttempt = null;
       _message = null;
@@ -186,13 +205,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         height: AppShape.prominentTileSize,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: t.surfaceRaised,
+                          color: t.positiveSoft,
                           borderRadius: AppShape.field,
                         ),
                         child: AyreIcon(
                           AyreGlyph.check,
                           size: 24,
-                          color: t.accentInk,
+                          color: t.positiveText,
                         ),
                       ),
                       const SizedBox(height: AppSpace.s13),
@@ -320,6 +339,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ],
 
             // Actions
+            if (widget.trialSelectionId != null &&
+                selected == null && !busy && !pending && plans.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.cardGap),
+              const PaywallNotice(
+                message: 'This free trial is no longer available. You can continue for free.',
+              ),
+            ],
             if (selected != null) ...[
               const SizedBox(height: AppSpace.s21),
               AyreButton(

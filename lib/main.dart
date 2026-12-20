@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'onboarding/onboarding_flow.dart';
+import 'onboarding/trial_offer.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
@@ -92,6 +93,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
       );
     }
     if (phase == AuthPhase.signedOut) {
+      OnboardingStore.instance.takeTrialSelection();
       unawaited(PushService.instance.signedOut());
       if (previous == AuthPhase.signedIn) {
         _accountWork = _accountWork.then(
@@ -194,6 +196,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
 
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
     return AppThemeController(
       themeMode: _themeMode,
       setThemeMode: setThemeMode,
@@ -206,14 +209,16 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         scaffoldMessengerKey: PushService.instance.messengerKey,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
+        highContrastTheme: highContrast ? AppTheme.highContrastLight : null,
+        highContrastDarkTheme: highContrast ? AppTheme.highContrastDark : null,
         themeMode: _themeMode,
         // Colours (including the mast palettes) interpolate via
         // AppThemeTokens.lerp; calm, non-bouncing ease.
         themeAnimationDuration:
-            MediaQuery.maybeOf(context)?.disableAnimations == true
+            MediaQuery.maybeDisableAnimationsOf(context) == true
             ? Duration.zero
             : AppMotion.themeSwitch,
-        themeAnimationCurve: AppMotion.easeInOut,
+        themeAnimationCurve: AppMotion.themeCurve,
         builder: (context, child) {
           // Two pieces of app-wide chrome, applied once here rather than
           // re-implemented per screen: the offline notice, and the user's chosen
@@ -228,16 +233,18 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
               final textScale = settings.textSize.scale;
               final showOffline =
                   reachability.offline && !reachability.dismissed;
-              // The *effective* brightness: the in-app choice, or the phone's
-              // when the mode is System. System bars follow it, not the phone
-              // theme alone (N-14).
-              final brightness = switch (_themeMode) {
-                ThemeMode.light => Brightness.light,
-                ThemeMode.dark => Brightness.dark,
-                ThemeMode.system => media.platformBrightness,
-              };
+              // Use the painted surfaces, including intermediate theme frames.
+              final t = context.tokens;
+              final darkDock = t.navBg.computeLuminance() < 0.179;
               return AnnotatedRegion<SystemUiOverlayStyle>(
-                value: AppTheme.overlayStyle(brightness),
+                value: AppTheme.overlayStyleOver(
+                  t.background,
+                  Theme.of(context).brightness,
+                ).copyWith(
+                  systemNavigationBarColor: t.navBg,
+                  systemNavigationBarIconBrightness:
+                      darkDock ? Brightness.light : Brightness.dark,
+                ),
                 child: MediaQuery(
                   data: media.copyWith(
                     textScaler: textScale == 1
@@ -483,7 +490,17 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
   OnboardingExit? _entry;
 
   void _finish(OnboardingExit exit, bool notificationsIntent) {
-    setState(() => _entry = exit);
+    final wantsTrial = exit == OnboardingExit.startTrial;
+    final trial = wantsTrial ? eligibleTrial(SubscriptionService.instance) : null;
+    if (wantsTrial && trial == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('The trial is unavailable. You can still create a free account.'),
+        ),
+        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
+      );
+    }
+    setState(() => _entry = wantsTrial ? OnboardingExit.createAccount : exit);
     // A first install stays opted out until the explanation is accepted on
     // Home. Existing installations never pass this branch.
     unawaited(SettingsStore.instance.setPushEnabled(false).catchError(
@@ -491,6 +508,7 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
     ));
     unawaited(OnboardingStore.instance.markCompleted(
       notificationsIntent: notificationsIntent,
+      trialSelectionId: trial?.selectionId,
     ));
   }
 

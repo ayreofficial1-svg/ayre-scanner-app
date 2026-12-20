@@ -149,7 +149,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 const SizedBox(height: AppSpace.xs),
                 Text(
                   'Passwords match',
-                  style: AppTypo.caption(t, color: t.accentInk),
+                  style: AppTypo.caption(t, color: t.positiveText),
                 ),
               ],
             ],

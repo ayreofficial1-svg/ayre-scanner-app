@@ -20,13 +20,15 @@ import 'responsive.dart';
 /// inside a card is a hairline-divided row group ([RowGroup]) or a soft inset
 /// ([InkPanel]).
 class AyreCard extends StatelessWidget {
+  static const _defaultPadding = EdgeInsets.symmetric(
+    horizontal: AppSpace.cardPadding,
+    vertical: AppSpace.cardVerticalPadding,
+  );
+
   const AyreCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: AppSpace.cardPadding,
-      vertical: AppSpace.cardVerticalPadding,
-    ),
+    this.padding = _defaultPadding,
     this.color,
     this.borderColor,
     this.radius,
@@ -80,22 +82,31 @@ class AyreCard extends StatelessWidget {
         : BorderRadius.circular(radius!);
     final edgeColor = accentColor ?? t.accent;
     final brightness = Theme.of(context).brightness;
-    final emphasized = brightness == Brightness.dark && (featured || strongShadow);
+    final emphasized = featured || strongShadow;
     final shouldClip = clip ?? (padding == EdgeInsets.zero);
 
-    final padded = Padding(padding: padding, child: child);
+    final padded = Padding(
+      padding: padding == _defaultPadding
+          ? EdgeInsets.symmetric(
+              horizontal: AppSpace.gutterOf(context),
+              vertical: AppSpace.cardVerticalPadding,
+            )
+          : padding,
+      child: child,
+    );
 
     Widget card = DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? t.surface,
+        // Light cards and overlays share a white base. The same blend in
+        // dark mode lifts featured cards just above the regular surface.
+        color: color ??
+            (emphasized ? Color.lerp(t.surface, t.surfaceOverlay, 0.3) : t.surface),
         borderRadius: borderRadius,
         border: Border.all(
-          color: emphasized
-              ? t.featuredBorder
-              : accentEdge
+          color: accentEdge
               ? edgeColor.withValues(alpha: 0.55)
-              : (borderColor ?? t.hairline),
-          width: accentEdge && !emphasized ? 1.5 : 1,
+              : borderColor ?? (emphasized ? t.featuredBorder : t.hairline),
+          width: accentEdge ? 1.5 : 1,
         ),
         boxShadow: strongShadow
             ? AppElevation.raisedStrong(t, brightness)
@@ -108,7 +119,7 @@ class AyreCard extends StatelessWidget {
           : padded,
     );
 
-    if (notch || emphasized) {
+    if (notch) {
       card = Stack(
         clipBehavior: Clip.none,
         children: [
@@ -517,14 +528,15 @@ class AyreButton extends StatelessWidget {
         onTap: enabled ? onPressed : null,
         shape: AppShape.button,
         scale: 0.985,
+        focusColor: enabled ? fg : null,
         child: Container(
           width: expand ? double.infinity : null,
           constraints: const BoxConstraints(
             minHeight: AppShape.controlHeight,
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s21,
-            vertical: AppSpace.md,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpace.gutterOf(context),
+            vertical: AppSpace.s13,
           ),
           decoration: BoxDecoration(
             color: bg,
@@ -566,7 +578,7 @@ class AyreButton extends StatelessWidget {
 
 /// The reference switch: 44×26 track (radius 13), 20 thumb, 3 inset. "On" is
 /// the brand accent, deliberately never [positive]. The thumb glides on the
-/// calm 150ms ease (no spring, no overshoot); the visual track stays 44×26
+/// shared control easing; the visual track stays 44×26
 /// while the interactive area is the full 48 minimum target.
 class AyreSwitch extends StatefulWidget {
   const AyreSwitch({
@@ -629,36 +641,40 @@ class _AyreSwitchState extends State<AyreSwitch> {
                         border: Border.all(color: t.focusRing, width: 2),
                       )
                     : null,
-                child: AnimatedContainer(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: value ? 1 : 0),
                   duration: duration,
                   curve: AppMotion.easeInOut,
-                  width: AppShape.switchWidth,
-                  height: AppShape.switchHeight,
-                  padding: const EdgeInsets.all(AppShape.switchInset),
-                  decoration: BoxDecoration(
-                    color: value ? t.accent : t.surfaceRaised,
-                    borderRadius: BorderRadius.circular(AppRadius.chip),
-                    border: Border.all(color: value ? t.accent : t.fieldBorder),
-                  ),
-                  child: AnimatedAlign(
-                    duration: duration,
-                    curve: AppMotion.easeInOut,
-                    alignment: value
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: AnimatedContainer(
-                      duration: duration,
-                      curve: AppMotion.easeInOut,
-                      width: AppShape.switchThumb,
-                      height: AppShape.switchThumb,
+                  builder: (context, position, _) {
+                    // Only the position is animated. Resolve both colours
+                    // from the live theme, even mid-transition.
+                    final track = enabled
+                        ? Color.lerp(t.surfaceRaised, t.accent, position)!
+                        : t.surfaceRaised;
+                    final edge = enabled
+                        ? Color.lerp(t.fieldBorder, t.accent, position)!
+                        : t.hairline;
+                    final thumb = enabled
+                        ? Color.lerp(t.foregroundMuted, t.onAccent, position)!
+                        : t.textDisabled;
+                    return Container(
+                      width: AppShape.switchWidth,
+                      height: AppShape.switchHeight,
+                      // The one-pixel outline also contributes to the inset.
+                      padding: const EdgeInsets.all(AppShape.switchInset - 1),
+                      alignment: AlignmentDirectional(position * 2 - 1, 0),
                       decoration: BoxDecoration(
-                        // Off thumb is `foregroundMuted` (≥3:1 on the soft
-                        // off-track in both themes).
-                        color: value ? t.onAccent : t.foregroundMuted,
-                        shape: BoxShape.circle,
+                        color: track,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: edge),
                       ),
-                    ),
-                  ),
+                      child: Container(
+                        width: AppShape.switchThumb,
+                        height: AppShape.switchThumb,
+                        decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -759,7 +775,7 @@ class _Segment<T> extends StatelessWidget {
     height: 1.2,
   );
 
-  // Each segment fades its own fill using the same timing.
+  // Keep the label and fill paired as the active choice settles.
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -775,11 +791,8 @@ class _Segment<T> extends StatelessWidget {
       child: PressableScale(
         onTap: onTap,
         shape: AppShape.segmentSelected,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : AppMotion.controlChange,
-          curve: AppMotion.easeInOut,
+        focusColor: selected ? fg : null,
+        child: Container(
           // 48 pt hit height in both sizes (Spec §9.5); the label wraps
           // rather than shrinking (D-9).
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
@@ -792,19 +805,26 @@ class _Segment<T> extends StatelessWidget {
             color: selected ? t.accent : AppTheme.transparent,
             borderRadius: AppShape.segmentSelected,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (segment.glyph != null && !compact) ...[
-                AyreIcon(segment.glyph!, size: 16, color: fg),
-                const SizedBox(height: AppSpace.xs),
+          child: AnimatedScale(
+            scale: selected ? 1 : 0.98,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.controlChange,
+            curve: AppMotion.ease,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (segment.glyph != null && !compact) ...[
+                  AyreIcon(segment.glyph!, size: 16, color: fg),
+                  const SizedBox(height: AppSpace.xs),
+                ],
+                Text(
+                  segment.label,
+                  style: labelStyle(color: fg),
+                  textAlign: TextAlign.center,
+                ),
               ],
-              Text(
-                segment.label,
-                style: labelStyle(color: fg),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -957,8 +977,8 @@ class SettingRow extends StatelessWidget {
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s21,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpace.gutterOf(context),
           vertical: AppSpace.hairlineRowPadding,
         ),
         child: LayoutBuilder(
@@ -1010,7 +1030,7 @@ class SettingRow extends StatelessWidget {
                 ),
                 if (accessory != null && !stackAccessory) ...[
                   const SizedBox(width: AppSpace.s8),
-                  if (toggled != null)
+                  if (toggled != null || accessory is AyreIcon)
                     accessory
                   else if (accessoryWidth != null)
                     SizedBox(width: accessoryWidth, child: accessory)
@@ -1087,7 +1107,12 @@ class RowGroup extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) HairlineDivider(indent: indent),
+            if (i > 0)
+              HairlineDivider(
+                indent: indent == defaultIndent
+                    ? AppSpace.gutterOf(context) + AppShape.iconTileSize + AppSpace.s13
+                    : indent,
+              ),
             children[i],
           ],
         ],
@@ -1240,29 +1265,56 @@ class _SkeletonBlockState extends State<SkeletonBlock>
   Widget build(BuildContext context) {
     final t = context.tokens;
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _shimmer,
-        builder: (context, _) {
-          final x = _shimmer.value * 4 - 2;
-          return Container(
-            width: widget.width,
-            height: widget.height,
-            decoration: BoxDecoration(
-              color: t.surfaceRaised,
-              borderRadius: BorderRadius.circular(widget.radius),
-              gradient: _shimmer.isAnimating
-                  ? LinearGradient(
-                      begin: Alignment(x - 1, 0),
-                      end: Alignment(x + 1, 0),
-                      colors: [t.surfaceRaised, t.surfaceOverlay, t.surfaceRaised],
-                    )
-                  : null,
-            ),
-          );
-        },
+      child: CustomPaint(
+        painter: _SkeletonPainter(
+          motion: _shimmer.isAnimating ? _shimmer : null,
+          base: t.skeleton,
+          highlight: t.surfaceOverlay,
+          radius: widget.radius,
+        ),
+        child: Container(width: widget.width, height: widget.height),
       ),
     );
   }
+}
+
+/// A loading list can have dozens of bars. Only the shader moves each frame.
+class _SkeletonPainter extends CustomPainter {
+  _SkeletonPainter({
+    required this.motion,
+    required this.base,
+    required this.highlight,
+    required this.radius,
+  }) : super(repaint: motion);
+
+  final Animation<double>? motion;
+  final Color base;
+  final Color highlight;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final paint = Paint()..color = base;
+    final progress = motion?.value;
+    if (progress != null) {
+      final x = progress * 4 - 2;
+      paint.shader = LinearGradient(
+        begin: Alignment(x - 1, 0),
+        end: Alignment(x + 1, 0),
+        colors: [base, highlight, base],
+      ).createShader(rect);
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_SkeletonPainter old) =>
+      old.motion != motion ||
+      old.base != base ||
+      old.highlight != highlight ||
+      old.radius != radius;
 }
 
 /// A skeleton list row. [tile] adds the leading
@@ -1337,18 +1389,9 @@ class Entrance extends StatefulWidget {
 
 class _EntranceState extends State<Entrance>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  AnimationController? _controller;
   Timer? _delay;
   bool _started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: AppMotion.entrance,
-    );
-  }
 
   @override
   void didChangeDependencies() {
@@ -1369,21 +1412,26 @@ class _EntranceState extends State<Entrance>
   void _finish() {
     _started = true;
     _delay?.cancel();
-    _controller.value = 1;
+    _controller?.value = 1;
   }
 
   void _start() {
     _started = true;
+    final controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.entrance,
+    );
+    _controller = controller;
     // Cap the stagger budget so the last element in a long list still starts
     // promptly instead of trickling in.
     final delay = AppMotion.stagger * widget.index.clamp(0, 4);
     if (delay == Duration.zero) {
-      _controller.forward();
+      controller.forward();
     } else {
       // A cancellable Timer rather than Future.delayed: the stagger must not
       // outlive the widget, or it leaks past disposal.
       _delay = Timer(delay, () {
-        if (mounted) _controller.forward();
+        if (mounted) controller.forward();
       });
     }
   }
@@ -1391,17 +1439,19 @@ class _EntranceState extends State<Entrance>
   @override
   void dispose() {
     _delay?.cancel();
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return widget.child;
     return AnimatedBuilder(
-      animation: _controller,
+      animation: controller,
       child: widget.child,
       builder: (context, child) {
-        final t = AppMotion.ease.transform(_controller.value);
+        final t = AppMotion.ease.transform(controller.value);
         return Opacity(
           opacity: t,
           child: Transform.translate(
@@ -1487,11 +1537,8 @@ class AyreFilterChip extends StatelessWidget {
       child: PressableScale(
         onTap: onTap,
         shape: AppShape.field,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : AppMotion.controlChange,
-          curve: AppMotion.easeInOut,
+        focusColor: selected ? fg : null,
+        child: Container(
           // 48 pt minimum hit height (Phase 3); grows with text scale.
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
           padding: const EdgeInsets.symmetric(
@@ -1506,10 +1553,19 @@ class AyreFilterChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (selected) ...[
-                AyreIcon(AyreGlyph.check, size: 14, color: fg),
-                const SizedBox(width: AppSpace.xs),
-              ],
+              AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppMotion.controlChange,
+                alignment: AlignmentDirectional.centerStart,
+                curve: AppMotion.ease,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                        child: AyreIcon(AyreGlyph.check, size: 14, color: fg),
+                      )
+                    : const SizedBox.shrink(),
+              ),
               Flexible(
                 child: Text(
                   label,

@@ -28,9 +28,9 @@ class MastPalette {
       motif = const Color(0x0DF7F5EF);
 
   const MastPalette._darkTab(this.fill, this.muted)
-    : ink = const Color(0xFFF2EFE6),
-      glass = const Color(0x1AF2EFE6),
-      motif = const Color(0x0DF2EFE6);
+    : ink = const Color(0xFFECEFE7),
+      glass = const Color(0x1AECEFE7),
+      motif = const Color(0x0DECEFE7);
 
   /// `--mb` — the mast backdrop.
   final Color fill;
@@ -129,7 +129,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// `--bg` — page canvas / scaffold.
   final Color background;
 
-  /// `--card` — cards, the dock and input fields.
+  /// Cards and input fields.
   final Color surface;
 
   /// `--soft` — icon tiles, insets, segmented tracks, subordinate data.
@@ -148,8 +148,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Low-emphasis brand wash.
   final Color accentSoft;
 
-  /// Content on an [accent] fill: the page background of the same theme
-  /// (ivory on deep green, green-black on pale mint).
+  /// Content on an [accent] fill (ivory on deep green, green-black on mint).
   final Color onAccent;
 
   /// `--up` — gain fills, bars and glyphs.
@@ -187,13 +186,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color featuredBorder;
   final Color fieldBorder;
 
-  /// The dock's top edge (same opaque line).
+  /// Dock and rail edge.
   final Color navHairline;
 
   /// Base colour for the reference shadows (alpha applied at use).
   final Color shadowColor;
 
-  /// Dock / rail fill (the card colour).
+  /// Dock and rail fill, also used behind the system navigation bar.
   final Color navBg;
 
   /// Skeleton base fill (`--soft`).
@@ -214,7 +213,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Stale / attention text on [neutralSoft].
   final Color neutralText;
 
-  /// Saffron `#FF9933` — logo, notch, unread dot, active-tab cue.
+  /// Saffron for the notch, unread dot and active-tab cue.
   final Color highlight;
 
   /// Content on a [highlight] fill (the reference NEW badge `#2B1600`).
@@ -244,7 +243,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// own role so it can diverge from text uses of saffron).
   final Color notch;
 
-  /// Home account-initials circle fill (ivory in both themes).
+  /// Home account-initials circle fill.
   final Color homeAvatarFill;
 
   /// Initials on [homeAvatarFill] (deep green in both themes).
@@ -500,11 +499,12 @@ abstract final class AppShape {
   static const double switchInset = 3;
 
   /// Minimum mast heights and the rise at the right edge.
-  static const double mastHome = mastTab;
+  static const double mastHome = 214;
   static const double mastTab = 120;
   static const double mastLogin = 322;
   static const double mastRegister = 233;
   static const double mastDiagonal = 55;
+  static const double homeMastDiagonal = 34;
   static const double tabMastDiagonal = 21;
 
   /// Summary / identity cards overlap the mast bottom by this much.
@@ -541,17 +541,17 @@ abstract final class AppMotion {
   /// A soft start and finish for changes between two visible states.
   static const Curve easeInOut = Curves.easeInOutSine;
 
-  static const Duration pressIn = Duration(milliseconds: 100);
-  static const Duration buttonPress = Duration(milliseconds: 170);
-  static const Duration controlChange = Duration(milliseconds: 220);
+  static const Duration pressIn = Duration(milliseconds: 85);
+  static const Duration buttonPress = Duration(milliseconds: 160);
+  static const Duration controlChange = Duration(milliseconds: 200);
   static const Duration pageTransition = Duration(milliseconds: 330);
   static const Duration pageDismiss = Duration(milliseconds: 300);
 
   /// Tab-to-tab content fade in the shell.
-  static const Duration tabFade = Duration(milliseconds: 240);
+  static const Duration tabFade = Duration(milliseconds: 200);
 
   /// Opening a sheet or modal.
-  static const Duration overlaySlide = Duration(milliseconds: 380);
+  static const Duration overlaySlide = Duration(milliseconds: 310);
 
   /// Card entrance: [entranceRise] px up + fade.
   static const Duration cardEntrance = Duration(milliseconds: 330);
@@ -564,10 +564,11 @@ abstract final class AppMotion {
   static const Duration refreshRotation = Duration(milliseconds: 900);
 
   /// The selected-destination marker glides between item centres.
-  static const Duration navMarker = Duration(milliseconds: 270);
+  static const Duration navMarker = Duration(milliseconds: 230);
 
-  /// Theme switch interpolation.
-  static const Duration themeSwitch = Duration(milliseconds: 320);
+  /// Move quickly through the midpoint where ink and paper trade brightness.
+  static const Duration themeSwitch = Duration(milliseconds: 240);
+  static const Curve themeCurve = Cubic(0.65, 0, 0.35, 1);
 
   /// Recommendation range reveal, once per new valid content.
   static const Duration rangeDraw = Duration(milliseconds: 430);
@@ -576,7 +577,7 @@ abstract final class AppMotion {
   static const Duration chartDraw = rangeDraw;
 
   /// Expand, collapse, and filter size changes.
-  static const Duration expand = Duration(milliseconds: 280);
+  static const Duration expand = Duration(milliseconds: 240);
 
   /// Generic fallback for call sites not yet reconciled.
   static const Duration slow = Duration(milliseconds: 400);
@@ -640,7 +641,7 @@ abstract final class AppTextScale {
 
   /// Home greeting and account name.
   static const double homeGreeting = 15;
-  static const double homeName = 28;
+  static const double homeName = 40;
 
   /// Legacy salutation sizes, retained unchanged for the current Home and
   /// onboarding call sites until their phases migrate them.
@@ -824,7 +825,7 @@ abstract final class AppTypo {
     letterSpacing: -0.8,
   );
 
-  /// Home name: 28 / 800 / 1.1 / −0.8.
+  /// Home name: 40 / 800 / 1.1 / −0.8.
   static TextStyle homeName(AppThemeTokens t, {Color? color}) => display(
     fontSize: AppTextScale.homeName,
     color: color ?? t.textPrimary,
@@ -940,6 +941,7 @@ abstract final class AppTypo {
     fontSize: AppTextScale.rowLabel,
     fontWeight: FontWeight.w700,
     color: color ?? t.textPrimary,
+    height: 1.35,
   );
 
   /// Hint / secondary line: 13 / 500 / 1.4, muted.
@@ -953,7 +955,7 @@ abstract final class AppTypo {
   static TextStyle caption(AppThemeTokens t, {Color? color}) =>
       hint(t, color: color);
 
-  /// Eyebrow / section label: 11 / 800 / +1.2 tracking (px). Callers apply
+  /// Eyebrow / section label: 11 / 800 with optically spaced caps. Callers apply
   /// upper-casing.
   static TextStyle label(
     AppThemeTokens t, {
@@ -963,7 +965,8 @@ abstract final class AppTypo {
     fontSize: fontSize,
     fontWeight: FontWeight.w800,
     color: color ?? t.foregroundMuted,
-    letterSpacing: 1.2,
+    letterSpacing: 0.9,
+    height: 1.35,
   );
 
   /// Field label: 12 / 700.
@@ -1016,6 +1019,7 @@ abstract final class AppTypo {
     fontSize: AppTextScale.button,
     fontWeight: FontWeight.w800,
     color: color,
+    height: 1.3,
   );
 }
 
@@ -1043,10 +1047,10 @@ abstract final class AppElevation {
     double blur = 34,
     double offset = 13,
   }) {
-    if (brightness == Brightness.dark) return flat;
+    if (brightness == Brightness.dark && t.shadowColor.a == 0) return flat;
     return [
       BoxShadow(
-        color: t.shadowColor.withValues(alpha: alpha),
+        color: t.shadowColor.withValues(alpha: alpha * t.shadowColor.a),
         blurRadius: blur,
         offset: Offset(0, offset),
       ),
@@ -1086,7 +1090,7 @@ abstract final class AppTheme {
     Brightness brightness,
   ) {
     final base = overlayStyle(brightness);
-    final darkSurface = statusSurface.computeLuminance() < 0.4;
+    final darkSurface = statusSurface.computeLuminance() < 0.179;
     return base.copyWith(
       statusBarIconBrightness: darkSurface ? Brightness.light : Brightness.dark,
       statusBarBrightness: darkSurface ? Brightness.dark : Brightness.light,
@@ -1095,58 +1099,60 @@ abstract final class AppTheme {
 
   static const _lightMast = MastPalette._lightTab(Color(0xFF0F3D2E));
   static const _darkMast = MastPalette._darkTab(
-    Color(0xFF17271E),
-    Color(0xFFB7C6BC),
+    Color(0xFF11372C),
+    Color(0xFFC1D4C9),
   );
 
+  // Keep the forest hue strongest in the mast. Neutral steps separate the
+  // canvas, cards, dock, inset controls and overlays without bright shadows.
   static const _dark = AppThemeTokens(
-    background: Color(0xFF0E1411),
-    surface: Color(0xFF161F1A),
-    surfaceRaised: Color(0xFF1E2A23),
-    surfaceSunken: Color(0xFF111A15),
-    surfaceOverlay: Color(0xFF25352C),
-    accent: Color(0xFFE3F2E9),
-    accentInk: Color(0xFFA8DCC0),
-    accentSoft: Color(0xFF1E3A2D),
-    onAccent: Color(0xFF0E1411),
-    positive: Color(0xFF5FD39A),
-    positiveSoft: Color(0xFF17382A),
-    negative: Color(0xFFF08A77),
-    negativeSoft: Color(0xFF3A211D),
-    neutral: Color(0xFFD9CFA9),
-    neutralSoft: Color(0xFF2E2A1A),
-    textPrimary: Color(0xFFF2EFE6),
-    foregroundMuted: Color(0xFFB4C2B9),
-    foregroundSubtle: Color(0xFF93A39A),
-    textDisabled: Color(0xFF6B7A71),
-    hairline: Color(0xFF2C3B33),
-    featuredBorder: Color(0xFF34463C),
-    fieldBorder: Color(0xFF6B7F73),
-    navHairline: Color(0xFF2C3B33),
+    background: Color(0xFF0F1614),
+    surface: Color(0xFF192320),
+    surfaceRaised: Color(0xFF24332E),
+    surfaceSunken: Color(0xFF121C19),
+    surfaceOverlay: Color(0xFF2A3933),
+    accent: Color(0xFF9FD5B9),
+    accentInk: Color(0xFFB5E2CB),
+    accentSoft: Color(0xFF224236),
+    onAccent: Color(0xFF0F211A),
+    positive: Color(0xFF66CB99),
+    positiveSoft: Color(0xFF173D2D),
+    negative: Color(0xFFEB8F7E),
+    negativeSoft: Color(0xFF462924),
+    neutral: Color(0xFFDCC38B),
+    neutralSoft: Color(0xFF3A3120),
+    textPrimary: Color(0xFFECEFE7),
+    foregroundMuted: Color(0xFFB8C6BE),
+    foregroundSubtle: Color(0xFFA0B0A7),
+    textDisabled: Color(0xFF83958B),
+    hairline: Color(0xFF36463F),
+    featuredBorder: Color(0xFF4A6056),
+    fieldBorder: Color(0xFF81968B),
+    navHairline: Color(0xFF41534B),
     shadowColor: transparent,
-    navBg: Color(0xFF161F1A),
-    skeleton: Color(0xFF1E2A23),
-    avatarFill: Color(0xFF1E2A23),
-    avatarInk: Color(0xFFF2EFE6),
-    positiveText: Color(0xFF7FE0AE),
-    negativeText: Color(0xFFF59C8B),
-    neutralText: Color(0xFFD9CFA9),
-    highlight: Color(0xFFFF9933),
+    navBg: Color(0xFF1E2C27),
+    skeleton: Color(0xFF24332E),
+    avatarFill: Color(0xFF224236),
+    avatarInk: Color(0xFFB5E2CB),
+    positiveText: Color(0xFF86DBAC),
+    negativeText: Color(0xFFF5A696),
+    neutralText: Color(0xFFE5CF9F),
+    highlight: Color(0xFFF3A354),
     onHighlight: Color(0xFF2B1600),
-    highlightSoft: Color(0xFF3A2A12),
-    highlightText: Color(0xFFFFB066),
+    highlightSoft: Color(0xFF432F1D),
+    highlightText: Color(0xFFF6B77A),
     mast: _darkMast,
-    mastChampagne: MastPalette._darkTab(Color(0xFF2C2819), Color(0xFFD9CFA9)),
+    mastChampagne: MastPalette._darkTab(Color(0xFF393120), Color(0xFFE5CF9F)),
     mastHome: _darkMast,
     mastReports: _darkMast,
     mastLearn: _darkMast,
     mastProfile: _darkMast,
-    notch: Color(0xFFFF9933),
-    homeAvatarFill: Color(0xFFF2EFE6),
-    homeAvatarInk: Color(0xFF0E1411),
+    notch: Color(0xFFF3A354),
+    homeAvatarFill: Color(0xFFD0E5D8),
+    homeAvatarInk: Color(0xFF0F3D2E),
     focusRing: Color(0xFFA8DCC0),
     scrim: Color(0x99000000),
-    splashTrack: Color(0xFF2C3B33),
+    splashTrack: Color(0xFF36463F),
   );
 
   // Light — ivory canvas, white cards, deep-green brand.
@@ -1171,7 +1177,7 @@ abstract final class AppTheme {
     textPrimary: Color(0xFF15211B),
     foregroundMuted: Color(0xFF5A6660),
     foregroundSubtle: Color(0xFF5A6660),
-    textDisabled: Color(0x995A6660),
+    textDisabled: Color(0xFF79867F),
     hairline: Color(0xFFE3E3D6),
     featuredBorder: Color(0xFFE3E3D6),
     fieldBorder: Color(0xFF76837B),
@@ -1182,8 +1188,8 @@ abstract final class AppTheme {
     skeleton: Color(0xFFECF1E6),
     avatarFill: Color(0xFFECF1E6),
     avatarInk: Color(0xFF0F3D2E),
-    positiveText: Color(0xFF1B7A4E),
-    negativeText: Color(0xFFB23A2A),
+    positiveText: Color(0xFF156B44),
+    negativeText: Color(0xFFA53325),
     neutralText: Color(0xFF6B6130),
     // Saffron is accent-only on ivory (graphics, notch, dots).
     highlight: Color(0xFFFF9933),
@@ -1214,8 +1220,23 @@ abstract final class AppTheme {
   static AppThemeTokens get lightTokens => _light;
   static AppThemeTokens get darkTokens => _dark;
 
-  static ThemeData get light => _build(Brightness.light, _light);
-  static ThemeData get dark => _build(Brightness.dark, _dark);
+  static final light = _build(Brightness.light, _light);
+  static final dark = _build(Brightness.dark, _dark);
+  static final highContrastLight = _build(Brightness.light, _contrast(_light));
+  static final highContrastDark = _build(Brightness.dark, _contrast(_dark));
+
+  // Preserve the same fills and semantic hues while strengthening the parts
+  // that normally recede: captions, field outlines and group boundaries.
+  static AppThemeTokens _contrast(AppThemeTokens t) => t.copyWith(
+    foregroundMuted: Color.lerp(t.foregroundMuted, t.textPrimary, 0.55),
+    foregroundSubtle: t.foregroundMuted,
+    textDisabled: t.foregroundMuted,
+    hairline: t.fieldBorder,
+    featuredBorder: t.foregroundMuted,
+    navHairline: t.fieldBorder,
+    fieldBorder: t.foregroundMuted,
+    focusRing: t.textPrimary,
+  );
 
   static ThemeData _build(Brightness brightness, AppThemeTokens t) {
     final isDark = brightness == Brightness.dark;
@@ -1234,20 +1255,20 @@ abstract final class AppTheme {
       onSurface: t.textPrimary,
       onSurfaceVariant: t.foregroundMuted,
       outline: t.fieldBorder,
-      outlineVariant: t.navHairline,
+      outlineVariant: t.hairline,
       shadow: t.shadowColor,
       scrim: t.scrim,
       surfaceTint: transparent,
       surfaceDim: t.background,
       surfaceBright: t.surfaceOverlay,
       surfaceContainerLowest: t.background,
-      surfaceContainerLow: t.background,
+      surfaceContainerLow: isDark ? t.surfaceSunken : t.background,
       surfaceContainer: t.surface,
       surfaceContainerHigh: t.surfaceRaised,
       surfaceContainerHighest: t.surfaceOverlay,
       inverseSurface: t.textPrimary,
       onInverseSurface: t.background,
-      inversePrimary: t.accentInk,
+      inversePrimary: isDark ? _light.accentInk : _dark.accentInk,
       primaryContainer: t.accentSoft,
       onPrimaryContainer: t.accentInk,
       secondaryContainer: t.accentSoft,
@@ -1332,6 +1353,9 @@ abstract final class AppTheme {
     return base.copyWith(
       textTheme: text,
       primaryTextTheme: text,
+      disabledColor: t.textDisabled,
+      hintColor: t.foregroundSubtle,
+      canvasColor: t.surface,
       dividerColor: t.hairline,
       dividerTheme: DividerThemeData(color: t.hairline, thickness: 1, space: 1),
       cardColor: t.surface,
@@ -1495,6 +1519,8 @@ abstract final class AppTheme {
         backgroundColor: t.surfaceOverlay,
         contentTextStyle: AppTypo.bodyStrong(t),
         actionTextColor: t.accentInk,
+        disabledActionTextColor: t.textDisabled,
+        closeIconColor: t.foregroundMuted,
         elevation: 0,
         behavior: SnackBarBehavior.floating,
         shape: AppShape.cardBorder(t, radius: AppShape.field),
@@ -1540,15 +1566,20 @@ abstract final class AppTheme {
         ),
       ),
       tooltipTheme: TooltipThemeData(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.s8,
+        ),
         decoration: BoxDecoration(
           color: t.surfaceOverlay,
           borderRadius: AppShape.field,
           border: Border.all(color: t.hairline),
         ),
         textStyle: AppTypo.ui(
-          fontSize: 12,
+          fontSize: AppTextScale.hint,
           fontWeight: FontWeight.w700,
           color: t.textPrimary,
+          height: 1.35,
         ),
       ),
       switchTheme: SwitchThemeData(

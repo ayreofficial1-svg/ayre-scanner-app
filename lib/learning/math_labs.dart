@@ -630,8 +630,7 @@ class _Slices extends CustomPainter {
   bool shouldRepaint(_Slices old) =>
       old.shares != shares ||
       old.fraction != fraction ||
-      old.colors.loss != colors.loss ||
-      old.colors.line != colors.line;
+      old.colors != colors;
 }
 
 enum _SampleCost {
@@ -1081,9 +1080,7 @@ class _Samples extends CustomPainter {
       old.outcomes != outcomes ||
       old.count != count ||
       old.lossesOnly != lossesOnly ||
-      old.c.dark != c.dark ||
-      old.c.gain != c.gain ||
-      old.c.loss != c.loss;
+      old.c != c;
 }
 
 class _ResampleButton extends StatelessWidget {

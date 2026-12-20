@@ -5,12 +5,16 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import '../learning/learning_repository.dart';
+import '../onboarding/trial_offer.dart';
 import '../services/auth_service.dart';
 import '../services/gated_market_data_service.dart';
 import '../services/market_data_service.dart';
 import '../services/persistent_market_data_service.dart';
 import '../services/onboarding_store.dart';
 import '../services/push_service.dart';
+import '../services/subscription_config.dart';
+import '../services/subscription_models.dart';
+import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_bottom_nav.dart';
 import '../widgets/ayre_components.dart';
@@ -22,7 +26,9 @@ import 'daily_concept_screen.dart';
 import 'home_tab.dart';
 import 'learn_tab.dart';
 import 'notifications_screen.dart';
+import 'paywall_screen.dart';
 import 'profile_tab.dart';
+import 'testing/app_tutorial.dart';
 import 'weekly_reports_tab.dart';
 
 /// The signed-in shell: four destinations, each hosting **its own
@@ -75,21 +81,28 @@ class _HomeShellState extends State<HomeShell> {
 
   int _index = 0;
   String _accountName = '';
+  bool _trialHandoff = false;
+  bool _trialInterrupted = false;
 
   /// Bumped each time a signal notification asks to see Signals; Home scrolls
   /// the Signals section into view whenever it changes.
   int _signalsFocusToken = 0;
 
-  /// One navigator per tab (A3) and the observers that tell the shell when a
-  /// stack changed (Back handling depends on `canPop`).
+  /// Only the Home stack can change whether Android Back exits the shell.
+  /// Other stacks are consulted on demand, without rebuilding all four
+  /// navigators on each lesson push or replacement.
   final List<GlobalKey<NavigatorState>> _navKeys = [
     for (final d in kNavDestinations)
       GlobalKey<NavigatorState>(debugLabel: 'tab-${d.label}'),
   ];
-  late final List<_StackObserver> _observers = [
-    for (var i = 0; i < kNavDestinations.length; i++)
-      _StackObserver(_onStackChanged),
-  ];
+  late final _homeObserver = _StackObserver(_onStackChanged);
+  // Each root subscribes to _ShellScope. Reuse the navigators themselves
+  // through selection, keyboard and theme changes.
+  late final _tabs = List<Widget>.generate(
+    kNavDestinations.length,
+    _tabNavigator,
+    growable: false,
+  );
 
   /// One scroll controller per tab (A2), handed to the tab's list.
   final List<ScrollController> _scrollControllers = [
@@ -116,12 +129,96 @@ class _HomeShellState extends State<HomeShell> {
     push.openDailyConceptRequests.addListener(_onOpenDailyConceptRequested);
     // Same for an exit notification: it lands on the Alerts screen, which can
     // only be pushed once this shell has built.
-    if (push.consumePendingOpenAlerts()) {
+    final openingAlerts = push.consumePendingOpenAlerts();
+    if (openingAlerts) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAlerts());
     }
     if (push.consumePendingOpenDailyConcept()) {
       _index = _learnIndex;
       _queueDailyConcept();
+    }
+    final trial = OnboardingStore.instance.takeTrialSelection();
+    if (trial != null && !openingAlerts && _index == 0 && _signalsFocusToken == 0) {
+      _trialHandoff = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openRequestedTrial(trial));
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_trialHandoff && ModalRoute.isCurrentOf(context) == false) {
+      _trialInterrupted = true;
+    }
+  }
+
+  // AccountSession starts the entitlement lookup before Home mounts. The
+  // locked card may also have started loading this account's fresh plans.
+  Future<bool> _waitForTrial(SubscriptionService store) async {
+    final ready = Completer<bool>();
+    void check() {
+      if (ready.isCompleted) return;
+      if (!store.hasUser ||
+          store.entitlement == EntitlementState.active ||
+          store.entitlement == EntitlementState.pending ||
+          (store.entitlement == EntitlementState.inactive && !store.busy)) {
+        ready.complete(true);
+      }
+    }
+
+    if (!store.busy) unawaited(store.loadPlans());
+    store.addListener(check);
+    try {
+      check();
+      return await ready.future.timeout(
+        kEntitlementResolveTimeout,
+        onTimeout: () => false,
+      );
+    } finally {
+      store.removeListener(check);
+    }
+  }
+
+  Future<void> _openRequestedTrial(String selectionId) async {
+    final store = SubscriptionService.instance;
+    final uid = AuthService.instance.currentUser?.uid;
+    bool canPresent() =>
+        mounted &&
+        !_trialInterrupted &&
+        _index == 0 &&
+        _signalsFocusToken == 0 &&
+        !_activeTabCanPop &&
+        ModalRoute.isCurrentOf(context) == true &&
+        uid != null &&
+        AuthService.instance.currentUser?.uid == uid &&
+        store.hasUser &&
+        store.entitlement != EntitlementState.active &&
+        store.entitlement != EntitlementState.pending;
+
+    try {
+      if (!canPresent()) return;
+      final ready = await _waitForTrial(store);
+      if (!mounted || !canPresent()) return;
+      if (ready && eligibleTrial(store, selectionId: selectionId) != null) {
+        await PaywallScreen.open(context, trialSelectionId: selectionId);
+        return;
+      }
+      final unavailable = !ready || store.lastFailure != null;
+      await ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            unavailable
+                ? 'Couldn’t confirm the free trial. Try View plans again later.'
+                : 'This free trial is no longer available. You can continue for free.',
+          ),
+        ),
+        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
+      ).closed;
+    } finally {
+      // The notification explanation may now run on an unobstructed Home.
+      if (mounted) setState(() => _trialHandoff = false);
     }
   }
 
@@ -147,8 +244,32 @@ class _HomeShellState extends State<HomeShell> {
     // Observers fire during navigation (possibly mid-build): refresh the Back
     // handling once the frame is done.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() {});
+      if (mounted && _index == 0) {
+        if (_trialHandoff && _activeTabCanPop) _trialInterrupted = true;
+        setState(() {});
+      }
     });
+  }
+
+  bool _tutorialOpen = false;
+
+  Future<void> _previewTutorial() async {
+    if (_tutorialOpen) return;
+    _tutorialOpen = true;
+    try {
+      await showAppTutorial(
+        context,
+        showTab: (tab) {
+          if (!mounted) return;
+          _navKeys[tab].currentState?.popUntil((route) => route.isFirst);
+          _select(tab);
+          final scroll = _scrollControllers[tab];
+          if (tab == 0 && scroll.hasClients) scroll.jumpTo(0);
+        },
+      );
+    } finally {
+      _tutorialOpen = false;
+    }
   }
 
   void _onOpenAlertsRequested() {
@@ -161,6 +282,7 @@ class _HomeShellState extends State<HomeShell> {
   /// sees, whatever tab or depth they were at.
   void _openAlerts({bool retried = false}) {
     if (!mounted) return;
+    if (_trialHandoff) _trialInterrupted = true;
     final nav = _navKeys[0].currentState;
     if (nav == null) {
       if (!retried) {
@@ -220,6 +342,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int index) {
     if (index == _index) return;
+    if (_trialHandoff) _trialInterrupted = true;
     setState(() => _index = index);
   }
 
@@ -354,6 +477,7 @@ class _HomeShellState extends State<HomeShell> {
           _ => ProfileTab(
             accountName: scope.accountName,
             marketData: widget.marketData,
+            onPreviewTutorial: _previewTutorial,
             scrollController: controller,
           ),
         };
@@ -364,7 +488,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _tabNavigator(int index) {
     return Navigator(
       key: _navKeys[index],
-      observers: [_observers[index]],
+      observers: [if (index == 0) _homeObserver],
       onGenerateRoute: (settings) => PageRouteBuilder<void>(
         settings: settings,
         transitionDuration: Duration.zero,
@@ -376,29 +500,23 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _build(BuildContext context, String name) {
     final t = context.tokens;
-    final media = MediaQuery.of(context);
 
     // Below the pivot the floating dock; at/above it a side rail. The dock is
     // hidden while the keyboard is open so it never rides above it.
-    final wide = AyreNavMetrics.usesRail(media.size.width);
-    final keyboardOpen = media.viewInsets.bottom > 0;
+    final wide = AyreNavMetrics.usesRail(MediaQuery.sizeOf(context).width);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showDock = !wide && !keyboardOpen;
     final clearance = showDock ? AyreNavMetrics.clearanceOf(context) : 0.0;
 
     // Wait until Home is visible. A cold-start notification can open a
     // detail or Learn first. No drag recognizer competes with those pages.
-    if (_index == 0 && OnboardingStore.instance.notificationsIntent) {
+    if (!_trialHandoff && _index == 0 && OnboardingStore.instance.notificationsIntent) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_explainNotifications());
       });
     }
     final tabContent = VerificationBannerHost(
-      child: _TabFade(
-        index: _index,
-        tabs: [
-          for (var i = 0; i < kNavDestinations.length; i++) _tabNavigator(i),
-        ],
-      ),
+      child: _TabFade(index: _index, tabs: _tabs),
     );
 
     final body = _ShellScope(

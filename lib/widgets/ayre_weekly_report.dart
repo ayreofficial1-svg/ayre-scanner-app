@@ -715,10 +715,17 @@ class WeeklyResultCard extends StatelessWidget {
       outcomeColor: outcomeColor,
       header: LayoutBuilder(
         builder: (context, constraints) {
-          final identityWidth =
-              AyreInstrumentTile.defaultSize +
+          // A narrow identity column can split the entry/exit pair at the
+          // arrow or even mid-price. Give the existing stacked header first
+          // refusal when the pair and return cannot share a row.
+          final identityWidth = AyreInstrumentTile.defaultSize +
               AppSpace.s13 +
-              singleLineTextWidth(context, stock.symbol, symbolStyle);
+              math.max(
+                singleLineTextWidth(context, stock.symbol, symbolStyle),
+                movement == null
+                    ? 0.0
+                    : singleLineTextWidth(context, movement, AppTypo.meta(t)),
+              );
           final returnWidth = math.max(
             singleLineTextWidth(context, returnText, returnStyle),
             profitPerShare == null

@@ -650,9 +650,7 @@ class _Pizza extends CustomPainter {
   bool shouldRepaint(_Pizza old) =>
       old.t != t ||
       old.event != event ||
-      old.c.forest != c.forest ||
-      old.c.gold != c.gold ||
-      old.c.paper != c.paper;
+      old.c != c;
 }
 
 class _HoldingPeriods extends StatefulWidget {
@@ -1331,10 +1329,7 @@ class _Stacks extends CustomPainter {
 
   @override
   bool shouldRepaint(_Stacks old) =>
-      old.count != count ||
-      old.c.forest != c.forest ||
-      old.c.gold != c.gold ||
-      old.c.paper != c.paper;
+      old.count != count || old.c != c;
 }
 
 class _SameSequence extends StatefulWidget {

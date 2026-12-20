@@ -339,7 +339,7 @@ class _RevealState extends State<_Reveal> {
     final c = LearnColors.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 160);
+        : AppMotion.controlChange;
     return Semantics(
       expanded: _expanded,
       button: true,
@@ -367,6 +367,7 @@ class _RevealState extends State<_Reveal> {
                     ),
                     AnimatedRotation(
                       duration: duration,
+                      curve: AppMotion.easeInOut,
                       turns: _expanded ? 0.5 : 0,
                       child: AyreIcon(AyreGlyph.down, color: c.forest),
                     ),
@@ -375,6 +376,7 @@ class _RevealState extends State<_Reveal> {
                 AnimatedSize(
                   alignment: Alignment.topLeft,
                   duration: duration,
+                  curve: AppMotion.ease,
                   child: _expanded
                       ? Padding(
                           padding: const EdgeInsets.only(top: 8),

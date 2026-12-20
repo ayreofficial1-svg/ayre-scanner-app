@@ -283,7 +283,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                     LearnRow(
                       title: option,
                       leading: CircleAvatar(
-                        radius: 17,
+                        radius: MediaQuery.textScalerOf(context).scale(16) / 2 + 9,
                         backgroundColor: c.tint(item.lesson.subject.id),
                         foregroundColor: c.chapterInk(item.lesson.subject.id),
                         child: Text(String.fromCharCode(65 + i)),

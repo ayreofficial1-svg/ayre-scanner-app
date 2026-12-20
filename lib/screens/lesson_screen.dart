@@ -55,17 +55,20 @@ class _LessonScreenState extends State<LessonScreen>
     _pages.length,
     (_) => GlobalKey<_StoryPageState>(),
   );
-  late final _seen = _firstMentions();
+  final _seen = <LessonBlock, Set<String>>{};
+  Set<String> _encountered = const {};
+  int _linkedPages = 0;
+  Widget? _readerBody;
   final _reading = ScrollController(keepScrollOffset: false);
   final _viewport = GlobalKey();
   bool _continuous = false;
   bool _restoring = false;
 
-  // Compute links in authored order, including when resuming halfway through.
-  Map<LessonBlock, Set<String>> _firstMentions() {
-    final seen = <String>{};
-    final before = <LessonBlock, Set<String>>{};
-    for (final page in _pages) {
+  // A jump or resume still resolves links in authored order. Opening the
+  // first step needn't scan all the text in the rest of the lesson.
+  Map<LessonBlock, Set<String>> _firstMentions(int through) {
+    while (_linkedPages <= through) {
+      final page = _pages[_linkedPages++];
       for (final block in page.blocks) {
         if (block.body.isEmpty ||
             !const {
@@ -83,13 +86,16 @@ class _LessonScreenState extends State<LessonScreen>
             }.contains(block.kind)) {
           continue;
         }
-        before[block] = Set.of(seen);
-        seen.addAll(
-          glossaryMatches(annotateLesson(widget.lesson.key, block.body)),
+        _seen[block] = _encountered;
+        final terms = glossaryMatches(
+          annotateLesson(widget.lesson.key, block.body),
         );
+        if (terms.any((name) => !_encountered.contains(name))) {
+          _encountered = {..._encountered, ...terms};
+        }
       }
     }
-    return before;
+    return _seen;
   }
 
   final _time = Stopwatch();
@@ -98,6 +104,7 @@ class _LessonScreenState extends State<LessonScreen>
   int _index = 0;
   final _fractions = <int, double>{};
   int _reportedSeconds = 0;
+  (String?, int, double, DateTime)? _lastRecorded;
   bool _saving = false;
   bool _finished = false;
   bool _visible = false;
@@ -112,7 +119,7 @@ class _LessonScreenState extends State<LessonScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _library = LearningScope.of(context);
+    _library = LearningScope.readerOf(context);
     _library.ensureLoaded();
     _visible =
         TickerMode.valuesOf(context).enabled &&
@@ -151,6 +158,7 @@ class _LessonScreenState extends State<LessonScreen>
     if (_foreground && _visible && _controller != null) {
       _time.start();
     } else {
+      _lastRecorded = null;
       _time.stop();
       _saveTime();
     }
@@ -166,6 +174,16 @@ class _LessonScreenState extends State<LessonScreen>
 
   void _remember() {
     final fraction = _fractions[_index] ?? 0.0;
+    // Restoring a scroll offset or ending a drag can report the same
+    // position twice. A new visit, day, or failed write must still record.
+    final place = (
+      _library.reader,
+      _index,
+      fraction,
+      DateUtils.dateOnly(DateTime.now()),
+    );
+    if (_lastRecorded == place && _library.historyNotice == null) return;
+    _lastRecorded = place;
     final last = _index == _pages.length - 1;
     if (last && !_finished) {
       _finished = true;
@@ -226,18 +244,29 @@ class _LessonScreenState extends State<LessonScreen>
     }
     final metrics = event.metrics;
     final threshold = metrics.viewportDimension * .30;
-    var visible = 0;
-    for (var i = 1; i < _pages.length; i++) {
-      if ((_distance(i) ?? double.infinity) > threshold) break;
-      visible = i;
-    }
+    // Most updates stay inside one section. Only walk past adjacent
+    // anchors when the reader has actually crossed their boundaries.
+    var visible = _index;
+    double? distance;
     if (metrics.extentAfter < 1 && metrics.pixels > 0) {
       visible = _pages.length - 1;
+      distance = _distance(visible);
+    } else {
+      distance = _distance(visible);
+      while (visible > 0 && (distance ?? double.infinity) > threshold) {
+        distance = _distance(--visible);
+      }
+      while (visible + 1 < _pages.length) {
+        final next = _distance(visible + 1);
+        if (next == null || next > threshold) break;
+        visible++;
+        distance = next;
+      }
     }
     final height = _anchors[visible].currentContext?.size?.height ?? 0;
     final room = height - metrics.viewportDimension;
     _fractions[visible] = room > 0
-        ? (-(_distance(visible) ?? 0) / room).clamp(0.0, 1.0)
+        ? (-(distance ?? 0) / room).clamp(0.0, 1.0)
         : 0;
     final changed = _index != visible;
     if (changed) setState(() => _index = visible);
@@ -247,6 +276,7 @@ class _LessonScreenState extends State<LessonScreen>
 
   Future<void> _changeMode() async {
     setState(() {
+      _readerBody = null;
       _continuous = !_continuous;
       if (_continuous) {
         _restoreReading();
@@ -274,15 +304,26 @@ class _LessonScreenState extends State<LessonScreen>
     key: _continuous ? _anchors[index] : _pagedKeys[index],
     page: _pages[index],
     lesson: widget.lesson,
-    seen: _seen,
+    seen: _firstMentions(index),
     continuous: _continuous,
-    active: index == _index,
+    index: index,
     initialFraction: _fractions[index] ?? 0,
     onScroll: (fraction) {
       _fractions[index] = fraction;
       if (index == _index && _visible) _remember();
     },
     onSaveNote: _note,
+  );
+
+  Widget _steps() => PageView.builder(
+    controller: _controller,
+    itemCount: _pages.length,
+    onPageChanged: (value) {
+      setState(() => _index = value);
+      _saveTime();
+      _remember();
+    },
+    itemBuilder: (_, index) => _section(index),
   );
 
   Widget _reader() => NotificationListener<ScrollNotification>(
@@ -308,8 +349,8 @@ class _LessonScreenState extends State<LessonScreen>
     } else {
       controller.animateToPage(
         index,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.tabFade,
+        curve: AppMotion.ease,
       );
     }
   }
@@ -411,12 +452,14 @@ class _LessonScreenState extends State<LessonScreen>
     final lesson = widget.lesson;
     final saved = _library.progress.bookmarks.contains(lesson.id);
     final hasNote = _library.progress.notes.containsKey(lesson.id);
-    final next = _library.neighbour(lesson, 1);
-    final previous = _library.neighbour(lesson, -1);
     final current = _pages[_index];
     final last = _index == _pages.length - 1;
+    final next = last ? _library.neighbour(lesson, 1) : null;
+    final previous = !_continuous && _index == 0
+        ? _library.neighbour(lesson, -1)
+        : null;
     final c = LearnColors.of(context);
-    final media = MediaQuery.of(context);
+    final showControls = MediaQuery.viewInsetsOf(context).bottom == 0;
 
     void switchLesson(Lesson target) {
       final resume = !_library.explored(target);
@@ -437,19 +480,30 @@ class _LessonScreenState extends State<LessonScreen>
           isSelected: _continuous,
           icon: AyreIcon(
             _continuous ? AyreGlyph.course : AyreGlyph.document,
-            color: c.forest,
+            color: _controller == null ? context.tokens.textDisabled : c.forest,
           ),
           onPressed: _controller == null ? null : _changeMode,
         ),
         IconButton(
           tooltip: hasNote ? 'Edit your note' : 'Add a note',
           onPressed: _controller == null ? null : () => _note(),
-          icon: AyreIcon(AyreGlyph.edit, color: hasNote ? c.forest : c.muted),
+          icon: AyreIcon(
+            AyreGlyph.edit,
+            color: _controller == null
+                ? context.tokens.textDisabled
+                : hasNote ? c.forest : c.muted,
+          ),
         ),
         IconButton(
           tooltip: saved ? 'Remove bookmark' : 'Save lesson',
           onPressed: _saving || _controller == null ? null : _bookmark,
-          icon: AyreIcon(AyreGlyph.bookmark, filled: saved, color: c.forest),
+          icon: AyreIcon(
+            AyreGlyph.bookmark,
+            filled: saved,
+            color: _saving || _controller == null
+                ? context.tokens.textDisabled
+                : c.forest,
+          ),
         ),
       ],
       child: _controller == null
@@ -460,7 +514,7 @@ class _LessonScreenState extends State<LessonScreen>
               library: _library,
               child: Column(
                 children: [
-                  if (media.viewInsets.bottom == 0)
+                  if (showControls)
                     _StepBar(
                       pages: _pages,
                       index: _index,
@@ -470,28 +524,12 @@ class _LessonScreenState extends State<LessonScreen>
                           : null,
                     ),
                   Expanded(
-                    child: _continuous
-                        ? _reader()
-                        : PageView.builder(
-                            controller: _controller,
-                            itemCount: _pages.length,
-                            onPageChanged: (value) {
-                              setState(() => _index = value);
-                              _saveTime();
-                              _remember();
-                            },
-                            itemBuilder: (context, index) {
-                              return TickerMode(
-                                enabled: index == _index,
-                                child: ExcludeFocus(
-                                  excluding: index != _index,
-                                  child: _section(index),
-                                ),
-                              );
-                            },
-                          ),
+                    child: _ActiveStep(
+                      index: _index,
+                      child: _readerBody ??= _continuous ? _reader() : _steps(),
+                    ),
                   ),
-                  if (media.viewInsets.bottom == 0 && (!_continuous || last))
+                  if (showControls && (!_continuous || last))
                     Padding(
                       padding: const EdgeInsets.fromLTRB(10, 6, 16, 10),
                       child: Row(
@@ -637,7 +675,8 @@ class _StepBar extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
-                        : const Duration(milliseconds: 160),
+                        : AppMotion.buttonPress,
+                    curve: AppMotion.easeInOut,
                     height: 4,
                     margin: const EdgeInsets.symmetric(horizontal: 1.5),
                     decoration: BoxDecoration(
@@ -821,11 +860,30 @@ class _ExplanationSheet extends StatelessWidget {
   }
 }
 
+// Keep the page delegate and the continuous column stable while changing
+// steps. Only the two pages gaining or losing activity need an update.
+class _ActiveStep extends InheritedModel<int> {
+  const _ActiveStep({required this.index, required super.child});
+
+  final int index;
+
+  static bool includes(BuildContext context, int index) =>
+      InheritedModel.inheritFrom<_ActiveStep>(context, aspect: index)!.index ==
+      index;
+
+  @override
+  bool updateShouldNotify(_ActiveStep oldWidget) => oldWidget.index != index;
+
+  @override
+  bool updateShouldNotifyDependent(_ActiveStep oldWidget, Set<int> aspects) =>
+      aspects.contains(index) || aspects.contains(oldWidget.index);
+}
+
 class _StoryPage extends StatefulWidget {
   const _StoryPage({
     super.key,
     required this.page,
-    required this.active,
+    required this.index,
     required this.continuous,
     required this.seen,
     required this.lesson,
@@ -836,7 +894,7 @@ class _StoryPage extends StatefulWidget {
 
   final LessonPage page;
   final bool continuous;
-  final bool active;
+  final int index;
   final Map<LessonBlock, Set<String>> seen;
   final Lesson lesson;
   final double initialFraction;
@@ -850,6 +908,16 @@ class _StoryPage extends StatefulWidget {
 class _StoryPageState extends State<_StoryPage>
     with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController(keepScrollOffset: false);
+  // LabFields handles changes to activity. Preserve each block's widget
+  // identity during a page turn, including its glossary and lab subtree.
+  late final _blocks = [
+    for (final block in widget.page.blocks)
+      _BlockView(
+        block: block,
+        lesson: widget.lesson,
+        seen: widget.seen[block] ?? const {},
+      ),
+  ];
   int _reset = 0;
 
   void scrollToStart() {
@@ -862,7 +930,7 @@ class _StoryPageState extends State<_StoryPage>
   @override
   void initState() {
     super.initState();
-    if (widget.initialFraction > 0) {
+    if (!widget.continuous && widget.initialFraction > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _scroll.hasClients) {
           _scroll.jumpTo(
@@ -882,6 +950,7 @@ class _StoryPageState extends State<_StoryPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final active = _ActiveStep.includes(context, widget.index);
     final c = LearnColors.of(context);
     final lesson = widget.lesson;
     final page = widget.page;
@@ -899,8 +968,11 @@ class _StoryPageState extends State<_StoryPage>
     };
     final opening = page == lesson.pages.first;
     final last = page == lesson.pages.last;
-    final library = LearningScope.of(context);
-    final previous = opening ? library.prerequisite(lesson) : null;
+    final historyNotice = opening || last
+        ? LearningScope.readerOf(context).historyNotice
+        : null;
+    final library = opening ? LearningScope.catalogueOf(context) : null;
+    final previous = library?.prerequisite(lesson);
     final idea = page.id == 'idea' ||
         page.blocks.any((block) => block.kind == BlockKind.idea);
     final activity = page.id == 'play' ? guide : null;
@@ -917,7 +989,7 @@ class _StoryPageState extends State<_StoryPage>
             Divider(height: 1, color: c.line),
             const SizedBox(height: 22),
             Text(
-              'Step ${lesson.pages.indexOf(page) + 1} of ${lesson.pages.length}',
+              'Step ${widget.index + 1} of ${lesson.pages.length}',
               style: c.meta.copyWith(color: c.forest),
             ),
             const SizedBox(height: 6),
@@ -927,7 +999,7 @@ class _StoryPageState extends State<_StoryPage>
               lesson: lesson,
               art: page.heroKey ?? page.blocks.firstOrNull?.art ?? lesson.heroKey,
             ),
-            if (library.historyNotice case final message?) ...[
+            if (historyNotice case final message?) ...[
               const SizedBox(height: 12),
               Text(message, style: c.meta),
             ],
@@ -935,7 +1007,7 @@ class _StoryPageState extends State<_StoryPage>
             Row(
               children: [
                 TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: widget.active ? 1 : 0),
+                  tween: Tween(begin: 0, end: active ? 1 : 0),
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 550),
@@ -1006,12 +1078,8 @@ class _StoryPageState extends State<_StoryPage>
                 index: index,
                 child: LabFields(
                   prefix: page.fieldPrefix(index),
-                  active: widget.active,
-                  child: _BlockView(
-                    block: block,
-                    lesson: lesson,
-                    seen: widget.seen[block] ?? const {},
-                  ),
+                  active: active,
+                  child: _blocks[index],
                 ),
               ),
             ],
@@ -1038,14 +1106,14 @@ class _StoryPageState extends State<_StoryPage>
                   ),
                   LabFields(
                     prefix: '${Uri.encodeComponent(page.id)}/predict/',
-                    active: widget.active,
+                    active: active,
                     child: PredictionPrompt(key: ValueKey(_reset), lesson: lesson),
                   ),
                 ],
               ),
             ),
           ],
-          if (previous != null && !library.explored(previous)) ...[
+          if (previous != null && !library!.explored(previous)) ...[
             const SizedBox(height: 16),
             LearnRow(
               title: 'Recommended first',
@@ -1076,7 +1144,7 @@ class _StoryPageState extends State<_StoryPage>
               onTap: () =>
                   saveLessonTakeaway(context, lesson.title, lesson.summary),
             ),
-            if (library.historyNotice case final message?)
+            if (historyNotice case final message?)
               Semantics(liveRegion: true, child: Text(message, style: c.meta)),
           ],
           if (refs.isNotEmpty)
@@ -1100,8 +1168,8 @@ class _StoryPageState extends State<_StoryPage>
         ],
       ),
     );
-    if (widget.continuous) return content;
-    return NotificationListener<ScrollEndNotification>(
+    if (widget.continuous) return RepaintBoundary(child: content);
+    final scroller = NotificationListener<ScrollEndNotification>(
       onNotification: (event) {
         if (event.depth == 0 &&
             event.metrics.axis == Axis.vertical &&
@@ -1119,6 +1187,10 @@ class _StoryPageState extends State<_StoryPage>
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: content,
       ),
+    );
+    return TickerMode(
+      enabled: active,
+      child: ExcludeFocus(excluding: !active, child: scroller),
     );
   }
 }
@@ -1420,7 +1492,7 @@ class _Related extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = LearningScope.of(context);
+    final library = LearningScope.catalogueOf(context);
     final subject = lesson.subject;
     final sequence = library.inSubject(subject);
     final index = sequence.indexWhere((entry) => entry.id == lesson.id);

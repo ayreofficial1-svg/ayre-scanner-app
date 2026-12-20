@@ -38,6 +38,12 @@ class _PressableScaleState extends State<PressableScale> {
   bool _pressed = false;
   bool _focused = false;
 
+  @override
+  void didUpdateWidget(PressableScale oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null) _pressed = false;
+  }
+
   void _setPressed(bool value) {
     if (_pressed == value) return;
     setState(() => _pressed = value);
@@ -62,45 +68,48 @@ class _PressableScaleState extends State<PressableScale> {
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
-    return AnimatedScale(
-      scale: pressed && !reduceMotion ? widget.scale : 1,
+    final ink = widget.focusColor ?? t.accentInk;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: pressed ? 1 : 0),
       duration: reduceMotion
           ? Duration.zero
           : (pressed ? AppMotion.pressIn : AppMotion.buttonPress),
-      curve: pressed ? AppMotion.ease : AppMotion.easeInOut,
-      child: Container(
-        foregroundDecoration: showRing || pressed
-            ? BoxDecoration(
-                borderRadius: radius,
-                color: pressed
-                    ? (widget.focusColor ?? t.accentInk).withValues(alpha: 0.10)
-                    : null,
-                border: showRing
-                    ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
-                    : null,
-              )
-            : null,
-        child: Material(
-          color: AppTheme.transparent,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.onTap,
-            onTapDown: enabled ? (_) => _setPressed(true) : null,
-            onTapUp: enabled ? (_) => _setPressed(false) : null,
-            onTapCancel: enabled ? () => _setPressed(false) : null,
-            onFocusChange: _setFocused,
-            borderRadius: radius,
-            // Hover only reacts to a pointer device; touch never produces it.
-            hoverColor: widget.hoverTint
-                ? t.accent.withValues(alpha: 0.06)
-                : AppTheme.transparent,
-            focusColor: t.accent.withValues(alpha: 0.08),
-            splashColor: t.accent.withValues(alpha: 0.07),
-            highlightColor: widget.focusColor?.withValues(alpha: 0.14) ??
-                t.surfaceRaised,
-            child: widget.child,
+      curve: AppMotion.ease,
+      builder: (context, amount, child) {
+        // One timeline for tint and travel. The hit region stays full size.
+        return Transform.scale(
+          scale: reduceMotion ? 1 : 1 - (1 - widget.scale) * amount,
+          transformHitTests: false,
+          child: Container(
+            foregroundDecoration: showRing || amount > 0
+                ? BoxDecoration(
+                    borderRadius: radius,
+                    color: ink.withValues(alpha: 0.10 * amount),
+                    border: showRing
+                        ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
+                        : null,
+                  )
+                : null,
+            child: child,
           ),
+        );
+      },
+      child: Material(
+        color: AppTheme.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: enabled ? _setPressed : null,
+          onFocusChange: _setFocused,
+          borderRadius: radius,
+          hoverColor: widget.hoverTint
+              ? ink.withValues(alpha: 0.06)
+              : AppTheme.transparent,
+          focusColor: ink.withValues(alpha: 0.08),
+          splashColor: AppTheme.transparent,
+          highlightColor: AppTheme.transparent,
+          child: widget.child,
         ),
       ),
     );
@@ -154,7 +163,7 @@ class _PressableScaleRowState extends State<PressableScaleRow> {
           focusColor: t.accent.withValues(alpha: 0.08),
           hoverColor: t.accent.withValues(alpha: 0.05),
           splashColor: t.accent.withValues(alpha: 0.06),
-          highlightColor: t.surfaceRaised,
+          highlightColor: t.accentInk.withValues(alpha: 0.09),
           child: widget.child,
         ),
       ),

@@ -76,6 +76,7 @@ class PaywallPlanTile extends StatelessWidget {
     final titleStyle = AppTypo.rowLabel(t);
     final priceStyle = AppTypo.value(t, fontSize: 20);
     final price = plan.renewalPrice;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     final detail = [?plan.trial, ?plan.introductoryPrice].join(', then ');
     final description = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,21 +106,28 @@ class PaywallPlanTile extends StatelessWidget {
         color: selected ? t.accentSoft : t.surface,
         child: Row(
           children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? t.accent : AppTheme.transparent,
-                border: Border.all(
-                  color: selected ? t.accent : t.fieldBorder,
-                  width: 1.5,
-                ),
-              ),
-              child: selected
-                  ? AyreIcon(AyreGlyph.check, size: 14, color: t.onAccent)
-                  : null,
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: selected ? 1.0 : 0.0),
+              duration: reduced ? Duration.zero : AppMotion.buttonPress,
+              curve: AppMotion.ease,
+              child: AyreIcon(AyreGlyph.check, size: 14, color: t.onAccent),
+              builder: (context, progress, check) {
+                final amount = reduced ? (selected ? 1.0 : 0.0) : progress;
+                return Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.accent.withValues(alpha: amount),
+                    border: Border.all(
+                      color: Color.lerp(t.fieldBorder, t.accent, amount)!,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Transform.scale(scale: amount, child: check),
+                );
+              },
             ),
             const SizedBox(width: AppSpace.s13),
             Expanded(
@@ -336,7 +344,7 @@ class PaywallFooter extends StatelessWidget {
         ],
         Text(
           _disclosure,
-          style: AppTypo.caption(t, color: t.textPrimary).copyWith(fontSize: 13),
+          style: AppTypo.caption(t).copyWith(height: 1.55),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(
@@ -380,7 +388,10 @@ class _FooterLink extends StatelessWidget {
       child: PressableScale(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+          constraints: const BoxConstraints(
+            minWidth: AppSpace.minTarget,
+            minHeight: AppSpace.minTarget,
+          ),
           child: Align(
             widthFactor: 1,
             alignment: Alignment.centerLeft,

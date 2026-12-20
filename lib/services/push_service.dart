@@ -793,7 +793,6 @@ class PushService extends ChangeNotifier {
     final messenger = messengerKey.currentState;
     if (messenger == null) return;
     final context = navigatorKey.currentContext;
-    final tokens = context?.tokens;
     final isPick =
         notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised;
 
@@ -822,7 +821,8 @@ class PushService extends ChangeNotifier {
                   notice.body,
                   maxLines: isPick ? null : 2,
                   overflow: isPick ? null : TextOverflow.ellipsis,
-                  style: tokens == null ? null : AppTypo.body(tokens),
+                  // Inherit the live snackbar foreground while themes change.
+                  style: AppTypo.ui(fontSize: AppTextScale.body, height: 1.4),
                 ),
             ],
           ),
@@ -830,7 +830,6 @@ class PushService extends ChangeNotifier {
               ? null
               : SnackBarAction(
                   label: 'View',
-                  textColor: tokens?.accentInk,
                   onPressed: onView,
                 ),
         ),

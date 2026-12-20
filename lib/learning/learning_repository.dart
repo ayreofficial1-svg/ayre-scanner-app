@@ -226,25 +226,100 @@ class Lesson {
   }
 }
 
-class LearningScope extends InheritedNotifier<LearningRepository> {
+class LearningScope extends StatelessWidget {
   const LearningScope({
     super.key,
-    required LearningRepository repository,
-    required super.child,
+    required this.repository,
+    required this.child,
     this.openInLearn,
-  }) : super(notifier: repository);
+  });
+
+  final LearningRepository repository;
+  final Widget child;
 
   /// The shell owns the tab navigators. A contextual link can cross tabs
   /// without losing the source card's scroll position or navigation history.
   final ValueChanged<Widget>? openInLearn;
 
   static ValueChanged<Widget>? navigatorOf(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<LearningScope>()?.openInLearn;
+      context.getInheritedWidgetOfExactType<_LibraryView>()?.openInLearn;
 
   static LearningRepository? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<LearningScope>()?.notifier;
+      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
+        aspect: _Watch.catalogue,
+      )?.repository;
 
-  static LearningRepository of(BuildContext context) => maybeOf(context)!;
+  static LearningRepository catalogueOf(BuildContext context) =>
+      maybeOf(context)!;
+
+  static LearningRepository readerOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
+        aspect: _Watch.reader,
+      )!.repository;
+
+  // A covered library page gets the latest progress when its route becomes
+  // current again. It needn't rebuild its rows on every step in the reader.
+  static LearningRepository of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
+        aspect: ModalRoute.of(context) ?? _Watch.all,
+      )!.repository;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: repository,
+    child: child,
+    builder: (context, child) => _LibraryView(
+      repository: repository,
+      openInLearn: openInLearn,
+      child: child!,
+    ),
+  );
+}
+
+enum _Watch { catalogue, reader, all }
+
+class _LibraryView extends InheritedModel<Object> {
+  _LibraryView({
+    required this.repository,
+    required this.openInLearn,
+    required super.child,
+  }) : catalogue = (repository._catalogueVersion, repository.hydrated),
+       reader = (
+         repository._readerVersion,
+         repository.progress.completed.length,
+         repository.historyNotice,
+       ),
+       revision = repository._revision,
+       delayed = repository.delayed;
+
+  final LearningRepository repository;
+  final ValueChanged<Widget>? openInLearn;
+  final (int, bool) catalogue;
+  final (int, int, String?) reader;
+  final int revision;
+  final bool delayed;
+
+  @override
+  bool updateShouldNotify(_LibraryView old) =>
+      repository != old.repository ||
+      catalogue != old.catalogue ||
+      reader != old.reader ||
+      revision != old.revision ||
+      delayed != old.delayed;
+
+  @override
+  bool updateShouldNotifyDependent(_LibraryView old, Set<Object> aspects) =>
+      repository != old.repository ||
+      catalogue != old.catalogue ||
+      (aspects.contains(_Watch.reader) && reader != old.reader) ||
+      aspects.contains(_Watch.all) ||
+      aspects.any((aspect) => aspect is ModalRoute && aspect.isCurrent);
+}
+
+class _ProgressBatch {
+  final edits = <void Function(LessonProgressSnapshot)>[];
+  bool readerChanged = false;
+  late final Future<void> saved;
 }
 
 /// Learning content is shared by the tab, contextual links and notifications.
@@ -258,12 +333,16 @@ class LearningRepository extends ChangeNotifier {
   final ValueChanged<bool> openProduct;
   final MarketDataService _market;
   final _byId = <String, Lesson>{};
+  final _bySubject = <String, List<Lesson>>{};
   final _aliases = <String, String>{};
   String? _uid;
   String? get reader => _uid;
   bool _disposed = false;
   int _request = 0;
   int _revision = 0;
+  int _catalogueVersion = 0;
+  int _readerVersion = 0;
+  _ProgressBatch? _pendingEdits;
   bool _requested = false;
   bool delayed = false;
   bool hydrated = false;
@@ -280,13 +359,13 @@ class LearningRepository extends ChangeNotifier {
   Iterable<Lesson> get all => _byId.values;
   Iterable<Lesson> get articles => all;
   Iterable<LearningSubject> get collections => subjects.where(
-    (subject) => articles.any((lesson) => lesson.subject.id == subject.id),
+    (subject) => _bySubject.containsKey(subject.id),
   );
 
   Lesson? find(String key) =>
       _byId[_aliases[key] ?? key] ?? _byId['guide/$key'];
   List<Lesson> inSubject(LearningSubject subject) =>
-      articles.where((lesson) => lesson.subject.id == subject.id).toList();
+      _bySubject[subject.id] ?? const [];
 
   int stepOf(Lesson lesson) {
     final place = progress.places[lesson.id];
@@ -407,6 +486,12 @@ class LearningRepository extends ChangeNotifier {
       }
       if (course.id == null) _aliases[course.legacyKey] = id;
     }
+    _bySubject.clear();
+    for (final lesson in _byId.values) {
+      (_bySubject[lesson.subject.id] ??= []).add(lesson);
+    }
+    _bySubject.updateAll((_, lessons) => List<Lesson>.unmodifiable(lessons));
+    _catalogueVersion++;
     progress.migrateKeys(_aliases);
   }
 
@@ -415,6 +500,7 @@ class LearningRepository extends ChangeNotifier {
     if (uid == _uid && hydrated) return;
     final refreshNeeded = _requested;
     _uid = uid;
+    _pendingEdits = null;
     _saveFailed = false;
     _request++;
     _requested = false;
@@ -465,27 +551,48 @@ class LearningRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _change(void Function(LessonProgressSnapshot) mutate) async {
+  Future<void> _change(
+    void Function(LessonProgressSnapshot) mutate, {
+    bool readerChanged = false,
+  }) async {
     final uid = _uid;
     if (_disposed ||
         uid == null ||
         uid != AuthService.instance.currentUser?.uid) {
       throw StateError('Sign in to save to your library.');
     }
-    await LessonProgress.update(
+    // Time and position are reported together during a page turn. Fold
+    // pending edits into one ordered preferences write until it starts.
+    final pending = _pendingEdits;
+    final batch = pending ?? _ProgressBatch();
+    batch.edits.add(mutate);
+    if (readerChanged) batch.readerChanged = true;
+    if (pending != null) return pending.saved;
+
+    _pendingEdits = batch;
+    void release() {
+      if (identical(_pendingEdits, batch)) _pendingEdits = null;
+    }
+
+    batch.saved = LessonProgress.update(
       uid,
       (state) {
+        release();
         state.migrateKeys(_aliases);
-        mutate(state);
+        for (final edit in batch.edits) {
+          edit(state);
+        }
       },
       (state) {
         if (_disposed || _uid != uid) return;
         _revision++;
+        if (batch.readerChanged) _readerVersion++;
         progress = state;
         hydrated = true;
         notifyListeners();
       },
-    );
+    ).whenComplete(release);
+    return batch.saved;
   }
 
   Future<void> record(
@@ -580,8 +687,10 @@ class LearningRepository extends ChangeNotifier {
     if (!entries.remove(key)) entries.add(key);
   }
 
-  Future<void> toggleBookmark(String id) =>
-      _change((state) => _toggle(state.bookmarks, id));
+  Future<void> toggleBookmark(String id) => _change(
+    (state) => _toggle(state.bookmarks, id),
+    readerChanged: true,
+  );
 
   Future<void> toggleTerm(String name) =>
       _change((state) => _toggle(state.savedTerms, name));
@@ -592,7 +701,7 @@ class LearningRepository extends ChangeNotifier {
     } else {
       state.notes[id] = note.trim();
     }
-  });
+  }, readerChanged: true);
 
   @override
   void dispose() {

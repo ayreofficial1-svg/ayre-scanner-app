@@ -36,6 +36,7 @@ class _SwipeStackState extends State<SwipeStack>
   }
 
   void _reset() {
+    if (_offset.value == 0 && !_offset.isAnimating) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _offset.value = 0;
       return;
@@ -56,7 +57,6 @@ class _SwipeStackState extends State<SwipeStack>
       return;
     }
     if (!MediaQuery.disableAnimationsOf(context)) {
-
       setState(() => _leaving = true);
       try {
         await _offset
@@ -95,7 +95,8 @@ class _SwipeStackState extends State<SwipeStack>
             onHorizontalDragUpdate: (details) {
               _delta += details.delta.dx;
               if (!reduced && width > 0) {
-                _offset.value = (_delta / width).clamp(-1.15, 1.15);
+                final next = (_delta / width).clamp(-1.15, 1.15);
+                if (_offset.value != next) _offset.value = next;
               }
             },
             onHorizontalDragCancel: _reset,
@@ -123,24 +124,28 @@ class _SwipeStackState extends State<SwipeStack>
                     padding: const EdgeInsets.only(bottom: 10),
                     child: AnimatedBuilder(
                       animation: _offset,
-                      builder: (_, child) => Transform.translate(
-                        offset: reduced
-                            ? Offset.zero
-                            : Offset(width * _offset.value, 0),
-                        child: Transform.rotate(
-                          angle: reduced ? 0 : .08 * _offset.value,
+                      builder: (_, child) {
+                        final position = reduced ? 0.0 : _offset.value;
+                        return Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.rotationZ(.08 * position)
+                            ..setTranslationRaw(width * position, 0, 0),
                           child: child,
-                        ),
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          borderRadius: AppShape.card,
-                          border: Border.all(color: c.line),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: widget.child,
+                        );
+                      },
+                      // Dragging moves the card's layer without repainting
+                      // its contents at every pointer and spring update.
+                      child: RepaintBoundary(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: AppShape.card,
+                            border: Border.all(color: c.line),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: widget.child,
+                          ),
                         ),
                       ),
                     ),

@@ -38,25 +38,20 @@ class AyreSheet extends StatelessWidget {
     super.key,
     required this.child,
     this.title,
-    this.padding = const EdgeInsets.fromLTRB(
-      AppSpace.s21,
-      AppSpace.xs,
-      AppSpace.s21,
-      AppSpace.s21,
-    ),
+    this.padding,
   });
 
   /// Optional heading, set in the card-title role.
   final String? title;
   final Widget child;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final media = MediaQuery.of(context);
+    final gutter = AppSpace.gutterOf(context);
     return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -74,14 +69,15 @@ class AyreSheet extends StatelessWidget {
                     width: 34,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: t.foregroundMuted.withValues(alpha: 0.5),
+                      color: t.fieldBorder,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                   ),
                 ),
               ),
               Padding(
-                padding: padding,
+                padding: padding ??
+                    EdgeInsets.fromLTRB(gutter, AppSpace.xs, gutter, AppSpace.s21),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

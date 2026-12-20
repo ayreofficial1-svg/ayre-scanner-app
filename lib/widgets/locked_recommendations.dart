@@ -8,6 +8,7 @@ import 'ayre_components.dart';
 import 'paywall_widgets.dart';
 import 'plan_compare_card.dart';
 import 'recommendation_heading.dart';
+import 'recommendation_style.dart';
 
 /// The locked state requests only the store catalogue. Its sample never
 /// mounts a live recommendation section or reads the market data cache.
@@ -34,6 +35,7 @@ class _LockedRecommendationsSectionState
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -41,6 +43,8 @@ class _LockedRecommendationsSectionState
         const PaywallSample(),
         const SizedBox(height: AppSpace.cardGap),
         AyreCard(
+          color: palette.subscriptionFill,
+          borderColor: palette.subscriptionBorder,
           featured: true,
           notch: true,
           child: Column(

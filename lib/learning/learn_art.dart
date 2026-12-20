@@ -660,10 +660,5 @@ class _Illustration extends CustomPainter {
   bool shouldRepaint(_Illustration old) =>
       plate != old.plate ||
       cover != old.cover ||
-      colors.dark != old.colors.dark ||
-      colors.forest != old.colors.forest ||
-      colors.gain != old.colors.gain ||
-      colors.loss != old.colors.loss ||
-      colors.gold != old.colors.gold ||
-      colors.paper != old.colors.paper;
+      colors != old.colors;
 }

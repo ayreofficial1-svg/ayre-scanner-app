@@ -299,8 +299,5 @@ class _ChapterArt extends CustomPainter {
   bool shouldRepaint(_ChapterArt old) =>
       compact != old.compact ||
       subject != old.subject ||
-      colors.dark != old.colors.dark ||
-      colors.surface != old.colors.surface ||
-      colors.forest != old.colors.forest ||
-      colors.gold != old.colors.gold;
+      colors != old.colors;
 }
