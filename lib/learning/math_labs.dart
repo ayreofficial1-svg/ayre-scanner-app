@@ -43,6 +43,9 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
   static final _curve = List.generate(96, (i) => 100 * i / (100 - i));
   late double _loss;
 
+  String _gainLabel(double value) =>
+      value % 1 == 0 ? _percent(value) : '${value.toStringAsFixed(1)}%';
+
   @override
   void initState() {
     super.initState();
@@ -59,14 +62,12 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
     final colors = LearnColors.of(context);
     final left = 100 - _loss;
     final recovery = _curve[_loss.round()];
-    final gain = recovery % 1 == 0
-        ? _percent(recovery)
-        : '${recovery.toStringAsFixed(1)}%';
+    final gain = _gainLabel(recovery);
     final limit = _loss <= 70 ? 70 : (_loss <= 90 ? 90 : 95);
     final motion = !MediaQuery.disableAnimationsOf(context);
     return LabColumn(
       children: [
-        RiskResult('Gain needed to get back to ₹100', gain),
+        RiskResult('How much you need to gain to get back to ₹100', gain),
         LearnBars(
           scale: 100,
           items: [
@@ -85,7 +86,7 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
           ],
         ),
         AyreSlider(
-          title: 'Loss from ₹100',
+          title: 'How much you lost from ₹100',
           value: _loss,
           min: 0,
           max: 95,
@@ -94,9 +95,10 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
         ),
         Text(
           _loss == 0
-              ? 'You still have ₹100. There is nothing to recover.'
-              : 'You have ${labMoney(left)} left. Getting back the missing '
-                    '${labMoney(_loss)} takes a $gain gain on that smaller amount.',
+              ? 'You still have ₹100, so there\'s nothing to win back.'
+              : 'You have ${labMoney(left)} left. To win back the '
+                    '${labMoney(_loss)} that\'s missing, that smaller amount '
+                    'has to grow by $gain.',
           style: colors.reading,
         ),
         Row(
@@ -129,8 +131,8 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
               button: true,
               selected: _loss == preset,
               label:
-                  'Explore a ${_percent(preset)} loss. You need about '
-                  '${_percent(_curve[preset.round()])} to recover.',
+                  'Try a ${_percent(preset)} loss. You\'d need a gain of about '
+                  '${_gainLabel(_curve[preset.round()])} to get back.',
               onTap: () => _change(preset),
               excludeSemantics: true,
               child: Material(
@@ -156,7 +158,8 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
                         Text('→', style: colors.label),
                         Expanded(
                           child: Text(
-                            '${preset == 10 ? '≈' : '+'}${_percent(_curve[preset.round()])}',
+                            '${preset == 10 ? '≈' : '+'}'
+                            '${_gainLabel(_curve[preset.round()])}',
                             textAlign: TextAlign.end,
                             style: colors.label.copyWith(color: colors.gain),
                           ),
@@ -175,12 +178,14 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
               RiskSeries(
                 _curve.take(limit + 1).toList(),
                 colors.gain,
-                'Recovery needed at ${_percent(_loss)} loss is $gain.',
+                'If you lose ${_percent(_loss)}, you need to gain $gain to recover.',
               ),
             ],
             axis: 'Loss from 0% to $limit%',
-            description: 'The gain needed rises faster as the balance shrinks.',
-            format: _percent,
+            description:
+                'The more you lose, the faster the gain you need shoots up, '
+                'because you\'re gaining on a smaller and smaller balance.',
+            format: _gainLabel,
             cursor: _loss / limit,
           ),
         ),
@@ -259,13 +264,13 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
 
     RiskSeries path(int index, int count) {
       final outcomes = samples[index].take(count).toList();
-      final label = index == 0 ? 'A, solid' : 'B, dashed';
+      final label = index == 0 ? 'A' : 'B';
       return RiskSeries(
         curves[index],
         index == 0 ? colors.gain : colors.ink,
-        '$label · ${labMoney(curves[index][count])} from '
+        'Run $label: ${labMoney(curves[index][count])} after '
         '${outcomes.where((won) => won).length} wins. '
-        'Longest loss run · ${_streak(outcomes, lossesOnly: true).length}',
+        'Longest run of losses: ${_streak(outcomes, lossesOnly: true).length}.',
         dashed: index == 1,
       );
     }
@@ -274,8 +279,8 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
       children: [
         RiskResult(
           _example
-              ? 'Average per trade after ten trades'
-              : 'Expected result per trade',
+              ? 'Average result per trade after ten trades'
+              : 'What you\'d expect to make or lose per trade, on average',
           labMoney(expectancy),
         ),
         Wrap(
@@ -299,8 +304,9 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
             return LabColumn(
               children: [
                 Text(
-                  'Circles are wins, squares are losses. '
-                  'Rings mark the longest run of losses.',
+                  'Circles are wins and squares are losses. A ring marks the '
+                  'longest run of losses in a row. A is the solid line, B is '
+                  'the dashed line.',
                   style: colors.meta,
                 ),
                 for (final (i, outcomes) in samples.indexed)
@@ -321,9 +327,9 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
                   reveal: count / length,
                   cursor: count / length,
                   description:
-                      'Two runs of $length trades. '
-                      'The lines show total profit or loss before costs.',
-                  axis: 'Running result · $count of $length trades',
+                      'These are two runs of $length trades. The lines show '
+                      'your total profit or loss so far, before costs.',
+                  axis: 'Running total after $count of $length trades',
                   format: labMoney,
                 ),
               ],
@@ -332,7 +338,9 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
         ),
         if (_example)
           Text(
-            'Both runs have four ₹20 gains and six ₹10 losses. Each finishes ₹20 ahead. In A all six losses come together. In B the longest losing run is two.',
+            'Both runs have four wins of ₹20 and six losses of ₹10. Each '
+            'one ends ₹20 ahead. In run A, all six losses come one after '
+            'another. In run B, the longest run of losses is two in a row.',
             style: colors.reading,
           )
         else ...[
@@ -348,16 +356,16 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
             },
           ),
           Text(
-            'A win adds ${labMoney(_win)}. A loss takes away ${labMoney(_loss)}. '
-            'At these odds the expected total for 100 trades is '
-            '${labMoney(100 * expectancy)} before costs.',
+            'Each win adds ${labMoney(_win)} and each loss takes away '
+            '${labMoney(_loss)}. With these odds, you\'d expect a total of '
+            '${labMoney(100 * expectancy)} over 100 trades, before costs.',
             style: colors.reading,
           ),
           RiskControls(
-            label: 'Change win and loss amounts',
+            label: 'Change the win and loss amounts',
             children: [
               AyreSlider(
-                title: 'Win',
+                title: 'Win amount',
                 value: _win,
                 min: 10,
                 max: 500,
@@ -368,7 +376,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
                 },
               ),
               AyreSlider(
-                title: 'Loss',
+                title: 'Loss amount',
                 value: _loss,
                 min: 10,
                 max: 500,
@@ -467,14 +475,14 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
 
     return LabColumn(
       children: [
-        RiskResult('Whole shares within both limits', '$shares'),
+        RiskResult('Whole shares that fit within both limits', '$shares'),
         Text(
-          '${labMoney(budgetPaise / 100)} budget ÷ '
+          '${labMoney(budgetPaise / 100)} risk budget ÷ '
           '${labMoney(riskPaise / 100)} planned loss per share',
           style: colors.label,
         ),
         Text(
-          'Capital ${labMoney(_capital)} · Entry ${labMoney(_entry)}',
+          'Capital ${labMoney(_capital)} · Entry price ${labMoney(_entry)}',
           style: colors.meta,
         ),
         _BudgetBar(
@@ -483,17 +491,26 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
         ),
         Text(
           shares == 0
-              ? 'The budget covers less than one share’s planned loss.'
-              : 'Each slice covers ${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
-                    'The planned loss is ${labMoney(atRisk)}. '
-                    '${labMoney(budgetPaise / 100 - atRisk)} of the budget is left.',
+              ? 'Your risk budget is smaller than the planned loss on even '
+                    'one share.'
+              : 'Each slice of the bar stands for '
+                    '${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
+                    'Your planned loss is ${labMoney(atRisk)}. '
+                    '${labMoney(budgetPaise / 100 - atRisk)} of your risk '
+                    'budget is left over.',
           style: colors.meta,
         ),
         Text(
-          cashLimit < budgetLimit
-              ? 'Your cash limits you to $cashLimit shares even though the risk budget fits $budgetLimit.'
-              : 'Buying $shares costs ${labMoney(used)}. Selling at the exit price of '
-                    '${labMoney(_exit)} would give a gain of ${labMoney(potential)} before costs.',
+          shares == 0
+              ? 'No whole shares fit. Compare the planned loss on one share '
+                    'with the amount in the budget.'
+              : cashLimit < budgetLimit
+              ? 'Your cash only lets you buy $cashLimit shares, even though '
+                    'your risk budget would allow $budgetLimit.'
+              : 'Buying $shares ${shares == 1 ? 'share' : 'shares'} costs '
+                    '${labMoney(used)}. If you sold at your exit price of '
+                    '${labMoney(_exit)}, you\'d gain ${labMoney(potential)}, '
+                    'before costs.',
           style: colors.reading,
         ),
         AyreSlider(
@@ -519,7 +536,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           },
         ),
         RiskControls(
-          label: 'Change capital, entry and exit price',
+          label: 'Change capital, entry price and exit price',
           children: [
             AyreSlider(
               title: 'Capital',
@@ -533,7 +550,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
               },
             ),
             AyreSlider(
-              title: 'Entry',
+              title: 'Entry price',
               min: 10,
               max: 500,
               value: _entry,
@@ -669,9 +686,9 @@ class _CostDragLabState extends State<_CostDragLab> {
           ),
         ),
         Text(
-          'You bought ten shares for ₹100 each. At an expected exit price of '
-          '${labMoney(_expectedExit)}, the gain would be ${labMoney(gross)} before costs. '
-          'Each slice reduces what you keep.',
+          'You bought ten shares at ₹100 each. If your exit price is '
+          '${labMoney(_expectedExit)}, you\'d gain ${labMoney(gross)} before '
+          'costs. Each slice below takes a bit of that away from what you keep.',
           style: c.reading,
         ),
         AyreSlider(
@@ -702,8 +719,9 @@ class _CostDragLabState extends State<_CostDragLab> {
             },
           ),
         Text(
-          'Slippage means you sold below the expected price in this example. '
-          'Each amount covers all ten shares. The tax amounts are fictional.',
+          'Slippage means you sold at a price lower than the one you '
+          'expected, in this example. Each amount covers all ten shares '
+          'together. The tax amounts here are made up.',
           style: c.meta,
         ),
       ],
@@ -741,10 +759,10 @@ class _CostWaterfall extends StatelessWidget {
     return LabColumn(
       children: [
         RiskResult(
-          count == amounts.length ? 'Net result' : 'Result so far',
+          count == amounts.length ? 'Final result after costs' : 'Result so far',
           labMoney(net),
         ),
-        Text('Gross profit · ${labMoney(gross)}', style: c.label),
+        Text('Profit before costs · ${labMoney(gross)}', style: c.label),
         LayoutBuilder(
           builder: (context, constraints) {
             final unit = constraints.maxWidth / scale;
@@ -792,8 +810,9 @@ class _CostWaterfall extends StatelessWidget {
         ),
         Text(
           net < 0
-              ? 'Costs of ${labMoney(deducted)} exceed the gain by ${labMoney(-net)}.'
-              : '${labMoney(deducted)} in costs · ${labMoney(net)} left',
+              ? 'The costs of ${labMoney(deducted)} are ${labMoney(-net)} '
+                    'more than the gain, so you\'d end up with a loss.'
+              : '${labMoney(deducted)} in costs · ${labMoney(net)} left for you',
           style: c.label,
         ),
         Wrap(
@@ -857,13 +876,13 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
             return LabColumn(
               children: [
                 RiskResult(
-                  'First batch · start with ₹100',
+                  'Batch 1 · starts with ₹100',
                   labMoney(equity[flips]),
                   roll: false,
                 ),
                 Text(
-                  'Heads (●) adds ₹1. Tails (□) takes ₹1 away. '
-                  'Rings mark the longest run of either side.',
+                  'Heads (●) adds ₹1 and tails (□) takes ₹1 away. A ring '
+                  'marks the longest streak of the same side in a row.',
                   style: colors.meta,
                 ),
                 _CoinBatch(
@@ -886,8 +905,9 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
                     ),
                   ],
                   description:
-                      'The balance after $flips flips, compared with the starting ₹100.',
-                  axis: 'Balance · $flips of $_count flips',
+                      'Your balance after $flips flips, compared with the '
+                      '₹100 you started with.',
+                  axis: 'Balance after $flips of $_count flips',
                   format: labMoney,
                   reveal: fraction,
                   cursor: fraction,
@@ -917,8 +937,9 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
           ],
         ),
         Text(
-          'Compare the same first ten flips with all 100. The batches may look '
-          'different even though each flip has a 50% chance of heads.',
+          'Compare just the first ten flips with all 100. The batches can '
+          'look very different from each other, even though every single '
+          'flip has a 50% chance of heads.',
           style: colors.reading,
         ),
         _ResampleButton(
@@ -963,7 +984,7 @@ class _CoinBatch extends StatelessWidget {
         Text(
           count == 0
               ? '$name · Ready to flip'
-              : '$name · $heads of $count heads ($share)',
+              : '$name · $heads of $count flips were heads ($share)',
           style: AppTypo.rowLabel(context.tokens),
         ),
         _SampleGrid(outcomes: outcomes, count: count),
@@ -1122,7 +1143,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
     final regain = '${recovery.toStringAsFixed(1)}%';
     return LabColumn(
       children: [
-        RiskResult('Recovery needed after period 4', regain),
+        RiskResult('Gain needed to recover after period 4', regain),
         ChartDrawOn(
           builder: (_, t) => RiskPlot(
             reveal: t,
@@ -1142,22 +1163,24 @@ class _CompoundingLabState extends State<_CompoundingLab> {
             drop: (period: 4, peak: uneven[3], trough: uneven[4]),
             description:
                 'Both paths start at ₹10,000. The dashed path drops '
-                '${_percent(_drawdown)} at period 4 and needs $regain to recover.',
-            axis: 'Balance · period $_period of 8',
+                '${_percent(_drawdown)} in period 4, and then needs a gain '
+                'of $regain to get back.',
+            axis: 'Balance at period $_period of 8',
             format: labMoney,
             cursor: _period / 8,
             pointLabel: (period) =>
-                'Period $period. Steady balance, then balance with the drop',
+                'Period $period. First the steady balance, then the balance '
+                'with the drop.',
             onSelect: (fraction) => _select((fraction * 8).round()),
           ),
         ),
         Text(
-          'The balance at period $_period is ${belowPeak.toStringAsFixed(1)}% '
-          'below its highest point so far, ${labMoney(peak)}.',
+          'At period $_period, the balance is ${belowPeak.toStringAsFixed(1)}% '
+          'below the highest it has reached so far, which is ${labMoney(peak)}.',
           style: colors.meta,
         ),
         AyreSlider(
-          title: 'Inspect period',
+          title: 'Look at period',
           value: _period.toDouble(),
           min: 0,
           max: 8,
@@ -1165,9 +1188,10 @@ class _CompoundingLabState extends State<_CompoundingLab> {
           onChanged: (value) => _select(value.round()),
         ),
         Text(
-          'At period 4, a ${_percent(_drawdown)} drop takes ${labMoney(uneven[3])} '
-          'to ${labMoney(uneven[4])}. Later gains of ${_percent(_gain)} '
-          'work on the new balance.',
+          'In period 4, a ${_percent(_drawdown)} drop takes your balance '
+          'from ${labMoney(uneven[3])} down to ${labMoney(uneven[4])}. '
+          'The gains of ${_percent(_gain)} after that are worked out on the '
+          'new, lower balance.',
           style: colors.reading,
         ),
         AyreSlider(
@@ -1182,7 +1206,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
           },
         ),
         AyreSlider(
-          title: 'Gain in a growth period',
+          title: 'Gain in each growth period',
           value: _gain,
           min: 0,
           max: 20,
@@ -1282,15 +1306,18 @@ class _DiversificationLabState extends State<_DiversificationLab> {
           ),
         ),
         Text(
-          '$affected of $holdings down by 10%. Each holding started at '
-          '${labMoney(500 / holdings)}.',
+          '$affected of $holdings ${holdings == 1 ? 'holding' : 'holdings'} '
+          'fell by 10%. Each holding started at ${labMoney(500 / holdings)}.',
           style: c.meta,
         ),
         MergeSemantics(
           child: Row(
             children: [
               Expanded(
-                child: Text('Shared risk · all fall together', style: c.label),
+                child: Text(
+                  'Shared risk · everything falls together',
+                  style: c.label,
+                ),
               ),
               Switch.adaptive(
                 value: _allFall,
@@ -1315,8 +1342,11 @@ class _DiversificationLabState extends State<_DiversificationLab> {
         ),
         Text(
           _allFall
-              ? 'If every holding falls by 10%, you lose ₹50 however many times you split the money.'
-              : 'If just one share falls by 10%, you lose ₹50 with one holding or ₹10 with five equal holdings.',
+              ? 'If every holding falls by 10%, you lose ₹50, no matter '
+                    'how many pieces you split your money into.'
+              : 'If just one holding falls by 10%, you lose ₹50 if you have '
+                    'one holding, or only ₹10 if you split the money equally '
+                    'across five holdings.',
           style: c.reading,
         ),
       ],

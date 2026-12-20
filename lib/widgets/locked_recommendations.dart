@@ -8,6 +8,8 @@ import '../screens/paywall_screen.dart';
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
+import 'recommendation_heading.dart';
+import 'recommendation_theme.dart';
 
 /// The Recommendations area while the paywall applies and there is no
 /// subscription.
@@ -35,10 +37,7 @@ class LockedRecommendationsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel(
-          label: 'Recommendations',
-          padding: EdgeInsets.only(bottom: AppSpace.sm),
-        ),
+        const RecommendationHeading(),
         Stack(
           children: [
             const Positioned.fill(child: _PlaceholderLayer()),
@@ -72,7 +71,12 @@ class LockedRecommendationsSection extends StatelessWidget {
                           ExcludeSemantics(
                             child: Text(
                               _body,
-                              style: AppTypo.body(context.tokens),
+                              style: AppTypo.body(
+                                context.tokens,
+                                color: RecommendationTheme.isNight(context)
+                                    ? RecommendationInk.nightBody
+                                    : null,
+                              ),
                             ),
                           ),
                           const SizedBox(height: AppSpace.md),
@@ -105,15 +109,20 @@ class _LockTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final night = RecommendationTheme.isNight(context);
     return Container(
       width: AppShape.prominentTileSize,
       height: AppShape.prominentTileSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: t.surfaceRaised,
+        color: night ? t.accentSoft : t.surfaceRaised,
         borderRadius: AppShape.field,
       ),
-      child: AyreIcon(AyreGlyph.lock, size: 24, color: t.foregroundMuted),
+      child: AyreIcon(
+        AyreGlyph.lock,
+        size: 24,
+        color: night ? t.accentInk : t.foregroundMuted,
+      ),
     );
   }
 }

@@ -2,98 +2,94 @@ import 'package:flutter/material.dart';
 
 import '../screens/lesson_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
-import '../widgets/ayre_sheet.dart';
+import '../widgets/recommendation_theme.dart' show RecommendationTheme;
 import 'learn_design.dart';
 import 'learning_repository.dart';
 
 enum LearnContext {
-  recommendations('Understanding recommendations', {
-    'levels':
-        'See how the entry price, stop and exit price change the planned '
-        'loss and possible gain.',
-    'potential_return':
-        'The percentage measures the distance to the exit price. '
-        'It cannot tell you how likely that move is.',
-    'rationale':
-        'Find the reasons behind a recommendation and the assumptions '
-        'it depends on.',
-    'recommendation_card': 'Explore the details of a fictional recommendation.',
-  }),
-  reports('How to read this report', {
-    'weekly_report_card':
-        'The outcome shows which level the report records '
-        'as reached. Returns and rupee amounts use the report’s assumptions.',
-    'personal_results':
-        'Different fills, quantities and costs can produce a '
-        'different personal result.',
-    'option_label':
-        'On an options label, the month, strike and CE or PE '
-        'describe the contract.',
-  }),
-  registration('How to verify a registration', {
-    'verify_registration':
-        'Compare the name, registration number, category '
-        'and contact information with SEBI’s official register.',
-  }),
-  updates('Understanding research alerts', {
-    'exit_updates':
-        'An update records a change to a recommendation. An exit '
-        'update closes it in the research record.',
-    'potential_return':
-        'The percentage on a recommendation measures the '
-        'distance from entry to the published exit price.',
-  });
+  recommendations(
+    'Understanding recommendations',
+    'The analyst suggests an entry range, a target and a stop-loss level. Reading the card won’t place an order.',
+    'recommendation_card',
+    related: {
+      'levels': 'Here you can see how your entry price, your stop and your exit price decide how much you plan to lose and how much you could possibly gain.',
+      'potential_return': "The percentage shows how far away the exit price is. It doesn't tell you how likely it is that the price will actually get there.",
+      'rationale': 'Find out the reasons behind a recommendation, and the assumptions it depends on.',
+    },
+  ),
+  reports(
+    'How to read this report',
+    "The outcome tells you which level the report records as reached. The returns and rupee amounts are worked out using the report's own assumptions.",
+    'weekly_report_card',
+    related: {
+      'personal_results': "Your own result can be different, because your fills (the prices your orders actually got executed at), your quantities and your costs may not match the report's.",
+      'option_label': 'On an options label, the month, the strike (the price the option is set at) and CE or PE (call or put) together describe which contract it is.',
+    },
+  ),
+  registration(
+    'How to verify a registration',
+    "Check the name, registration number, category and contact details against SEBI's official register, and see whether they match.",
+    'verify_registration',
+  ),
+  updates(
+    'Understanding research alerts',
+    'An update records a change made to a recommendation. An exit update closes the recommendation in the research record.',
+    'exit_updates',
+    related: {
+      'potential_return': 'The percentage on a recommendation shows the distance from the entry price to the published exit price.',
+    },
+  );
 
-  const LearnContext(this.title, this.topics);
-
+  const LearnContext(this.title, this.summary, this.key, {this.related = const {}});
   final String title;
-  final Map<String, String> topics;
+  final String summary;
+  final String key;
+
+  // Keep the extra explanations beside their lesson links, outside quick help.
+  final Map<String, String> related;
 }
 
-/// A card has one direct lesson link. The separate section help still lets
-/// readers browse related lessons. The lesson uses fictional data only.
+// Match Home actions and reserve the board's positive ink for price gains.
+Color _guideInk(BuildContext context, LearnContext topic, LearnColors colors) =>
+    topic == LearnContext.recommendations && RecommendationTheme.isNight(context)
+        ? context.tokens.accentInk
+        : colors.forest;
+
 class CardLessonLink extends StatelessWidget {
   const CardLessonLink.recommendation({super.key})
-    : _lessonKey = 'recommendation_card';
-  const CardLessonLink.report({super.key}) : _lessonKey = 'weekly_report_card';
-
-  final String _lessonKey;
+    : topic = LearnContext.recommendations;
+  const CardLessonLink.report({super.key}) : topic = LearnContext.reports;
+  final LearnContext topic;
 
   @override
   Widget build(BuildContext context) {
-    final lesson = LearningScope.maybeOf(context)?.find(_lessonKey);
-    if (lesson == null) return const SizedBox.shrink();
-
-    final t = context.tokens;
-    void open() => showLearnPage(context, LessonScreen(lesson: lesson));
+    if (LearningScope.maybeOf(context)?.find(topic.key) == null) {
+      return const SizedBox.shrink();
+    }
+    final c = LearnColors.of(context);
+    final ink = _guideInk(context, topic, c);
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Semantics(
-        container: true,
-        button: true,
-        label: 'What is this? Open the lesson “${lesson.title}”',
-        onTap: open,
-        excludeSemantics: true,
-        child: TextButton.icon(
-          style: TextButton.styleFrom(
-            backgroundColor: t.accentSoft,
-            foregroundColor: t.textPrimary,
-            textStyle: AppTypo.chip(t),
-            minimumSize: const Size(AppSpace.minTarget, 36),
-            tapTargetSize: MaterialTapTargetSize.padded,
-            shape: const StadiumBorder(),
-          ),
-          icon: AyreIcon(AyreGlyph.learn, size: 16, color: t.accentInk),
-          label: const Text('What is this?'),
-          onPressed: open,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          backgroundColor: c.sage,
+          foregroundColor: ink,
+          textStyle: c.label.copyWith(fontSize: 14),
+          minimumSize: const Size(48, 40),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          shape: const StadiumBorder(),
         ),
+        icon: AyreIcon(AyreGlyph.about, size: 18, color: ink),
+        label: const Text('What is this?'),
+        onPressed: () => showLearnGuide(context, topic),
       ),
     );
   }
 }
 
-/// One entry point for a whole group of results, even on long lists.
 class ContextualLearning extends StatelessWidget {
   const ContextualLearning(this.topic, {super.key, this.iconOnly = false});
 
@@ -102,41 +98,15 @@ class ContextualLearning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = LearningScope.maybeOf(context);
-    if (library == null) return const SizedBox.shrink();
-
-    void open() {
-      showAyreSheet<void>(
-        context: context,
-        builder: (sheetContext) => AyreSheet(
-          title: topic.title,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final item in topic.topics.entries)
-                if (library.find(item.key) case final lesson?)
-                  LearnRow(
-                    title: lesson.title,
-                    subtitle: item.value,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      if (!context.mounted) return;
-                      showLearnPage(context, LessonScreen(lesson: lesson));
-                    },
-                  ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    const size = Size.square(AppSpace.minTarget);
-    final ink = context.tokens.foregroundMuted;
-    final icon = AyreIcon(AyreGlyph.about, size: 18, color: ink);
+    if (LearningScope.maybeOf(context) == null) return const SizedBox.shrink();
+    final c = LearnColors.of(context);
+    final ink = _guideInk(context, topic, c);
+    void open() => showLearnGuide(context, topic);
+    final icon = AyreIcon(AyreGlyph.about, size: 20, color: ink);
     if (iconOnly) {
       return IconButton(
         tooltip: topic.title,
-        style: IconButton.styleFrom(minimumSize: size, foregroundColor: ink),
+        style: IconButton.styleFrom(minimumSize: const Size.square(48)),
         onPressed: open,
         icon: icon,
       );
@@ -144,26 +114,44 @@ class ContextualLearning extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: size,
-          foregroundColor: ink,
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-        ),
         onPressed: open,
+        style: TextButton.styleFrom(
+          minimumSize: const Size.square(48),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             icon,
-            const SizedBox(width: AppSpace.xs),
-            Flexible(
-              child: Text(
-                topic.title,
-                style: AppTypo.bodyStrong(context.tokens, color: ink),
-              ),
-            ),
+            const SizedBox(width: 8),
+            Flexible(child: Text(topic.title, style: c.label.copyWith(color: ink, fontSize: 15))),
           ],
         ),
       ),
     );
+  }
+}
+
+void showLearnGuide(BuildContext context, LearnContext topic) {
+  final lesson = LearningScope.maybeOf(context)?.find(topic.key);
+  showSectionInfo(
+    context: context,
+    title: topic.title,
+    message: topic.summary,
+    onLearnMore: lesson == null
+        ? null
+        : () => openLearnLesson(context, lesson, lab: lesson.hasLab),
+  );
+}
+
+/// Open a lesson in its own tab. Standalone Learn views may have just one
+/// navigator, in which case the current route stack is already the right one.
+void openLearnLesson(BuildContext context, Lesson lesson, {bool lab = false}) {
+  final page = LessonScreen(lesson: lesson, lab: lab);
+  final open = LearningScope.navigatorOf(context);
+  if (open != null) {
+    open(page);
+  } else {
+    showLearnPage(context, page);
   }
 }

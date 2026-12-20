@@ -10,7 +10,6 @@ import '../widgets/ayre_sheet.dart';
 import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_repository.dart';
-import 'story_choice.dart';
 
 class GlossaryTerm {
   const GlossaryTerm(
@@ -27,10 +26,11 @@ class GlossaryTerm {
   final String example;
   final List<String> aliases;
 
-  Iterable<String> get names => [name, ...aliases];
+  Iterable<String> get names => [name, if (label != name) label, ...aliases];
 
   // Keep historical bookmark IDs while displaying the same terms as the lessons.
   String get label => switch (name) {
+    'SmartODR' => 'SMART ODR',
     'Split' => 'Stock split',
     'Short' => 'Short selling',
     'Exit call' => 'Exit update',
@@ -44,593 +44,593 @@ class GlossaryTerm {
 const List<GlossaryTerm> glossaryTerms = [
   GlossaryTerm(
     'Absolute return',
-    'The percentage you gained or lost over the whole time you held an investment.',
+    "This is the percentage you gained or lost over the whole time you held an investment. It doesn't matter how long that took. It only compares where you ended up with where you started.",
     'absolute_return',
-    '₹100 growing to ₹120 is a 20% gain, whether it took a month or a year.',
+    "₹100 growing to ₹120 is a 20% gain. That's true whether it took a month or a year.",
   ),
   GlossaryTerm(
     'Annualised return',
-    'The steady yearly rate that would turn your starting amount into your final amount.',
+    'This is the steady yearly rate that would turn the amount you started with into the amount you ended with. It lets you compare investments that were held for different lengths of time.',
     'annualised',
-    'At 10% a year, ₹100 becomes ₹110, then ₹121. The actual years can differ.',
+    'At 10% a year, ₹100 becomes ₹110 after the first year, then ₹121 after the second. The real years may not have gone that smoothly.',
     ['annualized return'],
   ),
   GlossaryTerm(
     'Ask',
-    'The price a seller wants for a share.',
+    "This is the price a seller is asking for a share. Think of it as the number on the seller's price tag.",
     'liquidity',
-    'If sellers want ₹100 and ₹102, the best ask is ₹100.',
+    "Say one seller wants ₹100 and another wants ₹102. The best ask is ₹100, because it's the lowest price a buyer would have to pay.",
     ['ask price'],
   ),
   GlossaryTerm(
     'Assets',
-    'Things a business owns or controls that can help it earn money.',
+    'Assets are things a business owns or controls that can help it earn money.',
     'balance_sheet',
-    'A shop’s ₹5,000 fridge and ₹2,000 in cash are both assets.',
+    'A shop has a ₹5,000 fridge and ₹2,000 in cash. Both of them are assets.',
     ['asset'],
   ),
   GlossaryTerm(
     'Averaging down',
-    'Buying more at a lower price brings down your average cost per share.',
+    'This means buying more of something at a lower price, which brings down your average cost per share.',
     'averaging_down',
-    'Buy one share at ₹100 and another at ₹80. The average falls to ₹90, but you now have two shares at risk.',
+    'You buy one share at ₹100 and another at ₹80, so your average cost falls to ₹90. But you now hold two shares, so more of your money is at risk.',
   ),
   GlossaryTerm(
     'Balance sheet',
-    'A picture of what a company owns and owes on one date.',
+    'A balance sheet is a snapshot of what a company owns and what it owes on one particular date.',
     'balance_sheet',
-    '₹500 in assets minus ₹200 owed leaves ₹300 for the owners on the books.',
+    'A company has ₹500 in assets and owes ₹200. On paper, that leaves ₹300 for its owners.',
   ),
   GlossaryTerm(
     'Bid',
-    'The price someone offers to pay for a share.',
+    'This is the price a buyer is offering to pay for a share.',
     'liquidity',
-    'If two buyers offer ₹98 and ₹99, the best bid is ₹99.',
+    "Two buyers offer ₹98 and ₹99. The best bid is ₹99, because it's the highest price anyone is offering.",
   ),
   GlossaryTerm(
     'Bonus issue',
-    'A company gives extra shares to eligible owners in proportion to what they hold.',
+    'This is when a company gives extra shares to its eligible owners, in proportion to how many shares each one already holds.',
     'bonus_issue',
-    'A one-for-one bonus doubles 10 shares to 20. The price per share usually adjusts.',
+    'In a one-for-one bonus, your 10 shares become 20. The price of each share usually adjusts to reflect the new count.',
     ['bonus shares', 'bonus'],
   ),
   GlossaryTerm(
     'Break-even',
-    'The point where the result is zero after counting the amounts in your example.',
+    "This is the point where your result is exactly zero, once you count the amounts in the example. Below it you're losing, and above it you're gaining.",
     'option_payoff',
-    'A ₹100 call bought for ₹5 breaks even at ₹105 at expiry before other costs.',
+    'You buy a ₹100 call option for ₹5. At expiry, it breaks even if the share is at ₹105, before any other costs.',
     ['break even', 'breakeven', 'break-even price'],
   ),
   GlossaryTerm(
     'Broker',
-    'The firm or person who sends your order to the exchange.',
+    'A broker is the firm or person who sends your order to the exchange for you.',
     'match_roles',
-    'You ask to buy 20 shares. Your broker sends the order for a match.',
+    'You ask to buy 20 shares. Your broker sends that order to the exchange so it can be matched with a seller.',
     ['stockbroker'],
   ),
   GlossaryTerm(
     'Brokerage',
-    'A fee a broker may charge you for a trade.',
+    'This is a fee your broker may charge you for making a trade.',
     'cost_drag',
-    'Two orders at ₹2 each cost ₹4 in brokerage.',
+    "You place two orders, and each one costs ₹2 in brokerage. That's ₹4 in total.",
   ),
   GlossaryTerm(
     'Call option',
-    'You pay for the right to buy at a set price or receive a cash difference under the contract.',
+    'When you buy a call option, you pay for the right to buy at a set price. Depending on the contract, you may get that right in the form of a cash difference instead.',
     'call_put',
-    'A ₹100 call is worth ₹8 per unit at expiry if the share ends at ₹108, before the premium.',
+    'You hold a ₹100 call and the share ends at ₹108 at expiry. The call is worth ₹8 per unit, before you subtract the premium you paid.',
     ['call', 'calls', 'CE'],
   ),
   GlossaryTerm(
     'Candle body',
-    'The thick part of a candle joins the first and last prices for the period.',
+    'The thick part of a candle. It joins the price at the start of the period to the price at the end of it.',
     'candlesticks',
-    'A ₹100 open and ₹103 close make a body ₹3 tall.',
+    'A share opens at ₹100 and closes at ₹103. The body of its candle is ₹3 tall.',
     ['body'],
   ),
   GlossaryTerm(
     'Candlestick',
-    'One mark on a chart shows the first, highest, lowest and last prices in a period.',
+    'A candlestick is one mark on a chart that shows four prices for a period: the first, the highest, the lowest and the last.',
     'candlesticks',
-    'A candle opens at ₹100, reaches ₹105 and ₹98, and closes at ₹102. It can’t tell you which extreme came first.',
+    "A candle opens at ₹100, reaches a high of ₹105 and a low of ₹98, and closes at ₹102. It doesn't tell you whether the high or the low came first.",
     ['candlesticks', 'candle'],
   ),
   GlossaryTerm(
     'Capital gain',
-    'A profit from selling an investment, measured under the tax rules for that asset.',
+    "This is the profit you make when you sell an investment. The tax rules for that kind of asset decide exactly how it's measured.",
     'tax_basics',
-    'An investment bought for ₹80 and sold for ₹95 gains ₹15 before costs or adjustments.',
+    "You buy an investment for ₹80 and sell it for ₹95. That's a gain of ₹15, before costs or any adjustments.",
     ['capital gains'],
   ),
   GlossaryTerm(
     'Cash flow',
-    'Cash that actually comes in or goes out of a business.',
+    "This is the cash that actually comes into a business or goes out of it, which isn't always the same as the sales it has booked.",
     'cash_flow',
-    'You bill ₹500 in March. If the customer pays in April, that cash comes in during April.',
-  ),
-  GlossaryTerm(
-    'Common risk',
-    'One event can hurt several of the investments you hold.',
-    'diversification',
-    'Higher fuel costs may hurt all five airlines in a portfolio.',
-    ['shared risk'],
+    'You send a customer a ₹500 bill in March. If they pay in April, the cash comes in during April.',
   ),
   GlossaryTerm(
     'Cash settlement',
-    'The parties settle what is owed in money, without transferring the shares.',
+    'In cash settlement, the two sides settle what they owe in money. No shares change hands.',
     'contract_settlement',
-    'A cash-settled option worth ₹5 per unit at expiry pays ₹50 for 10 units before costs.',
+    'A cash-settled option is worth ₹5 per unit at expiry. For 10 units, it pays ₹50 before costs.',
     ['cash-settled'],
   ),
   GlossaryTerm(
     'Circuit breaker',
-    'A rule that pauses trading when the whole market moves far enough.',
+    'This is a rule that pauses trading when the whole market moves up or down by a large enough amount.',
     'trading_day',
-    'A sharp index fall can pause trades in many shares during the session.',
+    'The index falls sharply during the session. Trading in many shares can be paused until things settle.',
     ['circuit', 'circuits'],
   ),
   GlossaryTerm(
+    'Common risk',
+    'This is when one event can hurt several of the investments you hold at the same time.',
+    'diversification',
+    'Your portfolio has five airline shares. Higher fuel costs may hurt all five of them together.',
+    ['shared risk'],
+  ),
+  GlossaryTerm(
     'Compounding',
-    'Each new percentage change applies to the money you have after the last change.',
+    'With compounding, each new percentage change applies to the money you have after the previous change, not to the amount you started with.',
     'compounding',
-    'Two gains of 10% take ₹100 to ₹110, then ₹121.',
+    'You gain 10% twice. ₹100 becomes ₹110 after the first gain, then ₹121 after the second.',
   ),
   GlossaryTerm(
     'Confirmation bias',
-    'You give more weight to facts that fit what you already believe.',
+    "This is the habit of giving more weight to facts that match what you already believe, and less weight to facts that don't.",
     'confirmation_bias',
-    'You expect sales to rise and read only reports that agree.',
+    "You expect a company's sales to rise, so you only read the reports that agree with you.",
   ),
   GlossaryTerm(
     'Conflict of interest',
-    'A personal or business interest that could sway someone’s judgement.',
+    "This is a personal or business interest that could influence someone's judgement, even if they don't mean it to.",
     'disclosures',
-    'A firm covers a company that also pays it for other work.',
+    'A research analyst writes about a company that also paid the analyst for other work. The analyst has to disclose this.',
     ['conflicts of interest'],
   ),
   GlossaryTerm(
     'Contract note',
-    'A record from your broker of the trades made for you and the charges.',
+    'A contract note is a record your broker gives you. It lists the trades made for you and the charges on them.',
     'personal_results',
-    'You can compare the ₹101 price on the note with the ₹100 you expected.',
+    'You expected to pay ₹100 per share, and the note shows ₹101. You can compare the two numbers.',
     ['contract notes'],
   ),
   GlossaryTerm(
     'Corporate action',
-    'A company decision that affects its shares or the people who own them.',
+    'This is a decision by a company that affects its shares, or the people who own them.',
     'corporate_actions',
-    'A two-for-one split turns 10 shares into 20.',
+    'A two-for-one split turns your 10 shares into 20.',
     ['corporate actions'],
   ),
   GlossaryTerm(
     'Correlation',
-    'How strongly two sets of returns move together or in opposite directions.',
+    'Correlation shows how strongly two sets of returns move together, or move in opposite directions.',
     'correlation',
-    'If two shares often rise and fall together, their returns may have a positive correlation.',
+    'Two shares often rise and fall on the same days. Their returns may then have a positive correlation.',
   ),
   GlossaryTerm(
     'Debt',
-    'Money you or a business have borrowed and must pay back.',
+    'Debt is money that you, or a business, have borrowed and must pay back.',
     'debt',
-    'A company borrows ₹500. It owes ₹500 plus any interest.',
+    'A company borrows ₹500. It now owes ₹500, plus any interest.',
   ),
   GlossaryTerm(
     'Delivery',
-    'The actual transfer of shares to complete a purchase or sale.',
+    'Delivery is the actual transfer of shares that completes a purchase or a sale.',
     'holding_styles',
-    'After delivery of 12 shares, the buyer can see them in the demat account.',
+    'After the delivery of 12 shares, the buyer can see those shares in their demat account.',
   ),
   GlossaryTerm(
     'Demand',
-    'How much buyers want to buy at a given price.',
+    'Demand is how much buyers want to buy at a given price.',
     'exchange',
-    'Two people each want 10 shares at ₹99, giving demand for 20 shares at that price.',
+    'Two people each want 10 shares at ₹99. The demand at that price is 20 shares.',
   ),
   GlossaryTerm(
     'Demat account',
-    'The account that holds your shares electronically.',
+    'A demat account is the account that holds your shares in electronic form, so there are no paper certificates.',
     'demat',
-    'Your statement shows 12 shares in a company after the purchase settles.',
+    'Once your purchase has settled, your statement shows 12 shares of the company.',
     ['demat'],
   ),
   GlossaryTerm(
     'Derivative',
-    'A contract whose value depends on something else, such as a share or index.',
+    'A derivative is a contract whose value depends on something else, such as a share or an index.',
     'futures_options',
-    'A contract tied to a share can change in value as that share moves from ₹90 to ₹95.',
+    'You hold a contract tied to a share. When that share moves from ₹90 to ₹95, the value of your contract can change too.',
     ['derivatives'],
   ),
   GlossaryTerm(
     'Disclosure',
-    'A note that tells you about interests or ties that may matter when you read a report.',
+    'A disclosure is a note that tells you about interests or ties that may matter when you read a report.',
     'disclosures',
-    'The author says they own shares in the company they cover.',
+    'The author of a report says they own shares in the company they are writing about.',
     ['disclosures'],
   ),
   GlossaryTerm(
     'Diversification',
-    'Spreading your money across investments that face different risks.',
+    "This means spreading your money across investments that face different risks, so one problem doesn't hurt everything at once.",
     'diversification',
-    'One of five equal holdings falls 10%. If the others stay flat, you lose 2% overall.',
+    'You hold five equal investments, and one of them falls 10%. If the other four stay flat, you lose 2% overall.',
   ),
   GlossaryTerm(
     'Dividend',
-    'A payment a company makes to eligible shareholders.',
+    'A dividend is a payment that a company makes to its eligible shareholders.',
     'dividend',
-    '₹3 for each of 10 eligible shares gives you ₹30 before tax.',
+    'The company pays ₹3 for each share, and you hold 10 eligible shares. You receive ₹30, before tax.',
     ['dividends'],
   ),
   GlossaryTerm(
     'Drawdown',
-    'How far your balance has fallen from its high point.',
+    'This is how far your balance has fallen from its highest point.',
     'compounding',
-    'A fall from a peak of ₹500 to ₹400 is a 20% drawdown.',
+    "Your balance falls from a peak of ₹500 to ₹400. That's a 20% drawdown.",
   ),
   GlossaryTerm(
     'Entry',
-    'The price where you get in, or where a recommendation starts measuring the move.',
+    'This is the price at which you get into a trade. It can also be the price from which a recommendation starts measuring the move.',
     'levels',
-    'An entry price of ₹100 and a rise to ₹110 mean a 10% gain before costs.',
+    "Your entry price is ₹100, and the price rises to ₹110. That's a 10% gain, before costs.",
     ['entry price'],
   ),
   GlossaryTerm(
     'EPS',
-    'The profit for each ordinary share, using the average share count over the period.',
+    'EPS (earnings per share) is the profit that belongs to each ordinary share. It uses the average number of shares over the period.',
     'pe',
-    'If the share count stays at 100 and owners’ profit is ₹500, earnings per share are ₹5.',
+    'The company has 100 shares, and the profit for its owners is ₹500. Its earnings per share are ₹5.',
     ['earnings per share', 'profit per share'],
   ),
   GlossaryTerm(
     'Equity',
-    'What a business has left for its owners on paper after subtracting what it owes.',
+    'Equity is what a business has left on paper for its owners, after it subtracts everything it owes.',
     'balance_sheet',
-    '₹600 in assets minus ₹200 owed leaves ₹400 in equity.',
+    'A company has ₹600 in assets and owes ₹200. That leaves ₹400 in equity.',
     ['shareholders’ equity', 'shareholders equity'],
   ),
   GlossaryTerm(
     'Equity derivatives',
-    'Contracts that track the value of a share or a share index.',
+    'These are contracts that follow the value of a share or a share index.',
     'sebi_derivatives',
-    'A call linked to an index and a futures contract on a share both belong here.',
+    'A call option linked to an index and a futures contract on a single share are both equity derivatives.',
     ['equity derivative'],
   ),
   GlossaryTerm(
     'Exchange',
-    'A market where buyers’ and sellers’ orders can meet.',
+    "An exchange is a market where buyers' and sellers' orders can meet.",
     'exchange',
-    'A buyer offers ₹100 and a seller accepts it. The exchange matches their orders.',
+    'A buyer offers ₹100 and a seller accepts that price. The exchange matches their two orders.',
     ['stock exchange'],
   ),
   GlossaryTerm(
     'Exercise',
-    'Using the right an option gives its buyer.',
+    'To exercise an option means to use the right that the option gives its buyer.',
     'contract_settlement',
-    'With a physically settled call, exercising means paying the strike price and taking the shares.',
+    'You hold a physically settled call. If you exercise it, you pay the strike price and take the shares.',
     ['exercised'],
   ),
   GlossaryTerm(
     'Exit',
-    'The price where you get out, or plan to get out, of a trade.',
+    'This is the price at which you get out of a trade, or plan to get out.',
     'levels',
-    'An entry price of ₹100 and an exit price of ₹106 give you ₹6 a share before costs.',
+    'Your entry price is ₹100 and your exit price is ₹106. You gain ₹6 a share, before costs.',
     ['exit price', 'target exit'],
   ),
   GlossaryTerm(
     'Exit call',
-    'An update saying an analyst has closed a recommendation.',
+    'This is an update telling you that an analyst has closed a recommendation. What you did with your own shares is a separate matter.',
     'exit_updates',
     'The analyst closes the recommendation on 5 May. You can check your own sale separately with your broker.',
     ['exit update'],
   ),
   GlossaryTerm(
     'Expectancy',
-    'The average result your assumed chances and amounts would give over many tries.',
+    'Expectancy is the average result you would get over many tries, based on the chances and amounts you assume.',
     'expectancy',
-    'Equal chances of a ₹20 gain and a ₹10 loss give an average gain of ₹5 before costs.',
+    'You have an equal chance of a ₹20 gain or a ₹10 loss. On average, that works out to a gain of ₹5, before costs (half of ₹20 is ₹10, half of ₹10 is ₹5, and ₹10 minus ₹5 is ₹5).',
   ),
   GlossaryTerm(
     'Expiry',
-    'The date a contract ends.',
+    'Expiry is the date on which a contract ends.',
     'time_decay',
-    'SEP gives the month. The full contract specifies the exact day.',
+    'A contract label shows SEP, which gives you the month. The full contract spells out the exact day.',
     ['expiry date'],
   ),
   GlossaryTerm(
     'F&O',
-    'Two kinds of contracts linked to prices of shares, indices or other assets.',
+    'F&O means futures and options. These are two kinds of contracts that are linked to the prices of shares, indices or other assets.',
     'futures_options',
-    'A share can have both a futures contract and a call option tied to it.',
+    'A single share can have both a futures contract and a call option tied to it.',
     ['futures and options'],
   ),
   GlossaryTerm(
     'Fill',
-    'When some or all of your order actually trades.',
+    'A fill happens when some or all of your order actually trades.',
     'order_types',
-    'You ask for 10 shares. Six trade at ₹100 and four at ₹101 in two fills.',
+    'You ask to buy 10 shares. Six trade at ₹100 and four trade at ₹101, so your order is filled in two parts.',
     ['fills', 'filled', 'fill price'],
   ),
   GlossaryTerm(
     'FOMO',
-    'The fear you’ll miss out while other people gain.',
+    "FOMO is the fear that you'll miss out while other people are making gains.",
     'behavior_scenarios',
-    'Seeing others post gains makes you want to act before reading the details.',
+    "You see other people posting their gains, and you want to jump in before you've read the details.",
     ['fear of missing out'],
   ),
   GlossaryTerm(
     'Fundamental analysis',
-    'Studying the business behind a share and how it earns money.',
+    'This means studying the business behind a share, including how it earns its money.',
     'fundamentals',
-    'You compare the company’s sales and debt over three years.',
+    "You look at a company's sales and its debt over three years and compare them.",
   ),
   GlossaryTerm(
     'Futures',
-    'Contracts that bind both sides to a future deal based on an agreed price.',
+    'A futures contract binds both sides to a deal in the future, at a price they agree on now.',
     'futures_options',
-    'On 20 units, a ₹1 rise in the futures price gives the buyer ₹20 and costs the seller ₹20 before fees.',
+    'A futures contract covers 20 units. If its price rises by ₹1, the buyer gains ₹20 and the seller loses ₹20, before fees.',
     ['futures contract', 'futures contracts'],
   ),
   GlossaryTerm(
     'Gap',
-    'A jump from one traded price to another with no trades at the prices in between.',
+    'A gap is a jump from one traded price to another, with no trades at any price in between.',
     'gap_stop',
-    'A share closes at ₹100 and next trades at ₹92.',
+    'A share closes at ₹100, and its next trade is at ₹92.',
     ['gaps', 'price gap', 'price gaps'],
   ),
   GlossaryTerm(
     'Gross profit on a trade',
-    'How much a trade gains before you subtract trading costs.',
+    'This is how much a trade gained before you take off the costs of trading.',
     'cost_drag',
-    'Buying at ₹100 and selling at ₹112 gives ₹12 per share before fees.',
+    "You buy at ₹100 and sell at ₹112. That's a gross profit of ₹12 per share, before fees.",
     ['gross profit', 'gross gain'],
   ),
   GlossaryTerm(
     'GST',
-    'A tax on goods and services that can apply to some trading charges.',
+    'GST is a tax on goods and services. It can apply to some of the charges you pay for trading.',
     'cost_drag',
     'Your contract note may show GST on the brokerage fee.',
     ['goods and services tax'],
   ),
   GlossaryTerm(
     'GTT',
-    'A broker instruction to place an order when a condition is met.',
+    'A GTT (good till triggered) is an instruction you give your broker to place an order once a condition you set is met.',
     'order_types',
-    'A price hits ₹100. The broker sends a limit order that may still have to wait.',
+    'The price reaches ₹100, so the broker sends a limit order. That order may still have to wait to be filled.',
     ['good till triggered'],
   ),
   GlossaryTerm(
     'Hedge',
-    'An investment that can reduce a loss you might face elsewhere.',
+    'A hedge is an investment that can cut down a loss you might face somewhere else.',
     'call_put',
-    'A put can offset part of a ₹10 fall in shares you own. The premium reduces the protection.',
+    'You own shares that fall by ₹10. A put option can offset part of that fall. The premium you paid for it reduces how much protection you actually get.',
     ['hedging', 'hedges'],
   ),
   GlossaryTerm(
     'Impersonation',
-    'Someone pretends to be a person or firm you trust.',
+    'This is when someone pretends to be a person or firm you trust.',
     'impersonation',
-    'A message copies a real firm’s name but gives a different phone number.',
+    "A message uses a real firm's name, but it gives you a different phone number to call.",
   ),
   GlossaryTerm(
     'Implied volatility',
-    'How much price movement an option’s price suggests in a model.',
+    "Implied volatility shows how much price movement an option's price suggests, according to a pricing model.",
     'implied_volatility',
-    'Ahead of a result, a higher premium can imply a bigger possible move in either direction.',
+    "Before a company announces its results, an option's premium can be higher. That suggests a bigger possible move, in either direction.",
     ['IV'],
   ),
   GlossaryTerm(
     'Index',
-    'A number that tracks a basket of investments.',
+    'An index is a number that tracks a basket of investments.',
     'indices',
-    'One large company can lift an index even when several smaller shares fall.',
+    'One large company can lift an index even when several smaller shares in it fall.',
     ['indices'],
   ),
   GlossaryTerm(
     'Index fund',
-    'A fund that tries to match a chosen index.',
+    'An index fund is a fund that tries to match a particular index.',
     'index_investing',
-    'If the index rises 5%, the fund may gain a little less after expenses.',
+    'The index rises 5%. The fund may gain a little less than that, after its expenses.',
     ['index funds'],
   ),
   GlossaryTerm(
     'Interest coverage',
-    'How many times a business’s profit before interest and tax covers its interest bill.',
+    "This tells you how many times a business's profit before interest and tax can cover its interest bill.",
     'debt',
-    'With ₹30 before interest and tax, the business can cover ₹10 of interest three times.',
+    'A business has ₹30 of profit before interest and tax, and ₹10 of interest to pay. It can cover that interest three times (₹30 divided by ₹10).',
     ['interest coverage ratio'],
   ),
   GlossaryTerm(
     'Intraday',
-    'Getting in and out during the same trading session.',
+    'Intraday means getting in and out of a trade within the same trading session.',
     'holding_styles',
-    'You buy at 11 in the morning and sell that afternoon.',
+    'You buy at 11 in the morning and sell that same afternoon.',
   ),
   GlossaryTerm(
     'Intrinsic value',
-    'The part of an option’s value you get from today’s price advantage alone.',
+    "This is the part of an option's value that comes only from today's price advantage.",
     'moneyness',
     'A call with a ₹100 strike has ₹10 of intrinsic value when the share is at ₹110.',
   ),
   GlossaryTerm(
-    'Investment checklist',
-    'A set of questions that helps you record what you’ve reviewed.',
-    'pretrade_checklist',
-    'Ticking a question about a ₹10 planned loss records the review. A price gap can still raise that loss.',
-    ['checklist'],
-  ),
-  GlossaryTerm(
     'Investment Adviser',
-    'A professional who gives investment advice based on your situation.',
+    'An investment adviser is a professional who gives you investment advice based on your own situation.',
     'match_roles',
-    'An adviser considers your goals and how much loss you can bear.',
+    'An adviser looks at your goals and at how much loss you can bear.',
     ['IA', 'investment advisor'],
   ),
   GlossaryTerm(
+    'Investment checklist',
+    "This is a set of questions that helps you keep a record of what you've reviewed.",
+    'pretrade_checklist',
+    'You tick a question about a ₹10 planned loss, and that records your review. A price gap can still make the actual loss bigger than ₹10.',
+    ['checklist'],
+  ),
+  GlossaryTerm(
     'Leverage',
-    'A small deposit can give you gains or losses based on a much larger amount.',
+    'Leverage means a small deposit can give you gains or losses based on a much larger amount.',
     'leverage_lots',
-    '₹200 supporting a ₹1,000 position means five times the exposure.',
+    "₹200 supports a ₹1,000 position. That's five times the exposure.",
   ),
   GlossaryTerm(
     'Liabilities',
-    'What a business owes to others.',
+    'Liabilities are what a business owes to other people.',
     'balance_sheet',
-    'A shop that owes a supplier ₹400 has a ₹400 liability.',
+    "A shop owes its supplier ₹400. That's a ₹400 liability.",
     ['liability'],
   ),
   GlossaryTerm(
     'Limit order',
-    'You set the most you’ll pay to buy or the least you’ll accept to sell.',
+    "With a limit order, you set the most you'll pay to buy, or the least you'll accept to sell.",
     'order_types',
-    'With a ₹100 buy limit, you can pay ₹99 or ₹100. At ₹101 your order waits.',
+    'You place a buy limit at ₹100. You can end up paying ₹99 or ₹100. If the price is ₹101, your order waits.',
     ['limit orders'],
   ),
   GlossaryTerm(
     'Liquidity',
-    'How easily you can trade the amount you want without moving the price much.',
+    'Liquidity is how easily you can trade the amount you want without moving the price much.',
     'liquidity',
-    'With only 10 shares for sale at ₹100, buying 30 may mean paying more for the rest.',
+    'Only 10 shares are for sale at ₹100. If you want to buy 30, you may have to pay more for the rest.',
   ),
   GlossaryTerm(
     'Long',
-    'You own something that gains value when its price rises.',
+    'Being long means you own something that gains value when its price rises.',
     'long_short',
-    'A share bought for ₹100 gains ₹10 in value if it rises to ₹110.',
+    "You buy a share for ₹100. If it rises to ₹110, you've gained ₹10 in value.",
     ['long position', 'long positions'],
   ),
   GlossaryTerm(
-    'Loss aversion',
-    'A loss can hurt more than an equal gain feels good.',
-    'behavior_scenarios',
-    'You forget a ₹100 gain in a day but worry about a ₹100 loss for a week.',
-  ),
-  GlossaryTerm(
     'Losing streak',
-    'Several losses in a row.',
+    'A losing streak is several losses in a row.',
     'losing_streak',
-    'Two ₹5 losses followed by a ₹10 loss make three losses in a row, totalling ₹20.',
+    "You lose ₹5, then ₹5, then ₹10. That's three losses in a row, adding up to ₹20.",
     ['losing run'],
   ),
   GlossaryTerm(
+    'Loss aversion',
+    'A loss tends to hurt more than an equal gain feels good.',
+    'behavior_scenarios',
+    'You forget a ₹100 gain within a day, but you worry about a ₹100 loss for a week.',
+  ),
+  GlossaryTerm(
     'Loss recovery',
-    'The gain needed on the money you have left to get back to where you started.',
+    'This is the gain you need on the money you have left, to get back to where you started.',
     'loss_recovery',
-    'Losing ₹20 of ₹100 leaves ₹80. Gaining ₹20 on ₹80 takes a 25% rise.',
+    "You lose ₹20 out of ₹100, which leaves you with ₹80. To get back to ₹100, you need to gain ₹20 on ₹80, and that's a 25% rise.",
     ['recovery gain'],
   ),
   GlossaryTerm(
     'Lot size',
-    'How many units one contract covers.',
+    'Lot size is how many units one contract covers.',
     'leverage_lots',
-    'If one lot covers 25 units, two lots cover 50.',
+    'One lot covers 25 units, so two lots cover 50.',
     ['lot', 'lots'],
   ),
   GlossaryTerm(
     'LTCG',
-    'A profit from selling an investment you held long enough for long-term tax treatment.',
+    'LTCG (long-term capital gain) is the profit from selling an investment that you held long enough to get long-term tax treatment.',
     'tax_basics',
-    'For an investment share, compare the purchase and sale dates with the rule for that tax year.',
+    'For an investment share, you compare the dates you bought and sold with the rule for that tax year.',
     ['long-term capital gain', 'long-term capital gains'],
   ),
   GlossaryTerm(
     'Margin',
-    'Money or other accepted assets set aside to cover risk on a position.',
+    'Margin is money, or other assets the broker accepts, that you set aside to cover the risk on a position.',
     'leverage_lots',
-    'In one example, ₹200 supports a ₹1,000 position. A loss can exceed ₹200.',
+    'In one example, ₹200 of margin supports a ₹1,000 position. A loss can still be bigger than ₹200.',
   ),
   GlossaryTerm(
     'Mark-to-market',
-    'Working out the gain or loss on an open position at a fresh market price.',
+    "Mark-to-market means working out the gain or loss on a position that's still open, using a fresh market price.",
     'mark_to_market',
-    'A ₹2 rise in the futures settlement price gives a buyer of 10 units ₹20.',
+    "The futures settlement price rises by ₹2. For a buyer of 10 units, that's ₹20 (₹2 times 10).",
     ['MTM', 'mark to market'],
   ),
   GlossaryTerm(
     'Market cap',
-    'The price of one share times the total number of shares outstanding.',
+    'Market cap is the price of one share multiplied by the total number of shares the company has issued.',
     'market_cap',
-    '1,000 shares at ₹20 each give a market cap of ₹20,000.',
+    'A company has 1,000 shares at ₹20 each. Its market cap is ₹20,000.',
     ['market capitalisation', 'market capitalization'],
   ),
   GlossaryTerm(
     'Market order',
-    'An order to trade at the best prices available when it reaches the market.',
+    'A market order tells the exchange to trade at the best prices available at the moment your order arrives.',
     'order_types',
-    'One order can fill partly at ₹100 and partly at ₹101.',
+    'One order can be filled partly at ₹100 and partly at ₹101.',
     ['market orders'],
   ),
   GlossaryTerm(
     'Moneyness',
-    'Whether the current price gives an option buyer an advantage over the strike.',
+    "Moneyness tells you whether today's price gives an option's buyer an advantage over the strike price.",
     'moneyness',
-    'A ₹100 strike call is in the money at ₹105. It has a ₹5 advantage before the premium.',
+    'A call with a ₹100 strike is "in the money" when the share is at ₹105. It has a ₹5 advantage, before the premium.',
     ['in the money', 'out of the money', 'at the money'],
   ),
   GlossaryTerm(
     'Net margin',
-    'How many rupees of profit a business keeps from each ₹100 of sales.',
+    'Net margin tells you how many rupees of profit a business keeps from each ₹100 of sales.',
     'revenue',
     'A shop earns ₹50 in profit from ₹500 in sales. Its net margin is 10%.',
     ['net profit margin'],
   ),
   GlossaryTerm(
     'Net profit',
-    'What a company earns after expenses and tax.',
+    'Net profit is what a company earns after it pays its expenses and its tax.',
     'revenue',
-    '₹500 of sales minus ₹400 of costs and tax leaves ₹100.',
+    "A company has ₹500 of sales. After ₹400 of costs and tax, it's left with ₹100.",
   ),
   GlossaryTerm(
     'Net result',
-    'The gain or loss left after counting trading costs.',
+    "This is the gain or loss you're left with after counting your trading costs.",
     'cost_drag',
-    'A ₹20 gain with ₹25 in charges leaves a ₹5 loss.',
+    "You make a ₹20 gain, but you pay ₹25 in charges. You're left with a ₹5 loss.",
     ['net results', 'net loss', 'net gain'],
   ),
   GlossaryTerm(
     'Nifty 50',
-    'An index of 50 large companies listed on India’s NSE.',
+    "The Nifty 50 is an index of 50 large companies listed on India's NSE.",
     'indices',
-    'One heavily weighted share can make a bigger difference to the index than several smaller ones.',
+    'One heavily weighted share can move the index more than several smaller shares do.',
     ['Nifty'],
   ),
   GlossaryTerm(
     'Notional exposure',
-    'The full value represented by the units in a contract at a given price.',
+    'This is the full value of the units in a contract at a given price, even if you only put up a small part of it.',
     'leverage_lots',
-    '25 units at ₹100 each represent ₹2,500, even if the margin is lower.',
+    "25 units at ₹100 each represent ₹2,500. That's true even if the margin you pay is lower.",
     ['notional value'],
   ),
   GlossaryTerm(
     'Option',
-    'A contract giving a buyer a right and a seller a matching obligation.',
+    'An option is a contract. It gives the buyer a right, and it gives the seller a matching obligation.',
     'call_put',
-    'You pay ₹4 for a call with a ₹100 strike. Its value at expiry depends on where the price ends.',
+    "You pay ₹4 for a call with a ₹100 strike. What it's worth at expiry depends on where the price ends up.",
     ['options'],
   ),
   GlossaryTerm(
     'Order book',
-    'A list of waiting buy and sell orders, grouped by price.',
+    'The order book is a list of buy and sell orders that are still waiting, grouped by price.',
     'order_types',
-    'Buyers offer ₹99 for 12 shares. Sellers want ₹100 for 10.',
+    'Buyers are offering ₹99 for 12 shares. Sellers want ₹100 for 10.',
     ['order books'],
   ),
   GlossaryTerm(
     'OTP',
-    'A private, one-time code to confirm an action.',
+    'An OTP (one-time password) is a private code, used once, to confirm an action.',
     'account_safety',
-    'If a caller asks for your login code, keep it private and end the call.',
+    'A caller asks for your login code. Keep it private and end the call.',
     ['OTPs', 'one-time password'],
   ),
   GlossaryTerm(
     'Outcome bias',
-    'You judge a decision only by how it turned out.',
+    'This is judging a decision only by how it turned out, and not by how good the thinking behind it was.',
     'outcome_bias',
-    'A lucky ₹50 gain makes you forget that you had missed a warning.',
+    'You get a lucky ₹50 gain, and it makes you forget that you had missed a warning.',
   ),
   GlossaryTerm(
     'P/E',
-    'How much you pay for each ₹1 of yearly earnings per share when earnings are positive.',
+    "P/E (price to earnings) tells you how much you pay for each ₹1 of a company's yearly earnings per share. It only makes sense when the earnings are positive.",
     'pe',
-    'A ₹200 share with ₹10 in annual earnings per share has a P/E of 20.',
+    'A share costs ₹200, and its annual earnings per share are ₹10. Its P/E is 20 (₹200 divided by ₹10).',
     [
       'price to earnings',
       'price-to-earnings',
@@ -641,139 +641,139 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Payoff',
-    'What the option is worth at expiry before you subtract what you paid for it.',
+    'The payoff is what an option is worth at expiry, before you subtract what you paid for it.',
     'option_payoff',
-    'A ₹100 strike call pays ₹10 per unit if the share ends at ₹110.',
+    'A call with a ₹100 strike pays ₹10 per unit if the share ends at ₹110.',
   ),
   GlossaryTerm(
     'Phishing',
-    'A fake message or page tries to trick you into sharing details or sending money.',
+    'Phishing is when a fake message or web page tries to trick you into sharing your details or sending money.',
     'impersonation',
-    'A message copies your broker’s logo and links to a lookalike login page.',
+    "A message copies your broker's logo and links you to a login page that only looks like the real one.",
   ),
   GlossaryTerm(
     'Physical settlement',
-    'A contract is completed by delivering what was agreed and paying for it.',
+    'In physical settlement, the contract is completed by handing over what was agreed, and paying for it.',
     'contract_settlement',
-    'If taking delivery of 10 shares at ₹100, the buyer must pay ₹1,000 before charges.',
+    'A buyer takes delivery of 10 shares at ₹100. They must pay ₹1,000, before charges.',
     ['physical delivery', 'physically settled'],
   ),
   GlossaryTerm(
     'Portfolio',
-    'All the investments you hold together.',
+    'Your portfolio is all the investments you hold, taken together.',
     'diversification',
-    'Your shares, bonds and fund units can be part of one portfolio.',
+    'Your shares, bonds and fund units can all be part of one portfolio.',
   ),
   GlossaryTerm(
     'Portfolio manager',
-    'A professional who manages your investments under an agreement.',
+    'A portfolio manager is a professional who manages your investments for you, under an agreement.',
     'match_roles',
-    'A manager follows agreed limits and reports your holdings to you.',
+    "The manager follows the limits you've agreed, and reports your holdings to you.",
   ),
   GlossaryTerm(
     'Position',
-    'How much you hold or have sold short in a trade.',
+    "Your position is how much you hold in a trade, or how much you've sold short.",
     'position_size',
-    'With 30 shares, a ₹1 change per share changes their total value by ₹30.',
+    'You hold 30 shares. A ₹1 change per share changes their total value by ₹30.',
     ['positions', 'position size'],
   ),
   GlossaryTerm(
-    'Price path',
-    'The sequence of prices over time.',
-    'price_path',
-    'A share moves from ₹100 to ₹90 and then to ₹120. Looking only at ₹120 hides the dip.',
-  ),
-  GlossaryTerm(
     'Potential return',
-    'The percentage move from the entry price to the planned exit price.',
+    'This is the percentage move from the entry price to the planned exit price.',
     'potential_return',
-    'A rise from ₹80 to ₹100 would be 25%. The calculation leaves the chance of that rise unknown.',
+    "A rise from ₹80 to ₹100 would be 25%. The calculation doesn't tell you how likely that rise is.",
   ),
   GlossaryTerm(
     'Pre-open',
-    'An auction before normal trading helps find the first price for eligible shares.',
+    'Pre-open is an auction held before normal trading begins. It helps find the first price for eligible shares.',
     'trading_day',
-    'Buy and sell orders collected before the session can set an opening price of ₹100.',
+    'Buy and sell orders are collected before the session starts. Together, they can set the opening price at ₹100.',
     ['preopen', 'pre-open session'],
   ),
   GlossaryTerm(
     'Premium',
-    'What the buyer pays for an option.',
+    'The premium is what the buyer pays for an option.',
     'call_put',
-    'At ₹4 per unit, 25 units cost ₹100 before charges.',
+    'The premium is ₹4 per unit. For 25 units, you pay ₹100, before charges.',
     ['option premium'],
   ),
   GlossaryTerm(
+    'Price path',
+    'The price path is the sequence of prices a share goes through over time, not just where it ends up.',
+    'price_path',
+    'A share moves from ₹100 to ₹90 and then to ₹120. If you only look at ₹120, you miss the dip along the way.',
+  ),
+  GlossaryTerm(
     'Put option',
-    'You pay for the right to sell at a set price or receive a cash difference under the contract.',
+    'When you buy a put option, you pay for the right to sell at a set price. Depending on the contract, you may get that right in the form of a cash difference instead.',
     'call_put',
-    'A ₹100 put is worth ₹8 per unit at expiry if the share ends at ₹92, before the premium.',
+    'You hold a ₹100 put and the share ends at ₹92 at expiry. The put is worth ₹8 per unit, before you subtract the premium you paid.',
     ['put', 'puts', 'PE'],
   ),
   GlossaryTerm(
     'Quote',
-    'The latest prices buyers offer and sellers ask for a share.',
+    'A quote shows the latest prices that buyers are offering and sellers are asking for a share.',
     'liquidity',
     'A quote might show buyers at ₹99 and sellers at ₹101.',
     ['quotes'],
   ),
   GlossaryTerm(
     'Rationale',
-    'The reasoning and evidence behind a recommendation.',
+    'The rationale is the reasoning and evidence behind a recommendation.',
     'rationale',
     'An analyst expects higher profit because the company has cut its rent.',
   ),
   GlossaryTerm(
-    'Recency bias',
-    'You give more weight to recent events because they are fresh in your mind.',
-    'confirmation_bias',
-    'One strong month overshadows a weak year.',
-  ),
-  GlossaryTerm(
-    'Recommendation',
-    'An analyst’s published view about a particular investment.',
-    'recommendation_card',
-    'A report may give a reason, a date and a ₹100 entry price. Your orders are separate.',
-    ['recommendations'],
-  ),
-  GlossaryTerm(
     'Realised volatility',
-    'How much the returns actually varied over a period.',
+    'This is how much the returns actually varied over a period that has already happened.',
     'implied_volatility',
-    'A share that rose 4% one day and fell 4% the next moved more than one that rose 1% both days.',
+    'One share rises 4% one day and falls 4% the next. Another rises 1% on both days. The first one moved more.',
     ['realized volatility'],
   ),
   GlossaryTerm(
+    'Recency bias',
+    "This is giving more weight to recent events just because they're fresh in your mind.",
+    'confirmation_bias',
+    'One strong month makes you forget about a weak year.',
+  ),
+  GlossaryTerm(
+    'Recommendation',
+    "A recommendation is the research analyst's published view about a particular investment. It is an opinion backed by reasons, not a promise of returns.",
+    'recommendation_card',
+    'A report may give a reason, a date and an entry price of ₹100. Any orders you place are separate from it.',
+    ['recommendations'],
+  ),
+  GlossaryTerm(
     'Reporting period',
-    'The span of time covered by the figures in a report.',
+    'The reporting period is the stretch of time that the figures in a report cover.',
     'results',
-    'A quarter ending in June covers April, May and June.',
+    'A quarter that ends in June covers April, May and June.',
   ),
   GlossaryTerm(
     'Research Analyst',
-    'A professional who studies investments and publishes research.',
+    'A research analyst is a person who studies investments and publishes research about them, such as research reports and buy, sell or hold recommendations, for a fee. In India, a research analyst must be registered with SEBI to do this. Registration does not guarantee returns.',
     'match_roles',
-    'An analyst describes a company’s results and risks in a report.',
+    "An analyst describes a company's results and risks in a report.",
     ['RA'],
   ),
   GlossaryTerm(
     'Resistance',
-    'An area where a rising price has often turned down.',
+    'Resistance is an area where a rising price has often turned back down.',
     'support_trend',
-    'A share turns down near ₹120 twice, then later rises above it.',
+    'A share turns down near ₹120 twice, and later it rises above that level.',
   ),
   GlossaryTerm(
     'Revenue',
-    'How much a business earns from sales before costs.',
+    'Revenue is how much a business earns from its sales, before it subtracts any costs.',
     'revenue',
-    'Selling 10 items for ₹50 each brings in ₹500 in revenue.',
+    'You sell 10 items for ₹50 each. That brings in ₹500 in revenue.',
     ['sales'],
   ),
   GlossaryTerm(
     'Risk to reward',
-    'How much you plan to risk compared with how much you could gain.',
+    'This compares how much you plan to risk with how much you could gain.',
     'levels',
-    'A possible ₹5 loss and ₹10 gain give a ratio of 1 to 2.',
+    'You could lose ₹5 or gain ₹10. The ratio is 1 to 2.',
     [
       'risk:reward',
       'risk/reward',
@@ -784,260 +784,260 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'ROE',
-    'How much profit a company makes for each ₹100 of owners’ money on its books.',
+    "ROE (return on equity) shows how much profit a company makes for each ₹100 of its owners' money, as shown on its books.",
     'roe',
-    '₹10 profit on ₹100 of average equity gives a 10% return on equity for that period.',
+    'A company makes ₹10 of profit on ₹100 of average equity. Its return on equity is 10% for that period.',
     ['return on equity'],
   ),
   GlossaryTerm(
     'Sample size',
-    'How many observations you counted.',
+    'Sample size is how many observations you counted.',
     'small_sample',
-    'Four wins in five trades come from a sample of five. They tell you little about the next trade.',
+    'You win four of five trades, so your sample is just five. That tells you very little about your next trade.',
     ['small sample'],
   ),
   GlossaryTerm(
     'SCORES',
-    'SEBI’s online service for filing and tracking eligible market complaints.',
+    "SCORES is SEBI's online service for filing and tracking market complaints that qualify.",
     'complaints',
-    'You can follow an unresolved complaint against a broker with its reference number.',
+    'You can follow an unresolved complaint against a broker by using its reference number.',
   ),
   GlossaryTerm(
     'SEBI',
-    'The Securities and Exchange Board of India oversees India’s securities market.',
+    "SEBI is the Securities and Exchange Board of India. It oversees India's securities market.",
     'verify_registration',
-    'You can use SEBI’s official records to check a firm’s registration.',
+    "You can use SEBI's official records to check whether a firm is registered.",
     ['Securities and Exchange Board of India'],
   ),
   GlossaryTerm(
     'Sector',
-    'A group of companies doing similar work.',
+    'A sector is a group of companies that do similar kinds of work.',
     'sectors',
-    'Two banks can be in the same sector even if they serve different customers.',
+    'Two banks can be in the same sector, even if they serve different kinds of customers.',
     ['sectors'],
   ),
   GlossaryTerm(
     'Sensex',
-    'An index of 30 major companies listed on India’s BSE.',
+    "The Sensex is an index of 30 major companies listed on India's BSE.",
     'indices',
     'The Sensex can rise even if some of those shares fall.',
     ['BSE Sensex'],
   ),
   GlossaryTerm(
     'Settlement',
-    'The final transfer of money and, when required, shares to complete a trade.',
+    "Settlement is the final handover that completes a trade. The money moves, and so do the shares, when they're needed.",
     'trading_day',
     'A buyer pays ₹500 and receives five shares at ₹100 each.',
   ),
   GlossaryTerm(
     'Settlement price',
-    'The price used to work out what is owed when a contract is settled.',
+    "This is the price used to work out what's owed when a contract is settled.",
     'mark_to_market',
-    'A futures settlement price of ₹102 after ₹100 adds ₹2 per unit to the buyer’s side.',
+    "A futures contract was at ₹100, and its settlement price is ₹102. That adds ₹2 per unit to the buyer's side.",
   ),
   GlossaryTerm(
     'Share',
-    'One small piece of ownership in a company.',
+    'A share is one small piece of ownership in a company.',
     'shares',
-    'If you hold 10 of 1,000 equal shares, you own 1% of the company.',
+    "You hold 10 of a company's 1,000 equal shares. That means you own 1% of the company.",
     ['shares', 'stock', 'stocks'],
   ),
   GlossaryTerm(
     'Short',
-    'You sell a share you don’t own. Buying it back at a lower price gives you a gain before costs.',
+    "Going short means you sell a share you don't own. If you later buy it back at a lower price, you gain, before costs.",
     'long_short',
-    'Selling at ₹100 and buying back at ₹110 costs you ₹10 a share before fees.',
+    'You sell at ₹100 and later buy back at ₹110. That costs you ₹10 a share, before fees.',
     ['short position', 'short selling', 'short sale', 'short positions'],
   ),
   GlossaryTerm(
     'SIP',
-    'A plan to invest a set amount in a fund at regular times.',
+    'A SIP (systematic investment plan) is a plan to put a fixed amount into a fund at regular times.',
     'index_investing',
-    '₹500 buys 20 units at ₹25 each. At ₹20 each, the same ₹500 buys 25 units.',
+    '₹500 buys 20 units when each unit costs ₹25. When each unit costs ₹20, the same ₹500 buys 25 units.',
     ['systematic investment plan', 'SIPs'],
   ),
   GlossaryTerm(
     'Slippage',
-    'The gap between the price you expected and the price you actually got.',
+    'Slippage is the gap between the price you expected and the price you actually got.',
     'cost_drag',
-    'You expect to pay ₹100 and pay ₹101. The difference is ₹1 per share.',
+    'You expect to pay ₹100 but you pay ₹101. The difference is ₹1 per share.',
   ),
   GlossaryTerm(
     'SmartODR',
-    'A service to help settle eligible disputes in the securities market online.',
+    'SmartODR is an online service that helps settle disputes in the securities market, if they qualify.',
     'complaints',
-    'A neutral person can help a customer and a broker try to agree on a solution.',
+    'A neutral person helps a customer and a broker try to agree on a solution.',
     ['Smart ODR'],
   ),
   GlossaryTerm(
-    'Split',
-    'A company divides each share into smaller ones. You keep the same fraction of the company.',
-    'corporate_actions',
-    'In a two-for-one split, one ₹100 share becomes two at an adjusted ₹50 each.',
-    ['stock split', 'share split', 'stock splits'],
-  ),
-  GlossaryTerm(
     'Spread',
-    'The gap between the best price a buyer offers and the lowest price a seller asks.',
+    'The spread is the gap between the best price a buyer offers and the lowest price a seller asks.',
     'liquidity',
-    'A ₹99 bid and a ₹101 ask leave a ₹2 spread.',
+    'The bid is ₹99 and the ask is ₹101. That leaves a spread of ₹2.',
     ['bid-ask spread', 'bid/ask spread', 'bid/ask'],
   ),
   GlossaryTerm(
     'Stamp duty',
-    'A government charge that can apply to a trade.',
+    'Stamp duty is a government charge that can apply to a trade.',
     'cost_drag',
-    'Your contract note may show stamp duty on a purchase separately from brokerage.',
+    'Your contract note may show stamp duty on a purchase, listed separately from brokerage.',
   ),
   GlossaryTerm(
     'STCG',
-    'A profit from selling an investment within its short-term holding period under tax rules.',
+    'STCG (short-term capital gain) is the profit from selling an investment within the short-term holding period set by the tax rules.',
     'tax_basics',
-    'Even a large gain can count as short-term if you held the shares for a short enough time.',
+    'Even a large gain counts as short-term if you held the shares for a short enough time.',
     ['short-term capital gain', 'short-term capital gains'],
   ),
   GlossaryTerm(
+    'Split',
+    'In a split, a company divides each share into smaller ones. You still own the same fraction of the company as before.',
+    'corporate_actions',
+    'In a two-for-one split, one ₹100 share becomes two shares, each at an adjusted price of ₹50.',
+    ['stock split', 'share split', 'stock splits'],
+  ),
+  GlossaryTerm(
     'Stop',
-    'The price where you plan to get out to limit a loss.',
+    'A stop is the price at which you plan to get out, to limit a loss.',
     'gap_stop',
-    'A stop at ₹90 can trigger a sale that fills at ₹87 after a gap.',
+    'You set a stop at ₹90. If the price gaps down, the sale it triggers can fill at ₹87.',
     ['stop-loss', 'stop loss', 'stop order', 'stoploss', 'stop price'],
   ),
   GlossaryTerm(
     'Stop-limit order',
-    'A price trigger sends an order that can trade only at your limit or better.',
+    'A stop-limit order has two prices. When the price reaches your trigger, it sends an order that can trade only at your limit price or better.',
     'order_types',
-    'A sale triggered at ₹90 with a limit of ₹89 can stay unfilled at ₹85.',
+    'A sale triggers at ₹90, with a limit of ₹89. If the price drops to ₹85, the order can stay unfilled.',
     ['SL', 'SL limit', 'stop-limit', 'stop limit order'],
   ),
   GlossaryTerm(
     'Stop-market order',
-    'A price trigger sends an order to trade at the best prices available.',
+    'A stop-market order waits for a price trigger. Once triggered, it sends an order to trade at the best prices available.',
     'order_types',
-    'After a ₹90 trigger, your sale could fill at ₹88 if that’s the best available bid.',
+    "Your sale triggers at ₹90. It could fill at ₹88 if that's the best bid available.",
     ['SL-M', 'stop-market', 'stop market order'],
   ),
   GlossaryTerm(
     'Strike',
-    'The price fixed in an option contract for buying or selling, or for working out a cash payment.',
+    "The strike is the price fixed in an option contract. It's used for buying or selling, or for working out a cash payment.",
     'option_label',
     'A call labelled SEP 100 CE has a strike price of ₹100.',
     ['strike price'],
   ),
   GlossaryTerm(
     'STT',
-    'A tax on certain purchases and sales of securities in India.',
+    'STT (securities transaction tax) is a tax on certain purchases and sales of securities in India.',
     'cost_drag',
     'Your contract note can list STT separately from brokerage.',
     ['securities transaction tax'],
   ),
   GlossaryTerm(
     'Sunk cost',
-    'Time or money you’ve already spent and can’t get back.',
+    "A sunk cost is time or money you've already spent and can't get back.",
     'behavior_scenarios',
-    'Four hours spent reading a report are gone even if the business changes its plans.',
+    'You spent four hours reading a report. Those hours are gone, even if the business later changes its plans.',
   ),
   GlossaryTerm(
     'Supply',
-    'How much sellers are willing to sell at a given price.',
+    'Supply is how much sellers are willing to sell at a given price.',
     'exchange',
-    'If sellers list 10 shares and 20 shares at ₹102, the supply there is 30.',
+    'Sellers list 10 shares at ₹102, and others list 20 shares at ₹102. The supply at that price is 30 shares.',
   ),
   GlossaryTerm(
     'Support',
-    'An area where a falling price has often turned up.',
+    'Support is an area where a falling price has often turned back up.',
     'support_trend',
-    'A share bounces near ₹90 twice and later falls through it.',
+    'A share bounces near ₹90 twice, and later it falls through that level.',
   ),
   GlossaryTerm(
     'Survivorship bias',
-    'You draw a conclusion from the survivors and leave out those that disappeared.',
+    'This is drawing a conclusion from the ones that survived, while leaving out the ones that disappeared.',
     'survivorship',
-    'A chart of today’s companies misses firms that closed.',
+    "A chart that only shows today's companies misses the firms that closed down.",
   ),
   GlossaryTerm(
     'T+0',
-    'An optional way to settle eligible trades on the day the trade happens.',
+    'T+0 is an optional way to settle eligible trades on the same day the trade happens.',
     'trading_day',
-    'An eligible Monday trade made under T+0 settles that Monday.',
+    'An eligible trade made on Monday under T+0 settles that same Monday.',
     ['same-day settlement'],
   ),
   GlossaryTerm(
     'T+1',
-    'The trade settles on the next working day for settlement.',
+    'Under T+1, a trade settles on the next working day for settlement.',
     'trading_day',
-    'A Monday trade settles on Tuesday if Tuesday is a settlement day.',
+    'A trade made on Monday settles on Tuesday, as long as Tuesday is a settlement day.',
   ),
   GlossaryTerm(
     'Target',
-    'Another name for the planned exit price if the trade goes well.',
+    'A target is another name for your planned exit price, if the trade goes well.',
     'levels',
-    'A ₹120 target means a planned exit price of ₹120. The price may never reach it.',
+    'A target of ₹120 means you plan to exit at ₹120. The price may never get there.',
     ['target price'],
   ),
   GlossaryTerm(
     'Technical analysis',
-    'Studying past prices and trading activity to spot patterns.',
+    'This means studying past prices and trading activity to look for patterns.',
     'fundamentals',
-    'You compare the share price and volume before and after results.',
+    "You compare a share's price and volume from before and after its results.",
   ),
   GlossaryTerm(
     'Ticker symbol',
-    'A short code that identifies a security on an exchange.',
+    'A ticker symbol is a short code that identifies a security on an exchange.',
     'recommendation_card',
-    'A fictional bakery might appear as BAKE on its recommendation card.',
+    'A fictional bakery might show up as BAKE on its recommendation card.',
     ['symbol', 'trading symbol'],
   ),
   GlossaryTerm(
     'Time decay',
-    'An option’s extra value for time tends to shrink as expiry gets closer, other things equal.',
+    'The extra value an option has because of the time left tends to shrink as expiry gets closer, if other things stay the same.',
     'time_decay',
-    'If the share stays at ₹95, a ₹100 call worth ₹2 today can end at zero at expiry.',
+    'The share stays at ₹95. A ₹100 call worth ₹2 today can end at zero at expiry.',
   ),
   GlossaryTerm(
     'Time value',
-    'The extra amount you pay for what could happen before the option ends.',
+    'Time value is the extra amount you pay for what could happen before the option ends.',
     'time_decay',
-    'In a simple example, a ₹12 premium with ₹8 of intrinsic value leaves ₹4 of time value.',
+    'In a simple example, an option has a ₹12 premium and ₹8 of intrinsic value. That leaves ₹4 of time value (₹12 minus ₹8).',
   ),
   GlossaryTerm(
     'TPIN',
-    'A private code that can approve a transfer from your demat account.',
+    'A TPIN is a private code that can approve a transfer of shares out of your demat account.',
     'account_safety',
-    'A caller claiming to fix a problem asks for your TPIN. Keep it private.',
+    "A caller says they're fixing a problem and asks for your TPIN. Keep it private.",
     ['TPINs'],
   ),
   GlossaryTerm(
     'Trade journal',
-    'Your notes on what you expected, how you felt and what happened.',
+    'A trade journal is your own notes on what you expected, how you felt and what actually happened.',
     'trade_journal',
-    'You expected sales of ₹500 and later recorded ₹420. Your note helps you revisit that ₹80 difference.',
+    'You expected sales of ₹500 and later recorded ₹420. Your note helps you look back at that ₹80 difference.',
     ['trading journal', 'journal'],
   ),
   GlossaryTerm(
     'Trading account',
-    'The account you use to place orders through a broker.',
+    'Your trading account is the account you use to place orders through a broker.',
     'demat',
-    'You order 10 shares here. After settlement you see them in your demat account.',
+    'You order 10 shares through this account. After settlement, you see them in your demat account.',
   ),
   GlossaryTerm(
     'Trend',
-    'The overall direction prices take over a period.',
+    'A trend is the overall direction prices move in over a period.',
     'support_trend',
     'Closing prices of ₹90, ₹94 and ₹97 show a rise over three days.',
   ),
   GlossaryTerm(
     'Trigger price',
-    'The price that activates a waiting instruction.',
+    'The trigger price is the price that sets a waiting instruction off.',
     'gap_stop',
-    'A trigger at ₹90 can release a sell order even if the next available buyer offers ₹87.',
+    'A trigger at ₹90 can release a sell order, even if the next buyer is only offering ₹87.',
     ['trigger'],
   ),
   GlossaryTerm(
     'Underlying',
-    'The share, index or other asset a contract follows.',
+    'The underlying is the share, index or other asset that a contract follows.',
     'futures_options',
-    'If a call is tied to a ₹110 share, that share is the underlying. Its price can change while the strike stays fixed.',
+    'A call is tied to a share priced at ₹110. That share is the underlying. Its price can change, while the strike stays fixed.',
     [
       'underlying asset',
       'underlying share',
@@ -1047,49 +1047,49 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'UPI PIN',
-    'Your private code that can approve a payment from your account.',
+    'Your UPI PIN is a private code that can approve a payment from your account.',
     'account_safety',
-    'A request to enter a PIN to receive a refund is a warning sign.',
+    'A request to enter your PIN so you can "receive" a refund is a warning sign.',
     ['UPI PINs'],
   ),
   GlossaryTerm(
     'Volatility',
-    'How much the changes in a price vary over time.',
+    'Volatility is how much the changes in a price vary over time.',
     'volume',
-    'Daily moves of +5% and −5% vary more than +1% and −1%.',
+    'Daily moves of +5% and −5% vary more than daily moves of +1% and −1%.',
   ),
   GlossaryTerm(
     'Volume',
-    'How many shares or other units traded over a period.',
+    'Volume is how many shares, or other units, were traded over a period.',
     'volume',
     'Two trades of 20 and 30 shares give a volume of 50.',
   ),
   GlossaryTerm(
+    'Weekly Report',
+    "The weekly report is a summary of what happened to the published recommendations, following the report's own rules.",
+    'weekly_report_card',
+    'A ₹10 move on five shares gives a ₹50 change in the report, before costs. Your own trade can turn out differently.',
+    ['weekly reports'],
+  ),
+  GlossaryTerm(
     'Weight',
-    'The fraction of a basket that one holding represents.',
+    'Weight is the fraction of a basket that one holding makes up.',
     'indices',
     'A company worth ₹40 in a ₹100 basket has a weight of 40%.',
     ['weights', 'index weight'],
   ),
   GlossaryTerm(
     'Wick',
-    'The thin line from the candle body to the high or low price.',
+    'A wick is the thin line that runs from the candle body up to the high price, or down to the low price.',
     'candlesticks',
-    'With a ₹100 open, ₹103 close and ₹108 high, the top wick covers ₹5.',
+    'A candle opens at ₹100, closes at ₹103, and has a high of ₹108. The top wick covers ₹5 (from ₹103 to ₹108).',
     ['wicks', 'shadow'],
   ),
   GlossaryTerm(
-    'Weekly Report',
-    'A summary of what happened to published recommendations under the report’s rules.',
-    'weekly_report_card',
-    'A ₹10 move on five shares gives a ₹50 change before costs in the report. Your own trade can differ.',
-    ['weekly reports'],
-  ),
-  GlossaryTerm(
     'Win rate',
-    'The share of trades in a group that ended in a gain.',
+    'Win rate is the share of trades in a group that ended in a gain.',
     'risk_win_rate',
-    'If six of 10 trades made money, the win rate is 60%, regardless of how much each made.',
+    'Six out of 10 trades made money, so the win rate is 60%. This is true no matter how much each trade made.',
   ),
 ];
 
@@ -1112,7 +1112,7 @@ const _focusTerms = <String, List<String>>{
   'support_trend': ['Support', 'Resistance', 'Trend'],
   'news_gaps': ['Gap'],
   'indices': ['Index', 'Weight'],
-  'levels': ['Entry', 'Stop', 'Exit'],
+  'levels': ['Entry', 'Stop', 'Target'],
   'price_path': ['Price path', 'Fill'],
   'recommendation_card': ['Recommendation', 'Rationale'],
   'research_limits': ['Rationale', 'Disclosure'],
@@ -1335,65 +1335,85 @@ Set<String> glossaryMatches(String text) => {
 void showDefinition(BuildContext context, GlossaryTerm term) {
   final library = LearningScope.of(context);
   unawaited(library.viewTerm(term.name));
+  final current = context.findAncestorWidgetOfExactType<LessonScreen>()?.lesson;
   final lesson = library.find(term.lessonKey);
+  final reading = lesson != null && lesson.id == current?.id;
   showAyreSheet<void>(
     context: context,
-    builder: (sheetContext) {
-      final c = LearnColors.of(sheetContext);
+    builder: (sheet) {
+      final c = LearnColors.of(sheet);
       return AyreSheet(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s13,
+          spacing: 14,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(term.label, style: c.title(25)),
+                  child: Text(
+                    lesson?.subject.title ?? 'Glossary',
+                    style: c.meta.copyWith(color: c.forest),
                   ),
                 ),
                 _TermBookmark(library: library, term: term),
+                IconButton(
+                  tooltip: 'Close definition',
+                  icon: AyreIcon(AyreGlyph.close, color: c.muted),
+                  onPressed: () => Navigator.pop(sheet),
+                ),
               ],
+            ),
+            Semantics(
+              header: true,
+              child: Text(term.label, style: c.title(29)),
             ),
             Text(term.definition, style: c.reading),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: lesson == null ? c.surface : c.tint(lesson.subject.id),
+                color: c.tint('analysis'),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
+                  spacing: 6,
                   children: [
-                    if (lesson != null)
-                      SizedBox(
-                        height: 94,
-                        child: LearnArt(
-                          subject: lesson.subject.id,
-                          concept: lesson.heroKey,
-                        ),
-                      ),
-                    Text('Example', style: c.meta),
-                    Text(term.example, style: c.reading),
+                    Text('Example', style: c.label.copyWith(color: c.gold)),
+                    Text(term.example, style: c.reading.copyWith(fontSize: 16)),
                   ],
                 ),
               ),
             ),
             if (lesson != null)
               LearnRow(
-                title: 'See in lesson',
+                title: [
+                  reading ? 'Back to lesson' : 'Open lesson',
+                  if (lesson.number case final n?) '$n',
+                ].join(' '),
                 subtitle: lesson.title,
-                leading: AyreIcon(AyreGlyph.learn, color: c.forest),
-                trailing: AyreIcon(AyreGlyph.forward, color: c.muted),
+                leading: MediaQuery.textScalerOf(sheet).scale(16) <= 22
+                    ? SizedBox(
+                        width: 66,
+                        height: 58,
+                        child: LearnArt(
+                          subject: lesson.subject.id,
+                          concept: lesson.heroKey,
+                          compact: true,
+                        ),
+                      )
+                    : null,
+                trailing: AyreIcon(
+                  reading ? AyreGlyph.back : AyreGlyph.forward,
+                  color: c.forest,
+                ),
                 onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (context.mounted) {
-                    showLearnPage(context, LessonScreen(lesson: lesson));
+                  if (reading) {
+                    Navigator.pop(sheet);
+                    return;
                   }
+                  // Back from a linked lesson restores this exact definition.
+                  showLearnPage(sheet, LessonScreen(lesson: lesson, resume: true));
                 },
               ),
           ],
@@ -1425,7 +1445,7 @@ class _TermBookmarkState extends State<_TermBookmark> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not save this change. Try again.'),
+            content: Text("We couldn't save that change. Please try again."),
           ),
         );
       }
@@ -1452,7 +1472,7 @@ class _TermBookmarkState extends State<_TermBookmark> {
         onPressed: _busy ? null : _toggle,
         color: LearnColors.of(context).forest,
         icon: AyreIcon(
-          saved ? AyreGlyph.check : AyreGlyph.learn,
+          AyreGlyph.bookmark,
           color: LearnColors.of(context).forest,
           filled: saved,
         ),
@@ -1547,9 +1567,10 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
   String _query = '';
-  String? _track;
+  String? _path;
   String? _initial;
-  bool _byTrack = false;
+  bool _groupByPath = false;
+  bool _savedOnly = false;
 
   @override
   void dispose() {
@@ -1563,33 +1584,98 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  void _filter(LearningRepository library) {
+  void _clear() => _update(() {
+    _search.clear();
+    _query = '';
+    _initial = _path = null;
+    _groupByPath = _savedOnly = false;
+  });
+
+  void _find(String value) => _update(() {
+    _query = value.trim().toLowerCase();
+    _initial = null;
+  });
+
+  void _chooseLetter(Iterable<GlossaryTerm> terms) {
+    FocusScope.of(context).unfocus();
+    final initials = terms.map((term) => term.label[0]).toSet().toList()..sort();
     showAyreSheet<void>(
       context: context,
-      builder: (sheet) => AyreSheet(
-        title: 'Browse by track',
-        child: Column(
-          children: [
-            for (final path in [null, ...library.collections])
-              LearnRow(
-                title: path?.title ?? 'All tracks',
-                trailing: _track == path?.id
-                    ? AyreIcon(
-                        AyreGlyph.check,
-                        color: LearnColors.of(context).forest,
-                      )
-                    : const SizedBox.shrink(),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _update(() {
-                    _initial = null;
-                    _track = path?.id;
-                  });
-                },
-              ),
-          ],
-        ),
-      ),
+      builder: (sheet) {
+        final c = LearnColors.of(sheet);
+        return AyreSheet(
+          title: 'Choose a letter',
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final letter in [null, ...initials])
+                Semantics(
+                  selected: letter == _initial,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: letter == _initial ? c.paper : c.forest,
+                      backgroundColor: letter == _initial ? c.forest : c.sage,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      _update(() => _initial = letter);
+                    },
+                    child: Text(letter ?? 'All'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _choosePath(LearningRepository library) {
+    FocusScope.of(context).unfocus();
+    final paths = glossaryTerms
+        .map((term) => library.find(term.lessonKey)?.subject.id)
+        .toSet();
+    showAyreSheet<void>(
+      context: context,
+      builder: (sheet) {
+        Widget option(String title, {String? id, bool group = false}) {
+          final selected = id == _path && _groupByPath == group;
+          return Semantics(
+            selected: selected,
+            child: LearnRow(
+              title: title,
+              trailing: selected
+                  ? AyreIcon(AyreGlyph.check, color: LearnColors.of(sheet).forest)
+                  : const SizedBox.shrink(),
+              onTap: () {
+                Navigator.pop(sheet);
+                _update(() {
+                  _initial = null;
+                  _path = id;
+                  _groupByPath = group;
+                });
+              },
+            ),
+          );
+        }
+
+        return AyreSheet(
+          title: 'Browse by learning path',
+          child: Column(
+            children: [
+              option('All paths'),
+              option('Group by path', group: true),
+              for (final path in library.collections)
+                if (paths.contains(path.id)) option(path.title, id: path.id),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1600,204 +1686,221 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     if (names.any((name) => name.startsWith(_query))) return 1;
     if (names.any((name) => name.contains(_query))) return 2;
     if (term.definition.toLowerCase().contains(_query)) return 3;
-    return 4;
+    if (term.example.toLowerCase().contains(_query)) return 4;
+    return 5;
   }
-
-  void _find(String value) => _update(() {
-    _query = value.trim().toLowerCase();
-    _initial = null;
-  });
 
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
-    final colors = LearnColors.of(context);
+    final c = LearnColors.of(context);
     final gutter = AppSpace.gutterOf(context);
-    final track = library.collections.where((s) => s.id == _track).firstOrNull;
+    final path = library.collections.where((s) => s.id == _path).firstOrNull;
+    final saved = library.progress.savedTerms;
     final ranked = <GlossaryTerm, int>{
       for (final term in glossaryTerms)
-        if (track == null || library.find(term.lessonKey)?.subject == track)
+        if ((!_savedOnly || saved.contains(term.name)) &&
+            (path == null || library.find(term.lessonKey)?.subject == path))
           term: _rank(term),
     };
-    final available = ranked.keys.map((term) => term.label[0]).toSet();
-    final results =
-        ranked.keys
-            .where(
-              (term) =>
-                  ranked[term]! < 4 &&
-                  (_initial == null || term.label.startsWith(_initial!)),
-            )
-            .toList()
-          ..sort((a, b) {
-            final rank = ranked[a]!.compareTo(ranked[b]!);
-            return rank == 0
-                ? a.label.toLowerCase().compareTo(b.label.toLowerCase())
-                : rank;
-          });
+    final results = ranked.keys.where((term) =>
+        ranked[term]! < 5 &&
+        (_initial == null || term.label.startsWith(_initial!))).toList()
+      ..sort((a, b) {
+        final rank = ranked[a]!.compareTo(ranked[b]!);
+        return rank == 0
+            ? a.label.toLowerCase().compareTo(b.label.toLowerCase())
+            : rank;
+      });
     final recent = library.progress.recentTerms
         .map((name) => _termsByName[name.toLowerCase()])
         .whereType<GlossaryTerm>()
         .where(results.contains)
         .take(4);
     final sections = <String, List<GlossaryTerm>>{};
-    final group = _byTrack && _query.isEmpty && track == null;
-    if (group) {
-      for (final path in library.collections) {
+    if (_groupByPath) {
+      for (final subject in library.collections) {
         final terms = results
-            .where((term) => library.find(term.lessonKey)?.subject == path)
+            .where((term) => library.find(term.lessonKey)?.subject == subject)
             .toList();
-        if (terms.isNotEmpty) sections[path.title] = terms;
+        if (terms.isNotEmpty) sections[subject.title] = terms;
       }
     } else {
       for (final term in results) {
         final heading = _query.isEmpty
             ? term.label[0]
-            : ranked[term] == 3
-            ? 'In definitions'
-            : 'Terms and aliases';
+            : switch (ranked[term]) {
+                4 => 'In examples',
+                3 => 'In definitions',
+                _ => 'Terms and aliases',
+              };
         (sections[heading] ??= []).add(term);
       }
     }
 
+    Widget control(String label, VoidCallback onTap, {bool active = false}) {
+      return TextButton.icon(
+        iconAlignment: IconAlignment.end,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          foregroundColor: active ? c.paper : c.forest,
+          backgroundColor: active ? c.forest : c.sage,
+          textStyle: c.label.copyWith(fontSize: 14),
+        ),
+        icon: AyreIcon(AyreGlyph.down, size: 16, color: active ? c.paper : c.forest),
+        label: Text(label),
+        onPressed: onTap,
+      );
+    }
+
     return LearnPage(
-      title: 'Glossary',
+      title: _savedOnly ? 'Saved terms' : 'Glossary',
+      actions: [
+        Semantics(
+          selected: _savedOnly,
+          child: IconButton(
+            tooltip: _savedOnly ? 'Show all terms' : 'Show saved terms',
+            icon: AyreIcon(
+              AyreGlyph.bookmark,
+              color: c.forest,
+              filled: _savedOnly,
+            ),
+            onPressed: () => _update(() {
+              _initial = null;
+              _savedOnly = !_savedOnly;
+            }),
+          ),
+        ),
+      ],
       child: CustomScrollView(
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _search,
-                    decoration: InputDecoration(
-                      labelText: 'Find a term or meaning',
-                      prefixIcon: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: AyreIcon(AyreGlyph.search, color: colors.muted),
-                      ),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: AyreIcon(
-                                AyreGlyph.close,
-                                color: colors.muted,
-                              ),
-                              onPressed: () {
-                                _search.clear();
-                                _find('');
-                              },
-                            ),
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: c.paper,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 8),
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    labelText: 'Search words and examples',
+                    prefixIcon: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: AyreIcon(AyreGlyph.search, color: c.muted),
                     ),
-                    textInputAction: TextInputAction.search,
-                    onChanged: _find,
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _filter(library),
-                        icon: AyreIcon(AyreGlyph.filter, color: colors.forest),
-                        label: Text(track?.title ?? 'All tracks'),
-                      ),
-                      if (_query.isEmpty && track == null)
-                        TextButton.icon(
-                          onPressed: () => _update(() => _byTrack = !_byTrack),
-                          icon: AyreIcon(AyreGlyph.sort, color: colors.forest),
-                          label: Text(group ? 'Group A–Z' : 'Group by track'),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_query.isEmpty)
-            PinnedHeaderSliver(
-              child: ColoredBox(
-                color: colors.paper,
-                child: SingleChildScrollView(
-                  primary: false,
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: gutter),
-                  child: Row(
-                    children: [
-                      for (final letter in [
-                        null,
-                        ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
-                      ])
-                        Semantics(
-                          selected: letter == _initial,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              foregroundColor: letter == _initial
-                                  ? colors.paper
-                                  : colors.forest,
-                              backgroundColor: letter == _initial
-                                  ? colors.forest
-                                  : null,
-                            ),
-                            onPressed:
-                                letter != null && !available.contains(letter)
-                                ? null
-                                : () => _update(() => _initial = letter),
-                            child: Text(letter ?? 'All'),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: AyreIcon(AyreGlyph.close, color: c.muted),
+                            onPressed: () {
+                              _search.clear();
+                              _find('');
+                            },
                           ),
-                        ),
-                    ],
                   ),
+                  textInputAction: TextInputAction.search,
+                  onChanged: _find,
                 ),
               ),
             ),
-          if (_query.isEmpty && _initial == null && recent.isNotEmpty)
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 12),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Recently viewed', style: colors.label),
-                    const SizedBox(height: 8),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  if (_query.isEmpty && _initial == null && !_savedOnly)
+                    Text(
+                      'Look up a word, see it in a short example and follow the lesson link to try it in context.',
+                      style: c.reading.copyWith(fontSize: 15, color: c.muted),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_query.isEmpty)
+                        control(
+                          _initial ?? 'A–Z',
+                          () => _chooseLetter(ranked.keys),
+                          active: _initial != null,
+                        ),
+                      control(
+                        path?.title ?? (_groupByPath ? 'By path' : 'All paths'),
+                        () => _choosePath(library),
+                        active: path != null || _groupByPath,
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          '${results.length} ${results.length == 1 ? "term" : "terms"}',
+                          style: c.meta,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_query.isEmpty &&
+                      _initial == null &&
+                      !_savedOnly &&
+                      recent.isNotEmpty) ...[
+                    Text('Recently viewed', style: c.meta),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
                         for (final term in recent)
-                          StoryChoice(
-                            label: term.label,
-                            selected: false,
-                            onTap: () => showDefinition(context, term),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: c.forest,
+                              minimumSize: const Size(48, 48),
+                              side: BorderSide(color: c.line),
+                            ),
+                            onPressed: () => showDefinition(context, term),
+                            child: Text(term.label),
                           ),
                       ],
                     ),
                   ],
-                ),
+                  if (results.isEmpty) ...[
+                    Text(
+                      _savedOnly && saved.isEmpty
+                          ? 'Tap the bookmark beside a word to save it here.'
+                          : "We couldn't find any matches. Try a shorter word, or look in another path.",
+                      style: c.reading,
+                    ),
+                    TextButton(
+                      onPressed: _clear,
+                      child: const Text('Show all terms'),
+                    ),
+                  ],
+                ],
               ),
             ),
-          if (results.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(gutter),
-                child: Text(
-                  'No matches. Try a shorter term or another track.',
-                  style: colors.reading,
-                ),
-              ),
-            ),
+          ),
           for (final section in sections.entries) ...[
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(gutter, 18, gutter, 4),
+                padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 4),
                 child: Semantics(
                   header: true,
-                  child: Text(section.key, style: colors.title(22)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          section.key,
+                          style: c.title(24).copyWith(color: c.forest),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 32, child: Divider(color: c.line)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1810,7 +1913,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                   return LearnRow(
                     key: ValueKey(term.name),
                     title: term.label,
-                    subtitle: term.definition,
+                    subtitle: ranked[term] == 4 ? term.example : term.definition,
                     trailing: _TermBookmark(library: library, term: term),
                     onTap: () => showDefinition(context, term),
                   );

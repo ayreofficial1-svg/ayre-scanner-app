@@ -134,8 +134,7 @@ class _LevelsLabState extends State<_LevelsLab> {
       children: [
         if (ask) ...[
           Text(
-            'You buy at ₹100. If you move the stop from ₹90 to ₹85, '
-            'what happens to the planned loss?',
+            'Say you buy a share at ₹100, with your stop at ₹90. Now you move the stop down from ₹90 to ₹85. What happens to the loss you planned for?',
             style: c.label,
           ),
           Wrap(
@@ -179,15 +178,14 @@ class _LevelsLabState extends State<_LevelsLab> {
             liveRegion: stop == 85 && entry == 100 && exit == 120,
             child: Text(
               _prediction != 'skip' && stop == 85 && entry == 100 && exit == 120
-                  ? 'You chose “$_prediction”. Moving the stop ₹5 lower grows the '
-                        'planned loss from ₹10 to ₹15 per share.'
-                  : 'From ${labMoney(entry)}, the stop is ${labMoney(entry - stop)} '
-                        'lower and the exit price is ${labMoney(exit - entry)} higher.',
+                  ? 'You chose “$_prediction”. Moving the stop ₹5 lower makes the loss you planned for bigger. It grows from ₹10 to ₹15 per share.'
+                  : 'Your entry is ${labMoney(entry)}. The stop sits ${labMoney(entry - stop)} '
+                        'below it, and the exit price sits ${labMoney(exit - entry)} above it.',
               style: c.reading,
             ),
           ),
           Text(
-            'Drag any handle up or down, or select a level to adjust it.',
+            'Drag any handle up or down to move it. You can also tap a level to select it and then adjust it.',
             style: c.meta,
           ),
           AyreSlider(
@@ -438,13 +436,13 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
       children: [
         LearnCanvas(
           caption:
-              'Each block is one outcome. A bar marks a win and a dot marks a loss.',
+              'Each block stands for one trade out of 100. A bar means a win, and a dot means a loss.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
               Text(
-                'Break-even at ${breakEven.toStringAsFixed(1)}% wins',
+                'You break even if you win ${breakEven.toStringAsFixed(1)}% of your trades',
                 style: AppTypo.cardTitle(t),
               ),
               Semantics(
@@ -475,7 +473,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
                 ],
               ),
               Text(
-                'Average per trade   ${labMoney(average)}',
+                'Average per trade: ${labMoney(average)}',
                 style: AppTypo.rowLabel(t),
               ),
             ],
@@ -506,7 +504,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
         ),
         Text(
           'Each win gains ${labMoney((_multiple * 10).round())} and each loss costs ₹10. '
-          'At break-even, the total gains exactly cover the losses before fees.',
+          'If your win rate is exactly at break-even, your total gains are exactly equal to your total losses, before fees.',
           style: c.reading,
         ),
       ],
@@ -604,9 +602,9 @@ class _GapStopLabState extends State<_GapStopLab> {
                   progress < .5
                       ? 'Day 1 · Entry ₹100'
                       : !opened
-                      ? 'Market closed at ₹96'
+                      ? 'The market closed at ₹96'
                       : filled
-                      ? 'Stop hit · Fill at ${labMoney(_opening)}'
+                      ? 'Stop hit · Filled at ${labMoney(_opening)}'
                       : 'Opened above the stop',
                   style: c.label,
                 ),
@@ -671,10 +669,10 @@ class _GapStopLabState extends State<_GapStopLab> {
         Text(
           hit
               ? _opening == 90
-                    ? 'The market order sells at ₹90 in this example. You lose the planned ₹10.'
-                    : 'Here the stop triggers a market order that sells at the opening price. '
-                          'You lose ${labMoney(90 - _opening)} more per share than planned.'
-              : 'The first price on day 2 is above ₹90, so the stop stays inactive.',
+                    ? 'In this example, the market order sells at ₹90. You lose the ₹10 you planned for.'
+                    : 'The stop triggers a market order, and that order sells at the opening price. '
+                          'So you lose ${labMoney(90 - _opening)} more per share than you planned.'
+              : 'The first price on day 2 is above ₹90, so the stop does not trigger.',
           style: c.reading,
         ),
       ],
@@ -714,7 +712,7 @@ class _PricePathLabState extends State<_PricePathLab> {
     final prices = _kind.prices;
     return LabColumn(
       children: [
-        Text('Start at ₹100. Pick the path to play.', style: c.label),
+        Text('You start at ₹100. Pick a path and watch it play.', style: c.label),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -748,7 +746,7 @@ class _PricePathLabState extends State<_PricePathLab> {
                 : switch (_kind) {
                     _PathKind.stop => 'Stop hit · −10%',
                     _PathKind.exit => 'Exit price hit · +20%',
-                    _PathKind.neither => 'Still open · Neither level reached',
+                    _PathKind.neither => 'Still open · Neither level was reached',
                   };
             return LabColumn(
               children: [
@@ -758,16 +756,16 @@ class _PricePathLabState extends State<_PricePathLab> {
                   progress: (step + fraction) / 4,
                   hit: step == 4 && _kind != _PathKind.neither,
                   description:
-                      '${_kind.label} path, moment ${step + 1}. Price ${labMoney(price)}. '
-                      'Stop ₹90 and exit price ₹120.',
+                      '${_kind.label} path, moment ${step + 1}. The price is ${labMoney(price)}. '
+                      'The stop is ₹90 and the exit price is ₹120.',
                 ),
               ],
             );
           },
         ),
         Text(
-          'The first level touched closes this example. The third path '
-          'reaches neither, so there is no final result.',
+          'Whichever level the price touches first ends this example. '
+          'The third path never reaches either level, so there is no final result yet.',
           style: c.reading,
         ),
       ],
@@ -819,9 +817,15 @@ class _PricePlot extends StatelessWidget {
               ),
             ),
             Text(
-              'Stop ₹90 · dashed line',
+              gap ? 'Stop ₹90, drawn as a dashed line.' : 'Stop ₹90 · dashed line',
               style: c.meta.copyWith(color: c.loss),
             ),
+            if (gap)
+              Text(
+                'The shaded band marked “Closed” is the time overnight when '
+                'the market is shut, so no price line joins the two days.',
+                style: c.meta,
+              ),
           ],
         ),
       ),
@@ -1086,8 +1090,11 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
         onTap: () => _select(index),
         excludeSemantics: true,
         child: Material(
-          color: active ? c.forest.withValues(alpha: .09) : Colors.transparent,
-          borderRadius: radius,
+          color: active ? c.tint('market') : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: active ? BorderSide(color: c.forest, width: 1.5) : BorderSide.none,
+          ),
           child: InkWell(
             borderRadius: radius,
             onTap: () => _select(index),
@@ -1152,7 +1159,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                   IconButton(
                     tooltip: 'Previous field',
                     onPressed: _index == 0 ? null : () => _select(_index - 1),
-                    icon: const AyreIcon(AyreGlyph.back),
+                    icon: AyreIcon(AyreGlyph.back, color: _index == 0 ? c.line : c.forest),
                   ),
                   Expanded(
                     child: Text(
@@ -1166,10 +1173,21 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                     onPressed: _index + 1 == fields.length
                         ? null
                         : () => _select(_index + 1),
-                    icon: const AyreIcon(AyreGlyph.forward),
+                    icon: AyreIcon(
+                      AyreGlyph.forward,
+                      color: _index + 1 == fields.length ? c.line : c.forest,
+                    ),
                   ),
                 ],
               ),
+              LinearProgressIndicator(
+                value: (_index + 1) / fields.length,
+                backgroundColor: c.line,
+                color: c.forest,
+                borderRadius: BorderRadius.circular(3),
+                semanticsLabel: 'Field ${_index + 1} of ${fields.length}',
+              ),
+              const SizedBox(height: 4),
               Semantics(
                 liveRegion: true,
                 label: '${field.label}. ${field.explanation}',
@@ -1178,7 +1196,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
                   children: [
-                    Text(field.label, style: c.label),
+                    Text(field.label, style: c.label.copyWith(color: c.forest)),
                     Text(field.explanation, style: c.reading),
                   ],
                 ),
@@ -1200,7 +1218,7 @@ class _RecommendationLab extends StatelessWidget {
     spacing: 12,
     children: [
       Text(
-        'Tap a number on this fictional recommendation to explore that field.',
+        'Tap a number on this made-up recommendation to explore that part of the card.',
         style: AppTypo.body(context.tokens),
       ),
       _CardTour<RecommendationField>(
@@ -1209,44 +1227,38 @@ class _RecommendationLab extends StatelessWidget {
           RecommendationField.identity: (
             label: 'DEMO · Active',
             explanation:
-                'DEMO is the symbol for a fictional company. Active means the '
-                'recommendation is still open in the research record. A later update can change its status.',
+                'DEMO is the symbol, or short name, of a made-up company. “Active” means the recommendation is still open in the research record. A later update can change that status.',
           ),
           RecommendationField.entry: (
             label: 'Entry price · ₹100',
             explanation:
-                'The entry price is the starting point for both percentages.',
+                'The entry price is the starting point for both percentages on the card.',
           ),
           RecommendationField.stop: (
             label: 'Stop · ₹90',
             explanation:
-                'The stop is ₹10 below entry. This is the planned downside. '
-                'An order might fill at a lower price.',
+                'The stop is ₹10 below your entry. That ₹10 is the loss you plan for. Your order could still be filled at a lower price.',
           ),
-          RecommendationField.exit: (
+          RecommendationField.target: (
             label: 'Exit price · ₹120',
             explanation:
-                'The exit price is ₹20 above entry. The 20% measures the distance '
-                'between them. It cannot tell you how likely that move is.',
+                'The exit price is ₹20 above your entry. The 20% shows how far apart those two prices are. It cannot tell you how likely it is that the price gets there.',
           ),
           RecommendationField.rationale: (
             label: 'Why the analyst published the recommendation',
             explanation:
-                'A rationale describes the evidence behind the recommendation. '
-                'Here, a fall in repeat orders would weaken the argument. '
-                'When reading a dated report, check for updates since it was published.',
+                'The rationale explains the evidence behind the recommendation. In this example, if repeat orders fell, that would weaken the argument. When you read a report with a date on it, check whether there have been updates since it was published.',
           ),
-          RecommendationField.gauge: (
+          RecommendationField.riskReward: (
             label: 'Risk and reward · 1 to 2',
             explanation:
-                'The stop is ₹10 from entry and the exit price is ₹20 away. '
-                'The needle is one third of the way from stop to exit price. '
-                'It compares distances and cannot predict which level will be reached.',
+                'The stop is ₹10 from your entry, and the exit price is ₹20 away. The needle sits one third of the way from the stop to the exit price. This gauge only compares distances. It cannot predict which level the price will reach.',
           ),
         },
         card: (mark) => RecommendationCard(
           signal: const Signal(
             symbol: 'DEMO',
+            name: 'Date added · 9 June 2026',
             entry: 100,
             stop: 90,
             exitPrice: 120,
@@ -1254,7 +1266,6 @@ class _RecommendationLab extends StatelessWidget {
                 'Repeat orders grew. The recommendation depends on customers returning.',
           ),
           current: true,
-          claimDraw: () => false,
           marker: mark,
         ),
       ),
@@ -1271,17 +1282,58 @@ class _ReportLab extends StatelessWidget {
     spacing: 12,
     children: [
       Text(
-        'Compare two fictional outcomes. Tap a number to see how to read it.',
+        'Compare two made-up results. Tap a number to see how to read it.',
         style: AppTypo.reading(context.tokens),
       ),
-      const _ReportExample(target: true),
-      const _ReportExample(target: false),
+      const _ReportExamples(),
     ],
   );
 }
 
+class _ReportExamples extends StatefulWidget {
+  const _ReportExamples();
+
+  @override
+  State<_ReportExamples> createState() => _ReportExamplesState();
+}
+
+class _ReportExamplesState extends State<_ReportExamples> {
+  late bool _target = LabMemory.read(context, 'report/example', 0) == 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final (i, label) in const ['DEMO · +20%', 'SAMPLE · −10%'].indexed)
+              AyreFilterChip(
+                label: label,
+                selected: _target == (i == 0),
+                onTap: () {
+                  setState(() => _target = i == 0);
+                  LabMemory.save(context, 'report/example', i);
+                },
+              ),
+          ],
+        ),
+        _ReportExample(key: ValueKey(_target), target: _target),
+        Text(
+          'These two rows explain the calculation using fictional prices. They don’t represent the analyst’s past performance or any investor’s trades.',
+          style: c.meta,
+        ),
+      ],
+    );
+  }
+}
+
 class _ReportExample extends StatelessWidget {
-  const _ReportExample({required this.target});
+  const _ReportExample({super.key, required this.target});
 
   final bool target;
 
@@ -1308,30 +1360,29 @@ class _ReportExample extends StatelessWidget {
         ReportField.identity: (
           label: '$symbol · ₹100 to $close',
           explanation:
-              '$symbol identifies this fictional share. An options label such as '
-              'BUY SEP 3850 CE also describes the action, expiry month, strike and type.',
+              '$symbol is the symbol of a made-up share. For options, the label looks different. For example, “BUY SEP 3850 CE” also tells you the action (buy), the expiry month (September), the strike (3850) and the type of option (CE).',
         ),
         ReportField.returns: (
           label: '$change · $result per share',
           explanation:
-              'Subtracting the ₹100 entry from $close gives $result per share before charges. '
-              'Divide that change by entry and multiply by 100 to get $change.',
+              'Take the ₹100 entry price away from $close, and you get $result per share, before charges. '
+              'Divide that change by the entry price and multiply by 100 to get $change.',
         ),
         ReportField.entry: (
           label: 'Entry price · 9 Jun',
-          explanation: 'The report starts on 9 Jun at ₹100.',
+          explanation: 'The report starts on 9 Jun, at ₹100.',
         ),
         ReportField.outcome: (
           label: target ? 'Exit price hit' : 'Stop hit',
           explanation: target
-              ? 'The report records the planned exit price of ₹120.'
-              : 'The stop was reached. The report records a loss at ₹90.',
+              ? 'The report records the exit price you planned, ₹120.'
+              : 'The price reached the stop. The report records a loss at ₹90.',
         ),
         ReportField.exit: (
           label: 'Exit price · $date',
           explanation:
-              'The report closes this recommendation at $close, ${target ? 3 : 2} calendar days '
-              'after 9 Jun. A personal trade could have a different fill or holding period.',
+              'The report closes this recommendation at $close. That is ${target ? 3 : 2} calendar days '
+              'after 9 Jun. If you had made this trade yourself, your fill price or how long you held it could be different.',
         ),
       },
       card: (mark) => WeeklyResultCard(

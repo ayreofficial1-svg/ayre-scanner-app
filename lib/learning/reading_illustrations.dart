@@ -16,44 +16,44 @@ Widget? readingIllustration(String key) => switch (key) {
     steps: [
       (
         AyreGlyph.document,
-        '3 June · Active',
-        'The recommendation lists an entry price of ₹100. Sales could rise if new stores open on time.',
+        '3 June · Recommendation is live',
+        'The recommendation gives an entry price of ₹100. It says sales could rise if new stores open on time.',
       ),
       (
         AyreGlyph.history,
         '10 June · New information',
-        'The company delays the openings by six months.',
+        'The company delays the store openings by six months.',
       ),
       (
         AyreGlyph.document,
         '10 June · Exit update',
-        'The analyst closes the recommendation at ₹110. Your broker has no sell order from you. You still own the share.',
+        'The analyst closes the recommendation at ₹110. Your broker has no sell order from you, so you still own the share.',
       ),
     ],
   ),
   'rationale' => const _AnnotatedText(
     title: 'A research note, line by line',
-    instruction: 'Open each sentence to see its role in the argument.',
+    instruction: 'Tap each sentence to see what job it does in the argument.',
     lines: [
       (
         '“The bakery could sell more bread this quarter.”',
         'Claim',
-        'Sales growth is the idea being proposed.',
+        'This is the main idea the note puts forward: that sales will grow.',
       ),
       (
         '“Last month it signed two new cafés as customers.”',
         'Evidence',
-        'The signings are a detail to check against the company’s announcement.',
+        "The signings are a fact you can check against the company's own announcement.",
       ),
       (
         '“Both cafés expect to begin ordering this month.”',
         'Assumption',
-        'The sales estimate depends on when orders actually start.',
+        'The sales estimate only works if the orders actually start when expected.',
       ),
       (
         '“If both openings slip to next quarter, the extra sales will have to wait.”',
         'What could weaken the claim',
-        'A delay would remove the reason to expect those sales this quarter.',
+        "If the cafés start later, there's no longer a reason to expect those sales this quarter.",
       ),
     ],
   ),
@@ -66,19 +66,18 @@ Widget? readingIllustration(String key) => switch (key) {
     steps: [
       (
         AyreGlyph.sun,
-        'At the close · ₹100',
-        'The last trade of the session is at ₹100.',
+        'When the market closes · ₹100',
+        'The last trade of the day is at ₹100.',
       ),
       (
         AyreGlyph.moon,
-        'After hours · New results',
-        'An unexpected rise in costs changes what some buyers are willing to pay.',
+        'After the market closes · New results',
+        'The company reports an unexpected rise in costs. That changes what some buyers are willing to pay.',
       ),
       (
         AyreGlyph.sun,
-        'Next open · ₹94',
-        'The first trade is ₹6 below the close. In this example no one traded '
-            'at any of the prices in between.',
+        'When the market next opens · ₹94',
+        'The first trade is ₹6 below the close. In this example, nobody traded at any of the prices in between.',
       ),
     ],
   ),
@@ -100,45 +99,44 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“All my followers earned 20% last month.”',
         'Missing information',
-        'A screenshot may show only winners, omit charges or have been edited.',
+        'A screenshot might show only the winners, leave out charges, or have been edited.',
       ),
       (
         '“Deposit ₹2,000. Your ₹500 daily profit is guaranteed.”',
-        'Promise of certainty',
-        'The sender cannot control market returns.',
+        'A promise of certainty',
+        "No one can control what the market returns, so a sender can't truly guarantee profits.",
       ),
       (
         '“Only five minutes left to join.”',
         'Time pressure',
-        'A deadline leaves less time to check the claim independently.',
+        'A deadline leaves you less time to check the claim yourself.',
       ),
       (
         '“Send the fee to my personal account.”',
         'Payment details',
-        'A genuine firm’s name can be copied. Check the payee using contact '
-            'details from the official register.',
+        "The name of a genuine firm can be copied. Check who you're paying using contact details from the official register.",
       ),
     ],
   ),
   'verify_registration' => const _AnnotatedText(
     title: 'Message from “Lotus Research”',
     instruction:
-        'Spot the mismatch. The fictional register lists Lotus Research, research analyst, reference 001, with contact ending 84.',
+        "Spot what doesn't match. In this made-up register, the entry reads: Lotus Research, research analyst, reference 001, with a contact number ending in 84.",
     lines: [
       (
         '“Lotus Research · 001”',
         'A matching name can be copied',
-        'Look up the legal name and number in the official directory. The message alone cannot prove who sent it.',
+        "Look up the legal name and number in the official directory. The message alone can't prove who sent it.",
       ),
       (
         '“I’ll create a plan just for you.”',
-        'The service differs',
-        'This entry is for research. Personal investment advice is a different service.',
+        'The service is different',
+        'This register entry is for research. Personal investment advice is a different service.',
       ),
       (
         '“Call the number ending 98 to pay ₹2,000.”',
-        'The phone number differs',
-        'The register shows 84. Check the request through independently listed contact details.',
+        'The phone number is different',
+        "The register shows a number ending in 84. Check the request using contact details that you've found independently.",
       ),
     ],
   ),
@@ -148,43 +146,38 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         AyreGlyph.mail,
         'Start with the provider',
-        'A ₹250 fee appears twice. Tell the provider what happened and keep the receipt, statement and complaint number.',
+        'Suppose a ₹250 fee appears twice. Tell the provider what happened, and keep the receipt, the statement and the complaint number.',
       ),
       (
         AyreGlyph.report,
         'SCORES · Complaints',
-        'If an eligible securities complaint remains unresolved, use SEBI’s '
-            'complaint portal to submit it and track replies.',
+        "If a complaint about securities is eligible and still isn't resolved, you can submit it on SEBI's complaint portal and follow the replies there.",
       ),
       (
         AyreGlyph.mail,
         'SmartODR · Disputes',
-        'For an eligible dispute, review the online resolution process, '
-            'including its conditions and possible fees.',
+        'For an eligible dispute, read up on the online resolution process first, including its conditions and any fees that may apply.',
       ),
     ],
   ),
   'account_safety' => const _AnnotatedText(
-    title: 'What would this request authorise?',
-    instruction: 'Open a message to see the action behind it.',
+    title: 'What would this request let someone do?',
+    instruction: 'Tap a message to see the action behind it.',
     lines: [
       (
         '“Read me the code that just arrived.”',
         'One-time password',
-        'The code may approve a login or transaction. Read the message about '
-            'the action and keep the code private.',
+        "That code may be what approves a login or a payment. Read the message that came with it to see what it's for, and keep the code to yourself.",
       ),
       (
         '“Share your TPIN to update your profile.”',
         'Depository authorisation',
-        'A TPIN can authorise a securities transfer. Keep it private and use '
-            'the official depository flow for actions you initiate.',
+        "A TPIN can authorise a transfer of securities. Keep it private, and use the depository's official process for actions you start yourself.",
       ),
       (
         '“Enter your UPI PIN to receive a refund.”',
         'Payment approval',
-        'Receiving money does not require your UPI PIN. A request to approve '
-            'a payment could send money out of your account.',
+        "You don't need your UPI PIN to receive money. A request to approve a payment could send money out of your account.",
       ),
     ],
   ),
@@ -262,7 +255,16 @@ class _TimelineState extends State<_Timeline> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(step.$2, style: c.label)),
+                        Expanded(
+                          child: Text(
+                            step.$2,
+                            style: c.label.copyWith(
+                              color: index == _selected ? c.forest : c.ink,
+                            ),
+                          ),
+                        ),
+                        if (index == _selected)
+                          AyreIcon(AyreGlyph.check, size: 18, color: c.forest),
                       ],
                     ),
                   ),
@@ -271,14 +273,30 @@ class _TimelineState extends State<_Timeline> {
             ],
           ),
         const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: AnimatedSwitcher(
-            duration: duration,
-            child: Text(
-              steps[_selected].$3,
-              key: ValueKey(_selected),
-              style: c.reading,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.tint('market'),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('${_selected + 1} of ${steps.length}', style: c.kicker),
+                  const SizedBox(height: 6),
+                  AnimatedSize(
+                    duration: duration,
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Text(steps[_selected].$3, style: c.reading),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -346,9 +364,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                         topRight: Radius.circular(12),
                         bottomRight: Radius.circular(12),
                       ),
-                      color: _picked == i
-                          ? c.gold.withValues(alpha: .15)
-                          : c.surface,
+                      color: _picked == i ? c.tint('risk') : c.surface,
                       child: InkWell(
                         onTap: () {
                           setState(() => _picked = _picked == i ? -1 : i);
@@ -366,12 +382,12 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                                   style: c.label.copyWith(fontSize: 15),
                                 ),
                               ),
-                              if (_picked == i)
-                                AyreIcon(
-                                  AyreGlyph.flag,
-                                  size: 18,
-                                  color: c.gold,
-                                ),
+                              const SizedBox(width: 8),
+                              AyreIcon(
+                                _picked == i ? AyreGlyph.up : AyreGlyph.down,
+                                size: 18,
+                                color: _picked == i ? c.gold : c.muted,
+                              ),
                             ],
                           ),
                         ),
@@ -469,7 +485,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
         Text('How likely?', style: c.title(21)),
         const SizedBox(height: 8),
         Text(
-          'The gap changes as you move the exit price. These two prices alone cannot tell you how likely that move is.',
+          "The gap between the two prices changes as you move the exit price. But these two prices alone can't tell you how likely it is that the price will actually get there.",
           style: c.reading,
         ),
       ],
@@ -496,21 +512,21 @@ class _ShareChangesState extends State<_ShareChanges> {
         '1 × ₹200 = ₹200',
         '2 × ₹100 = ₹200',
         'You hold one share worth ₹200.',
-        'Your share splits in two. Cutting the same pizza into smaller pieces leaves the total unchanged.',
+        "Your share splits in two. It's like cutting the same pizza into smaller pieces: the total stays the same.",
       ),
       (
         'Bonus issue',
         '2 × ₹60 = ₹120',
         '4 × ₹30 = ₹120',
         'You hold two shares worth ₹60 each.',
-        'One extra share for each you own. Four shares now divide the same total.',
+        'You get one extra share for each share you own. Now four shares share the same total value.',
       ),
       (
         'Dividend',
         '10 × ₹30 = ₹300',
         '10 × ₹27 + ₹30 cash = ₹300',
         'You hold ten shares worth ₹30 each.',
-        'Each share pays ₹3 in cash. The gold slice shows ₹30 leaving the company.',
+        'Each share pays ₹3 in cash. The gold slice shows the ₹30 that leaves the company as cash.',
       ),
     ][widget.event];
     final caption = _after ? result : offer;
@@ -549,7 +565,7 @@ class _ShareChangesState extends State<_ShareChanges> {
         ),
         Text(_after ? why : before, style: c.reading),
         Text(
-          'This assumes only the adjustment. Market prices can still move and taxes may apply.',
+          'This only shows the adjustment itself. Market prices can still move, and tax may apply.',
           style: c.meta,
         ),
       ],
@@ -629,7 +645,11 @@ class _Pizza extends CustomPainter {
 
   @override
   bool shouldRepaint(_Pizza old) =>
-      old.t != t || old.event != event || old.c.dark != c.dark;
+      old.t != t ||
+      old.event != event ||
+      old.c.forest != c.forest ||
+      old.c.gold != c.gold ||
+      old.c.paper != c.paper;
 }
 
 class _HoldingPeriods extends StatefulWidget {
@@ -696,12 +716,12 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
         ),
         Text(
           _period == 0
-              ? 'The share is bought and sold in the same session.'
-              : 'This holding lasts across sessions. Swing and positional holdings can both involve delivery.',
+              ? 'You buy and sell the share in the same trading session.'
+              : 'You keep the share across more than one session. Swing and positional holdings can both involve delivery, which means the shares actually reach your demat account.',
           style: c.reading,
         ),
         Text(
-          'Each bar marks a session. Actual holding times vary.',
+          'Each bar stands for one trading session. How long people actually hold varies.',
           style: c.meta,
         ),
       ],
@@ -730,7 +750,7 @@ class _BasketState extends State<_Basket> {
           child: Text('Basket · ${labMoney(100 + change)}', style: c.title(23)),
         ),
         Text(
-          'From ₹100, company A gains 10% and B loses 10%.',
+          "The basket starts at ₹100. Company A's price gains 10% and company B's price loses 10%.",
           style: c.reading,
         ),
         Padding(
@@ -786,7 +806,7 @@ class _BasketState extends State<_Basket> {
           ),
         ),
         AyreSlider(
-          title: 'A’s weight',
+          title: "A's weight",
           value: _weight.toDouble(),
           min: 10,
           max: 90,
@@ -799,8 +819,8 @@ class _BasketState extends State<_Basket> {
         ),
         Text(
           change == 0
-              ? 'The two moves cancel out.'
-              : 'The larger share of the basket pulls it ${change < 0 ? 'down' : 'up'} by ${change.abs().round()}%.',
+              ? 'The two moves cancel each other out.'
+              : 'The company with the bigger weight pulls the whole basket ${change < 0 ? 'down' : 'up'} by ${change.abs().round()}%.',
           style: c.reading,
         ),
       ],
@@ -827,7 +847,7 @@ class _MarketCapState extends State<_MarketCap> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        RiskResult('B’s market cap at ₹50 a share', labMoney(_count * 50)),
+        RiskResult("B's market cap at ₹50 a share", labMoney(_count * 50)),
         LearnBars(
           items: [
             (
@@ -856,9 +876,14 @@ class _MarketCapState extends State<_MarketCap> {
             LabMemory.save(context, 'count', v);
           },
         ),
-        Text(
-          'Change how many shares B has. How many does it need to match A’s market cap?',
-          style: c.reading,
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _count == 40
+                ? 'The market caps match because 40 × ₹50 = ₹2,000.'
+                : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A's market cap?",
+            style: c.reading,
+          ),
         ),
       ],
     );
@@ -907,7 +932,9 @@ class _MarketMapState extends State<_MarketMap> {
           },
         ),
         Text(
-          'Both companies are in the same sector. A uses twice as much fuel, so the same price rise costs it twice as much.',
+          _rise == 0
+              ? 'At zero neither bill rises.'
+              : 'Both companies are in the same sector, so the same fuel price rise hits both. Airline A uses twice as much fuel, so the same rise costs it twice as much.',
           style: c.reading,
         ),
       ],
@@ -937,13 +964,19 @@ class _ContractState extends State<_Contract> {
         ? math.max(0.0, _put ? -change : change)
         : change;
     final buyer = widget.option ? value - 4 : value;
+    String outcome(double amount) =>
+        amount == 0 ? 'even' : amount > 0 ? 'gain' : 'loss';
+
+    Color outcomeColor(double amount) =>
+        amount == 0 ? c.muted : amount > 0 ? c.gain : c.loss;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         Text(
           widget.option
-              ? 'Right to ${_put ? 'sell' : 'buy'} at ₹100'
+              ? 'The right to ${_put ? 'sell' : 'buy'} at ₹100'
               : 'Both sides agree on ₹100',
           style: c.title(22),
         ),
@@ -967,16 +1000,16 @@ class _ContractState extends State<_Contract> {
           scale: 20,
           items: [
             (
-              label: 'Buyer',
+              label: 'Buyer · ${outcome(buyer)}',
               value: buyer,
               display: labMoney(buyer),
-              color: buyer < 0 ? c.loss : c.gain,
+              color: outcomeColor(buyer),
             ),
             (
-              label: 'Seller',
+              label: 'Seller · ${outcome(-buyer)}',
               value: -buyer,
               display: labMoney(-buyer),
-              color: buyer > 0 ? c.loss : c.gain,
+              color: outcomeColor(-buyer),
             ),
           ],
         ),
@@ -992,16 +1025,16 @@ class _ContractState extends State<_Contract> {
         ),
         if (widget.option)
           Text(
-            'The right is worth ${labMoney(value)}. The buyer paid ₹4 for it. The seller received ₹4 and owes the payoff.',
+            'The right is worth ${labMoney(value)}. The buyer paid ₹4 for it, and the seller received ₹4 but now owes the payoff.',
             style: c.reading,
           )
         else
           Text(
-            'The buyer and seller must settle the difference. A rise helps the buyer. A fall helps the seller.',
+            'The buyer and the seller have to settle the difference. If the price rises, the buyer gains. If it falls, the seller gains.',
             style: c.reading,
           ),
         Text(
-          'One unit before fees. These totals ignore when cash changes hands.',
+          'This is for one unit, before fees. It ignores when the cash actually changes hands.',
           style: c.meta,
         ),
       ],
@@ -1024,12 +1057,13 @@ class _DailyChangeState extends State<_DailyChange> {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
+    final dayTwo = (_second - 97) * 10;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         RiskResult(
-          'Bought at ₹100 · change for ten units',
+          'You bought at ₹100 · your change for ten units',
           labMoney((_second - 100) * 10),
         ),
         RiskPlot(
@@ -1041,7 +1075,7 @@ class _DailyChangeState extends State<_DailyChange> {
             ),
           ],
           description:
-              'Day one costs ₹30. Day two changes the balance by ${labMoney((_second - 97) * 10)}.',
+              'Day one costs you ₹30. Day two changes your balance by ${labMoney(dayTwo)}.',
           axis: 'Start → Day 1 → Day 2',
           format: labMoney,
         ),
@@ -1056,7 +1090,7 @@ class _DailyChangeState extends State<_DailyChange> {
           },
         ),
         Text(
-          'Day one costs ₹30. Day two starts from ₹97, so that day alone changes your balance by ${labMoney((_second - 97) * 10)}.',
+          'Day one costs you ₹30. Day two starts from ₹97, so that day on its own changes your balance by ${labMoney(dayTwo)}.',
           style: c.reading,
         ),
       ],
@@ -1077,7 +1111,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
     context,
     'comparison',
     widget.continuous ? 0 : 1,
-  ).clamp(0, 1);
+  ).clamp(0, widget.continuous ? 2 : 1);
 
   @override
   Widget build(BuildContext context) {
@@ -1086,17 +1120,26 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
     // Show all 1,000 dots for the five-year comparison so the 0.5% group
     // remains visible at its actual size.
     final (labels, percentages) = continuous
-        ? (['Loss each year', 'Profit each year'], [65.6, 0.5])
+        ? (
+            ['Lost money each year', 'Made a profit each year', 'Neither'],
+            [65.6, 0.5, 33.9],
+          )
         : (['FY25', 'FY26'], [90.9, 87.7]);
     final total = continuous ? 1000 : 100;
     final rate = percentages[_selected];
     final count = (rate * total / 100).round();
     final metric = !continuous
         ? 'lost money after costs in ${labels[_selected]}'
-        : _selected == 0
-        ? 'lost money each year'
-        : 'made a profit each year';
-    final dotColor = continuous && _selected == 1 ? c.gain : c.loss;
+        : const [
+            'lost money each year',
+            'made a profit each year',
+            'fit neither pattern',
+          ][_selected];
+    Color seriesColor(int index) => !continuous || index == 0
+        ? c.loss
+        : index == 1
+        ? c.gain
+        : c.muted;
     return LabColumn(
       children: [
         Text(
@@ -1105,8 +1148,8 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         ),
         Text(
           continuous
-              ? 'SEBI followed individuals who traded equity derivatives every year from FY22 through FY26.'
-              : 'Compare two years of SEBI’s study of individual equity derivatives traders.',
+              ? 'SEBI followed individuals who traded equity derivatives in every year from FY22 through FY26.'
+              : "Compare two years of SEBI's study of individual traders in equity derivatives.",
           style: c.reading,
         ),
         Wrap(
@@ -1128,27 +1171,25 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
           liveRegion: true,
           child: Text('$rate% $metric', style: c.label),
         ),
+        // Switching between groups should never briefly paint the previous
+        // group's count in the new group's colour.
         ExcludeSemantics(
-          child: SizedBox(
-            height: continuous ? 165 : 122,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: count.toDouble()),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 520),
-              curve: Curves.easeOut,
-              builder: (_, t, _) => RepaintBoundary(
-                child: CustomPaint(
-                  painter: _StudyDots(dotColor, c.muted, t.round(), total),
-                ),
+          child: RepaintBoundary(
+            child: SizedBox(
+              height: continuous ? 165 : 122,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _StudyDots(seriesColor(_selected), c.muted, count, total),
               ),
             ),
           ),
         ),
         Text(
           continuous
-              ? 'The reported percentage fills $count of 1,000 dots. Other traders could have a mixture of yearly results.'
-              : 'About $count in 100 lost money in ${labels[_selected]}. Each dot stands for one in a hundred.',
+              ? _selected == 2
+                  ? 'The remaining $count of the 1,000 dots stand for traders who fit neither pattern.'
+                  : 'The reported percentage fills $count of the 1,000 dots. Other traders may have had a mix of profit and loss across the years.'
+              : 'About $count in 100 lost money in ${labels[_selected]}. Each dot stands for one in every hundred traders in the group.',
           style: c.meta,
         ),
         LearnBars(
@@ -1159,12 +1200,14 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
                 label: label,
                 value: percentages[index],
                 display: '${percentages[index]}%',
-                color: continuous && index == 1 ? c.gain : c.loss,
+                color: seriesColor(index),
               ),
           ],
         ),
         Text(
-          'SEBI · ${continuous ? 'Trading behaviour' : 'Profitability'} study · 20 August 2026. Bars use a 0–100% scale.',
+          continuous
+              ? 'SEBI · Trading behaviour study · 20 August 2026. The bars use a scale of 0 to 100%.'
+              : 'SEBI · Profitability study · 20 August 2026. The bars use a scale of 0 to 100%.',
           style: c.meta,
         ),
       ],
@@ -1219,12 +1262,12 @@ class _AverageCostState extends State<_AverageCost> {
           ),
         ),
         Text(
-          'Each tile is one share. Gold tiles are new shares.',
+          'Each tile is one share. The gold tiles are the new shares.',
           style: c.meta,
         ),
         const SizedBox(height: 10),
         AyreSlider(
-          title: 'Extra shares at ₹80',
+          title: 'Extra shares bought at ₹80',
           min: 0,
           max: 20,
           value: _extra.toDouble(),
@@ -1237,9 +1280,9 @@ class _AverageCostState extends State<_AverageCost> {
         Semantics(
           liveRegion: true,
           child: Text(
-            '₹$spent spent for $units, now worth ₹$value. '
-            'The original ₹20 loss remains. A further ₹10 drop would '
-            'reduce the value by ₹${quantity * 10}.',
+            "You've spent ₹$spent for $units, and they're now worth ₹$value. "
+            'The original ₹20 loss is still there. If the price fell another ₹10, '
+            'the value would drop by ₹${quantity * 10}.',
             style: c.reading,
           ),
         ),
@@ -1277,11 +1320,18 @@ class _Stacks extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4,
       );
+      if (i == 0) {
+        canvas.drawCircle(rect.center, 2.7, pen..style = PaintingStyle.fill);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_Stacks old) => old.count != count || old.c.dark != c.dark;
+  bool shouldRepaint(_Stacks old) =>
+      old.count != count ||
+      old.c.forest != c.forest ||
+      old.c.gold != c.gold ||
+      old.c.paper != c.paper;
 }
 
 class _SameSequence extends StatefulWidget {
@@ -1295,18 +1345,15 @@ class _SameSequenceState extends State<_SameSequence> {
   static const _views = [
     (
       'Chance',
-      'In a model with independent outcomes, several losses can '
-          'cluster together even when each trade has the same odds.',
+      "Imagine a model where every trade's result is independent of the others. Even then, several losses can bunch together, although each trade has the same odds.",
     ),
     (
       'Conditions',
-      'A change in the market could affect several similar holdings. '
-          'Compare the circumstances around all three losses.',
+      'A change in the market could have affected several similar holdings at once. Compare what was going on around all three losses.',
     ),
     (
       'Decisions',
-      'Larger positions or unexpected costs could have affected the '
-          'results. Compare the records with the original assumptions.',
+      'Larger positions or unexpected costs could have changed the results. Compare your records with what you originally assumed.',
     ),
   ];
 
@@ -1356,7 +1403,7 @@ class _SameSequenceState extends State<_SameSequence> {
         ),
         const SizedBox(height: 10),
         Text(
-          'The sequence alone cannot tell you which explanation fits.',
+          "The sequence on its own can't tell you which explanation is right.",
           style: c.meta,
         ),
       ],
@@ -1379,9 +1426,9 @@ class _TaxGuideState extends State<_TaxGuide> {
     final c = LearnColors.of(context);
     return LabColumn(
       children: [
-        Text('Same ₹30 gain, two sources', style: c.title(22)),
+        Text('The same ₹30 gain, from two sources', style: c.title(22)),
         Text(
-          'Choose a transaction to see why the source matters.',
+          'Pick a transaction to see why the source matters.',
           style: c.reading,
         ),
         Wrap(
@@ -1412,8 +1459,8 @@ class _TaxGuideState extends State<_TaxGuide> {
               children: [
                 Text(
                   _business
-                      ? 'You earn ₹30 on an eligible exchange-traded futures contract as part of a business.'
-                      : 'You sell a share you held as an investment for ₹130 after buying it for ₹100.',
+                      ? 'You earn ₹30 from an eligible exchange-traded futures contract, as part of a business.'
+                      : 'You sell a share you held as an investment for ₹130, after buying it for ₹100.',
                   style: c.reading,
                 ),
                 Center(child: AyreIcon(AyreGlyph.down, color: c.forest)),
@@ -1423,8 +1470,8 @@ class _TaxGuideState extends State<_TaxGuide> {
                 ),
                 Text(
                   _business
-                      ? 'Eligible trades generally count as non-speculative business income. Filing and record-keeping rules can differ.'
-                      : 'The holding period helps determine whether the capital gain is short term (STCG) or long term (LTCG).',
+                      ? 'Eligible trades generally count as non-speculative business income. The rules for filing and record-keeping can be different.'
+                      : 'How long you held the share helps decide whether the gain is short term (STCG) or long term (LTCG).',
                   style: c.reading,
                 ),
               ],
@@ -1451,16 +1498,21 @@ class _StudyDots extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final columns = total == 100 ? 10 : 40;
-    final dx = size.width / columns;
-    final dy = size.height / (total ~/ columns);
-    final radius = (dx < dy ? dx : dy) * .36;
+    final rows = total ~/ columns;
+    final pitch = math.min(size.width / columns, size.height / rows);
+    final origin = Offset(
+      (size.width - columns * pitch) / 2,
+      (size.height - rows * pitch) / 2,
+    );
+    final radius = pitch * .36;
     final filled = Paint()..color = fill;
     final hollow = Paint()
       ..color = outline
       ..strokeWidth = math.min(1.0, radius * .3)
       ..style = PaintingStyle.stroke;
     for (var i = 0; i < total; i++) {
-      final center = Offset((i % columns + .5) * dx, (i ~/ columns + .5) * dy);
+      final center = origin +
+          Offset((i % columns + .5) * pitch, (i ~/ columns + .5) * pitch);
       canvas.drawCircle(center, radius, i < count ? filled : hollow);
     }
   }

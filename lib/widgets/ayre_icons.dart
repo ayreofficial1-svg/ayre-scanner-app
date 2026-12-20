@@ -69,6 +69,8 @@ enum AyreGlyph {
   handle,
 
   // Market and data
+  entry,
+  target,
   trendUp,
   trendDown,
   live,
@@ -638,6 +640,25 @@ class _AyreIconPainter extends CustomPainter {
             ..lineTo(19, 11.5),
           s,
         );
+      case AyreGlyph.entry:
+        c.drawPath(
+          Path()
+            ..moveTo(13, 3)
+            ..lineTo(21, 3)
+            ..lineTo(21, 21)
+            ..lineTo(13, 21)
+            ..moveTo(3, 12)
+            ..lineTo(15, 12)
+            ..moveTo(10, 7)
+            ..lineTo(15, 12)
+            ..lineTo(10, 17),
+          s,
+        );
+      case AyreGlyph.target:
+        const center = Offset(12, 12);
+        c.drawCircle(center, 10, s);
+        c.drawCircle(center, 6, s);
+        c.drawCircle(center, 2, f);
       case AyreGlyph.live:
         c.drawCircle(const Offset(12, 12), 3.4, f);
         if (!filled) c.drawCircle(const Offset(12, 12), 7.2, s);

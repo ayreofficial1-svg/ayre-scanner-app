@@ -10,7 +10,6 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
-import '../widgets/spring.dart';
 import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_repository.dart';
@@ -19,6 +18,15 @@ import 'story_choice.dart';
 typedef _Draft = ({String title, String note, String? emotion});
 
 const _emotions = ['Calm', 'FOMO', 'Fear', 'Overconfidence', 'Frustration'];
+
+// Keep existing stored values compatible with earlier entries.
+String _emotionLabel(String value) => switch (value) {
+  'FOMO' => 'Afraid of missing out',
+  'Fear' => 'Worried',
+  'Overconfidence' => 'Overconfident',
+  'Frustration' => 'Frustrated',
+  _ => value,
+};
 
 Future<void> clearTradeJournalForAccount(String uid) =>
     _JournalStore.clear(uid);
@@ -256,24 +264,21 @@ class _AccountJournalState extends State<_AccountJournal> {
       (entry) =>
           entry.title.toLowerCase().contains(query) ||
           entry.note.toLowerCase().contains(query) ||
+          _emotionLabel(entry.emotion ?? '').toLowerCase().contains(query) ||
           (entry.emotion?.toLowerCase().contains(query) ?? false),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Your notes are saved on this device for this account. '
-          'Leave out account numbers, passwords and other sensitive details.',
+          'Your notes are saved on this device, for this account only. Please leave out account numbers, passwords and any other sensitive details.',
           style: AppTypo.body(t),
         ),
         LearnDisclosure(
           title: 'Where notes are kept',
+          subtitle: 'Saved on this device for this account',
           child: Text(
-            'Investee stores notes in app preferences without adding its own '
-            'encryption. Signing out keeps your entries for when you return. '
-            'They do not sync through Investee. Delete an entry below to '
-            'remove it here. Deleting your account here clears this journal '
-            'on this device. Clearing app data can also erase your notes.',
+            "Investee keeps your notes in the app's own stored preferences, and it doesn't add any extra encryption of its own. If you sign out, your entries are kept so they're still here when you come back. They don't sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app's data can also wipe out your notes.",
             style: AppTypo.body(t),
           ),
         ),
@@ -305,11 +310,14 @@ class _AccountJournalState extends State<_AccountJournal> {
           ),
           const SizedBox(height: AppSpace.s13),
           if (entries.isEmpty) ...[
-            const SizedBox(height: 115, child: LearnArt(subject: 'psychology')),
+            const SizedBox(
+              height: 115,
+              child: LearnArt(subject: 'psychology', concept: 'trade_journal'),
+            ),
             const SizedBox(height: AppSpace.s13),
             Text('A place for your observations', style: AppTypo.rowLabel(t)),
             Text(
-              'You can reflect on a real decision or a fictional example.',
+              'You can write about a real decision you made, or about a made-up example.',
               style: AppTypo.reading(t),
             ),
           ] else ...[
@@ -344,7 +352,7 @@ class _AccountJournalState extends State<_AccountJournal> {
                     title: entry.title,
                     subtitle: [
                       localizations.formatMediumDate(entry.at.toLocal()),
-                      ?entry.emotion,
+                      if (entry.emotion case final emotion?) _emotionLabel(emotion),
                     ].join('  ·  '),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,10 +466,10 @@ class _EntryEditorState extends State<_EntryEditor> {
   static const _prompts = [
     'What do I want to remember from this lesson?',
     'What did I expect to happen?',
-    'What changed my view?',
+    'What changed the way I see this?',
     'How did I feel in the moment?',
-    'What would I look at next time?',
-    'Which feeling came up most often this week, and what changed when it did?',
+    'What would I pay attention to next time?',
+    'Which feeling showed up most often this week, and what changed when it showed up?',
   ];
   late int _prompt = widget.weekly
       ? _prompts.length - 1
@@ -507,7 +515,9 @@ class _EntryEditorState extends State<_EntryEditor> {
       title: widget.original != null
           ? 'Edit entry'
           : widget.takeaway != null
-          ? 'Save a takeaway'
+          ? 'Write my takeaway'
+          : widget.weekly
+          ? 'Weekly reflection'
           : 'New journal entry',
       child: Form(
         key: _form,
@@ -541,7 +551,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 labelText: widget.takeaway == null
                     ? 'Your note'
                     : 'Your takeaway',
-                hintText: 'One sentence is enough',
+                hintText: 'One sentence is enough.',
               ),
               minLines: 3,
               maxLines: 7,
@@ -554,13 +564,22 @@ class _EntryEditorState extends State<_EntryEditor> {
             const SizedBox(height: AppSpace.xs),
             TextFormField(
               controller: _title,
-              decoration: const InputDecoration(labelText: 'Title (optional)'),
+              decoration: const InputDecoration(
+                labelText: 'Title (optional)',
+                helperText:
+                    'If you leave the title empty, the prompt that was showing becomes the title.',
+                helperMaxLines: 4,
+              ),
               maxLength: 100,
               textCapitalization: TextCapitalization.sentences,
             ),
             Text(
               'How did it feel? (optional)',
               style: AppTypo.rowLabel(context.tokens),
+            ),
+            Text(
+              'If a feeling influenced what you did, describe how.',
+              style: LearnColors.of(context).meta,
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -569,7 +588,7 @@ class _EntryEditorState extends State<_EntryEditor> {
               children: [
                 for (final emotion in _emotions)
                   StoryChoice(
-                    label: emotion,
+                    label: _emotionLabel(emotion),
                     selected: _emotion == emotion,
                     onTap: () => setState(() {
                       _emotion = _emotion == emotion ? null : emotion;
@@ -579,7 +598,7 @@ class _EntryEditorState extends State<_EntryEditor> {
             ),
             const SizedBox(height: AppSpace.sm),
             Text(
-              'Saved only on this device. Leave out sensitive details.',
+              'This is saved only on this device. Please leave out sensitive details.',
               style: LearnColors.of(context).meta,
             ),
             const SizedBox(height: AppSpace.xs),
@@ -768,13 +787,16 @@ abstract final class _JournalStore {
   }
 }
 
+const _promptNames = [
+  'My plan', 'Evidence', 'Orders', 'Money at risk', 'Shared risks', 'Pressure',
+];
 const _prompts = [
-  'What is my plan, and where did it come from?',
-  'What evidence would change my view?',
-  'How might an order fill if the price jumps?',
-  'How much is at risk, including costs and a possible gap?',
-  'Could several of my positions move together?',
-  'Am I feeling rushed or trying to make back a loss?',
+  'What is my plan, and where did the idea for it come from?',
+  'What would I have to see to change my mind about this?',
+  'If the price suddenly jumps, how might my order get filled (executed)?',
+  'How much am I putting at risk, counting costs and the chance of a gap (the price jumping from one level to another without trading in between)?',
+  'Could several of my positions all move the same way at the same time?',
+  'Am I feeling rushed, or trying to make back a loss?',
 ];
 const _states = ['Considered', 'Needs review'];
 
@@ -876,7 +898,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     setState(() => _busy = true);
     final summary = [
       for (final (i, mark) in _marks!.indexed)
-        if (mark.isNotEmpty) '${_prompts[i]}\n$mark',
+        if (mark.isNotEmpty) '${_promptNames[i]}\n${_prompts[i]}\n$mark',
     ].join('\n\n');
     try {
       final draft = await showAyreSheet<_Draft>(
@@ -923,8 +945,8 @@ class _AccountChecklistState extends State<_AccountChecklist> {
           ),
         ),
         Text(
-          'Tap a row to check it off. Flag a question to revisit. Your marks stay on this device.',
-          style: c.meta,
+          "Choose “Considered” when you've thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
+          style: c.reading,
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -957,6 +979,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
           if (!_single || i == _index)
             _CheckRow(
               key: ValueKey(i),
+              title: '${i + 1}. ${_promptNames[i]}',
               prompt: prompt,
               mark: marks[i],
               onTap: _busy
@@ -984,10 +1007,13 @@ class _AccountChecklistState extends State<_AccountChecklist> {
 class _CheckRow extends StatelessWidget {
   const _CheckRow({
     super.key,
+    required this.title,
     required this.prompt,
     required this.mark,
     this.onTap,
   });
+
+  final String title;
   final String prompt;
   final String mark;
   final ValueChanged<String>? onTap;
@@ -995,101 +1021,53 @@ class _CheckRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final checked = mark == _states.first;
     final flagged = mark == _states.last;
-    final ink = checked
-        ? c.forest
-        : flagged
-        ? c.gold
-        : c.muted;
+    final accent = flagged ? c.gold : c.forest;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
-    final radius = BorderRadius.circular(16);
     return AnimatedContainer(
       duration: duration,
       decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(color: checked || flagged ? ink : c.line),
-        color: checked
-            ? c.sage
-            : flagged
-            ? c.gold.withValues(alpha: .08)
-            : c.paper,
+        color: mark.isEmpty ? c.surface : c.tint(flagged ? 'risk' : 'market'),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: mark.isEmpty ? c.line : accent),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                checked: checked,
-                enabled: onTap != null,
-                label: prompt,
-                value: mark,
-                excludeSemantics: true,
-                onTap: onTap == null ? null : () => onTap!(_states.first),
-                child: InkWell(
-                  onTap: onTap == null ? null : () => onTap!(_states.first),
-                  borderRadius: radius,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 14, 4, 14),
-                    child: Row(
-                      children: [
-                        SpringValue(
-                          value: checked ? 1.0 : .82,
-                          spring: AppSpring.toggleKnob,
-                          builder: (_, scale, child) =>
-                              Transform.scale(scale: scale, child: child),
-                          child: AnimatedContainer(
-                            duration: duration,
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: checked ? ink : c.paper,
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: ink, width: 1.5),
-                            ),
-                            child: checked
-                                ? AyreIcon(
-                                    AyreGlyph.check,
-                                    size: 20,
-                                    color: c.paper,
-                                  )
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 4,
-                            children: [
-                              Text(prompt, style: c.label),
-                              if (mark.isNotEmpty)
-                                Text(mark, style: c.meta.copyWith(color: ink)),
-                            ],
-                          ),
-                        ),
-                      ],
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
+          const SizedBox(height: 6),
+          Text(prompt, style: c.reading.copyWith(fontSize: 16)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (index, value) in _states.indexed)
+                Semantics(
+                  selected: mark == value,
+                  child: OutlinedButton.icon(
+                    onPressed: onTap == null ? null : () => onTap!(value),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      backgroundColor: mark == value ? accent : c.surface,
+                      foregroundColor: mark == value ? c.paper : c.ink,
+                      side: BorderSide(color: mark == value ? accent : c.line),
                     ),
+                    icon: AyreIcon(
+                      index == 0 ? AyreGlyph.check : AyreGlyph.flag,
+                      size: 16,
+                      color: mark == value ? c.paper : c.muted,
+                    ),
+                    label: Text(value),
                   ),
                 ),
-              ),
-            ),
-            IconButton(
-              tooltip: flagged ? 'Remove review flag' : 'Mark for review',
-              isSelected: flagged,
-              selectedIcon: AyreIcon(
-                AyreGlyph.flag,
-                filled: true,
-                color: c.gold,
-              ),
-              icon: AyreIcon(AyreGlyph.flag, color: c.muted),
-              onPressed: onTap == null ? null : () => onTap!(_states.last),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }

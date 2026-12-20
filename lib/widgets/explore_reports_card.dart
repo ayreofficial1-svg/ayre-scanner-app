@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
+import 'recommendation_theme.dart';
 
 /// "Explore our past recommendations" — shown under the locked panel on Home.
 ///
@@ -24,6 +25,7 @@ class ExploreReportsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final night = RecommendationTheme.isNight(context);
     final open = onOpen;
     return Semantics(
       button: true,
@@ -50,13 +52,13 @@ class ExploreReportsCard extends StatelessWidget {
               height: AppShape.iconTileSize,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: t.surfaceRaised,
+                color: night ? t.accentSoft : t.surfaceRaised,
                 borderRadius: AppShape.field,
               ),
               child: AyreIcon(
                 AyreGlyph.report,
                 size: 22,
-                color: t.foregroundMuted,
+                color: night ? t.accentInk : t.foregroundMuted,
               ),
             ),
             const SizedBox(width: AppSpace.s13),
@@ -71,7 +73,11 @@ class ExploreReportsCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpace.s8),
-            AyreIcon(AyreGlyph.forward, size: 18, color: t.foregroundMuted),
+            AyreIcon(
+              AyreGlyph.forward,
+              size: 18,
+              color: night ? t.accentInk : t.foregroundMuted,
+            ),
           ],
         ),
       ),

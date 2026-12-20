@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../learning/behavior_labs.dart';
+import '../learning/contextual_learning.dart';
 import '../learning/learn_art.dart';
 import '../learning/learn_design.dart';
 import '../learning/learning_catalog.dart';
@@ -9,6 +10,7 @@ import '../learning/learning_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
+import '../widgets/ayre_sheet.dart';
 import 'lesson_screen.dart';
 import 'practice_screen.dart';
 
@@ -49,25 +51,35 @@ class LessonRow extends StatelessWidget {
         library.progress.places.containsKey(lesson.id) ||
         library.progress.recent.contains(lesson.id);
     final metadata = [
+      if (lesson.number case final number?) 'Lesson $number',
       if (showSubject) lesson.subject.title,
-      lesson.metadata,
+      '${lesson.minutes} min',
       if (explored)
         'Complete'
       else if (reading && library.stepOf(lesson) > 0)
-        'Step ${library.stepOf(lesson)} of ${lesson.pages.length}',
+        'Step ${library.stepOf(lesson)} of ${lesson.pages.length}'
+      else if (lesson.hasLab)
+        'Interactive',
     ].join('  ·  ');
     return LearnRow(
       title: lesson.title,
       subtitle: note == null ? metadata : '$note\n$metadata',
-      leading: SizedBox(
-        width: 50,
-        height: 50,
-        child: LearnArt(
-          subject: lesson.subject.id,
-          concept: lesson.heroKey,
-          compact: true,
-        ),
-      ),
+      leading: MediaQuery.textScalerOf(context).scale(16) > 20
+          ? null
+          : Container(
+              width: 52,
+              height: 52,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: c.tint(lesson.subject.id),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: LearnArt(
+                subject: lesson.subject.id,
+                concept: lesson.heroKey,
+                compact: true,
+              ),
+            ),
       trailing: library.progress.bookmarks.contains(lesson.id)
           ? AyreIcon(
               AyreGlyph.bookmark,
@@ -81,7 +93,7 @@ class LessonRow extends StatelessWidget {
         context,
         lesson,
         lab: lab,
-        resume: resume || (reading && !explored),
+        resume: !lab && (resume || (reading && !explored)),
       ),
     );
   }
@@ -115,57 +127,120 @@ class SubjectScreen extends StatelessWidget {
     final next = index >= 0 && index + 1 < paths.length
         ? paths[index + 1]
         : null;
+    final numbers = lessons.map((l) => l.number).whereType<int>();
+    final accent = c.chapterInk(subject.id);
+    final pathLabel = numbers.isEmpty
+        ? 'Articles'
+        : 'Lessons ${numbers.first}–${numbers.last}';
 
     return LearnPage(
-      title: 'Learning path',
+      title: subject.order.isEmpty ? 'More from Investee' : 'Learning path',
+      actions: [
+        IconButton(
+          tooltip: 'Search Learn',
+          onPressed: () => showLearnPage(context, const LearningSearch()),
+          icon: AyreIcon(AyreGlyph.search, color: c.forest),
+        ),
+      ],
       child: LearnList(
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.tint(subject.id),
-              borderRadius: BorderRadius.circular(20),
+          AyreCard(
+            color: c.tint(subject.id),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(pathLabel, style: c.kicker.copyWith(color: accent)),
+                          const SizedBox(height: 6),
+                          Semantics(
+                            header: true,
+                            child: Text(subject.title, style: c.title(28)),
+                          ),
+                          const SizedBox(height: 6),
+                          Text('${subject.level}  ·  $minutes min', style: c.meta),
+                        ],
+                      ),
+                    ),
+                    if (MediaQuery.textScalerOf(context).scale(16) <= 20 &&
+                        MediaQuery.sizeOf(context).width >= 370) ...[
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 92,
+                        height: 84,
+                        child: LearnArt(subject: subject.id, compact: true),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(subject.summary, style: c.reading.copyWith(fontSize: 16)),
+                if (lessons.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: done / lessons.length,
+                      backgroundColor: c.line,
+                      color: accent,
+                      semanticsLabel: 'Path progress',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('$done of ${lessons.length} complete', style: c.meta),
+                ],
+              ],
             ),
-            child: SizedBox(height: 158, child: LearnArt(subject: subject.id)),
           ),
-          const SizedBox(height: 18),
-          Text('${subject.level}  ·  $minutes min', style: c.meta),
-          const SizedBox(height: 5),
-          Text(subject.title, style: c.title()),
-          const SizedBox(height: 12),
-          Text(subject.summary, style: c.reading),
-          const SizedBox(height: 16),
           if (lessons.isNotEmpty) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: done / lessons.length,
-                backgroundColor: c.line,
+            if (current != null) ...[
+              const SizedBox(height: 14),
+              AyreCard(
+                radius: 16,
                 color: c.forest,
-                semanticsLabel: 'Path progress',
+                borderColor: c.forest,
+                onTap: () => openLesson(context, current, resume: true),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            [
+                              if (inProgress != null) 'Continue' else 'Start here',
+                              if (current.number case final n?) 'Lesson $n',
+                              if (library.stepOf(current) > 0)
+                                'Step ${library.stepOf(current)} of ${current.pages.length}',
+                            ].join('  ·  '),
+                            style: c.kicker.copyWith(color: c.paper),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(current.title, style: c.label.copyWith(color: c.paper)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    AyreIcon(AyreGlyph.forward, color: c.paper),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text('$done of ${lessons.length} lessons complete', style: c.meta),
-            const SizedBox(height: 16),
-            if (current != null)
-              AyreButton(
-                label: inProgress != null ? 'Continue' : 'Start here',
-                glyph: AyreGlyph.forward,
-                onPressed: () => openLesson(context, current, resume: true),
-              ),
-            const SizedBox(height: 14),
-            for (var i = 0; i < lessons.length; i++)
+            ],
+            LearnHeading(subject.order.isEmpty ? 'Articles' : 'In this path'),
+            for (final lesson in lessons)
               _TrailStop(
-                lesson: lessons[i],
-                done: library.explored(lessons[i]),
-                current: current?.id == lessons[i].id,
-                number: i + 1,
-                first: i == 0,
-                last: i == lessons.length - 1,
+                lesson: lesson,
+                done: library.explored(lesson),
+                current: current?.id == lesson.id,
               ),
           ],
           if (next != null) ...[
-            const LearnHeading('Next path'),
+            LearnHeading(next.order.isEmpty ? 'Further reading' : 'Next path'),
             LearnRow(
               title: next.title,
               subtitle: next.level,
@@ -192,124 +267,176 @@ class _TrailStop extends StatelessWidget {
     required this.lesson,
     required this.done,
     required this.current,
-    required this.number,
-    required this.first,
-    required this.last,
   });
 
   final Lesson lesson;
   final bool done;
   final bool current;
-  final int number;
-  final bool first;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final indent = (number % 4 == 2
-        ? 12.0
-        : number % 4 == 0
-        ? 0.0
-        : 6.0);
-    return Stack(
-      children: [
-        PositionedDirectional(
-          start: 23,
-          top: first ? 30 : 0,
-          bottom: last ? null : 0,
-          height: last ? (first ? 0 : 30) : null,
-          child: Container(width: 2, color: c.line),
+    final library = LearningScope.of(context);
+    final step = library.stepOf(lesson);
+    final accent = c.chapterInk(lesson.subject.id);
+    final saved = library.progress.bookmarks.contains(lesson.id);
+    return LearnRow(
+      title: lesson.title,
+      leading: Container(
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: current ? accent : c.tint(lesson.subject.id),
+          borderRadius: BorderRadius.circular(14),
         ),
-        PositionedDirectional(
-          start: indent,
-          top: 12,
-          child: ExcludeSemantics(
-            child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 250),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done
-                    ? c.forest
-                    : current
-                    ? c.sage
-                    : c.paper,
-                border: Border.all(
-                  color: current || done ? c.forest : c.line,
-                  width: current ? 2.5 : 1.5,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: lesson.number == null
+              ? AyreIcon(AyreGlyph.document, color: current ? c.paper : accent)
+              : Text(
+                  lesson.number.toString().padLeft(2, '0'),
+                  semanticsLabel: 'Lesson ${lesson.number}',
+                  style: c.label.copyWith(color: current ? c.paper : accent),
                 ),
-              ),
-              alignment: Alignment.center,
-              child: FittedBox(
-                child: Text(
-                  '$number',
-                  style: c.label.copyWith(
-                    color: done
-                        ? c.paper
-                        : current
-                        ? c.forest
-                        : c.muted,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 52),
-          child: Semantics(
-            label:
-                'Lesson $number, ${done
-                    ? "complete"
-                    : current
-                    ? "up next"
-                    : "upcoming"}',
-            child: LessonRow(lesson: lesson),
-          ),
-        ),
-      ],
+      ),
+      subtitle: [
+        if (done)
+          'Complete'
+        else if (step > 0)
+          'Step $step of ${lesson.pages.length}'
+        else if (current)
+          'Up next',
+        '${lesson.minutes} min',
+        if (lesson.hasLab) 'Interactive',
+        if (saved) 'Saved',
+      ].join('  ·  '),
+      trailing: done
+          ? AyreIcon(AyreGlyph.check, color: c.forest)
+          : null,
+      onTap: () => openLesson(context, lesson, resume: !done),
     );
   }
 }
 
-class BrowseLessons extends StatelessWidget {
+class BrowseLessons extends StatefulWidget {
   const BrowseLessons({super.key, this.labs = false, this.calculators = false});
 
   final bool labs;
   final bool calculators;
 
-  static const _calculatorKeys = {
-    'loss_recovery',
-    'position_size',
-    'risk_win_rate',
-    'cost_drag',
-    'compounding',
-    'option_payoff',
-    'leverage_lots',
-  };
+  @override
+  State<BrowseLessons> createState() => _BrowseLessonsState();
+}
+
+const _calculators = <String, (String, String)>{
+  'loss_recovery': (
+    'Loss recovery',
+    'Shows the gain needed to get your balance back.',
+  ),
+  'position_size': (
+    'Position size',
+    'Shows how many whole shares fit both a cash limit and a planned loss budget.',
+  ),
+  'risk_win_rate': (
+    'Risk and win rate',
+    'Shows how the size of a win changes the number of wins needed to break even.',
+  ),
+  'cost_drag': (
+    'Trading costs',
+    'Shows how charges and a different sale price affect what you keep.',
+  ),
+  'compounding': (
+    'Compounding',
+    'Compares steady growth with a fall along the way.',
+  ),
+  'option_payoff': (
+    'Option payoff',
+    'Separates the value of an option at expiry from the buyer’s result.',
+  ),
+  'leverage_lots': (
+    'Leverage and lots',
+    'Shows how a small price change affects every unit in a contract.',
+  ),
+};
+
+String? _calculatorFor(Lesson lesson) {
+  for (final page in lesson.pages) {
+    for (final block in page.blocks) {
+      if (_calculators.containsKey(block.widgetKey)) return block.widgetKey;
+    }
+  }
+  return null;
+}
+
+class _BrowseLessonsState extends State<BrowseLessons> {
+  String _path = '';
+
+  Future<void> _choose(List<LearningSubject> paths) async {
+    final selected = await showAyreSheet<String>(
+      context: context,
+      builder: (sheet) => AyreSheet(
+        title: 'Filter by path',
+        child: Column(
+          children: [
+            for (final (key, label) in [
+              ('', 'All paths'),
+              for (final path in paths) (path.id, path.title),
+            ])
+              Semantics(
+                selected: key == _path,
+                child: LearnRow(
+                  title: label,
+                  trailing: key == _path
+                      ? AyreIcon(AyreGlyph.check, color: LearnColors.of(sheet).forest)
+                      : null,
+                  onTap: () => Navigator.of(sheet).pop(key),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && selected != null) setState(() => _path = selected);
+  }
 
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
-    final items = <Widget>[];
+    final c = LearnColors.of(context);
+    final groups = <LearningSubject, List<Lesson>>{};
     for (final subject in library.collections) {
-      final lessons = library
-          .inSubject(subject)
-          .where(
-            (lesson) =>
-                (!labs || lesson.hasLab) &&
-                (!calculators ||
-                    lesson.pages.any(
-                      (page) => page.blocks.any(
-                        (block) => _calculatorKeys.contains(block.widgetKey),
-                      ),
-                    )),
-          );
-      if (lessons.isEmpty) continue;
+      final lessons = library.inSubject(subject).where((lesson) {
+        if (widget.calculators) return _calculatorFor(lesson) != null;
+        return !widget.labs || lesson.hasLab;
+      }).toList();
+      if (lessons.isNotEmpty) groups[subject] = lessons;
+    }
+    final filter = groups.keys.where((s) => s.id == _path).firstOrNull;
+    final items = <Widget>[
+      if (widget.calculators)
+        Text(
+          'Change one number at a time and watch which part of the result changes.',
+          style: c.reading,
+        )
+      else if (widget.labs)
+        Text(
+          'What do you think will happen next? Take a guess if you like, then read the explanation to see why it worked out that way.',
+          style: c.reading,
+        ),
+      if (widget.calculators || widget.labs)
+        LearnDisclosure(
+          title: 'Simplified examples',
+          child: Text(
+            'Each exercise focuses on one idea. A real order might take time to complete, trade at a different price or stay unfilled. Charges can change your result too. The examples show how the maths works. They don’t predict your return.',
+            style: c.reading,
+          ),
+        ),
+      if (groups.isEmpty) Text('No lessons available.', style: c.reading),
+    ];
+    for (final subject in groups.keys) {
+      if (filter != null && subject.id != filter.id) continue;
       items.add(
         LearnHeading(
           subject.title,
@@ -317,58 +444,94 @@ class BrowseLessons extends StatelessWidget {
           onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
         ),
       );
-      for (final lesson in lessons) {
-        items.add(LessonRow(lesson: lesson, lab: labs || calculators));
+      for (final lesson in groups[subject]!) {
+        final calculator = widget.calculators
+            ? _calculators[_calculatorFor(lesson)]
+            : null;
+        if (calculator == null) {
+          items.add(LessonRow(lesson: lesson, lab: widget.labs));
+        } else {
+          items.add(
+            LearnRow(
+              title: calculator.$1,
+              subtitle: calculator.$2,
+              leading: AyreIcon(AyreGlyph.sliders, color: c.chapterInk(subject.id)),
+              onTap: () => openLesson(context, lesson, lab: true),
+            ),
+          );
+        }
       }
     }
     return LearnPage(
-      title: calculators
-          ? 'Calculators'
-          : labs
+      title: widget.calculators
+          ? 'Educational calculators'
+          : widget.labs
           ? 'Learn by doing'
           : 'All lessons',
       actions: [
         IconButton(
           tooltip: 'Search Learn',
           onPressed: () => showLearnPage(context, const LearningSearch()),
-          icon: const AyreIcon(AyreGlyph.search),
+          icon: AyreIcon(AyreGlyph.search, color: c.forest),
         ),
       ],
-      child: LearnList(children: items),
+      child: Column(
+        children: [
+          if (groups.length > 1 && !widget.calculators)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutterOf(context)),
+              child: LearnRow(
+                title: filter?.title ?? 'All paths',
+                leading: AyreIcon(AyreGlyph.filter, color: c.forest),
+                trailing: AyreIcon(AyreGlyph.down, color: c.forest),
+                onTap: () => _choose(groups.keys.toList()),
+              ),
+            ),
+          Expanded(
+            child: LearnList(key: ValueKey(filter?.id), children: items),
+          ),
+        ],
+      ),
     );
   }
 }
 
-List<Widget> toolRows(BuildContext context) {
+List<Widget> toolRows(BuildContext context, {bool Function(String)? matches}) {
   final library = LearningScope.of(context);
   final c = LearnColors.of(context);
+  final tools = <(String, AyreGlyph, String, Widget)>[
+    ('Glossary', AyreGlyph.learn, 'terms definitions', const GlossaryScreen()),
+    ('Practice', AyreGlyph.refresh, 'review flashcards', const PracticeScreen()),
+    (
+      'Educational calculators',
+      AyreGlyph.sliders,
+      _calculators.values.map((item) => item.$1).join(' '),
+      const BrowseLessons(calculators: true),
+    ),
+    ('Interactive lessons', AyreGlyph.play, 'learn by doing labs', const BrowseLessons(labs: true)),
+    if (library.find('pretrade_checklist') case final checklist?)
+      ('Review checklist', AyreGlyph.check, 'check list', ReflectionTool(lesson: checklist)),
+    if (library.find('trade_journal') case final journal?)
+      ('Personal journal', AyreGlyph.edit, 'reflection diary', ReflectionTool(lesson: journal)),
+    ('Saved notes', AyreGlyph.document, 'takeaway', const SavedLibrary(notesOnly: true)),
+    ('Your library', AyreGlyph.bookmark, 'recent saved bookmarks', const SavedLibrary()),
+  ];
   return [
-    for (final (key, label, icon) in const [
-      ('trade_journal', 'Personal journal', AyreGlyph.edit),
-      ('pretrade_checklist', 'Review checklist', AyreGlyph.check),
-    ])
-      if (library.find(key) case final tool?)
+    for (final (label, icon, keywords, page) in tools)
+      if (matches == null || matches('$label $keywords'))
         LearnRow(
           title: label,
           leading: AyreIcon(icon, color: c.forest),
-          onTap: () => showLearnPage(context, ReflectionTool(lesson: tool)),
+          onTap: () => showLearnPage(context, page),
         ),
-    LearnRow(
-      title: 'Practice',
-      leading: AyreIcon(AyreGlyph.refresh, color: c.forest),
-      onTap: () => showLearnPage(context, const PracticeScreen()),
-    ),
-    LearnRow(
-      title: 'Educational calculators',
-      leading: AyreIcon(AyreGlyph.sliders, color: c.forest),
-      onTap: () =>
-          showLearnPage(context, const BrowseLessons(calculators: true)),
-    ),
-    LearnRow(
-      title: 'Saved notes',
-      leading: AyreIcon(AyreGlyph.document, color: c.forest),
-      onTap: () => showLearnPage(context, const SavedLibrary(notesOnly: true)),
-    ),
+    if (matches != null)
+      for (final topic in LearnContext.values)
+        if (matches('${topic.title} what is this guide'))
+          LearnRow(
+            title: topic.title,
+            leading: AyreIcon(AyreGlyph.about, color: c.forest),
+            onTap: () => showLearnGuide(context, topic),
+          ),
   ];
 }
 
@@ -388,16 +551,35 @@ class ReflectionTool extends StatelessWidget {
           Text(lesson.course.body, style: LearnColors.of(context).reading),
           const SizedBox(height: 20),
           buildBehaviorLab(lesson.key)!,
+          const LearnHeading('Related reading'),
+          LessonRow(lesson: lesson),
         ],
       ),
     );
   }
 }
 
-class SavedLibrary extends StatelessWidget {
+enum _Shelf {
+  lessons('Lessons'),
+  terms('Terms'),
+  notes('Notes'),
+  recent('Recent');
+
+  const _Shelf(this.label);
+  final String label;
+}
+
+class SavedLibrary extends StatefulWidget {
   const SavedLibrary({super.key, this.notesOnly = false});
 
   final bool notesOnly;
+
+  @override
+  State<SavedLibrary> createState() => _SavedLibraryState();
+}
+
+class _SavedLibraryState extends State<SavedLibrary> {
+  _Shelf? _selected;
 
   @override
   Widget build(BuildContext context) {
@@ -408,59 +590,117 @@ class SavedLibrary extends StatelessWidget {
         .toList()
         .reversed
         .map(library.find)
-        .whereType<Lesson>();
+        .whereType<Lesson>()
+        .toList();
     final terms = glossaryTerms.where(
       (term) => progress.savedTerms.contains(term.name),
-    );
-    final recent = progress.recent.map(library.find).whereType<Lesson>();
-    return LearnPage(
-      title: notesOnly ? 'Saved notes' : 'Your library',
-      child: LearnList(
-        children: [
-          Text(
-            'Lessons, notes, reviews and lab answers stay on this device for your account. They don’t sync across devices.',
-            style: c.meta,
+    ).toList();
+    final recent = progress.recent.map(library.find).whereType<Lesson>().toList();
+    final counts = {
+      _Shelf.lessons: saved.length,
+      _Shelf.terms: terms.length,
+      _Shelf.notes: progress.notes.length,
+      _Shelf.recent: recent.length,
+    };
+    final shelf = widget.notesOnly
+        ? _Shelf.notes
+        : _selected ??
+            counts.keys.where((s) => counts[s]! > 0).firstOrNull ??
+            _Shelf.lessons;
+    final items = <Widget>[
+      if (!widget.notesOnly)
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final section in _Shelf.values)
+              AyreFilterChip(
+                label: '${section.label}  ${counts[section]}',
+                selected: section == shelf,
+                onTap: () => setState(() => _selected = section),
+              ),
+          ],
+        ),
+      LearnHeading(switch (shelf) {
+        _Shelf.lessons => 'Saved lessons',
+        _Shelf.terms => 'Saved terms',
+        _Shelf.notes => 'Lesson notes',
+        _Shelf.recent => 'Recently opened',
+      }),
+      if (shelf == _Shelf.lessons) ...[
+        if (saved.isEmpty)
+          LearnRow(
+            title: 'Browse lessons',
+            subtitle: 'Use the bookmark at the top of a lesson to save it here.',
+            onTap: () => showLearnPage(context, const BrowseLessons()),
           ),
-          if (!notesOnly) ...[
-            const LearnHeading('Saved lessons'),
-            if (saved.isEmpty)
-              Text(
-                'Use the bookmark at the top of a lesson to save it here.',
-                style: c.reading,
-              ),
-            for (final lesson in saved)
-              LessonRow(lesson: lesson, showSubject: true),
-            const LearnHeading('Saved terms'),
-            if (terms.isEmpty)
-              Text('Open a definition to save a term.', style: c.reading),
-            for (final term in terms)
-              LearnRow(
-                title: term.label,
-                subtitle: term.definition,
-                onTap: () => showDefinition(context, term),
-              ),
-          ],
-          if (!notesOnly) const LearnHeading('Lesson notes'),
-          if (progress.notes.isEmpty)
-            Text(
-              'Use the note icon in a lesson to write down an idea.',
-              style: c.reading,
+        for (final lesson in saved) LessonRow(lesson: lesson, showSubject: true),
+      ],
+      if (shelf == _Shelf.terms) ...[
+        if (terms.isEmpty)
+          LearnRow(
+            title: 'Browse the glossary',
+            subtitle: 'Open a definition to save a term.',
+            onTap: () => showLearnPage(context, const GlossaryScreen()),
+          ),
+        for (final term in terms)
+          LearnRow(
+            title: term.label,
+            subtitle: term.definition,
+            onTap: () => showDefinition(context, term),
+          ),
+      ],
+      if (shelf == _Shelf.notes) ...[
+        if (progress.notes.isEmpty)
+          LearnRow(
+            title: 'Browse lessons',
+            subtitle: 'Use the note icon in a lesson to write down an idea.',
+            onTap: () => showLearnPage(context, const BrowseLessons()),
+          ),
+        for (final entry in progress.notes.entries)
+          if (library.find(entry.key) case final lesson?)
+            LessonRow(lesson: lesson, note: entry.value)
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: SelectableText(entry.value, style: c.reading),
             ),
-          for (final entry in progress.notes.entries)
-            if (library.find(entry.key) case final lesson?)
-              LessonRow(lesson: lesson, note: entry.value)
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(entry.value, style: c.reading),
+      ],
+      if (shelf == _Shelf.recent) ...[
+        if (recent.isEmpty)
+          LearnRow(
+            title: 'Browse lessons',
+            subtitle: 'Lessons you open will appear here.',
+            onTap: () => showLearnPage(context, const BrowseLessons()),
+          ),
+        for (final lesson in recent)
+          LessonRow(lesson: lesson, showSubject: true),
+      ],
+    ];
+    return LearnPage(
+      title: widget.notesOnly ? 'Saved notes' : 'Your library',
+      actions: [
+        IconButton(
+          tooltip: 'Keeping notes private',
+          icon: AyreIcon(AyreGlyph.lock, color: c.forest),
+          onPressed: () => showAyreSheet<void>(
+            context: context,
+            builder: (sheet) => AyreSheet(
+              title: 'Keeping notes private',
+              child: Text(
+                'Your saved learning progress, notes, reviews and exercise answers stay on this device for your account. They don’t sync to another device. Leave out passwords, account numbers and approval codes.',
+                style: LearnColors.of(sheet).reading,
               ),
-          if (!notesOnly && recent.isNotEmpty) ...[
-            const LearnHeading('Recently opened'),
-            for (final lesson in recent)
-              LessonRow(lesson: lesson, showSubject: true),
-          ],
-        ],
-      ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Search Learn',
+          icon: AyreIcon(AyreGlyph.search, color: c.forest),
+          onPressed: () => showLearnPage(context, const LearningSearch()),
+        ),
+      ],
+      child: LearnList(key: ValueKey(shelf), children: items),
     );
   }
 }
@@ -473,10 +713,28 @@ class LearningSearch extends StatefulWidget {
 }
 
 class _LearningSearchState extends State<LearningSearch> {
+  final _input = TextEditingController();
+  final _focus = FocusNode();
   String _query = '';
 
-  String _normal(String text) =>
-      text.toLowerCase().replaceAll(RegExp(r'[-_/\s]+'), ' ').trim();
+  @override
+  void dispose() {
+    _input.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _normal(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r"['’]"), '')
+      .replaceAll(RegExp(r'[-_/\s?!.,:–—]+'), ' ')
+      .trim();
+
+  void _clear() {
+    _input.clear();
+    setState(() => _query = '');
+    _focus.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -491,19 +749,25 @@ class _LearningSearchState extends State<LearningSearch> {
     final results = <Widget>[];
     if (_query.isEmpty) {
       results.add(
-        LearnRow(
-          title: 'Browse the glossary',
-          onTap: () => showLearnPage(context, const GlossaryScreen()),
+        Text(
+          'Try a lesson number, a question or a term like “stop-loss”.',
+          style: c.reading.copyWith(fontSize: 15, color: c.muted),
         ),
       );
       results.add(
         LearnRow(
-          title: 'Explore interactive labs',
-          onTap: () => showLearnPage(context, const BrowseLessons(labs: true)),
+          title: 'All lessons',
+          leading: AyreIcon(AyreGlyph.course, color: c.forest),
+          onTap: () => showLearnPage(context, const BrowseLessons()),
         ),
       );
       results.addAll(toolRows(context));
     } else {
+      final numberQuery = RegExp(r'^(?:lesson *)?#?(\d+)$').firstMatch(_query);
+      final number = int.tryParse(numberQuery?.group(1) ?? '');
+      final exact = number == null
+          ? null
+          : library.all.where((lesson) => lesson.number == number).firstOrNull;
       final terms = glossaryTerms
           .where(
             (term) =>
@@ -534,33 +798,45 @@ class _LearningSearchState extends State<LearningSearch> {
         return 2;
       }
 
-      final lessons =
-          library.all
-              .where(
-                (lesson) =>
-                    direct.contains(lesson.key) || matches(lesson.searchText),
-              )
-              .toList()
-            ..sort((a, b) {
-              final rank = priority(a).compareTo(priority(b));
-              return rank == 0 ? a.title.compareTo(b.title) : rank;
-            });
+      final lessons = library.all
+          .where(
+            (lesson) =>
+                lesson != exact &&
+                (direct.contains(lesson.key) || matches(lesson.searchText)),
+          )
+          .toList()
+        ..sort((a, b) {
+          final rank = priority(a).compareTo(priority(b));
+          if (rank != 0) return rank;
+          if (a.number != null && b.number != null) {
+            return a.number!.compareTo(b.number!);
+          }
+          if (a.number != null || b.number != null) return a.number == null ? 1 : -1;
+          return a.title.compareTo(b.title);
+        });
       final collections = library.collections.where(
         (s) => matches([s.title, ...s.aliases].join(' ')),
       );
+      if (exact != null) {
+        results.add(LessonRow(lesson: exact, showSubject: true));
+      }
+      final tools = toolRows(context, matches: matches);
+      if (tools.isNotEmpty) {
+        results.add(const LearnHeading('Tools and guides'));
+        results.addAll(tools);
+      }
       for (final subject in collections) {
         results.add(
           LearnRow(
             title: subject.title,
             subtitle: 'Learning path',
-            onTap: () =>
-                showLearnPage(context, SubjectScreen(subject: subject)),
+            onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
           ),
         );
       }
       if (terms.isNotEmpty) {
         results.add(const LearnHeading('Definitions'));
-        for (final term in terms.take(4)) {
+        for (final term in terms.take(3)) {
           results.add(
             LearnRow(
               title: term.label,
@@ -569,31 +845,44 @@ class _LearningSearchState extends State<LearningSearch> {
             ),
           );
         }
-      }
-      if (lessons.isNotEmpty) {
-        results.add(const LearnHeading('Lessons and tools'));
-        for (final lesson in lessons) {
-          results.add(LessonRow(lesson: lesson, showSubject: true));
-        }
-      }
-      if (terms.length > 4) {
-        results.add(const LearnHeading('More definitions'));
-        for (final term in terms.skip(4)) {
+        if (terms.length > 3) {
           results.add(
-            LearnRow(
-              title: term.label,
-              onTap: () => showDefinition(context, term),
+            LearnDisclosure(
+              title: 'Show ${terms.length - 3} more definitions',
+              child: Column(
+                children: [
+                  for (final term in terms.skip(3))
+                    LearnRow(
+                      title: term.label,
+                      onTap: () => showDefinition(context, term),
+                    ),
+                ],
+              ),
             ),
           );
         }
       }
+      if (lessons.isNotEmpty) {
+        results.add(LearnHeading('Lessons  ·  ${lessons.length}'));
+        for (final lesson in lessons) {
+          results.add(LessonRow(lesson: lesson, showSubject: true));
+        }
+      }
       if (results.isEmpty) {
-        results.add(
-          Text(
-            'No matches. Try a shorter term or a path name.',
-            style: c.reading,
+        results.addAll([
+          Semantics(
+            liveRegion: true,
+            child: Text('No matches. Try a shorter term or a path name.', style: c.reading),
           ),
-        );
+          LearnRow(
+            title: 'Browse all lessons',
+            onTap: () => showLearnPage(context, const BrowseLessons()),
+          ),
+          LearnRow(
+            title: 'Open the glossary',
+            onTap: () => showLearnPage(context, const GlossaryScreen()),
+          ),
+        ]);
       }
     }
 
@@ -604,15 +893,24 @@ class _LearningSearchState extends State<LearningSearch> {
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutterOf(context),
-              8,
-              AppSpace.gutterOf(context),
               12,
+              AppSpace.gutterOf(context),
+              4,
             ),
             child: TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Lessons, labs and terms',
-                prefixIcon: AyreIcon(AyreGlyph.search),
+              controller: _input,
+              focusNode: _focus,
+              decoration: InputDecoration(
+                hintText: 'Lessons, tools and terms',
+                prefixIcon: AyreIcon(AyreGlyph.search, color: c.forest),
+                suffixIcon: _input.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: _clear,
+                        icon: AyreIcon(AyreGlyph.close, color: c.muted),
+                      ),
               ),
               textInputAction: TextInputAction.search,
               onChanged: (value) => setState(() => _query = _normal(value)),
@@ -626,3 +924,4 @@ class _LearningSearchState extends State<LearningSearch> {
     );
   }
 }
+

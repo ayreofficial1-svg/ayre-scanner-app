@@ -20,30 +20,30 @@ class LearnColors {
   Color get paper => _tokens.background;
   Color get surface => _tokens.surface;
   Color get ink => _tokens.textPrimary;
-  Color get muted => _tokens.foregroundMuted;
-  Color get line => Color.lerp(_tokens.hairline, muted, .24)!;
+  Color get muted => Color.lerp(_tokens.foregroundMuted, ink, dark ? .17 : .13)!;
+  Color get line => Color.lerp(_tokens.hairline, muted, dark ? .21 : .14)!;
+  Color get rule => _tokens.hairline;
   Color get sage => _tokens.accentSoft;
   Color get forest => dark ? _tokens.positiveText : _tokens.accentInk;
   Color get gold => _tokens.highlightText;
 
-  Color tint(String subject) {
-    final base = switch (subject) {
-      'risk' => _tokens.highlight,
-      'app' => _tokens.mastReports.fill,
-      'analysis' => _tokens.mastChampagne.fill,
-      'psychology' => _tokens.mastProfile.fill,
-      'derivatives' => _tokens.negative,
-      'safety' => _tokens.positive,
-      _ => _tokens.mastLearn.fill,
+  // Chapter colours are for paper, ink and illustrations. Reserve the
+  // financial gain/loss pair for diagrams that actually compare outcomes.
+  Color chapterInk(String subject) {
+    final (day, night) = switch (subject) {
+      'risk' => (0xFF804613, 0xFFF6BC79),
+      'app' => (0xFF285976, 0xFF92CCEA),
+      'analysis' => (0xFF6A5324, 0xFFE7C781),
+      'psychology' => (0xFF674B79, 0xFFD4B1E8),
+      'derivatives' => (0xFF434F8A, 0xFFACBDFF),
+      'safety' => (0xFF155F5E, 0xFF87D6D2),
+      _ => (0xFF18563F, 0xFF87DBAE),
     };
-    final amount = switch (subject) {
-      'analysis' => .65,
-      'app' => dark ? .75 : .10,
-      'psychology' => dark ? .72 : .23,
-      _ => dark ? .23 : .15,
-    };
-    return Color.alphaBlend(base.withValues(alpha: amount), surface);
+    return Color(dark ? night : day);
   }
+
+  Color tint(String subject) =>
+      Color.lerp(surface, chapterInk(subject), dark ? .105 : .095)!;
 
   TextStyle title([double size = 32]) =>
       AppTypo.display(fontSize: size, height: 1.17, color: ink);
@@ -56,10 +56,15 @@ class LearnColors {
     color: ink,
   );
   TextStyle get meta => AppTypo.ui(
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.45,
     color: muted,
+  );
+  TextStyle get kicker => meta.copyWith(
+    fontWeight: FontWeight.w700,
+    letterSpacing: .65,
+    color: forest,
   );
 }
 
@@ -119,6 +124,7 @@ class LearnPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                Divider(height: 1, thickness: 1, color: c.rule),
                 Expanded(child: child),
               ],
             ),
@@ -138,7 +144,7 @@ class LearnList extends StatelessWidget {
   Widget build(BuildContext context) {
     final gutter = AppSpace.gutterOf(context);
     return ListView.builder(
-      padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 36),
+      padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 36),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: children.length,
       itemBuilder: (context, index) => children[index],
@@ -169,7 +175,10 @@ class LearnHeading extends StatelessWidget {
           if (action != null)
             TextButton(
               onPressed: onTap,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: LearnColors.of(context).forest,
+              ),
               child: Text(action!),
             ),
         ],
@@ -202,10 +211,12 @@ class LearnRow extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        focusColor: c.sage,
+        highlightColor: c.forest.withValues(alpha: .09),
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.line, width: 0.7)),
+            border: Border(bottom: BorderSide(color: c.rule)),
           ),
           padding: const EdgeInsets.symmetric(vertical: 13),
           child: Row(
@@ -325,7 +336,8 @@ class LearnCanvas extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.rule),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),

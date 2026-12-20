@@ -62,7 +62,7 @@ class RiskPlot extends StatelessWidget {
     final high = values.reduce(math.max);
     final minimum = low == high ? math.min(0.0, low - 1) : low;
     final maximum = low == high ? high + 1 : high;
-    final label = AppTypo.ui(color: colors.muted, height: 1.45);
+    final label = colors.meta;
     final steps = series.first.values.length - 1;
     final adjustable = onSelect != null && cursor != null && steps > 0;
     final index = ((cursor ?? 0) * steps).round().clamp(0, steps);
@@ -111,15 +111,22 @@ class RiskPlot extends StatelessWidget {
                 onHorizontalDragUpdate: onSelect == null
                     ? null
                     : (e) => select(e.localPosition),
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    size: Size(width, width.clamp(162.0, 236.0)),
-                    painter: _PlotPainter(
-                      this,
-                      colors,
-                      minimum,
-                      maximum,
-                      MediaQuery.textScalerOf(context),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.rule),
+                  ),
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size(width, width.clamp(162.0, 236.0)),
+                      painter: _PlotPainter(
+                        this,
+                        colors,
+                        minimum,
+                        maximum,
+                        MediaQuery.textScalerOf(context),
+                      ),
                     ),
                   ),
                 ),
@@ -134,10 +141,18 @@ class RiskPlot extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ExcludeSemantics(
-                child: Text(
-                  line.dashed ? '┄  ' : '━  ',
-                  style: AppTypo.ui(fontSize: 15, color: line.color),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 9, end: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 3,
+                  children: [
+                    for (var i = 0; i < (line.dashed ? 3 : 1); i++)
+                      ColoredBox(
+                        color: line.color,
+                        child: SizedBox(width: line.dashed ? 6 : 24, height: 3),
+                      ),
+                  ],
                 ),
               ),
               Expanded(
@@ -312,8 +327,8 @@ class _PlotPainter extends CustomPainter {
           tp.dispose();
         }
 
-        tag('Drop −$down%', colors.loss, false);
-        tag('Recover +$up%', colors.gain, true);
+        tag('Falls by $down%', colors.loss, false);
+        tag('Needs to rise $up% to get back', colors.gain, true);
       }
     }
     if (plot.square case final square?) {
@@ -357,7 +372,7 @@ class RiskResult extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpace.xxs,
       children: [
-        Text(label, style: AppTypo.ui(color: colors.muted, height: 1.5)),
+        Text(label, style: colors.kicker),
         LayoutBuilder(
           builder: (context, constraints) {
             final style = AppTypo.ticker(

@@ -280,6 +280,7 @@ class SectionInfoButton extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
+    this.onLearnMore,
   });
 
   /// The section's name, used as the sheet's heading and the screen-reader
@@ -288,14 +289,17 @@ class SectionInfoButton extends StatelessWidget {
 
   /// The explanation shown in the sheet.
   final String message;
+  final VoidCallback? onLearnMore;
 
   static const double _glyphSize = 20;
 
   void _open(BuildContext context) {
     HapticFeedback.selectionClick();
-    showAyreSheet<void>(
+    showSectionInfo(
       context: context,
-      builder: (_) => _SectionInfoSheet(title: title, message: message),
+      title: title,
+      message: message,
+      onLearnMore: onLearnMore,
     );
   }
 
@@ -327,27 +331,70 @@ class SectionInfoButton extends StatelessWidget {
   }
 }
 
-/// The sheet opened by [SectionInfoButton]: an [AyreSheet] with the
-/// explanation and a single "Got it" button.
+/// Dismiss before navigating, including when the lesson is on another tab.
+Future<void> showSectionInfo({
+  required BuildContext context,
+  required String title,
+  required String message,
+  VoidCallback? onLearnMore,
+  String actionLabel = 'Learn more',
+}) async {
+  final follow = await showAyreSheet<bool>(
+    context: context,
+    builder: (_) => _SectionInfoSheet(
+      title: title,
+      message: message,
+      actionLabel: onLearnMore == null ? null : actionLabel,
+    ),
+  );
+  if (follow == true && context.mounted) onLearnMore?.call();
+}
+
 class _SectionInfoSheet extends StatelessWidget {
-  const _SectionInfoSheet({required this.title, required this.message});
+  const _SectionInfoSheet({
+    required this.title,
+    required this.message,
+    this.actionLabel,
+  });
 
   final String title;
   final String message;
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final linked = actionLabel != null;
     return AyreSheet(
-      title: title,
+      title: linked ? null : title,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(message, style: AppTypo.reading(context.tokens)),
-          const SizedBox(height: AppSpace.xl),
+          if (linked) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, style: AppTypo.sectionTitle(t)),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  icon: AyreIcon(AyreGlyph.close, color: t.foregroundMuted),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ],
+          Text(message, style: AppTypo.reading(t)),
+          SizedBox(height: linked ? AppSpace.md : AppSpace.xl),
           AyreButton(
-            label: 'Got it',
-            onPressed: () => Navigator.of(context).pop(),
+            label: actionLabel ?? 'Got it',
+            glyph: linked ? AyreGlyph.forward : null,
+            onPressed: () => Navigator.of(context).pop(linked),
           ),
         ],
       ),

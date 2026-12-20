@@ -41,6 +41,12 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
     if (notes.isEmpty) return const SizedBox.shrink();
 
     final t = context.tokens;
+    // A card divider is too faint to serve as a small page indicator.
+    final inactiveDot = Color.lerp(
+      t.hairline,
+      t.foregroundMuted,
+      Theme.of(context).brightness == Brightness.dark ? 0.42 : 0.68,
+    )!;
     final count = notes.length;
     final index = _resolved(count);
     final duration = MediaQuery.disableAnimationsOf(context)
@@ -120,7 +126,7 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                                   ),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(4),
-                                    color: i == index ? t.accent : t.hairline,
+                                    color: i == index ? t.accent : inactiveDot,
                                   ),
                                 ),
                             ],
@@ -132,8 +138,9 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                             IconButton(
                               tooltip: 'Previous note',
                               onPressed: () => _step(-1, count),
-                              icon: const FinanceIcon(
+                              icon: FinanceIcon(
                                 FinanceGlyph.chevron,
+                                color: t.accentInk,
                                 quarterTurns: 2,
                                 size: 20,
                               ),
@@ -141,8 +148,9 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                             IconButton(
                               tooltip: 'Next note',
                               onPressed: () => _step(1, count),
-                              icon: const FinanceIcon(
+                              icon: FinanceIcon(
                                 FinanceGlyph.chevron,
+                                color: t.accentInk,
                                 size: 20,
                               ),
                             ),

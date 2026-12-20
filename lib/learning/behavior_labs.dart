@@ -21,43 +21,38 @@ Widget? buildBehaviorLab(String key) => switch (key) {
 const _myths = [
   (
     'Potential return',
-    '“That percentage is how much I’ll earn.”',
-    'A 10% gap between the entry price and the planned exit price tells you the size of a move. '
-        'The price could also stay flat or fall.',
+    '“That percentage is how much I\'ll earn.”',
+    'A 10% gap between your entry price and your planned exit price tells you how big a move you\'re hoping for. It isn\'t a promise. The price could also stay flat or fall.',
     false,
   ),
   (
     'Stop orders',
     '“My order will fill exactly at the stop.”',
-    'A stop can trigger at ₹90 and a market order might fill at ₹88. '
-        'The next available price matters. A stop-limit order may go unfilled.',
+    'A stop can trigger at ₹90, but a market order could still fill at ₹88, because it fills at the next price available. And a stop-limit order might not fill at all.',
     false,
   ),
   (
     'Loss and recovery',
     '“Even after a 50% rise, I can still be behind after losing half.”',
-    '₹100 falls to ₹50. A 50% rise now adds ₹25, leaving ₹75. '
-        'Getting from ₹50 back to ₹100 takes a 100% rise.',
+    'Say ₹100 falls to ₹50. A 50% rise now adds only ₹25, which leaves you at ₹75. To get from ₹50 back to ₹100, you need a 100% rise.',
     true,
   ),
   (
     'Costs',
-    '“A winning trade before costs can lose money after charges.”',
-    'A ₹12 gain before costs becomes a ₹3 loss if charges total ₹15.',
+    '“A trade that wins before costs can lose money after charges.”',
+    'A ₹12 gain before costs turns into a ₹3 loss if your charges add up to ₹15.',
     true,
   ),
   (
     'Winning streaks',
     '“Two wins make the third one more likely.”',
-    'In a model where each result is independent, the chances stay the same '
-        'after each win. A short streak alone tells us little about real odds.',
+    'Imagine a model where every result is independent of the others. There, the chances stay the same after each win. A short winning streak on its own tells you very little about your real odds.',
     false,
   ),
   (
     'Guaranteed claims',
-    '“The message says guaranteed, so there’s no risk.”',
-    'A promise in a group chat is easy to make. Even a real registration '
-        'number can be copied into a fake message.',
+    '“The message says guaranteed, so there\'s no risk.”',
+    'Anyone can promise something in a group chat. Even a real registration number can be copied into a fake message.',
     false,
   ),
 ];
@@ -65,31 +60,31 @@ const _myths = [
 const _stories = [
   (
     'The stop is getting close',
-    'Asha’s example starts at ₹100 with a stop at ₹95. At ₹97, '
-        'the stop is just ₹2 away.',
+    'Asha\'s example starts with a price of ₹100 and a stop at ₹95. The price is now ₹97, so the stop is only ₹2 away.\n\n'
+        'Asha doesn\'t want to admit she\'s losing.',
     ['Original plan', 'Move to ₹90', 'Remove stop'],
   ),
   (
     'A chat fills with tips',
-    'Dev sees a claim that a company has won a big order. More messages '
-        'arrive, each forwarding the same post.',
+    'Dev sees a claim that a company has won a big order. More and more messages arrive, and each one just forwards the same post.\n\n'
+        'Dev worries he\'ll be left behind.',
     ['1 message', '6 messages', '18 messages'],
   ),
   (
     'The last two went well',
-    'Noor looks at the last two entries in a ten-entry journal. Both are wins.',
+    'Noor looks at the last two entries in a journal of ten entries. Both are wins.\n\nNoor\'s recent wins make the next one feel certain.',
     ['Last two', 'Last five', 'All ten'],
   ),
   (
     'Time already spent',
-    'Maya’s plan depended on a new store opening this month. The company '
-        'has just announced a delay.',
+    'Maya\'s plan depended on a new store opening this month. The company has just announced a delay.\n\n'
+        'Maya wants those hours to count for something.',
     ['1 hour', '4 hours', '8 hours'],
   ),
   (
     'Trying to get back to even',
-    'Ravi has just lost ₹100. He considers a bigger position to recover it. '
-        'Compare another ₹4 fall per share before costs.',
+    'Ravi has just lost ₹100. He\'s thinking about taking a bigger position to win it back. Compare what happens if the price falls another ₹4 per share, before costs.\n\n'
+        'Ravi wants to undo yesterday\'s loss in one go.',
     ['10 shares', '20 shares', '40 shares'],
   ),
 ];
@@ -146,20 +141,13 @@ class _StoryDeckState extends State<_StoryDeck> {
       'small_sample',
       'scams',
     ];
-    const feelings = [
-      'Asha wants to avoid admitting a loss.',
-      'Dev worries he will be left behind.',
-      'Noor’s recent wins make the next one seem certain.',
-      'Maya wants those hours to count.',
-      'Ravi wants to undo yesterday’s loss in one go.',
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           widget.myths
-              ? 'Tap to reveal. Swipe to change cards.'
-              : 'Pick a response, then swipe for another story.',
+              ? 'Tap a card to reveal the answer. Swipe to move to another card.'
+              : 'Pick one response, then swipe to see another story.',
           style: c.meta,
         ),
         const SizedBox(height: 8),
@@ -178,7 +166,7 @@ class _StoryDeckState extends State<_StoryDeck> {
               const SizedBox(height: AppSpace.s13),
               if (widget.myths)
                 Material(
-                  color: c.sage,
+                  color: c.tint('psychology'),
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
@@ -214,13 +202,16 @@ class _StoryDeckState extends State<_StoryDeck> {
                                   : 'Myth or fact?',
                               style: c.label,
                             ),
-                            SizedBox(
-                              height: 98,
-                              child: LearnArt(
-                                subject: 'psychology',
-                                concept: gallery[_index],
+                            if (!_revealed)
+                              SizedBox(
+                                height: 88,
+                                child: LearnArt(
+                                  subject: 'psychology',
+                                  concept: gallery[_index],
+                                  compact: true,
+                                ),
                               ),
-                            ),
+                            if (_revealed) Text(intro, style: c.label),
                             Semantics(
                               liveRegion: true,
                               child: Text(
@@ -247,10 +238,8 @@ class _StoryDeckState extends State<_StoryDeck> {
                   ),
                 ),
                 Text(intro, style: c.reading),
-                const SizedBox(height: 12),
-                Text(feelings[_index], style: c.title(21)),
                 const SizedBox(height: 16),
-                Text('Compare what happens', style: c.meta),
+                Text('Compare what happens', style: c.kicker),
                 Wrap(
                   spacing: AppSpace.xs,
                   runSpacing: AppSpace.xxs,
@@ -342,7 +331,7 @@ class _Consequences extends StatelessWidget {
               ),
             ),
             Text(
-              'Solid line · ₹100 to ₹97\n'
+              'Solid line · price goes from ₹100 to ₹97\n'
               '${stop == null ? 'No active stop' : 'Dashed line · stop at ₹$stop'}',
               style: AppTypo.meta(t),
             ),
@@ -353,14 +342,17 @@ class _Consequences extends StatelessWidget {
             : '₹${100 - stop} planned loss per share';
         explanation = switch (variant) {
           0 =>
-            'At ₹95 the planned loss is ₹5. A gap could make the actual '
-                'loss larger. Loss aversion can make a small loss feel hard to accept.',
+            'With the stop at ₹95, the loss you planned for is ₹5. '
+                'If the price jumps past the stop, the loss you actually take could be bigger. '
+                'People often find even a small loss hard to accept, because losses feel worse than gains of the same size. '
+                'This is called loss aversion.',
           1 =>
-            'At ₹90 the planned loss doubles to ₹10. The price is still ₹97. '
-                'Moving the stop only changes the plan.',
+            'With the stop at ₹90, the loss you planned for doubles to ₹10. '
+                'The price is still ₹97. '
+                'Moving the stop doesn\'t change the price, only the plan.',
           _ =>
-            'A cancelled stop cannot trigger. A fall to ₹80 would mean a '
-                '₹20 loss per share from entry, with further losses possible.',
+            'A stop that has been cancelled can\'t trigger. '
+                'If the price fell to ₹80, you\'d have lost ₹20 per share from your entry price, and it could fall even further.',
         };
       case 1:
         final messages = [1, 6, 18][variant];
@@ -377,8 +369,8 @@ class _Consequences extends StatelessWidget {
         );
         result = 'One original claim';
         explanation =
-            'Fear of missing out can make repetition feel like '
-            'confirmation. Following the thread leads back to a single source.';
+            'The fear of missing out can make repetition feel like proof. '
+            'But if you follow the thread back, it leads to a single source.';
       case 2:
         const history = [
           false,
@@ -409,8 +401,8 @@ class _Consequences extends StatelessWidget {
         );
         result = '$wins wins in $count examples';
         explanation =
-            'The last two wins are real in every view. Overconfidence '
-            'can grow when the earlier losses are easy to forget.';
+            'The last two wins are real, however many entries you look at. '
+            'But you can start feeling overconfident when the earlier losses are easy to forget.';
       case 3:
         final hours = [1, 4, 8][variant];
         visual = Wrap(
@@ -423,9 +415,9 @@ class _Consequences extends StatelessWidget {
         );
         result = 'The store is still delayed';
         explanation =
-            'The ${hours == 1 ? 'hour' : '$hours hours'} already '
-            'spent cannot be recovered. This is a sunk cost. The evidence '
-            'for opening this month has changed.';
+            'The ${hours == 1 ? 'hour' : '$hours hours'} you\'ve already spent can\'t be got back. '
+            'That\'s called a sunk cost. '
+            'What matters now is that the evidence for the store opening this month has changed.';
       default:
         final loss = [40, 80, 160][variant];
         visual = LearnBars(
@@ -446,9 +438,9 @@ class _Consequences extends StatelessWidget {
         );
         result = '₹${100 + loss} combined loss';
         explanation =
-            'The price move is the same in each example. The larger '
-            'position magnifies the loss. Chasing a quick recovery is often '
-            'called revenge trading.';
+            'The price moves by the same amount in each example. '
+            'A bigger position magnifies the loss. '
+            'Trying to win a loss back quickly is often called revenge trading.';
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -531,29 +523,25 @@ class _MarketRolesState extends State<_MarketRoles> {
       AyreGlyph.document,
       'Research analyst',
       'Research reports',
-      'An analyst studies a company and publishes research. Readers with '
-          'very different goals can receive the same report.',
+      'An analyst studies a company and publishes research. Readers with very different goals can get the same report.',
     ),
     (
       AyreGlyph.mail,
       'Investment adviser',
       'Personal advice',
-      'An adviser considers a client’s goals, finances and comfort with '
-          'risk when giving individual advice.',
+      'An adviser looks at a client\'s goals, finances and comfort with risk before giving advice tailored to that person.',
     ),
     (
       AyreGlyph.swap,
       'Stockbroker',
       'Orders on an exchange',
-      'A broker routes a client’s order to an exchange. The broker may '
-          'report a complete fill, a partial fill or no fill.',
+      'A broker sends a client\'s order to an exchange. The broker may report that it filled completely, filled only partly, or didn\'t fill at all.',
     ),
     (
       AyreGlyph.instrument,
       'Portfolio manager',
       'Portfolio services',
-      'The agreement sets out how the client’s investments are managed '
-          'and who makes decisions.',
+      'The agreement sets out how the client\'s investments will be managed and who makes the decisions.',
     ),
   ];
 
@@ -601,7 +589,7 @@ class _MarketRolesState extends State<_MarketRoles> {
                   'Readers of the report',
                   'The individual client',
                   'The exchange, with fills reported back to the client',
-                  'The client’s portfolio',
+                  'The client\'s portfolio',
                 ][_selected],
                 style: colors.label,
                 textAlign: TextAlign.center,
@@ -612,7 +600,7 @@ class _MarketRolesState extends State<_MarketRoles> {
         ),
         const SizedBox(height: 8),
         Text(
-          'One firm may offer several services. Check the role and registration for each one.',
+          'One firm can offer several of these services. Check the role and the registration for each one separately.',
           style: colors.meta,
         ),
       ],

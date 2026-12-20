@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../widgets/ayre_charts.dart';
 import '../widgets/ayre_icons.dart';
 import 'learn_design.dart';
+
+part 'chapter_art.dart';
 
 /// Decorative artwork. The adjacent lesson carries the accessible explanation.
 class LearnArt extends StatelessWidget {
@@ -127,64 +128,52 @@ class LearnArt extends StatelessWidget {
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: design == null
-            ? SvgPicture.asset(
-                'assets/learn/$cover.svg',
-                theme: SvgTheme(currentColor: colors.forest),
-                fit: BoxFit.contain,
+            ? CustomPaint(
+                size: const Size(224, 124),
+                painter: _ChapterArt(cover, colors, compact),
               )
             : LayoutBuilder(
                 builder: (context, bounds) {
-                  final badge = math.min(
-                    bounds.maxHeight * .42,
-                    compact ? 20.0 : 44.0,
-                  );
+                  final badge = math.min(bounds.maxHeight * .33, 40.0);
+                  // Keep the glyph entirely in the side margin of the plate.
+                  final margin = (bounds.maxWidth - bounds.maxHeight * 224 / 124) / 2;
+                  final showBadge = badge >= 26 && margin >= badge;
                   final drawing = CustomPaint(
-                    painter: _Illustration(design.$1, colors),
-                    child: const SizedBox.expand(),
+                    painter: _Illustration(design.$1, colors, cover),
+                    size: const Size(224, 124),
                   );
+                  if (compact || !bounds.hasBoundedWidth || !bounds.hasBoundedHeight) {
+                    return drawing;
+                  }
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (compact)
-                        drawing
-                      else
-                        ChartDrawOn(
-                          builder: (_, t) => ClipRect(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: t,
-                                child: ClipRect(
-                                  child: OverflowBox(
-                                    alignment: Alignment.centerLeft,
-                                    minWidth: bounds.maxWidth,
-                                    maxWidth: bounds.maxWidth,
-                                    child: drawing,
-                                  ),
-                                ),
-                              ),
+                      ChartDrawOn(
+                        builder: (_, t) => ClipRect(
+                          clipper: _RevealPlate(t),
+                          child: drawing,
+                        ),
+                      ),
+                      if (showBadge)
+                        PositionedDirectional(
+                          end: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: badge,
+                            height: badge,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: colors.line),
+                            ),
+                            child: AyreIcon(
+                              design.$2,
+                              size: badge * .58,
+                              color: colors.chapterInk(cover),
                             ),
                           ),
                         ),
-                      PositionedDirectional(
-                        end: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: badge,
-                          height: badge,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.paper,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: colors.line),
-                          ),
-                          child: AyreIcon(
-                            design.$2,
-                            size: badge * .62,
-                            color: colors.forest,
-                          ),
-                        ),
-                      ),
                     ],
                   );
                 },
@@ -192,6 +181,19 @@ class LearnArt extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RevealPlate extends CustomClipper<Rect> {
+  const _RevealPlate(this.progress);
+
+  final double progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
+
+  @override
+  bool shouldReclip(_RevealPlate old) => old.progress != progress;
 }
 
 /// Each composition has a shared drawing scale so it can sit in a wide spread
@@ -230,10 +232,11 @@ enum _Plate {
 }
 
 class _Illustration extends CustomPainter {
-  const _Illustration(this.plate, this.colors);
+  const _Illustration(this.plate, this.colors, this.cover);
 
   final _Plate plate;
   final LearnColors colors;
+  final String cover;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -246,17 +249,17 @@ class _Illustration extends CustomPainter {
     );
     canvas.scale(scale);
 
-    final ink = colors.forest;
-    final gold = colors.gold;
-    final pine = Color.lerp(colors.gain, colors.paper, .24)!;
-    final faint = pine.withValues(alpha: .19);
+    final ink = colors.chapterInk(cover);
+    final gold = _accentFor(cover, colors);
+    final pine = Color.lerp(ink, colors.paper, colors.dark ? .28 : .35)!;
+    final faint = ink.withValues(alpha: colors.dark ? .11 : .08);
     final grid = ink.withValues(alpha: .19);
     final paper = colors.paper;
 
     Paint pen(Color color, double width) => Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = width
+      ..strokeWidth = math.max(width, .9 / scale)
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -306,6 +309,7 @@ class _Illustration extends CustomPainter {
     }
 
     void guides() {
+      if (size.width < 80) return;
       for (var y = 24.0; y <= 100; y += 19) {
         line(12, y, 212, y, grid, 1);
       }
@@ -655,6 +659,8 @@ class _Illustration extends CustomPainter {
   @override
   bool shouldRepaint(_Illustration old) =>
       plate != old.plate ||
+      cover != old.cover ||
+      colors.dark != old.colors.dark ||
       colors.forest != old.colors.forest ||
       colors.gain != old.colors.gain ||
       colors.loss != old.colors.loss ||

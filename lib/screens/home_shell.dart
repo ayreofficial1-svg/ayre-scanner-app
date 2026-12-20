@@ -216,6 +216,13 @@ class _HomeShellState extends State<HomeShell> {
     _queueDailyConcept();
   }
 
+  void _openInLearn(Widget page) {
+    final navigator = _navKeys[_learnIndex].currentState;
+    if (navigator == null) return;
+    _select(_learnIndex);
+    navigator.push(terminalRoute<void>(builder: (_) => page));
+  }
+
   void _queueDailyConcept() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _index != _learnIndex) return;
@@ -516,7 +523,11 @@ class _HomeShellState extends State<HomeShell> {
         // Pushed screens own their keyboard handling; the shell must not also
         // lift the dock.
         resizeToAvoidBottomInset: false,
-        body: LearningScope(repository: _learning, child: body),
+        body: LearningScope(
+          repository: _learning,
+          openInLearn: _openInLearn,
+          child: body,
+        ),
         bottomNavigationBar: showDock
             ? AyreBottomNav(
                 selectedIndex: _index,

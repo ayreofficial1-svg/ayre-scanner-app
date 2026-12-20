@@ -19,12 +19,56 @@ import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_signals_section.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/pressable_scale.dart';
+import '../widgets/recommendation_theme.dart';
 import '../widgets/recommendations_gate.dart';
 import '../widgets/responsive.dart';
 import '../widgets/state_views.dart';
 import 'home_shell.dart' show initialsFor;
 import 'insight_note_screen.dart';
 import 'notifications_screen.dart';
+
+// Keep the shared scroll frame and shell untouched. Home borrows the board's
+// graphite surfaces and steel-blue controls without enabling its chart theme.
+ThemeData _homeTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  if (theme.brightness == Brightness.light) return theme;
+
+  final home = RecommendationTheme.nightTokens(context.tokens).copyWith(
+    background: const Color(0xFF0E141C),
+    mastHome: const MastPalette(
+      fill: Color(0xFF1B3550),
+      ink: Color(0xFFF4F8FC),
+      muted: Color(0xFFC1D6EB),
+      glass: Color(0x20D6EBFF),
+      motif: Color(0x11ACD2FF),
+    ),
+    homeAvatarFill: const Color(0xFFC6E1FF),
+    homeAvatarInk: const Color(0xFF122B45),
+    highlight: const Color(0xFFFFB568),
+    textDisabled: const Color(0xFF7D8B9C),
+  );
+  return theme.copyWith(
+    extensions: [
+      for (final extension in theme.extensions.values)
+        if (extension is! AppThemeTokens) extension,
+      home,
+    ],
+    colorScheme: theme.colorScheme.copyWith(
+      primary: home.accent,
+      onPrimary: home.onAccent,
+      surface: home.surface,
+      onSurface: home.textPrimary,
+      onSurfaceVariant: home.foregroundMuted,
+      outline: home.hairline,
+      error: home.negativeText,
+    ),
+    iconTheme: theme.iconTheme.copyWith(color: home.textPrimary),
+    splashColor: home.accent.withValues(alpha: 0.10),
+    highlightColor: home.accent.withValues(alpha: 0.07),
+    hoverColor: home.accent.withValues(alpha: 0.06),
+    focusColor: home.accent.withValues(alpha: 0.15),
+  );
+}
 
 /// Home.
 ///
@@ -180,7 +224,7 @@ class _HomeTabState extends State<HomeTab> {
     final displayName =
         AuthService.instance.currentUser?.shownName ?? _accountName;
 
-    return AyreTabScroll(
+    final scroll = AyreTabScroll(
       controller: widget.scrollController,
       eager: true,
       header: AyreMasthead.tab(
@@ -225,6 +269,14 @@ class _HomeTabState extends State<HomeTab> {
           ),
         ],
       ],
+    );
+    final theme = _homeTheme(context);
+    return Theme(
+      data: theme,
+      child: ColoredBox(
+        color: theme.extension<AppThemeTokens>()!.background,
+        child: scroll,
+      ),
     );
   }
 

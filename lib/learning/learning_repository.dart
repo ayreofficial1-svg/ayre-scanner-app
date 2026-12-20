@@ -20,6 +20,7 @@ class Lesson {
 
   late final String id = course.learningKey;
   String get key => guide?.key ?? id;
+  int? get number => guide?.number;
   String get title => course.title;
   late final List<LessonPage> pages = lessonPages(this);
   String get heroKey =>
@@ -118,6 +119,12 @@ class Lesson {
   late final ({String? situation, String? example}) dailyPreview = _preview();
 
   ({String? situation, String? example}) _preview() {
+    if (usesGuide) {
+      return (
+        situation: plainLessonText(guide!.hook),
+        example: plainLessonText(guide!.example),
+      );
+    }
     String? situation;
     String? example;
     String? opening;
@@ -184,12 +191,20 @@ class Lesson {
 
   late final String searchText = [
     title,
+    if (number != null) 'lesson $number',
+    key,
     subject.title,
     ...subject.aliases,
     course.category,
     ...course.keywords,
     if (interactive) 'interactive',
     if (hasLab) 'lab simulator',
+    if (usesGuide) ...[
+      ...guide!.steps,
+      plainLessonText(guide!.prediction),
+      plainLessonText(guide!.activity),
+    ],
+    for (final question in questions) question.prompt,
     for (final page in pages) ...[
       page.label,
       ?page.simple,
@@ -216,7 +231,15 @@ class LearningScope extends InheritedNotifier<LearningRepository> {
     super.key,
     required LearningRepository repository,
     required super.child,
+    this.openInLearn,
   }) : super(notifier: repository);
+
+  /// The shell owns the tab navigators. A contextual link can cross tabs
+  /// without losing the source card's scroll position or navigation history.
+  final ValueChanged<Widget>? openInLearn;
+
+  static ValueChanged<Widget>? navigatorOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<LearningScope>()?.openInLearn;
 
   static LearningRepository? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LearningScope>()?.notifier;

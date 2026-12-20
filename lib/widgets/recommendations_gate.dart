@@ -8,6 +8,8 @@ import 'ayre_components.dart';
 import 'ayre_signals_section.dart';
 import 'explore_reports_card.dart';
 import 'locked_recommendations.dart';
+import 'recommendation_heading.dart';
+import 'recommendation_theme.dart';
 
 /// Chooses what Home shows in the Recommendations area:
 ///
@@ -40,10 +42,10 @@ class RecommendationsGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: RecommendationAccess.instance,
-      builder: (context, _) {
-        return switch (RecommendationAccess.instance.access) {
+    return RecommendationTheme(
+      child: ListenableBuilder(
+        listenable: RecommendationAccess.instance,
+        builder: (context, _) => switch (RecommendationAccess.instance.access) {
           RecommendationAccessState.unlocked => SignalsSection(
             key: const ValueKey('recommendations-unlocked'),
             marketData: marketData,
@@ -64,8 +66,8 @@ class RecommendationsGate extends StatelessWidget {
               const CardLessonLink.report(),
             ],
           ),
-        };
-      },
+        },
+      ),
     );
   }
 }
@@ -96,10 +98,7 @@ class _ResolvingSkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel(
-          label: 'Recommendations',
-          padding: EdgeInsets.only(bottom: AppSpace.sm),
-        ),
+        const RecommendationHeading(),
         Semantics(
           label: 'Loading recommendations',
           liveRegion: true,

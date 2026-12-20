@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../learning/contextual_learning.dart';
@@ -13,6 +11,9 @@ import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'ayre_instrument_tile.dart';
 import 'figure.dart';
+import 'recommendation_heading.dart';
+import 'recommendation_levels.dart';
+import 'recommendation_theme.dart';
 import 'responsive.dart';
 import 'state_views.dart';
 
@@ -32,10 +33,9 @@ class SignalsSectionController {
 /// The signal board as a self-contained, scroll-agnostic section (Spec §13.2).
 ///
 /// One view of every analyst-published stock pick the backend has published.
-/// Each card shows the analyst's entry, exit and stop alongside their
-/// rationale and any published price ranges. All
-/// picks sit together under a single "Recommendations" heading and are drawn with the
-/// same card, so no stock outranks another: there is no featured pick and no
+/// Each card shows the analyst's entry and target ranges, stop loss and
+/// rationale. All picks sit under a single "Recommendations" heading and use
+/// the same card, so no stock outranks another: there is no featured pick and no
 /// "also on watch" tier, and there are deliberately no filters or per-card
 /// Bullish/Bearish tags — an admin pick has no long/short direction of its own.
 /// Order is exactly what `GET /api/signals` returns.
@@ -79,7 +79,6 @@ class _SignalsSectionState extends State<SignalsSection> {
   bool _lastLoadFailed = false;
   bool _hasShownRecommendations = false;
   bool _animateFirstList = false;
-  final _drawnRanges = <(String, num?, num?, num?, String?)>{};
 
   @override
   void initState() {
@@ -177,11 +176,7 @@ class _SignalsSectionState extends State<SignalsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel(
-          label: 'Recommendations',
-          trailing: ContextualLearning(LearnContext.recommendations, iconOnly: true),
-          padding: EdgeInsets.only(bottom: AppSpace.xxs),
-        ),
+        const RecommendationHeading(withInfo: true),
         ..._board(columns),
       ],
     );
@@ -234,13 +229,6 @@ class _SignalsSectionState extends State<SignalsSection> {
         signals: signals,
         current: current,
         animate: _animateFirstList,
-        claimDraw: (signal) => _drawnRanges.add((
-          signal.symbol,
-          signal.stop,
-          signal.entry,
-          signal.exitPrice,
-          signal.addedOn,
-        )),
       ),
     ];
   }
@@ -256,25 +244,20 @@ class _SignalList extends StatelessWidget {
     required this.signals,
     required this.current,
     required this.animate,
-    required this.claimDraw,
   });
 
   final int columns;
   final List<Signal> signals;
   final bool current;
   final bool animate;
-  final bool Function(Signal) claimDraw;
 
   Widget _card(int index) {
     final signal = signals[index];
     return Entrance(
+      key: ValueKey((signal.seenKey, signal.addedOn)),
       index: index,
       animate: animate,
-      child: RecommendationCard(
-        signal: signal,
-        current: current,
-        claimDraw: () => claimDraw(signal),
-      ),
+      child: RecommendationCard(signal: signal, current: current),
     );
   }
 
@@ -320,11 +303,11 @@ class _SignalList extends StatelessWidget {
   }
 }
 
-enum RecommendationField { identity, stop, entry, exit, rationale, gauge }
+enum RecommendationField { identity, stop, entry, target, rationale, riskReward }
 
 typedef RecommendationMarker = Widget Function(RecommendationField, Widget);
 
-/// Live recommendations and the fictional walkthrough share the same layout.
+/// Live recommendations and the fictional walkthrough share the card shell.
 /// Only the walkthrough supplies a marker for the interactive callouts.
 class RecommendationCard extends StatelessWidget {
   const RecommendationCard({
@@ -332,13 +315,11 @@ class RecommendationCard extends StatelessWidget {
     this.marker,
     required this.signal,
     required this.current,
-    required this.claimDraw,
   });
 
   final RecommendationMarker? marker;
   final Signal signal;
   final bool current;
-  final bool Function() claimDraw;
 
   @override
   Widget build(BuildContext context) {
@@ -347,27 +328,11 @@ class RecommendationCard extends StatelessWidget {
     final symbolStyle = AppTypo.cardTitle(t);
     final range = _RecommendationRange.fromSignal(signal);
     const logoSize = AppSpace.s34;
-    final prices = <_Level>[
-      if (signal.stop case final stop? when stop.isFinite)
-        _Level(RecommendationField.stop, 'Stop', stop,
-            change: range?.stopPct, tone: t.negativeText),
-      if (signal.entryRange != null || signal.entry?.isFinite == true)
-        _Level(
-          RecommendationField.entry,
-          signal.entryRange == null ? 'Entry price' : 'Entry range',
-          signal.entry,
-          range: signal.entryRange,
-        ),
-      if (signal.exitRange != null || signal.exitPrice?.isFinite == true)
-        _Level(
-          RecommendationField.exit,
-          signal.exitRange == null ? 'Exit price' : 'Exit range',
-          signal.exitPrice,
-          range: signal.exitRange,
-          change: range?.exitPct,
-          tone: t.positiveText,
-        ),
-    ];
+    // Keep the Learn example's numbered controls and single-price arithmetic
+    // separate. Home only receives the published bounds and the stop loss.
+    final hasEntry = signal.entryRange != null || signal.entry?.isFinite == true;
+    final hasExit = signal.exitRange != null || signal.exitPrice?.isFinite == true;
+    final stop = signal.stop?.isFinite == true ? signal.stop : null;
 
     final identity = Row(
       children: [
@@ -427,96 +392,79 @@ class RecommendationCard extends StatelessWidget {
               );
             },
           )),
-          if (prices.isNotEmpty) ...[
+          if (hasEntry || hasExit || stop != null) ...[
             const SizedBox(height: AppSpace.md),
-            _Levels(prices: prices, marker: marker),
+            if (marker case final markField?)
+              _WalkthroughLevels(
+                signal: signal,
+                range: range,
+                marker: markField,
+              )
+            else
+              RecommendationLevels(
+                entry: signal.entryRange,
+                exit: signal.exitRange,
+                showRanges: hasEntry || hasExit,
+                stop: stop,
+              ),
           ],
           if (signal.rationale.trim().isNotEmpty) ...[
             const SizedBox(height: AppSpace.s13),
-            const HairlineDivider(),
-            const SizedBox(height: AppSpace.s13),
-            mark(RecommendationField.rationale,
-                Text(signal.rationale, style: AppTypo.body(t))),
-          ],
-          if (range != null) ...[
-            const SizedBox(height: AppSpace.md),
-            mark(RecommendationField.gauge, InkPanel(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s13,
-                vertical: AppSpace.s13,
+            mark(
+              RecommendationField.rationale,
+              Text(
+                signal.rationale,
+                style: AppTypo.body(
+                  t,
+                  color: RecommendationTheme.isNight(context)
+                      ? RecommendationInk.nightBody
+                      : null,
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.xxs,
-                    children: [
-                      Text('Risk / reward', style: AppTypo.hint(t)),
-                      Text(
-                        '1 : ${range.rewardLabel}',
-                        style: AppTypo.value(t, fontSize: 16),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.s13),
-                  RecommendationRangeGauge(
-                    key: ValueKey((
-                      signal.symbol,
-                      signal.stop,
-                      signal.entry,
-                      signal.exitPrice,
-                      signal.addedOn,
-                    )),
-                    position: range.entryPosition,
-                    claimDraw: claimDraw,
-                    animate: current,
-                  ),
-                ],
-              ),
-            )),
+            ),
           ],
         ],
     );
+
+    // Keep the disclosure and info button separate from the card summary.
     return AyreCard(
       padding: const EdgeInsets.all(AppSpace.cardPadding),
-      child: marker != null
-          ? fields
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MergeSemantics(child: fields),
-                const SizedBox(height: AppSpace.xs),
-                const CardLessonLink.recommendation(),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (marker == null) MergeSemantics(child: fields) else fields,
+          if (range != null) ...[
+            const SizedBox(height: AppSpace.md),
+            mark(
+              RecommendationField.riskReward,
+              RecommendationRiskReward(
+                rewardRatio: range.rewardRatio,
+                interactive: marker == null,
+                animateDial: current && marker == null,
+              ),
             ),
+          ],
+          if (marker == null) ...[
+            const SizedBox(height: AppSpace.xs),
+            const CardLessonLink.recommendation(),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// Geometry and proportional distances for a positive, ordered long setup.
+/// Relative price distances for a positive, ordered long setup.
 class _RecommendationRange {
   const _RecommendationRange({
-    required this.entryPosition,
     required this.stopPct,
     required this.exitPct,
     required this.rewardRatio,
   });
 
-  final double entryPosition;
   final double stopPct;
   final double exitPct;
   final double rewardRatio;
-
-  String get rewardLabel {
-    if (rewardRatio < 0.005) return '<0.01';
-    final value = formatPrice(rewardRatio);
-    return value.contains('.') && !value.contains('e')
-        ? value.replaceFirst(RegExp(r'\.?0{1,2}$'), '')
-        : value;
-  }
 
   static _RecommendationRange? fromSignal(Signal signal) {
     final stop = signal.stop;
@@ -541,362 +489,9 @@ class _RecommendationRange {
     final ratio = reward / risk;
     if (exitPct == null || !ratio.isFinite) return null;
     return _RecommendationRange(
-      entryPosition: risk / (exit - stop),
       stopPct: stopPct,
       exitPct: exitPct,
       rewardRatio: ratio,
-    );
-  }
-}
-
-/// A semicircle showing entry's position between stop and exit.
-class RecommendationRangeGauge extends StatefulWidget {
-  const RecommendationRangeGauge({
-    super.key,
-    required this.position,
-    required this.claimDraw,
-    required this.animate,
-  });
-
-  final double position;
-  final bool Function() claimDraw;
-  final bool animate;
-
-  @override
-  State<RecommendationRangeGauge> createState() => _RangeGaugeState();
-}
-
-class _RangeGaugeState extends State<RecommendationRangeGauge>
-    with SingleTickerProviderStateMixin {
-  static const _maxRadius = 102.0;
-  static const _buyLabel = 'Strong buy';
-  static const _sellLabel = 'Strong sell';
-
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: AppMotion.rangeDraw + AppMotion.controlChange,
-  );
-  late final _labelOpacity = _controller.drive(
-    CurveTween(curve: const Interval(0.42, 1, curve: AppMotion.ease)),
-  );
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    if (!_started) {
-      _started = true;
-      final firstDraw = widget.claimDraw();
-      if (firstDraw && widget.animate && !reduced) {
-        _controller.forward();
-        return;
-      }
-    }
-    if (reduced || !widget.animate || !_controller.isAnimating) {
-      _controller.value = 1;
-    }
-  }
-
-  @override
-  void didUpdateWidget(RecommendationRangeGauge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.animate && oldWidget.animate) _controller.value = 1;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final percent = (widget.position * 100).round();
-    final labelStyle = AppTypo.meta(t).copyWith(fontWeight: FontWeight.w700);
-    final preferredLabelWidth = math.max(
-      singleLineTextWidth(context, _buyLabel, labelStyle),
-      singleLineTextWidth(context, _sellLabel, labelStyle),
-    );
-    final wrappedLabelWidth = singleLineTextWidth(
-      context,
-      'Strong',
-      labelStyle,
-    );
-
-    return Semantics(
-      label:
-          '$_sellLabel on the left. $_buyLabel on the right. '
-          'The entry price is $percent percent of the way from the stop to the exit price',
-      excludeSemantics: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wrapLabels = preferredLabelWidth > constraints.maxWidth * 0.42;
-          final labelWidth = wrapLabels
-              ? math.min(
-                  wrappedLabelWidth,
-                  math.max(0.0, (constraints.maxWidth - AppSpace.s8) / 2),
-                )
-              : preferredLabelWidth;
-          final radius = math.min(
-            _maxRadius,
-            (constraints.maxWidth - labelWidth) / 2,
-          );
-
-          Widget endpointLabel(String label, Color color) => SizedBox(
-            width: labelWidth,
-            child: Text(
-              wrapLabels ? label.replaceFirst(' ', '\n') : label,
-              style: labelStyle.copyWith(color: color),
-              textAlign: TextAlign.center,
-            ),
-          );
-
-          // The arc spans the distance between the two label centers.
-          return Center(
-            child: SizedBox(
-              width: 2 * radius + labelWidth,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: radius + _RangeGaugePainter.stroke,
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _RangeGaugePainter(
-                          position: widget.position,
-                          animation: _controller,
-                          tokens: t,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.s8),
-                  FadeTransition(
-                    opacity: _labelOpacity,
-                    child: Row(
-                      textDirection: TextDirection.ltr,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        endpointLabel(_sellLabel, t.negativeText),
-                        endpointLabel(_buyLabel, t.positiveText),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _RangeGaugePainter extends CustomPainter {
-  _RangeGaugePainter({
-    required this.position,
-    required this.animation,
-    required this.tokens,
-  }) : super(repaint: animation);
-
-  static const stroke = 10.0;
-  static const _arcCurve = Interval(0, 0.78, curve: AppMotion.ease);
-  static const _needleCurve = Interval(0.18, 1, curve: AppMotion.easeInOut);
-  static const _needleFade = Interval(0.18, 0.48, curve: AppMotion.ease);
-
-  final double position;
-  final Animation<double> animation;
-  final AppThemeTokens tokens;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const sweep = math.pi;
-    final center = Offset(size.width / 2, size.height - stroke / 2);
-    final radius = size.height - stroke;
-    if (radius <= 0) return;
-
-    final arc = Rect.fromCircle(center: center, radius: radius);
-    final reveal = _arcCurve.transform(animation.value);
-    final split = sweep * position;
-    final gap = math.min(1.5 / radius, math.min(split, sweep - split) / 2);
-    final cap = stroke / 2 / radius;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(arc, math.pi, sweep, false, paint..color = tokens.hairline);
-
-    void drawSegment(double from, double to, Color color) {
-      final end = math.min(to, sweep * reveal);
-      final span = end - from;
-      if (span <= 0) return;
-      final tint = RadialGradient(
-        colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.25)],
-        stops: const [0.58, 1],
-        radius: 0.5,
-      ).createShader(arc);
-      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = tint);
-
-      final round = span > 2 * cap;
-      final startInset = round && from > 0 ? cap : 0.0;
-      final endInset = round && end < sweep ? cap : 0.0;
-      canvas.drawArc(
-        arc,
-        math.pi + from + startInset,
-        span - startInset - endInset,
-        false,
-        paint
-          ..color = color.withValues(alpha: 0.82)
-          ..strokeCap = round ? StrokeCap.round : StrokeCap.butt,
-      );
-    }
-
-    drawSegment(0, split - gap, tokens.negative);
-    drawSegment(split + gap, sweep, tokens.positive);
-
-    final needleProgress = _needleCurve.transform(animation.value);
-    final needleColor = tokens.textPrimary.withValues(
-      alpha: _needleFade.transform(animation.value),
-    );
-    final angle = math.pi + split * needleProgress;
-    final direction = Offset(math.cos(angle), math.sin(angle));
-    final length = math.min(20.0, radius * 0.25);
-    final tip = center + direction * (length * 1.4);
-    final base = tip - direction * length;
-    final wing = Offset(-direction.dy, direction.dx) * (length * 0.25);
-    final notch = base + direction * (length * 0.26);
-    final pointer = Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(base.dx + wing.dx, base.dy + wing.dy)
-      ..lineTo(notch.dx, notch.dy)
-      ..lineTo(base.dx - wing.dx, base.dy - wing.dy)
-      ..close();
-    canvas.drawPath(pointer, Paint()..color = needleColor);
-  }
-
-  @override
-  bool shouldRepaint(_RangeGaugePainter old) =>
-      position != old.position ||
-      animation != old.animation ||
-      tokens != old.tokens;
-}
-
-class _Levels extends StatelessWidget {
-  const _Levels({required this.prices, this.marker});
-
-  final List<_Level> prices;
-  final RecommendationMarker? marker;
-
-  Widget _mark(_Level level, Widget child) =>
-      marker?.call(level.field, child) ?? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final labelStyle = AppTypo.hint(t);
-    final priceStyle = AppTypo.levelPrice(t).copyWith(fontSize: 17);
-    final changeStyle = AppTypo.value(t, fontSize: 12);
-
-    Widget values(_Level level, CrossAxisAlignment alignment) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: alignment,
-      children: [
-        Text(level.price, style: priceStyle),
-        if (level.reference case final reference?) ...[
-          const SizedBox(height: 2),
-          Text(reference, style: labelStyle),
-        ],
-        if (level.delta case final delta?) ...[
-          const SizedBox(height: 2),
-          Text(delta, style: changeStyle.copyWith(color: level.tone)),
-        ],
-      ],
-    );
-
-    Widget column(_Level level, CrossAxisAlignment alignment) => Column(
-      crossAxisAlignment: alignment,
-      children: [
-        Text(level.label, style: labelStyle),
-        const SizedBox(height: AppSpace.xxs),
-        values(level, alignment),
-      ],
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = AppSpace.s8;
-        final columnWidth =
-            (constraints.maxWidth - gap * (prices.length - 1)) / prices.length;
-        var widestLabel = 0.0;
-        var widestValue = 0.0;
-        for (final level in prices) {
-          widestLabel = math.max(
-            widestLabel,
-            singleLineTextWidth(context, level.label, labelStyle),
-          );
-          widestValue = math.max(
-            widestValue,
-            singleLineTextWidth(context, level.price, priceStyle),
-          );
-          if (level.reference case final reference?) {
-            widestValue = math.max(
-              widestValue,
-              singleLineTextWidth(context, reference, labelStyle),
-            );
-          }
-          final delta = level.delta;
-          if (delta != null) {
-            widestValue = math.max(
-              widestValue,
-              singleLineTextWidth(context, delta, changeStyle),
-            );
-          }
-        }
-
-        if (math.max(widestLabel, widestValue) > columnWidth) {
-          final fitsInRows =
-              widestLabel + gap + widestValue <= constraints.maxWidth;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < prices.length; i++) ...[
-                if (i > 0) const SizedBox(height: AppSpace.s8),
-                _mark(prices[i], fitsInRows
-                  ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Expanded(child: Text(prices[i].label, style: labelStyle)),
-                      const SizedBox(width: gap),
-                      values(prices[i], CrossAxisAlignment.end),
-                    ],
-                  )
-                  : column(prices[i], CrossAxisAlignment.start)),
-              ],
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < prices.length; i++) ...[
-              if (i > 0) const SizedBox(width: gap),
-              Expanded(
-                child: _mark(prices[i], column(prices[i], switch (i) {
-                  0 => CrossAxisAlignment.start,
-                  _ when i == prices.length - 1 => CrossAxisAlignment.end,
-                  _ => CrossAxisAlignment.center,
-                })),
-              ),
-            ],
-          ],
-        );
-      },
     );
   }
 }
@@ -905,32 +500,148 @@ class _Level {
   const _Level(
     this.field,
     this.label,
-    this.value, {
-    this.range,
-    this.change,
+    this.icon,
     this.tone,
+    this.price, {
+    this.change,
   });
 
   final RecommendationField field;
   final String label;
-  final num? value;
-  final SignalPriceRange? range;
+  final AyreGlyph icon;
+  final Color tone;
+  final String price;
   final double? change;
-  final Color? tone;
+}
 
-  String get price {
-    final bounds = range;
-    if (bounds == null) return '₹${formatPrice(value)}';
-    return '₹${formatPrice(bounds.low)} – ₹${formatPrice(bounds.high)}';
+class _WalkthroughLevels extends StatelessWidget {
+  const _WalkthroughLevels({
+    required this.signal,
+    required this.range,
+    required this.marker,
+  });
+
+  final Signal signal;
+  final _RecommendationRange? range;
+  final RecommendationMarker marker;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final prices = <_Level>[
+      if (signal.entry case final entry? when entry.isFinite)
+        _Level(
+          RecommendationField.entry,
+          'Entry price',
+          AyreGlyph.entry,
+          t.textPrimary,
+          '₹${formatPrice(entry)}',
+        ),
+      if (signal.stop case final stop? when stop.isFinite)
+        _Level(
+          RecommendationField.stop,
+          'Stop',
+          AyreGlyph.shield,
+          t.negativeText,
+          '₹${formatPrice(stop, decimals: stop % 1 == 0 ? 0 : 2)}',
+          change: range?.stopPct,
+        ),
+      if (signal.exitPrice case final exit? when exit.isFinite)
+        _Level(
+          RecommendationField.target,
+          'Target',
+          AyreGlyph.target,
+          t.positiveText,
+          '₹${formatPrice(exit)}',
+          change: range?.exitPct,
+        ),
+    ];
+    final labelStyle = AppTypo.hint(t).copyWith(fontWeight: FontWeight.w700);
+    final priceStyle = AppTypo.value(t, fontSize: 16);
+    const iconSize = 18.0;
+    const leading = iconSize + AppSpace.xs;
+
+    return InkPanel(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s13),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Switch the whole group together so the labels and prices stay
+          // aligned even with long prices or larger accessibility text.
+          final inline = prices.every((level) {
+            final labelWidth = singleLineTextWidth(
+              context,
+              level.label,
+              labelStyle,
+            );
+            final valueWidth = singleLineTextWidth(
+              context,
+              level.price,
+              priceStyle,
+            );
+            return leading + labelWidth + AppSpace.sm + valueWidth <=
+                constraints.maxWidth;
+          });
+
+          Widget row(_Level level) {
+            final label = Text(level.label, style: labelStyle);
+            final value = Column(
+              crossAxisAlignment: inline
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              children: [
+                Text(level.price, style: priceStyle),
+                if (level.change case final change?)
+                  Text(
+                    formatDelta(change),
+                    style: AppTypo.value(t, fontSize: 12, color: level.tone),
+                  ),
+              ],
+            );
+            final details = inline
+                ? Row(
+                    children: [
+                      Expanded(child: label),
+                      const SizedBox(width: AppSpace.sm),
+                      value,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      label,
+                      const SizedBox(height: AppSpace.xxs),
+                      value,
+                    ],
+                  );
+            final content = Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Row(
+                crossAxisAlignment: inline
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  AyreIcon(level.icon, size: iconSize, color: level.tone),
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(child: details),
+                ],
+              ),
+            );
+            return marker(level.field, content);
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < prices.length; i++) ...[
+                if (i > 0) const HairlineDivider(indent: leading),
+                row(prices[i]),
+              ],
+            ],
+          );
+        },
+      ),
+    );
   }
-
-  String? get reference {
-    if (range == null || value?.isFinite != true) return null;
-    final name = field == RecommendationField.entry ? 'Midpoint' : 'Target';
-    return '$name ₹${formatPrice(value)}';
-  }
-
-  String? get delta => change == null ? null : formatDelta(change!);
 }
 
 class _CaughtUp extends StatelessWidget {

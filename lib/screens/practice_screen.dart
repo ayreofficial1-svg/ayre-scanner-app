@@ -54,7 +54,9 @@ class PracticeScreen extends StatelessWidget {
             !due.containsKey(card.id))
           card,
     ];
-    final session = [...scheduled, ...fresh].take(8).toList();
+    final session = topic != null && focus != null && focus.questions.isNotEmpty
+        ? _cards(focus).toList()
+        : [...scheduled, ...fresh].take(8).toList();
     void start(Iterable<_Card> cards) {
       if (cards.isNotEmpty) {
         showLearnPage(context, _PracticeDeck(cards: cards.toList()));
@@ -65,33 +67,49 @@ class PracticeScreen extends StatelessWidget {
       title: 'Practice',
       child: LearnList(
         children: [
-          Text('Recall one idea at a time', style: c.title(26)),
-          const SizedBox(height: 10),
-          Text(
-            'Choose an answer or turn the card over. Cards you know return after longer breaks. There’s no score.',
-            style: c.reading,
+          AyreCard(
+            color: c.tint(focus?.subject.id ?? 'market'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (topic != null && focus != null) ...[
+                  Text('From this lesson', style: c.kicker),
+                  const SizedBox(height: 6),
+                  Text(focus.title, style: c.title(24)),
+                ] else
+                  Text('Recall one idea at a time', style: c.title(26)),
+                const SizedBox(height: 10),
+                Text(
+                  'Take one question at a time. Pick an answer or turn the card over to read the explanation. There’s no score. If an idea feels familiar, you’ll see it less often. If you’re unsure, you can review it tomorrow.',
+                  style: c.reading,
+                ),
+                const SizedBox(height: 18),
+                if (session.isNotEmpty)
+                  AyreButton(
+                    label: 'Start  ·  ${session.length} ${session.length == 1 ? "card" : "cards"}',
+                    glyph: AyreGlyph.play,
+                    onPressed: () => start(session),
+                  )
+                else
+                  Text(
+                    'You’re up to date. Pick any path to practise more.',
+                    style: c.label,
+                  ),
+                if (topic == null && scheduled.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    '${scheduled.length} due for review. You’ll see these first.',
+                    style: c.meta,
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 18),
-          if (session.isNotEmpty)
-            AyreButton(
-              label: scheduled.isEmpty
-                  ? 'Start a short session'
-                  : 'Review due cards',
-              glyph: AyreGlyph.refresh,
-              onPressed: () => start(session),
-            )
-          else
-            Text(
-              'You’re up to date. Pick any track to practise more.',
-              style: c.label,
-            ),
-          if (focus != null && _cards(focus).isNotEmpty) ...[
-            LearnHeading(
-              topic == null ? 'Today’s concept' : 'From this concept',
-            ),
+          if (topic == null && focus != null && _cards(focus).isNotEmpty) ...[
+            const LearnHeading('Today’s concept'),
             LessonPracticeRow(lesson: focus, onTap: () => start(_cards(focus))),
           ],
-          const LearnHeading('Browse by track'),
+          const LearnHeading('Browse by path'),
           for (final subject in library.collections)
             if (library.inSubject(subject).expand(_cards).isNotEmpty)
               LearnDisclosure(
@@ -107,9 +125,11 @@ class PracticeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+          Text('Review reminders', style: c.label),
+          const SizedBox(height: 6),
           Text(
-            'Your review schedule stays on this device. The examples are fictional and for learning only.',
+            'Your review schedule stays on this device. Practice uses made-up situations and clearly identified historical findings.',
             style: c.meta,
           ),
         ],
@@ -156,6 +176,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
   int _index = 0;
   int? _choice;
   bool _open = false;
+  final _revisit = <String, Lesson>{};
 
   void _turn([int? choice]) {
     if (_open) return;
@@ -169,6 +190,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
     if (!_open || _index >= widget.cards.length) return;
     final library = LearningScope.of(context);
     final item = widget.cards[_index];
+    if (!familiar) _revisit[item.lesson.id] = item.lesson;
     unawaited(
       library.review(item.id, _day(), familiar: familiar).catchError((
         Object _,
@@ -202,12 +224,17 @@ class _PracticeDeckState extends State<_PracticeDeck> {
               child: AyreIcon(AyreGlyph.check, color: c.forest, size: 48),
             ),
             const SizedBox(height: 18),
-            Text('A good place to pause', style: c.title(26)),
+            Text('After a session', style: c.title(26)),
             const SizedBox(height: 12),
             Text(
-              'Come back for a short review or revisit a lesson whenever you like.',
+              'This is a good place to pause. You can revisit the lesson behind a tricky question or come back for another short review later.',
               style: c.reading,
             ),
+            if (_revisit.isNotEmpty) ...[
+              const LearnHeading('Review tomorrow'),
+              for (final lesson in _revisit.values)
+                LessonRow(lesson: lesson, showSubject: true),
+            ],
             const SizedBox(height: 20),
             AyreButton(
               label: 'Back to practice',
@@ -224,6 +251,14 @@ class _PracticeDeckState extends State<_PracticeDeck> {
       child: LearnList(
         key: ValueKey(item.id),
         children: [
+          LinearProgressIndicator(
+            value: (_index + 1) / widget.cards.length,
+            color: c.chapterInk(item.lesson.subject.id),
+            backgroundColor: c.line,
+            semanticsLabel: 'Card ${_index + 1} of ${widget.cards.length}',
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: 14),
           Text(item.lesson.title, style: c.meta),
           const SizedBox(height: 14),
           SwipeStack(
@@ -234,17 +269,28 @@ class _PracticeDeckState extends State<_PracticeDeck> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                SizedBox(
-                  height: 100,
-                  child: LearnArt(
-                    subject: item.lesson.subject.id,
-                    concept: item.lesson.heroKey,
+                if (!_open && MediaQuery.textScalerOf(context).scale(16) < 21)
+                  SizedBox(
+                    height: 80,
+                    child: LearnArt(
+                      subject: item.lesson.subject.id,
+                      concept: item.lesson.heroKey,
+                      compact: true,
+                    ),
                   ),
-                ),
                 Text(q.prompt, style: c.title(22)),
                 if (!_open) ...[
                   for (final (i, option) in q.options.indexed)
-                    LearnRow(title: option, onTap: () => _turn(i)),
+                    LearnRow(
+                      title: option,
+                      leading: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: c.tint(item.lesson.subject.id),
+                        foregroundColor: c.chapterInk(item.lesson.subject.id),
+                        child: Text(String.fromCharCode(65 + i)),
+                      ),
+                      onTap: () => _turn(i),
+                    ),
                   TextButton(
                     onPressed: () => _turn(),
                     child: const Text('Reveal the answer'),
@@ -263,6 +309,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                                 'You picked “${q.options[_choice!]}”',
                                 style: c.meta,
                               ),
+                            Text('Answer ${String.fromCharCode(65 + q.answer)}', style: c.kicker),
                             Text(q.options[q.answer], style: c.label),
                             Text(q.explanation, style: c.reading),
                           ],

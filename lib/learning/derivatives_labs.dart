@@ -31,24 +31,27 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
       part: 'BUY',
       title: 'Action',
       text:
-          'A buyer pays for a right. A seller who opens a position takes on an obligation.',
+          'The buyer pays for a right. A seller who opens a position takes '
+          'on an obligation instead.',
     ),
     (
       part: 'ABC',
       title: 'Underlying',
-      text: 'This option follows the price of a fictional share called ABC.',
+      text: 'This option follows the price of a made-up share called ABC.',
     ),
     (
       part: 'SEP',
       title: 'Expiry',
       text:
-          'This contract ends in September. The full contract gives you the exact date and year.',
+          'This contract ends in September. The full contract tells you the '
+          'exact date and year.',
     ),
     (
       part: '100',
       title: 'Strike',
       text:
-          '₹100 is the price written into the contract. The fee for the option is a separate amount called the premium.',
+          '₹100 is the price written into the contract. The fee you pay for '
+          'the option is a separate amount, called the premium.',
     ),
     (
       part: 'CE',
@@ -65,6 +68,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
     final colors = LearnColors.of(context);
     final t = context.tokens;
     final selected = _parts[_part];
+    final right = _put ? 'PE means Put European.' : 'CE means Call European.';
     final inks = [
       colors.forest,
       colors.ink,
@@ -76,7 +80,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s13,
       children: [
-        Text('Tap a word on the contract', style: colors.meta),
+        Text('Tap a word on the contract.', style: colors.meta),
         ClipPath(
           clipper: const _TicketClipper(),
           child: ColoredBox(
@@ -90,7 +94,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Text('ABC  ·  Option ticket', style: colors.meta),
+                      Text('ABC · Option ticket', style: colors.meta),
                       Text('₹6 per unit', style: colors.label),
                     ],
                   ),
@@ -159,9 +163,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
             children: [
               Text(selected.title, style: AppTypo.cardTitle(t)),
               Text(
-                _part == 4
-                    ? '${_put ? 'PE means Put European.' : 'CE means Call European.'} ${selected.text}'
-                    : selected.text,
+                _part == 4 ? '$right ${selected.text}' : selected.text,
                 style: colors.reading,
               ),
             ],
@@ -317,7 +319,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.sm,
       children: [
-        RiskResult('Result at expiry per unit', labMoney(result)),
+        RiskResult('Result per unit at expiry', labMoney(result)),
         ChartDrawOn(
           key: ValueKey(_type),
           builder: (_, t) => RiskPlot(
@@ -329,7 +331,9 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
               ),
             ],
             description:
-                'The horizontal line marks zero. The break-even price is ${labMoney(breakEven)}. The most the buyer can lose on the option before costs is ${labMoney(_premium)}.',
+                'The horizontal line marks zero. The break-even price is '
+                '${labMoney(breakEven)}. The most a buyer can lose on the '
+                'option, before costs, is ${labMoney(_premium)}.',
             axis: 'Underlying price · ${labMoney(_low)} to ${labMoney(_high)}',
             format: labMoney,
             square: Offset(_strike - _low, -_premium),
@@ -347,15 +351,15 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.xxs,
           children: [
-            Text('■  Strike ${labMoney(_strike)}', style: AppTypo.body(t)),
+            Text('■ Strike ${labMoney(_strike)}', style: AppTypo.body(t)),
             Text(
-              '◆  Break-even ${labMoney(breakEven)}',
+              '◆ Break-even ${labMoney(breakEven)}',
               style: AppTypo.body(t),
             ),
           ],
         ),
         Text(
-          'Above zero is profit. The striped area below zero shows a loss.',
+          'Anything above zero is profit. The striped area below zero is a loss.',
           style: colors.meta,
         ),
         Wrap(
@@ -381,7 +385,9 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           onChanged: _price,
         ),
         Text(
-          'The option is worth ${labMoney(result + _premium)}. Subtract your ${labMoney(_premium)} premium to get ${labMoney(result)} per unit before fees and taxes.',
+          'The option is worth ${labMoney(result + _premium)} at expiry. '
+          "Take off the ${labMoney(_premium)} premium you paid, and you're "
+          'left with ${labMoney(result)} per unit, before fees and taxes.',
           style: colors.reading,
         ),
         RiskControls(
@@ -480,9 +486,9 @@ class _TimeDecayLab extends StatelessWidget {
                   ),
                 ],
                 description:
-                    'The curve drops more steeply near expiry. '
-                    'The selected day has ${labMoney(_curve[elapsed], decimals: 2)} '
-                    'of time value per unit.',
+                    'The curve drops more steeply as expiry gets closer. '
+                    "On the day you've picked, there is "
+                    '${labMoney(_curve[elapsed], decimals: 2)} of time value per unit.',
                 axis: '30 days left → Expiry',
                 format: labMoney,
                 cursor: elapsed / 30,
@@ -505,9 +511,11 @@ class _TimeDecayLab extends StatelessWidget {
                     ),
                   ],
                   description: left == 0
-                      ? 'Both curves now coincide at every price.'
-                      : 'The solid curve sits above the dashed expiry value. '
-                            'Their gap at ₹100 is ${labMoney(_curve[elapsed], decimals: 2)}.',
+                      ? 'The two curves now sit on top of each other at every price.'
+                      : 'The solid curve sits above the dashed line, which '
+                            'shows what the call is worth at expiry. At ₹100, '
+                            'the gap between them is '
+                            '${labMoney(_curve[elapsed], decimals: 2)}.',
                   axis: 'Share price · ₹60 to ₹140',
                   cursor: .5,
                   format: labMoney,
@@ -518,7 +526,10 @@ class _TimeDecayLab extends StatelessWidget {
         },
       ),
       Text(
-        'The share stays at the ₹100 strike in this example. All ₹20 of the premium is time value. The bar shrinks faster near expiry.',
+        'In this example, the share stays at the ₹100 strike the whole time. '
+        'All ₹20 of the premium is time value, which is the extra amount '
+        'people pay for the time left until expiry. The bar shrinks faster '
+        'as expiry gets closer.',
         style: LearnColors.of(context).reading,
       ),
     ],
@@ -562,13 +573,13 @@ class _LeverageLabState extends State<_LeverageLab> {
           scale: notional,
           items: [
             (
-              label: 'Notional exposure',
+              label: 'Notional exposure (the full value of what the contract controls)',
               value: notional,
               display: labMoney(notional),
               color: colors.forest,
             ),
             (
-              label: 'Margin deposit',
+              label: 'Margin deposit (the money you put up to open it)',
               value: margin,
               display: labMoney(margin),
               color: colors.gold,
@@ -620,7 +631,8 @@ class _LeverageLabState extends State<_LeverageLab> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    '${_move < 0 ? 'Loss' : 'Gain'} of ${labMoney(units)} · ${(units / margin * 100).toStringAsFixed(1)}% of margin',
+                    '${_move < 0 ? 'Loss' : 'Gain'} of ${labMoney(units)} · '
+                    '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
                     style: colors.label,
                   ),
                 ),
@@ -640,7 +652,9 @@ class _LeverageLabState extends State<_LeverageLab> {
           },
         ),
         Text(
-          'Each unit moves by the same ₹1. A large loss can exceed the deposit.',
+          'Every unit moves by the same ₹1, so a small price change adds up '
+          'across all the units. A big loss can be larger than the deposit '
+          'you put up.',
           style: colors.reading,
         ),
         RiskControls(

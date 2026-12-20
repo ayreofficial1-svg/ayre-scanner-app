@@ -10,8 +10,8 @@ import 'learning_catalog.dart';
 import 'learning_repository.dart';
 import 'lesson_stage.dart';
 
-/// A recall prompt has no choices, grade or completion requirement.
-/// Only the reveal state is retained. Guesses are never sent to a service.
+/// The first card doubles as an optional check. A guess is private to this
+/// view. Only the reveal state persists when the reader changes layouts.
 class PredictionPrompt extends StatefulWidget {
   const PredictionPrompt({super.key, required this.lesson});
   final Lesson lesson;
@@ -22,11 +22,22 @@ class PredictionPrompt extends StatefulWidget {
 
 class _PredictionPromptState extends State<PredictionPrompt> {
   late bool _revealed = LabMemory.read(context, 'revealed', false);
+  int? _choice;
+
+  void _reveal([int? choice]) {
+    setState(() {
+      _choice = choice;
+      _revealed = !_revealed;
+    });
+    LabMemory.save(context, 'revealed', _revealed);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.selectionClick();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final lesson = widget.lesson;
-    final question = lesson.questions.firstOrNull;
+    final question = widget.lesson.questions.firstOrNull;
     if (question == null) return const SizedBox.shrink();
     final c = LearnColors.of(context);
     return LearnCanvas(
@@ -34,17 +45,46 @@ class _PredictionPromptState extends State<PredictionPrompt> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text('Make a prediction · Optional', style: c.meta),
           Text(question.prompt, style: c.label),
-          if (_revealed)
+          if (!_revealed)
+            for (final (i, option) in question.options.indexed)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.ink,
+                  side: BorderSide(color: c.line),
+                  minimumSize: const Size(48, 48),
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => _reveal(i),
+                child: Row(
+                  children: [
+                    Text(
+                      String.fromCharCode(65 + i),
+                      style: c.label.copyWith(color: c.forest),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(option, style: c.reading)),
+                  ],
+                ),
+              )
+          else
             Entrance(
               child: Semantics(
                 liveRegion: true,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
                   children: [
-                    Text(question.options[question.answer], style: c.title(21)),
+                    if (_choice case final choice?)
+                      Text('Your choice · ${question.options[choice]}', style: c.meta),
+                    Text(
+                      'Answer · ${question.options[question.answer]}',
+                      style: c.label.copyWith(color: c.forest),
+                    ),
                     Text(question.explanation, style: c.reading),
                   ],
                 ),
@@ -55,14 +95,8 @@ class _PredictionPromptState extends State<PredictionPrompt> {
               _revealed ? AyreGlyph.refresh : AyreGlyph.insights,
               color: c.forest,
             ),
-            onPressed: () {
-              setState(() => _revealed = !_revealed);
-              LabMemory.save(context, 'revealed', _revealed);
-              if (!MediaQuery.disableAnimationsOf(context)) {
-                HapticFeedback.selectionClick();
-              }
-            },
-            label: Text(_revealed ? 'Hide the answer' : 'Reveal and see why'),
+            onPressed: () => _reveal(),
+            label: Text(_revealed ? 'Try again' : 'Reveal the answer'),
           ),
         ],
       ),
@@ -78,94 +112,82 @@ class InteractiveExample extends StatefulWidget {
 
   // Give the learner the information needed to make a prediction before
   // revealing its consequence. The next step works through the arithmetic.
-  static (String, String, String)? sceneFor(String key) => switch (key) {
-    'liquidity' => (
-      'You want 30 shares. Sellers offer 10 at ₹100 and 20 at ₹102.',
-      'Match all 30 shares',
-      'Only the first ten cost ₹100 each. The rest lift the average price to about ₹101.33.',
-    ),
-    'index_investing' => (
-      'You put in ₹500 each time. The unit price falls from ₹25 to ₹20.',
-      'Compare the two purchases',
-      'You get five extra units the second time. Each one costs ₹5 less.',
-    ),
-    'research_limits' => (
-      'Expected sales are ₹1,000. A customer cancels a ₹200 order.',
-      'Remove the order',
-      'That leaves ₹800 if the rest of the orders hold. The old forecast assumed this customer would pay.',
-    ),
-    'disclosures' => (
-      'A firm forecasts rising sales at a bakery. The bakery also paid that firm ₹5,000 for other work.',
-      'Inspect the relationship',
-      'The payment gives the firm a possible conflict of interest. You still need evidence for the sales forecast.',
-    ),
-    'personal_results' => (
-      'The report starts at ₹100. You pay ₹105. Both sales take place at ₹110.',
-      'Compare gains before costs',
-      'You earn ₹5 on ₹105. The report shows ₹10 on ₹100. Both the gain and the starting amount changed.',
-    ),
-    'annualised' => (
-      'You start with ₹1,000. It grows 10% each year and you keep the first year’s gain invested.',
-      'Advance two years',
-      'Year two starts with ₹100 more. That extra ₹100 earns another ₹10.',
-    ),
-    'correlation' => (
-      'Two shares start at ₹100 each. One gains ₹5 and the other loses ₹5.',
-      'Combine the two prices',
-      '₹105 and ₹95 still add up to ₹200. One day tells you little about how often they move together.',
-    ),
-    'fundamentals' => (
-      'Profit rose from ₹100 to ₹120. The share started at ₹100 and ended at ₹90.',
-      'Compare the changes',
-      'Profit rose while the price fell. Buyers may have expected even higher earnings.',
-    ),
-    'cash_flow' => (
-      'You bill a café ₹100 today. It pays next month. You pay ₹60 for supplies now.',
-      'Look in the till',
-      'Cash falls ₹60 today, even with a ₹40 profit on paper. The café still owes you the money.',
-    ),
-    'confirmation_bias' => (
-      'Your favourite company sold ₹100 more this month. A footnote says costs rose ₹120.',
-      'Include the footnote',
-      'Profit fell ₹20. Reading just the sales headline would have supported the story you wanted to believe.',
-    ),
-    'outcome_bias' => (
-      'You paid ₹100 after hearing a rumour. You sold for ₹110 before anyone verified the story.',
-      'Separate evidence from result',
-      'The sale confirms a gain. The price could have risen for many reasons, so the rumour still needs a source.',
-    ),
-    'survivorship' => (
-      '60 shops earn ₹10 each. Another 40 close after losing ₹20 each.',
-      'Bring back the closed shops',
-      'The open shops made ₹600. The closed shops lost ₹800. Together they lost ₹200.',
-    ),
-    'moneyness' => (
-      'The right to buy a share for ₹100 costs ₹12. The share trades at ₹108.',
-      'Split the premium',
-      'The price difference accounts for ₹8. The other ₹4 reflects the time still left.',
-    ),
-    'implied_volatility' => (
-      'A share stays at ₹100 through an announcement. Uncertainty about the news fades.',
-      'See the new premium',
-      'The option fell ₹3 even though the share stood still. Buyers may now expect a smaller move.',
-    ),
-    'contract_settlement' => (
-      'Compare taking 20 shares at ₹100 each with paying a cash difference of ₹5 per unit.',
-      'Compare settlement amounts',
-      'Delivery requires ₹2,000 for the shares. The cash difference alone is ₹100. The contract sets which applies.',
-    ),
-    'impersonation' => (
-      '“Your renewal is due today. Pay ₹500 using this new link.” The message shows a familiar logo.',
-      'Check with the official provider',
-      'The provider confirms nothing is due. Anyone can copy a logo. Use contact details you find independently.',
-    ),
-    'performance_claims' => (
-      'A screenshot shows three gains of ₹20 each. The full record also lists a loss of ₹80.',
-      'Restore the missing loss',
-      'The displayed ₹60 gain becomes a ₹20 loss before costs when you include all four trades.',
-    ),
-    _ => null,
-  };
+  static (String, String, String)? sceneFor(String key) {
+    final scene = switch (key) {
+      'liquidity' => (
+        'You want to buy 30 shares. Sellers are offering 10 shares at ₹100 and 20 shares at ₹102.',
+        'Buy all 30 shares',
+      ),
+      'index_investing' => (
+        'You put in ₹500 each time. The price per unit falls from ₹25 to ₹20.',
+        'Compare the two purchases',
+      ),
+      'research_limits' => (
+        'You expect sales of ₹1,000. Then a customer cancels a ₹200 order.',
+        'Remove the order',
+      ),
+      'disclosures' => (
+        'A research analyst forecasts rising sales at a bakery. That same bakery also paid the analyst ₹5,000 for other work.',
+        'Look at the relationship',
+      ),
+      'personal_results' => (
+        'The report says the entry price was ₹100, but you paid ₹105. Both the report and you sell at ₹110.',
+        'Compare gains before costs',
+      ),
+      'annualised' => (
+        "You start with ₹1,000. It grows 10% each year, and you leave the first year's gain invested.",
+        'Move ahead two years',
+      ),
+      'correlation' => (
+        'Two shares each start at ₹100. One gains ₹5 and the other loses ₹5.',
+        'Combine the two prices',
+      ),
+      'fundamentals' => (
+        'Profit rose from ₹100 to ₹120. The share price started at ₹100 and ended at ₹90.',
+        'Compare the changes',
+      ),
+      'cash_flow' => (
+        'You send a café a bill for ₹100 today, and it will pay next month. You pay ₹60 for supplies now.',
+        'Look in the till',
+      ),
+      'confirmation_bias' => (
+        'Your favourite company sold ₹100 more this month. A footnote says its costs rose by ₹120.',
+        'Include the footnote',
+      ),
+      'outcome_bias' => (
+        'You bought at ₹100 after hearing a rumour. You sold at ₹110 before anyone had checked whether the story was true.',
+        'Separate evidence from result',
+      ),
+      'survivorship' => (
+        '60 shops each earn ₹10. Another 40 shops close after losing ₹20 each.',
+        'Bring back the closed shops',
+      ),
+      'moneyness' => (
+        'The right to buy a share for ₹100 costs ₹12. The share is trading at ₹108.',
+        'Split the premium',
+      ),
+      'implied_volatility' => (
+        'A share stays at ₹100 through an announcement. As the announcement passes, the uncertainty about the news fades.',
+        'See the new premium',
+      ),
+      'contract_settlement' => (
+        'Compare two ways a contract can end. You can take 20 shares at ₹100 each, or you can be paid a cash difference of ₹5 per unit.',
+        'Compare settlement amounts',
+      ),
+      'impersonation' => (
+        'The message says: “Your renewal is due today. Pay ₹500 using this new link.” It shows a logo you know.',
+        'Check with the official provider',
+      ),
+      'performance_claims' => (
+        'A screenshot shows three gains of ₹20 each. The full record also lists a loss of ₹80.',
+        'Put the missing loss back',
+      ),
+      _ => null,
+    };
+    if (scene == null) return null;
+    final guide = guides.firstWhere((item) => item.key == key);
+    return (scene.$1, scene.$2, guide.activity);
+  }
 
   @override
   State<InteractiveExample> createState() => _InteractiveExampleState();
@@ -198,10 +220,10 @@ class _InteractiveExampleState extends State<InteractiveExample> {
     final g = widget.guide;
     final c = LearnColors.of(context);
     final experiment = switch (g.key) {
-      'shares' => ('Total shares', 100, 500, 50, false),
+      'shares' => ('Total shares in the company', 100, 500, 50, false),
       'exchange' => ('Your bid', 97, 103, 1, true),
       'demat' => ('Shares filled', 0, 3, 1, false),
-      'volume' => ('Monday volume', 100, 1000, 100, false),
+      'volume' => ("Monday's volume", 100, 1000, 100, false),
       'results' => ('Costs this quarter', 900, 1200, 20, true),
       'revenue' => ('Costs and tax', 500, 1000, 50, true),
       'balance_sheet' => ('What the bakery owes', 0, 1000, 50, true),
@@ -217,7 +239,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       final n = _position.toInt().clamp(min, max);
       final (headline, first, a, second, b) = switch (g.key) {
         'shares' => (
-          'You own ${(200 / n).toStringAsFixed(2)}% of the bakery',
+          'You own ${(200 / n).toStringAsFixed(2)}% of the bakery.',
           'Your shares',
           2,
           'Shares in all',
@@ -225,15 +247,16 @@ class _InteractiveExampleState extends State<InteractiveExample> {
         ),
         'exchange' => (
           n < 101
-              ? '₹${101 - n} apart · waiting'
-              : 'Matched at ₹101 with the waiting seller',
+              ? "Your bid is ₹${101 - n} short of the seller's price, so your order waits."
+              : 'Your order is matched at ₹101 with the seller who was waiting.',
           'Your bid',
           n,
           'Lowest ask',
           101,
         ),
         'demat' => (
-          '₹${n * 50} paid before fees · $n delivered after settlement',
+          'You pay ₹${n * 50} before fees, and $n '
+          '${n == 1 ? 'share reaches' : 'shares reach'} you after settlement.',
           'Shares ordered',
           3,
           'Shares matched',
@@ -243,64 +266,64 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           n > 200
               ? 'Monday is busier. Tuesday has the wider price range.'
               : n < 200
-              ? 'Tuesday has higher volume and the wider price range.'
-              : 'Equal volume, different price ranges',
+              ? 'Tuesday has the higher volume and the wider price range.'
+              : 'Both days have the same volume, but different price ranges.',
           'Monday shares',
           n,
           'Tuesday shares',
           200,
         ),
         'results' => (
-          '₹${1200 - n} profit on ₹1,200 sales',
+          'Profit is ₹${1200 - n} on ₹1,200 of sales.',
           'Profit in the same quarter last year',
           100,
-          'This quarter profit',
+          'Profit this quarter',
           1200 - n,
         ),
         'revenue' => (
-          '₹${1000 - n} left · ${(1000 - n) ~/ 10}% margin',
+          '₹${1000 - n} is left over, which is a profit margin of ${(1000 - n) ~/ 10}%.',
           'Revenue',
           1000,
           'Costs',
           n,
         ),
         'balance_sheet' => (
-          '₹${1000 - n} belongs to owners on paper',
+          'On paper, ₹${1000 - n} belongs to the owners.',
           'Assets',
           1000,
           'Liabilities',
           n,
         ),
         'pe' => (
-          'P/E of ${(200 / n).toStringAsFixed(1)}×',
+          'The P/E is ${(200 / n).toStringAsFixed(1)}×. That means the share costs ${(200 / n).toStringAsFixed(1)} times its yearly profit per share.',
           'Share price',
           200,
           'Profit per share',
           n,
         ),
         'roe' => (
-          'ROE of ${(6000 / n).toStringAsFixed(1)}%',
+          'ROE is ${(6000 / n).toStringAsFixed(1)}%.',
           'Profit',
           60,
           'Average equity',
           n,
         ),
         'debt' => (
-          'Interest coverage of ${(n / 10).toStringAsFixed(1)}×',
+          'Interest coverage is ${(n / 10).toStringAsFixed(1)}×. That means the profit covers the interest that many times.',
           'Profit before interest and tax',
           n,
           'Interest',
           10,
         ),
         'absolute_return' => (
-          '₹50 is ${(5000 / n).toStringAsFixed(1)}% of ₹$n',
+          '₹50 is ${(5000 / n).toStringAsFixed(1)}% of ₹$n.',
           'Starting amount',
           n,
           'Gain',
           50,
         ),
         _ => (
-          'Long ${labMoney(n - 100)}   ·   Short ${labMoney(100 - n)}',
+          "If you're long, meaning you bought the share, your result is ${labMoney(n - 100)}. If you're short, meaning you sold it first, your result is ${labMoney(100 - n)}.",
           'Opening price',
           100,
           'Current price',
@@ -343,12 +366,12 @@ class _InteractiveExampleState extends State<InteractiveExample> {
             ),
           if (g.key == 'volume')
             Text(
-              'Monday spans ₹99–₹101. Tuesday spans ₹94–₹106.',
+              'On Monday the price ranged from ₹99 to ₹101. On Tuesday it ranged from ₹94 to ₹106.',
               style: c.meta,
             ),
           if (g.key == 'results')
             Text(
-              'A year ago, ₹1,000 in sales left ₹100 after costs of ₹900. Move this year’s costs to see when profit catches up.',
+              "A year ago, ₹1,000 of sales left ₹100 after ₹900 of costs. Move this year's costs to see when profit catches up.",
               style: c.meta,
             ),
           AyreSlider(
@@ -377,12 +400,12 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text('Make a prediction · Optional', style: c.meta),
+        Text('Make a prediction (optional)', style: c.meta.copyWith(color: c.forest)),
         Text(situation, style: c.reading),
-        Text(g.prediction ?? g.title, style: c.label),
+        Text(g.prediction, style: c.label),
         if (!_open)
           SizedBox(
-            height: 120,
+            height: 104,
             child: LearnArt(
               subject:
                   LearningScope.of(context).find(g.key)?.subject.id ??
@@ -447,7 +470,7 @@ class _ShareGrid extends StatelessWidget {
       spacing: 8,
       children: [
         Text(
-          'You hold two of the $count shares. Each dot is one share.',
+          'You hold 2 of the $count shares. Each dot is one share.',
           style: c.label,
         ),
         RepaintBoundary(
@@ -465,7 +488,7 @@ class _ShareGrid extends StatelessWidget {
           ),
         ),
         Text(
-          'The first two dots stay filled as the bakery issues more shares.',
+          "The first two dots stay filled in. They're yours, even as the bakery issues more shares and your slice gets smaller.",
           style: c.meta,
         ),
       ],
@@ -516,7 +539,10 @@ class _BidAndAsk extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text('Your bid is ₹$bid. The lowest ask is ₹101.', style: c.label),
+        Text(
+          "Your bid, the most you're willing to pay, is ₹$bid. The lowest ask, the least any seller will accept, is ₹101.",
+          style: c.label,
+        ),
         for (final (label, price, color) in [
           ('Your limit', bid, c.forest),
           ('Waiting seller', 101, c.gold),
@@ -557,7 +583,7 @@ class _BidAndAsk extends StatelessWidget {
         ],
         Text(
           bid >= 101
-              ? 'The seller was waiting at ₹101. That price fits your limit.'
+              ? 'The seller was waiting at ₹101. That price works for your limit.'
               : 'Your limit is below the price the seller will accept.',
           style: c.meta,
         ),
@@ -607,7 +633,9 @@ class _Delivery extends StatelessWidget {
           ),
         ),
         Text(
-          '$matched matched · ${3 - matched} waiting. Only matched shares can reach your demat account.',
+          '$matched of your shares ${matched == 1 ? 'has' : 'have'} been matched, '
+          'and ${3 - matched} ${matched == 2 ? 'is' : 'are'} still waiting. '
+          'Only matched shares can reach your demat account.',
           style: c.reading,
         ),
       ],
@@ -628,7 +656,9 @@ class _Breakdown extends StatelessWidget {
       spacing: 10,
       children: [
         Text(
-          debt ? 'Total assets · ₹1,000' : 'Total revenue · ₹1,000',
+          debt
+              ? 'Total assets: ₹1,000'
+              : 'Total revenue (the money from sales): ₹1,000',
           style: c.label,
         ),
         ClipRRect(
@@ -660,7 +690,7 @@ class _Breakdown extends StatelessWidget {
             children: [
               SizedBox.square(dimension: 12, child: ColoredBox(color: color)),
               Expanded(
-                child: Text('$label · ${labMoney(value)}', style: c.label),
+                child: Text('$label: ${labMoney(value)}', style: c.label),
               ),
             ],
           ),

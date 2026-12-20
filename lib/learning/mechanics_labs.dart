@@ -32,27 +32,34 @@ class _TradingDayLabState extends State<_TradingDayLab> {
     (
       'Pre-open',
       AyreGlyph.sun,
-      'An opening auction collects orders to find a starting price.',
+      'Before the market opens, an opening auction collects buy and sell '
+          'orders to work out a starting price.',
     ),
     (
       'Regular session',
       AyreGlyph.swap,
-      'A buyer and seller agree on five shares at ₹80 each. Their orders match.',
+      'A buyer and a seller agree to trade five shares at ₹80 each. '
+          'Their orders match.',
     ),
     (
       'During trading · possible pause',
       AyreGlyph.pause,
-      'A market-wide circuit breaker can pause trading. A price band can limit the prices for one share.',
+      'Trading can sometimes pause. A market-wide circuit breaker can pause '
+          'trading for the whole market. A price band limits how far the '
+          'price of one share can move.',
     ),
     (
       'Close',
       AyreGlyph.sun,
-      'Trading ends for the regular session. The exchange works out a closing price.',
+      'Trading ends for the regular session, and the exchange works out a '
+          'closing price.',
     ),
     (
       'T+1 settlement',
       AyreGlyph.bank,
-      'T is the trade date. In this example, cash and shares change hands one settlement day later. A holiday can move that date.',
+      'T means the trade date. In this example, the cash and the shares '
+          'change hands one settlement day after the trade. A holiday can '
+          'move that date.',
     ),
   ];
   late int _index = LabMemory.read(context, 'day', 0).clamp(0, 4);
@@ -116,7 +123,7 @@ class _TradingDayLabState extends State<_TradingDayLab> {
           ),
         ),
         AyreSlider(
-          title: 'Trading timeline',
+          title: 'From pre-open to settlement',
           min: 0,
           max: 4,
           value: _index.toDouble(),
@@ -160,7 +167,10 @@ class _TradingDayLabState extends State<_TradingDayLab> {
           ),
         ),
         if (_index == 4)
-          Text('₹400 to the seller  ·  5 shares to the buyer', style: c.label),
+          Text(
+            '₹400 to the seller · 5 shares to the buyer',
+            style: c.label,
+          ),
         Text(stage.$3, style: c.reading),
       ],
     );
@@ -254,7 +264,7 @@ class _OrderTypesLab extends StatefulWidget {
 class _OrderTypesLabState extends State<_OrderTypesLab> {
   static const _orders = [
     'Market buy',
-    'Limit buy · ₹40',
+    'Limit buy at ₹40',
     'SL sell',
     'SL-M sell',
     'GTT sell',
@@ -295,17 +305,17 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
       _ => trigger && bid >= 94,
     };
     final reason = switch (_order) {
-      0 => 'The market buy takes the lowest price a seller offers.',
+      0 => 'A market buy takes the lowest price any seller is asking.',
       1 =>
         fills
-            ? 'The seller accepts ₹40 or less.'
-            : 'The lowest ask is above the ₹40 limit.',
+            ? 'A seller accepts ₹40 or less.'
+            : 'The lowest ask is above your ₹40 limit.',
       _ when !trigger => 'The latest trade is above the ₹95 trigger.',
       3 => 'At ₹95 or below, the market sell takes the best bid.',
       _ =>
         fills
-            ? 'The trigger fired and the bid meets the ₹94 minimum.'
-            : 'The order triggered but the bid is below ₹94.',
+            ? 'The trigger fired, and the bid meets your ₹94 minimum.'
+            : 'The order triggered, but the bid is below ₹94.',
     };
     final result = fills
         ? 'Filled at ₹${_buy ? ask : bid}'
@@ -353,7 +363,12 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                 ],
               ),
               Text(
-                'Here the first trade equals the best bid. At ₹95 or below, SL releases a ₹94 limit sell and SL-M a market sell. For GTT, the broker sends the ₹94 limit sell. Trigger rules vary.',
+                'In this example, the latest trade is at the same price as '
+                'the best bid. When the price falls to ₹95 or below, an SL '
+                'order releases a limit sell at ₹94, and an SL-M order '
+                'releases a market sell. A GTT order works differently: '
+                'your broker sends the limit sell at ₹94 for you. '
+                'Trigger rules can vary.',
                 style: c.meta,
               ),
             ],
@@ -445,7 +460,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
           onChanged: (v) => _adjust(_buy ? 'ask' : 'bid', v.round()),
         ),
         AyreButton(
-          label: 'Send order',
+          label: 'Try this order',
           onPressed: () {
             if (!reduced) HapticFeedback.selectionClick();
             setState(() {
@@ -457,7 +472,8 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
         ),
         Text(
           _buy
-              ? 'Switch between market and limit with the same ask to compare the two orders.'
+              ? 'Switch between the market order and the limit order while '
+                    'the ask stays the same, and compare what happens to each.'
               : 'Try ₹92 and ₹95. Which sell orders can find a match?',
           style: c.meta,
         ),
@@ -638,16 +654,23 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         : 'Down';
     final difference = (candle.close - candle.open).abs();
     final explanations = [
-      'Body · The opening price is where the candle starts. The body runs from open to close.',
+      'Body · The opening price is where the candle starts. The body runs '
+          'from the open to the close.',
       candle.high == lower[1]
-          ? 'High · The top of the body is the highest price. There is no upper wick.'
-          : 'Upper wick · The top marks the highest price reached.',
+          ? 'High · The top of the body is the highest price. There is no '
+                'upper wick.'
+          : 'Upper wick · The top end of the wick marks the highest price '
+                'reached.',
       candle.low == upper[2]
-          ? 'Low · The bottom of the body is the lowest price. There is no lower wick.'
-          : 'Lower wick · The bottom marks the lowest price reached.',
+          ? 'Low · The bottom of the body is the lowest price. There is no '
+                'lower wick.'
+          : 'Lower wick · The bottom end of the wick marks the lowest price '
+                'reached.',
       candle.close == candle.open
-          ? 'Body · Trading finished where it started. The body is a flat line.'
-          : 'Body · The closing price is where the candle ends. Moving it past the open changes the direction.',
+          ? 'Body · Trading finished at the same price where it started. '
+                'The body is a flat line.'
+          : 'Body · The closing price is where the candle ends. If you move '
+                'it past the open, the direction of the candle changes.',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -656,12 +679,13 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         Semantics(
           liveRegion: true,
           child: Text(
-            'Candle ${_selected + 1}  ·  $direction ₹$difference',
+            'Candle ${_selected + 1} · $direction ₹$difference',
             style: c.title(23),
           ),
         ),
         Text(
-          'Drag a price label up or down. Tap a wick or the body to inspect it.',
+          'Drag a price label up or down. Tap a wick or the body to look at '
+          'it more closely.',
           style: c.meta,
         ),
         LayoutBuilder(
@@ -760,6 +784,8 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         ),
         LearnDisclosure(
           title: 'Replay one possible path',
+          subtitle: 'A finished candle cannot show which came first, the high '
+              'or the low.',
           child: LearnPlayback(
             key: ValueKey((_selected, candle)),
             builder: (context, progress) {
@@ -770,7 +796,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                 spacing: 8,
                 children: [
                   Text(
-                    'Latest ₹${frame.close}  ·  High ₹${frame.high}  ·  Low ₹${frame.low}',
+                    'Latest ₹${frame.close} · High ₹${frame.high} · Low ₹${frame.low}',
                     style: c.meta,
                   ),
                   LayoutBuilder(
@@ -1118,11 +1144,12 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
     final c = LearnColors.of(context);
     final description = switch (_guide) {
       _Guide.support =>
-        'Support describes an area where prices have tended to stop falling in the past.',
+        'Support is an area where prices have tended to stop falling in the past.',
       _Guide.resistance =>
-        'Resistance describes an area where prices have tended to stop rising in the past.',
+        'Resistance is an area where prices have tended to stop rising in the past.',
       _Guide.trend =>
-        'A trend line shows the direction you see in a stretch of prices. Move its far end to change the slope.',
+        'A trend line shows the direction you see in a stretch of prices. '
+            'Move its far end up or down to change how steep it is.',
     };
     final support = 'Support ₹${_support.round()}';
     final resistance = 'Resistance ₹${_resistance.round()}';
@@ -1138,18 +1165,18 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
       spacing: 12,
       children: [
         Text(
-          '${_guide.label}  ·  ₹${_chosenValue.round()}',
+          '${_guide.label} · ₹${_chosenValue.round()}',
           style: c.title(23),
         ),
         Text(
-          'Drag one of the three labels up or down. The trend starts at ₹87.',
+          'Drag one of the three labels up or down. The trend line starts at ₹87.',
           style: c.meta,
         ),
         Semantics(
           container: true,
           explicitChildNodes: true,
           label:
-              'Prices from ₹80 to ₹120. Series rises from ₹94 to ₹105. '
+              'Prices from ₹80 to ₹120. The line rises from ₹94 to ₹105. '
               '${_reveal ? outcome : 'The last two points are hidden.'}',
           child: LayoutBuilder(
             builder: (context, box) {
@@ -1217,7 +1244,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
             },
           ),
         ),
-        Text('$support  ·  $resistance  ·  $trend', style: c.meta),
+        Text('$support · $resistance · $trend', style: c.meta),
         if (_reveal) Text(outcome, style: c.label),
         Align(
           alignment: Alignment.centerLeft,
@@ -1246,7 +1273,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           onChanged: (value) => _move(value.toDouble()),
         ),
         Text(description, style: c.reading),
-        Text('Compare two readings of the same prices', style: c.label),
+        Text('Compare two ways of reading the same prices', style: c.label),
         Wrap(
           spacing: 8,
           children: [

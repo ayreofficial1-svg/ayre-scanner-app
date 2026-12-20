@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
 import '../learning/daily_concepts.dart';
 import '../learning/learn_art.dart';
 import '../learning/learn_design.dart';
@@ -34,108 +35,97 @@ class DailyConceptHero extends StatelessWidget {
     final concept = conceptFor(day);
     final daily = concept.lessonIn(library);
     final next = suggestion;
-    final step = next == null ? 0 : library.stepOf(next);
+    if (daily == null && next == null) return const SizedBox.shrink();
     final resume = next != null && library.resume?.id == next.id;
-    final hero = resume ? next : daily ?? next;
-    if (hero == null) return const SizedBox.shrink();
-    void today() => showLearnPage(
-      context,
-      DailyConceptScreen(
-        day: DateUtils.isSameDay(day, DateTime.now()) ? null : day,
-      ),
-    );
-    final fullLesson = resume || daily == null;
-    final title = fullLesson ? hero.title : concept.titleFor(hero);
-    return AyreCard(
-      featured: true,
-      notch: true,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () =>
-                fullLesson ? openLesson(context, hero, resume: true) : today(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  resume
-                      ? 'Continue  ·  Step ${step == 0 ? 1 : step} of ${hero.pages.length}'
-                      : fullLesson
-                      ? 'Up next'
-                      : 'Today’s concept  ·  1 min',
-                  style: c.meta,
-                ),
-                const SizedBox(height: 10),
-                Text(title, style: c.title(25)),
-                if (fullLesson) ...[
-                  const SizedBox(height: 6),
-                  Text(hero.metadata, style: c.meta),
-                ],
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  height: 148,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: c.tint(hero.subject.id),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: _ConceptArt(hero),
-                ),
-                const SizedBox(height: 10),
-                Row(
+    final step = next == null ? 0 : library.stepOf(next);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (daily != null)
+          AyreCard(
+            color: c.tint(daily.subject.id),
+            borderColor: c.chapterInk(daily.subject.id).withValues(alpha: .22),
+            padding: const EdgeInsets.all(18),
+            onTap: () => showLearnPage(
+              context,
+              DailyConceptScreen(
+                day: DateUtils.isSameDay(day, DateTime.now()) ? null : day,
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final accent = c.chapterInk(daily.subject.id);
+                final room = bounds.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(16) * 17;
+                final question = Text(
+                  concept.titleFor(daily),
+                  style: c.title(24),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (resume) ...[
-                      ProgressRing(
-                        value: library.fractionOf(hero),
-                        size: 36,
-                        thickness: 4,
-                        showPercent: false,
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Text(
-                        resume
-                            ? 'Continue lesson'
-                            : fullLesson
-                            ? 'Open lesson'
-                            : 'Explore today’s concept',
-                        style: c.label,
-                      ),
+                    Text(
+                      'Today’s concept  ·  1 min',
+                      style: c.kicker.copyWith(color: accent),
                     ),
-                    AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
+                    const SizedBox(height: 10),
+                    if (room)
+                      Row(
+                        children: [
+                          Expanded(child: question),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: bounds.maxWidth * .32,
+                            height: 94,
+                            child: LearnArt(
+                              subject: daily.subject.id,
+                              concept: daily.heroKey,
+                              compact: true,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      question,
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Explore today’s concept',
+                            style: c.label.copyWith(fontSize: 15, color: accent),
+                          ),
+                        ),
+                        AyreIcon(AyreGlyph.forward, color: accent, size: 18),
+                      ],
+                    ),
                   ],
-                ),
-                const SizedBox(height: 8),
-              ],
+                );
+              },
             ),
           ),
-          if (resume && daily != null)
-            LearnRow(
-              title: 'Today’s concept',
-              subtitle: concept.titleFor(daily),
-              onTap: today,
-            )
-          else if (next != null && daily != null)
-            LearnRow(
-              title: library.progress.completed.isEmpty
-                  ? 'Start here'
-                  : 'Up next',
-              subtitle: '${next.title}\n${next.metadata}',
-              leading: ProgressRing(
-                value: library.fractionOf(next),
-                size: 38,
-                thickness: 3,
-                showPercent: false,
-                label: AyreIcon(AyreGlyph.learn, color: c.forest, size: 18),
+        if (next != null && (resume || next.id != daily?.id))
+          LearnRow(
+            title: resume
+                ? 'Continue lesson  ·  Step ${step == 0 ? 1 : step} of ${next.pages.length}'
+                : library.progress.completed.isEmpty
+                ? 'Start here'
+                : 'Up next',
+            subtitle: next.title,
+            leading: ProgressRing(
+              value: library.fractionOf(next),
+              size: 40,
+              thickness: 3,
+              showPercent: false,
+              label: AyreIcon(
+                resume ? AyreGlyph.play : AyreGlyph.learn,
+                color: c.forest,
+                size: 18,
               ),
-              onTap: () => openLesson(context, next, resume: true),
             ),
-        ],
-      ),
+            onTap: () => openLesson(context, next, resume: true),
+          ),
+      ],
     );
   }
 }
@@ -225,8 +215,18 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
     final example = preview.example;
     final summary = lesson.summary;
     return LearnPage(
-      title: 'Daily concept',
+      title: widget.day == null ? 'Today’s concept' : 'Past concept',
       actions: [
+        IconButton(
+          tooltip: 'About daily concepts',
+          icon: AyreIcon(AyreGlyph.about, color: c.forest),
+            onPressed: () => showSectionInfo(
+            context: context,
+              title: 'Daily concept',
+              message: 'Read the example, then reveal the takeaway. The full lesson walks you through each step.',
+              onLearnMore: () => openLearnLesson(context, lesson),
+          ),
+        ),
         if (PushService.instance.dailyReminderAvailable)
           IconButton(
             tooltip: 'Daily reminder',
@@ -241,7 +241,10 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         key: ValueKey(date),
         children: [
           const SizedBox(height: 10),
-          Text('$localDate · ${lesson.subject.title}', style: c.meta),
+          Text(
+            '$localDate  ·  ${lesson.subject.title}',
+            style: c.kicker.copyWith(color: c.chapterInk(lesson.subject.id)),
+          ),
           const SizedBox(height: 12),
           Semantics(header: true, child: Text(headline, style: c.title())),
           const SizedBox(height: 18),
@@ -252,7 +255,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _ConceptArt(lesson),
+              child: SizedBox(height: 132, child: _ConceptArt(lesson)),
             ),
           ),
           if (preview.situation case final situation?) ...[
@@ -261,12 +264,26 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           ],
           if (example != null) ...[
             const SizedBox(height: 16),
-            Text(
-              example.contains(RegExp(r'\d')) ? 'In numbers' : 'Example',
-              style: c.meta,
+            LearnCanvas(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    example.contains(RegExp(r'\d')) ? 'In numbers' : 'Example',
+                    style: c.kicker,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(example, style: c.reading),
+                  if (example.contains(RegExp(r'\d'))) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Follow the amounts from start to finish. Which number made the biggest difference?',
+                      style: c.meta,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 5),
-            Text(example, style: c.reading),
           ],
           if (summary != headline) ...[
             const SizedBox(height: 14),
@@ -278,34 +295,40 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           ],
           const SizedBox(height: 12),
           LearnRow(
-            title: lesson.title == headline ? 'Explore further' : lesson.title,
-            subtitle: 'Full lesson · ${lesson.metadata}',
+            title: lesson.title == headline ? 'Open the full lesson' : lesson.title,
+            subtitle: [
+              if (lesson.number != null) 'Lesson ${lesson.number}',
+              lesson.metadata,
+            ].join('  ·  '),
             onTap: () =>
                 openLesson(context, lesson, resume: !library.explored(lesson)),
           ),
           if (lesson.questions.isNotEmpty)
             LearnRow(
               title: 'Practise this concept',
-              subtitle: 'Optional flashcards and scheduled reviews',
+              subtitle: 'Optional flashcards and reviews that come back on a schedule.',
               leading: AyreIcon(AyreGlyph.refresh, color: c.forest),
               onTap: () =>
                   showLearnPage(context, PracticeScreen(topic: lesson.key)),
             ),
-          Text(
-            'Fictional examples for learning only. Published research figures are dated in the lesson.',
-            style: c.meta,
-          ),
           if (widget.day == null)
             LearnRow(
               leading: AyreIcon(AyreGlyph.history, color: c.forest),
               title: 'Past concepts',
+              subtitle: 'Revisit a question you’ve seen before. Try answering it from memory before you look at the example.',
               onTap: () => showLearnPage(context, _Archive(today: _today)),
             ),
+          const SizedBox(height: 18),
+          Text(_aboutExamples, style: c.meta),
         ],
       ),
     );
   }
 }
+
+const _aboutExamples =
+    'The examples here are made up and only meant for learning. '
+    'Any published research figures come with their dates in the lesson.';
 
 class _Reveal extends StatefulWidget {
   const _Reveal({super.key, required this.label, required this.summary});
@@ -330,7 +353,7 @@ class _RevealState extends State<_Reveal> {
       expanded: _expanded,
       button: true,
       child: Material(
-        color: c.surface,
+        color: c.sage,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () {
@@ -348,7 +371,7 @@ class _RevealState extends State<_Reveal> {
                     Expanded(
                       child: Text(
                         _expanded ? 'The idea' : widget.label,
-                        style: c.label,
+                        style: c.label.copyWith(color: c.forest),
                       ),
                     ),
                     AnimatedRotation(
@@ -369,7 +392,13 @@ class _RevealState extends State<_Reveal> {
                             child: Text(widget.summary, style: c.reading),
                           ),
                         )
-                      : const SizedBox.shrink(),
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'What’s the one idea you’d want to remember tomorrow?',
+                            style: c.meta,
+                          ),
+                        ),
                 ),
               ],
             ),
