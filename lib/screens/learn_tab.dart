@@ -19,6 +19,7 @@ import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/first_use_tip.dart';
+import '../widgets/responsive.dart';
 import 'daily_concept_screen.dart';
 import 'learning_library.dart';
 import 'practice_screen.dart';
@@ -106,11 +107,13 @@ class _LearnTabState extends State<LearnTab> {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
-                  'Learn',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypo.pageTitle(context.tokens, color: mast.ink),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'Learn',
+                    style: AppTypo.pageTitle(context.tokens, color: mast.ink),
+                  ),
                 ),
               ),
             ),
@@ -318,8 +321,16 @@ class _SectionPicker extends StatelessWidget {
       borderColor: c.fieldBorder,
       child: LayoutBuilder(
         builder: (context, bounds) {
-          final stacked = MediaQuery.textScalerOf(context).scale(15) * 18 >
-              bounds.maxWidth;
+          const selectedScale = 1.035;
+          // Allow for both sides of the padding and focus outline. Use the
+          // same fit for every selection so changing tabs cannot reflow them.
+          final labelWidth = bounds.maxWidth / _Section.values.length - 12;
+          final stacked = _Section.values.any(
+            (section) =>
+                singleLineTextWidth(context, section.label, c.label) *
+                    selectedScale >
+                labelWidth,
+          );
           final buttons = [
             for (final section in _Section.values)
               Semantics(
@@ -349,7 +360,7 @@ class _SectionPicker extends StatelessWidget {
                             ),
                           ),
                           child: AnimatedScale(
-                            scale: section == selected ? 1.035 : 1,
+                            scale: section == selected ? selectedScale : 1,
                             duration: MediaQuery.disableAnimationsOf(context)
                                 ? Duration.zero
                                 : AppMotion.buttonPress,

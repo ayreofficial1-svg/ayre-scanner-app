@@ -48,7 +48,7 @@ class Figure extends StatefulWidget {
 }
 
 class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  AnimationController? _controller;
   late String _from;
   late String _to;
 
@@ -57,32 +57,45 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
     super.initState();
     _from = widget.text;
     _to = widget.text;
-    _controller = AnimationController(
-      vsync: this,
-      duration: AppMotion.digitRoll,
-    )..value = 1.0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.roll && MediaQuery.disableAnimationsOf(context)) {
+      _from = _to;
+      _controller?.stop();
+    }
   }
 
   @override
   void didUpdateWidget(Figure oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text == widget.text) return;
-    if (!widget.roll || MediaQuery.disableAnimationsOf(context)) {
+    if (oldWidget.text == widget.text && oldWidget.roll == widget.roll) return;
+    if (!widget.roll ||
+        MediaQuery.disableAnimationsOf(context) ||
+        _to.length != widget.text.length) {
       _from = widget.text;
       _to = widget.text;
-      _controller.value = 1.0;
+      _controller?.stop();
       return;
     }
+    if (_to == widget.text) return;
+    // Static figures and changes with no matching digits need no ticker.
+    final controller = _controller ??= AnimationController(
+      vsync: this,
+      duration: AppMotion.digitRoll,
+    );
     // Re-target from what's on screen now so a second update mid-roll continues
     // rather than snapping back.
-    _from = _controller.isAnimating ? _from : _to;
+    _from = controller.isAnimating ? _from : _to;
     _to = widget.text;
-    _controller.forward(from: 0);
+    controller.forward(from: 0);
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -98,7 +111,8 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
 
     // Not rolling, or the string changed shape entirely: render plainly. A
     // shape change (12.5 → 112.50) has no per-digit correspondence to animate.
-    if (!widget.roll || _from == _to || _from.length != _to.length) {
+    final controller = _controller;
+    if (controller == null || !widget.roll || _from == _to) {
       return Text(
         widget.text,
         style: style,
@@ -113,9 +127,9 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
       label: widget.semanticsLabel ?? _to,
       excludeSemantics: true,
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: controller,
         builder: (context, _) {
-          final t = AppMotion.ease.transform(_controller.value);
+          final t = AppMotion.ease.transform(controller.value);
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [

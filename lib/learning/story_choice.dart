@@ -30,9 +30,7 @@ class StoryChoice extends StatelessWidget {
         child: InkWell(
           borderRadius: AppShape.field,
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: duration,
-            curve: AppMotion.easeInOut,
+          child: Container(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(

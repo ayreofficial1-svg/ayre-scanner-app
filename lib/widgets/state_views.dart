@@ -297,7 +297,7 @@ class StatePanel extends StatelessWidget {
       container: true,
       child: AyreCard(
         padding: EdgeInsets.symmetric(
-          horizontal: AppSpace.s21,
+          horizontal: AppSpace.gutterOf(context),
           vertical: compact ? AppSpace.s13 : AppSpace.md,
         ),
         child: Column(
@@ -521,9 +521,9 @@ class OfflineBanner extends StatelessWidget {
         child: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.sm,
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpace.gutterOf(context),
+              vertical: AppSpace.xxs,
             ),
             child: Row(
               children: [
@@ -553,7 +553,7 @@ class OfflineBanner extends StatelessWidget {
                         child: AyreIcon(
                           AyreGlyph.close,
                           size: 16,
-                          color: t.foregroundMuted,
+                          color: t.neutralText,
                         ),
                       ),
                     ),

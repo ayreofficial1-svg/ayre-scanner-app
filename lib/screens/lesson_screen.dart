@@ -668,24 +668,31 @@ class _StepBar extends StatelessWidget {
                   ),
             ],
           ),
-          Row(
-            children: [
-              for (var i = 0; i < pages.length; i++)
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : AppMotion.buttonPress,
-                    curve: AppMotion.easeInOut,
-                    height: 4,
-                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                    decoration: BoxDecoration(
-                      color: i <= index ? c.accent : c.raised,
-                      borderRadius: BorderRadius.circular(3),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: (index + 1).toDouble()),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.buttonPress,
+            curve: AppMotion.easeInOut,
+            builder: (_, progress, _) => Row(
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  Expanded(
+                    child: Container(
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      decoration: BoxDecoration(
+                        color: Color.lerp(
+                          c.raised,
+                          c.accent,
+                          (progress - i).clamp(0.0, 1.0).toDouble(),
+                        ),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

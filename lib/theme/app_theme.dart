@@ -1236,6 +1236,7 @@ abstract final class AppTheme {
     navHairline: t.fieldBorder,
     fieldBorder: t.foregroundMuted,
     focusRing: t.textPrimary,
+    notch: t.highlightText,
   );
 
   static ThemeData _build(Brightness brightness, AppThemeTokens t) {
@@ -1584,18 +1585,24 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? t.onAccent
-              : t.foregroundMuted,
+          (states) {
+            if (states.contains(WidgetState.disabled)) return t.textDisabled;
+            return states.contains(WidgetState.selected)
+                ? t.onAccent
+                : t.foregroundMuted;
+          },
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
+          (states) => states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
               ? t.accent
               : t.surfaceRaised,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? transparent : t.fieldBorder,
+          (states) {
+            if (states.contains(WidgetState.disabled)) return t.hairline;
+            return states.contains(WidgetState.selected) ? transparent : t.fieldBorder;
+          },
         ),
       ),
       checkboxTheme: CheckboxThemeData(

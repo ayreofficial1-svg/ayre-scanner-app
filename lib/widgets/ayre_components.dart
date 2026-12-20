@@ -551,7 +551,10 @@ class AyreButton extends StatelessWidget {
                 SizedBox(
                   height: 18,
                   width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: t.accent,
+                  ),
                 )
               else ...[
                 if (glyph != null) ...[
@@ -633,6 +636,7 @@ class _AyreSwitchState extends State<AyreSwitch> {
             height: AppSpace.minTarget,
             child: Center(
               child: Container(
+                padding: const EdgeInsets.all(AppShape.switchInset),
                 foregroundDecoration: _focused
                     ? BoxDecoration(
                         borderRadius: BorderRadius.circular(
@@ -648,15 +652,12 @@ class _AyreSwitchState extends State<AyreSwitch> {
                   builder: (context, position, _) {
                     // Only the position is animated. Resolve both colours
                     // from the live theme, even mid-transition.
-                    final track = enabled
-                        ? Color.lerp(t.surfaceRaised, t.accent, position)!
-                        : t.surfaceRaised;
-                    final edge = enabled
-                        ? Color.lerp(t.fieldBorder, t.accent, position)!
-                        : t.hairline;
-                    final thumb = enabled
-                        ? Color.lerp(t.foregroundMuted, t.onAccent, position)!
-                        : t.textDisabled;
+                    final on = enabled && position >= 0.5;
+                    final track = on ? t.accent : t.surfaceRaised;
+                    final edge = !enabled ? t.hairline : (on ? t.accent : t.fieldBorder);
+                    final thumb = !enabled
+                        ? t.textDisabled
+                        : (on ? t.onAccent : t.foregroundMuted);
                     return Container(
                       width: AppShape.switchWidth,
                       height: AppShape.switchHeight,
@@ -671,7 +672,10 @@ class _AyreSwitchState extends State<AyreSwitch> {
                       child: Container(
                         width: AppShape.switchThumb,
                         height: AppShape.switchThumb,
-                        decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: thumb,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     );
                   },
@@ -1169,13 +1173,7 @@ class SignalStrength extends StatelessWidget {
               width: 3,
               height: height * (i < steps.length ? steps[i] : 1.0),
               decoration: BoxDecoration(
-                // Unfilled bars sit on `surfaceSunken`, not `hairline`.
-                // Hairline is a ~6% alpha edge tone — correct for a 1px
-                // divider, effectively invisible as a 3px-wide filled bar, and
-                // an unread bar that can't be seen isn't a meter, it's a
-                // shorter meter. Retinted in Phase 3 alongside the rest of the
-                // data-viz family.
-                color: i < level ? tone : t.surfaceSunken,
+                color: i < level ? tone : Color.lerp(t.hairline, t.fieldBorder, .42),
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -1272,7 +1270,10 @@ class _SkeletonBlockState extends State<SkeletonBlock>
           highlight: t.surfaceOverlay,
           radius: widget.radius,
         ),
-        child: Container(width: widget.width, height: widget.height),
+        child: SizedBox(
+          width: widget.width ?? double.infinity,
+          height: widget.height,
+        ),
       ),
     );
   }

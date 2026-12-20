@@ -208,7 +208,7 @@ class _TimelineState extends State<_Timeline> {
     final steps = widget.steps;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 200);
+        : AppMotion.controlChange;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -239,8 +239,7 @@ class _TimelineState extends State<_Timeline> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
-                        AnimatedContainer(
-                          duration: duration,
+                        Container(
                           width: 32,
                           height: 32,
                           alignment: Alignment.center,
@@ -248,10 +247,15 @@ class _TimelineState extends State<_Timeline> {
                             shape: BoxShape.circle,
                             color: index == _selected ? c.accent : c.sage,
                           ),
-                          child: AyreIcon(
-                            step.$1,
-                            size: 18,
-                            color: index == _selected ? c.onAccent : c.forest,
+                          child: AnimatedScale(
+                            scale: index == _selected ? 1.05 : 1,
+                            duration: duration,
+                            curve: AppMotion.ease,
+                            child: AyreIcon(
+                              step.$1,
+                              size: 18,
+                              color: index == _selected ? c.onAccent : c.forest,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -676,23 +680,32 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
               : '${_length[_period]} trading sessions',
           style: c.sectionTitle,
         ),
-        Row(
-          children: [
-            for (var i = 0; i < 30; i++)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 300),
-                  height: i % 5 == 0 ? 38 : 26,
-                  margin: const EdgeInsets.symmetric(horizontal: 1),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
-                    color: i < _length[_period] ? c.accent : c.raised,
+        // One timeline for all thirty bars, with the current theme's inks.
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: _length[_period].toDouble()),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.expand,
+          curve: AppMotion.easeInOut,
+          builder: (_, days, _) => Row(
+            children: [
+              for (var i = 0; i < 30; i++)
+                Expanded(
+                  child: Container(
+                    height: i % 5 == 0 ? 38 : 26,
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
+                      color: Color.lerp(
+                        c.raised,
+                        c.accent,
+                        (days - i).clamp(0.0, 1.0).toDouble(),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -760,17 +773,22 @@ class _BasketState extends State<_Basket> {
             children: [
               for (var i = 0; i < 10; i++)
                 Expanded(
-                  child: AnimatedContainer(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: i * 10 < _weight ? 1 : 0),
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
-                        : const Duration(milliseconds: 260),
-                    decoration: BoxDecoration(
-                      color: i * 10 < _weight ? c.gain : c.loss,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(9),
+                        : AppMotion.buttonPress,
+                    curve: AppMotion.ease,
+                    builder: (context, amount, label) => Container(
+                      decoration: BoxDecoration(
+                        color: Color.lerp(c.loss, c.gain, amount),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(9),
+                        ),
                       ),
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      child: label,
                     ),
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8, bottom: 16),
                       child: FittedBox(

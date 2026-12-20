@@ -215,7 +215,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         // Colours (including the mast palettes) interpolate via
         // AppThemeTokens.lerp; calm, non-bouncing ease.
         themeAnimationDuration:
-            MediaQuery.maybeDisableAnimationsOf(context) == true
+            highContrast || MediaQuery.maybeDisableAnimationsOf(context) == true
             ? Duration.zero
             : AppMotion.themeSwitch,
         themeAnimationCurve: AppMotion.themeCurve,

@@ -116,17 +116,18 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               for (var i = 0; i < count; i++)
-                                AnimatedContainer(
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(end: i == index ? 1 : 0),
                                   duration: duration,
                                   curve: AppMotion.easeInOut,
-                                  width: i == index ? 34 : 8,
-                                  height: 8,
-                                  margin: const EdgeInsetsDirectional.only(
-                                    end: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    color: i == index ? t.accent : inactiveDot,
+                                  builder: (_, selection, _) => Container(
+                                    width: 8 + 26 * selection,
+                                    height: 8,
+                                    margin: const EdgeInsetsDirectional.only(end: 5),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: Color.lerp(inactiveDot, t.accent, selection),
+                                    ),
                                   ),
                                 ),
                             ],

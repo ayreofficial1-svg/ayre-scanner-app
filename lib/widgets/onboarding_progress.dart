@@ -28,19 +28,23 @@ class OnboardingProgress extends StatelessWidget {
         spacing: 6,
         children: [
           for (var i = 0; i < total; i++)
-            AnimatedContainer(
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: i == page ? 1 : 0),
               duration: duration,
               curve: AppMotion.easeInOut,
-              width: i == page ? 36 : 14,
-              height: 5,
-              decoration: BoxDecoration(
-                color: i == page
-                    ? t.accent
-                    : i < page
+              builder: (context, selection, _) {
+                final inactive = i < page
                     ? Color.lerp(t.surface, t.accentInk, .72)
-                    : Color.lerp(t.hairline, t.fieldBorder, .56),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
+                    : Color.lerp(t.hairline, t.fieldBorder, .56);
+                return Container(
+                  width: 14 + 22 * selection,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: Color.lerp(inactive, t.accent, selection),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                );
+              },
             ),
         ],
       ),

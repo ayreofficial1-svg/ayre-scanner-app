@@ -80,16 +80,15 @@ class _PressableScaleState extends State<PressableScale> {
         return Transform.scale(
           scale: reduceMotion ? 1 : 1 - (1 - widget.scale) * amount,
           transformHitTests: false,
-          child: Container(
-            foregroundDecoration: showRing || amount > 0
-                ? BoxDecoration(
-                    borderRadius: radius,
-                    color: ink.withValues(alpha: 0.10 * amount),
-                    border: showRing
-                        ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
-                        : null,
-                  )
-                : null,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: amount > 0 ? ink.withValues(alpha: 0.10 * amount) : null,
+              border: showRing
+                  ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
+                  : null,
+            ),
             child: child,
           ),
         );
@@ -149,10 +148,11 @@ class _PressableScaleRowState extends State<PressableScaleRow> {
     final showRing =
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    return Container(
-      foregroundDecoration: showRing
-          ? BoxDecoration(border: Border.all(color: t.focusRing, width: 2))
-          : null,
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: showRing ? Border.all(color: t.focusRing, width: 2) : null,
+      ),
       child: Material(
         color: AppTheme.transparent,
         child: InkWell(

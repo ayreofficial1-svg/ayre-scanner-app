@@ -26,17 +26,14 @@ class FirstUseTip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = OnboardingStore.instance;
-    return ListenableBuilder(
+    final tip = ListenableBuilder(
       listenable: store,
       builder: (context, _) {
         if (!store.loaded || store.firstUseTipsSeen.contains(_id)) {
           return const SizedBox.shrink();
         }
         final t = context.tokens;
-        final message = Text(
-          _message,
-          style: AppTypo.body(t, color: t.textPrimary).copyWith(fontSize: 13),
-        );
+        final message = Text(_message, style: AppTypo.body(t));
         final dismiss = TextButton(
           style: TextButton.styleFrom(
             foregroundColor: t.accentInk,
@@ -74,6 +71,14 @@ class FirstUseTip extends StatelessWidget {
           ),
         );
       },
+    );
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.controlChange,
+      curve: AppMotion.easeInOut,
+      alignment: Alignment.topCenter,
+      child: tip,
     );
   }
 }

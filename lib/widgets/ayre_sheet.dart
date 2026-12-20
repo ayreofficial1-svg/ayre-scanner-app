@@ -24,7 +24,7 @@ Future<T?> showAyreSheet<T>({
             curve: AppMotion.easeInOut,
             duration: AppMotion.overlaySlide,
             reverseCurve: AppMotion.easeInOut,
-            reverseDuration: AppMotion.pageDismiss,
+            reverseDuration: AppMotion.expand,
           ),
     builder: builder,
   );
@@ -34,17 +34,24 @@ Future<T?> showAyreSheet<T>({
 /// (from the theme's `bottomSheetTheme`), keyboard and safe-area insets, and
 /// scrolling when large text makes the content taller than the sheet allows.
 class AyreSheet extends StatelessWidget {
+  static const _defaultPadding = EdgeInsets.fromLTRB(
+    AppSpace.s21,
+    AppSpace.xs,
+    AppSpace.s21,
+    AppSpace.s21,
+  );
+
   const AyreSheet({
     super.key,
     required this.child,
     this.title,
-    this.padding,
+    this.padding = _defaultPadding,
   });
 
   /// Optional heading, set in the card-title role.
   final String? title;
   final Widget child;
-  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -76,8 +83,9 @@ class AyreSheet extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: padding ??
-                    EdgeInsets.fromLTRB(gutter, AppSpace.xs, gutter, AppSpace.s21),
+                padding: padding == _defaultPadding
+                    ? _defaultPadding.copyWith(left: gutter, right: gutter)
+                    : padding,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

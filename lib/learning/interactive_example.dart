@@ -472,7 +472,8 @@ class _ShareGrid extends StatelessWidget {
             tween: Tween(begin: 0, end: count.toDouble()),
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 280),
+                : AppMotion.expand,
+            curve: AppMotion.ease,
             builder: (_, value, _) => SizedBox(
               height: 168,
               child: CustomPaint(
@@ -547,10 +548,7 @@ class _BidAndAsk extends StatelessWidget {
               children: [
                 for (var tick = 97; tick <= 103; tick++)
                   Expanded(
-                    child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       margin: const EdgeInsets.symmetric(horizontal: 1),
                       decoration: BoxDecoration(
@@ -562,10 +560,17 @@ class _BidAndAsk extends StatelessWidget {
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          '$tick',
-                          style: c.label.copyWith(
-                            color: tick == price ? c.paper : c.ink,
+                        child: AnimatedScale(
+                          scale: tick == price ? 1 : .96,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotion.buttonPress,
+                          curve: AppMotion.ease,
+                          child: Text(
+                            '$tick',
+                            style: c.label.copyWith(
+                              color: tick == price ? c.paper : c.ink,
+                            ),
                           ),
                         ),
                       ),
@@ -604,10 +609,7 @@ class _Delivery extends StatelessWidget {
             children: [
               for (var i = 0; i < 3; i++)
                 Expanded(
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 240),
+                  child: Container(
                     height: 66,
                     decoration: BoxDecoration(
                       borderRadius: AppShape.field,
@@ -617,9 +619,16 @@ class _Delivery extends StatelessWidget {
                       ),
                     ),
                     alignment: Alignment.center,
-                    child: AyreIcon(
-                      i < matched ? AyreGlyph.check : AyreGlyph.history,
-                      color: i < matched ? c.forest : c.muted,
+                    child: AnimatedScale(
+                      scale: i < matched ? 1.06 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : AppMotion.controlChange,
+                      curve: AppMotion.ease,
+                      child: AyreIcon(
+                        i < matched ? AyreGlyph.check : AyreGlyph.history,
+                        color: i < matched ? c.forest : c.muted,
+                      ),
                     ),
                   ),
                 ),

@@ -43,11 +43,7 @@ class AyreAvatar extends StatelessWidget {
       alignment: Alignment.center,
       padding: EdgeInsets.all(size * 0.14),
       decoration: BoxDecoration(
-        color: home
-            ? t.homeAvatarFill
-            : square
-            ? t.surfaceRaised
-            : t.avatarFill,
+        color: home ? t.homeAvatarFill : t.avatarFill,
         shape: square ? BoxShape.rectangle : BoxShape.circle,
         borderRadius: square ? AppShape.field : null,
       ),
@@ -60,11 +56,7 @@ class AyreAvatar extends StatelessWidget {
           style: AppTypo.ui(
             fontSize: fontSize,
             fontWeight: FontWeight.w800,
-            color: home
-                ? t.homeAvatarInk
-                : square
-                ? t.accentInk
-                : t.avatarInk,
+            color: home ? t.homeAvatarInk : t.avatarInk,
           ),
         ),
       ),

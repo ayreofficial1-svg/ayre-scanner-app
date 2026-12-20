@@ -1018,17 +1018,27 @@ class _CheckRow extends StatelessWidget {
     final c = LearnColors.of(context);
     final flagged = mark == _states.last;
     final accent = flagged ? c.gold : c.forest;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-    return AnimatedContainer(
-      duration: duration,
-      decoration: BoxDecoration(
-        color: mark.isEmpty ? c.surface : c.tint(flagged ? 'risk' : 'market'),
-        borderRadius: AppShape.field,
-        border: Border.all(color: mark.isEmpty ? c.line : accent),
-      ),
-      padding: const EdgeInsets.all(14),
+    // Either mark fades back through the unmarked surface when cleared.
+    final target = mark.isEmpty ? 0.0 : (flagged ? -1.0 : 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: target),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.buttonPress,
+      curve: AppMotion.ease,
+      builder: (context, value, contents) {
+        final tint = c.tint(value < 0 ? 'risk' : 'market');
+        final edge = value < 0 ? c.gold : c.forest;
+        return Container(
+          decoration: BoxDecoration(
+            color: Color.lerp(c.surface, tint, value.abs()),
+            borderRadius: AppShape.field,
+            border: Border.all(color: Color.lerp(c.line, edge, value.abs())!),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: contents,
+        );
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

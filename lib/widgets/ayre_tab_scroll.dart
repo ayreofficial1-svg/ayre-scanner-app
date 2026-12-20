@@ -216,7 +216,9 @@ class _CollapsingMast extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
-    final titleHeight = MediaQuery.textScalerOf(context).scale(AppTextScale.cardTitle) * 1.2;
+    final titleStyle = AppTypo.sectionTitle(t, color: t.mast.ink);
+    final titleHeight = MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) *
+        titleStyle.height!;
     final compactHeight = top + math.max(kToolbarHeight, titleHeight + AppSpace.md);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final compact = AnnotatedRegion<SystemUiOverlayStyle>(
@@ -232,11 +234,10 @@ class _CollapsingMast extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypo.sectionTitle(t, color: t.mast.ink),
+                  child: FittedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    fit: BoxFit.scaleDown,
+                    child: Text(title, style: titleStyle),
                   ),
                 ),
               ),

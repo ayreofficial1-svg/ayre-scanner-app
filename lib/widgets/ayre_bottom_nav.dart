@@ -133,6 +133,7 @@ class _DockItems extends StatelessWidget {
                 width: AyreNavMetrics.markerWidth,
                 height: AyreNavMetrics.markerHeight,
                 child: AnimatedSlide(
+                  key: ValueKey((slotWidth, direction)),
                   offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
                   duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
                   curve: AppMotion.easeInOut,
@@ -262,11 +263,13 @@ class AyreNavRail extends StatelessWidget {
                   width: AyreNavMetrics.markerHeight,
                   height: AyreNavMetrics.slotHeight,
                   child: AnimatedSlide(
+                    key: ValueKey(itemHeight),
                     duration: duration,
                     curve: AppMotion.easeInOut,
                     offset: Offset(
                       0,
-                      selectedIndex * (itemHeight + 2 * gap) / AyreNavMetrics.slotHeight,
+                      selectedIndex * (itemHeight + 2 * gap) /
+                          AyreNavMetrics.slotHeight,
                     ),
                     child: IgnorePointer(
                       child: DecoratedBox(
@@ -331,13 +334,6 @@ class _NavItemState extends State<_NavItem> {
     final label = widget.destination.label;
     const radius = BorderRadius.all(Radius.circular(AyreNavMetrics.slotRadius));
 
-    var background = AppTheme.transparent;
-    if (_pressed) {
-      background = t.surfaceRaised;
-    } else if (_hovered) {
-      background = t.surfaceRaised.withValues(alpha: 0.6);
-    }
-
     final labelStyle = AyreNavMetrics.labelStyleOf(context, color: color);
 
     final slot = SizedBox(
@@ -348,15 +344,20 @@ class _NavItemState extends State<_NavItem> {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: AnimatedContainer(
-              duration: reduceMotion ? Duration.zero : AppMotion.buttonPress,
-              curve: AppMotion.easeInOut,
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: radius,
-                border: _focused
-                    ? Border.all(color: t.focusRing, width: 2)
-                    : null,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _pressed ? 1 : (_hovered ? 0.6 : 0)),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : (_pressed ? AppMotion.pressIn : AppMotion.buttonPress),
+              curve: AppMotion.ease,
+              builder: (context, strength, _) => DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.accentInk.withValues(alpha: 0.10 * strength),
+                  borderRadius: radius,
+                  border: _focused
+                      ? Border.all(color: t.focusRing, width: 2)
+                      : null,
+                ),
               ),
             ),
           ),

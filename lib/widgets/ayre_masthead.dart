@@ -315,12 +315,14 @@ class MastIconButton extends StatelessWidget {
                 height: AppShape.iconTileSize,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: onTap == null ? t.surfaceRaised : plateColor,
+                  color: onTap == null ? p.glass : plateColor,
                   borderRadius: AppShape.field,
                 ),
                 child: IconTheme.merge(
                   data: IconThemeData(
-                    color: onTap == null ? t.textDisabled : filled ? p.muted : p.ink,
+                    color: onTap == null
+                        ? p.muted.withValues(alpha: 0.65)
+                        : (filled ? p.muted : p.ink),
                   ),
                   child: child,
                 ),

@@ -37,7 +37,9 @@ class AyrePageHeader extends StatelessWidget {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
     final gutter = AppSpace.gutterOf(context);
-    final topPad = (42 - top).clamp(AppSpace.s8, 42.0);
+    final topPad = MediaQuery.sizeOf(context).height < 480
+        ? AppSpace.s8
+        : (42 - top).clamp(AppSpace.s8, 42.0);
 
     final VoidCallback? back = !backEnabled
         ? null
