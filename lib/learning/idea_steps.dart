@@ -81,12 +81,12 @@ class _IdeaStep extends StatelessWidget {
                   height: diameter,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: last ? c.forest : c.sage,
+                    color: last ? c.accent : c.sage,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     '$position',
-                    style: c.meta.copyWith(color: last ? c.paper : c.forest),
+                    style: c.meta.copyWith(color: last ? c.onAccent : c.forest),
                   ),
                 ),
                 const SizedBox(width: 12),

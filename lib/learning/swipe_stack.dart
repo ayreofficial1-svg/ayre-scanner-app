@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/spring.dart';
 import 'learn_design.dart';
 
@@ -56,7 +56,7 @@ class _SwipeStackState extends State<SwipeStack>
       return;
     }
     if (!MediaQuery.disableAnimationsOf(context)) {
-      HapticFeedback.selectionClick();
+
       setState(() => _leaving = true);
       try {
         await _offset
@@ -113,9 +113,9 @@ class _SwipeStackState extends State<SwipeStack>
                         bottom: 10.0 - i * 5,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: i == 1 ? c.sage : c.line,
+                            color: i == 1 ? c.raised : c.sunken,
                             border: Border.all(color: c.line),
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: AppShape.card,
                           ),
                         ),
                       ),
@@ -134,8 +134,8 @@ class _SwipeStackState extends State<SwipeStack>
                       ),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: c.paper,
-                          borderRadius: BorderRadius.circular(15),
+                          color: c.surface,
+                          borderRadius: AppShape.card,
                           border: Border.all(color: c.line),
                         ),
                         child: Padding(

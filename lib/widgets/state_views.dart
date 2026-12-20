@@ -121,12 +121,10 @@ enum StatePreset {
     StatePreset.permanent => true,
   };
 
-  /// Glyph colour. Faults read muted ink (never red — red means "the market
-  /// went down"); calm states are subtler; stale is the amber text tone so
-  /// "behind" is distinguishable from "broken" without reading.
+  /// Stale states use the attention tone.
   Color toneOf(AppThemeTokens t) => switch (this) {
     StatePreset.stale => t.neutralText,
-    _ => isFault ? t.foregroundMuted : t.foregroundSubtle,
+    _ => t.foregroundMuted,
   };
 
   /// The plate behind the glyph.

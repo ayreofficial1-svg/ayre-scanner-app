@@ -42,7 +42,6 @@ class GrievanceScreen extends StatelessWidget {
   ];
 
   Future<void> _open(BuildContext context, String url) async {
-    HapticFeedback.selectionClick();
     try {
       if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
         return;
@@ -60,7 +59,6 @@ class GrievanceScreen extends StatelessWidget {
   }
 
   Future<void> _copy(BuildContext context, String value) async {
-    HapticFeedback.selectionClick();
     await Clipboard.setData(ClipboardData(text: value));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

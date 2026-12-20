@@ -3,21 +3,20 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../learning/learning_repository.dart';
 import '../services/auth_service.dart';
 import '../services/gated_market_data_service.dart';
 import '../services/market_data_service.dart';
 import '../services/persistent_market_data_service.dart';
+import '../services/onboarding_store.dart';
 import '../services/push_service.dart';
-import '../services/tour_service.dart';
-import '../onboarding/tour_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_bottom_nav.dart';
+import '../widgets/ayre_components.dart';
 import '../widgets/ayre_nav_metrics.dart';
+import '../widgets/ayre_sheet.dart';
 import '../widgets/ayre_tab_host.dart';
-import '../widgets/spotlight_tour.dart';
 import '../widgets/verification_banner.dart';
 import 'daily_concept_screen.dart';
 import 'home_tab.dart';
@@ -32,10 +31,10 @@ import 'weekly_reports_tab.dart';
 /// stack while another tab is shown.
 ///
 /// Stays on the **root** navigator (full screen, covers the dock): splash,
-/// onboarding, the auth screens, sheets/dialogs and the spotlight tour.
+/// onboarding, the auth screens, sheets and dialogs.
 ///
 /// Behaviour owned here:
-///  * A1 — Android Back: sheets/dialogs/tour first, then the active tab's
+///  * A1 — Android Back: sheets/dialogs first, then the active tab's
 ///    stack, then Home, then the app exits.
 ///  * A2 — re-tapping the active tab pops it to its root, else scrolls to top.
 ///  * Deep links — a signal tap selects Home and its root; an exit/alert tap
@@ -75,7 +74,6 @@ class _HomeShellState extends State<HomeShell> {
   );
 
   int _index = 0;
-  double _tabSwipeDistance = 0;
   String _accountName = '';
 
   /// Bumped each time a signal notification asks to see Signals; Home scrolls
@@ -125,24 +123,10 @@ class _HomeShellState extends State<HomeShell> {
       _index = _learnIndex;
       _queueDailyConcept();
     }
-    // The spotlight tutorial: once automatically after the welcome pages, and
-    // whenever Settings asks for a replay.
-    TourService.instance.appTourRequests.addListener(_onAppTourRequested);
-    TourService.instance.profileTourRequests.addListener(
-      _onProfileTourRequested,
-    );
-    unawaited(_startPendingTour());
   }
 
   @override
   void dispose() {
-    // A tutorial must not outlive the shell (sign-out swaps this screen for
-    // Login while the overlay would still be on top of it).
-    TourService.instance.appTourRequests.removeListener(_onAppTourRequested);
-    TourService.instance.profileTourRequests.removeListener(
-      _onProfileTourRequested,
-    );
-    SpotlightTour.dismiss();
     PushService.instance.openSignalsRequests.removeListener(
       _onOpenSignalsRequested,
     );
@@ -236,33 +220,12 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int index) {
     if (index == _index) return;
-    _tabSwipeDistance = 0;
     setState(() => _index = index);
-  }
-
-  void _finishTabSwipe(DragEndDetails details) {
-    const swipeDistance = 48.0;
-    const flingVelocity = 450.0;
-    final distance = _tabSwipeDistance;
-    _tabSwipeDistance = 0;
-    final velocity = details.primaryVelocity ?? 0;
-    if (distance.abs() < swipeDistance && velocity.abs() < flingVelocity) {
-      return;
-    }
-
-    final swipedLeft =
-        (distance.abs() >= swipeDistance ? distance : velocity) < 0;
-    final leftToRight = Directionality.of(context) == TextDirection.ltr;
-    final next = _index + (swipedLeft == leftToRight ? 1 : -1);
-    if (next < 0 || next >= kNavDestinations.length) return;
-
-    HapticFeedback.selectionClick();
-    _select(next);
   }
 
   /// A2: a tap on the already-selected destination. Pops that tab to its root;
   /// if it is already there, scrolls it to the top; if it is already at the
-  /// top, does nothing. User taps only: tours and notifications use [_select].
+  /// top, does nothing. User taps only: notifications use [_select].
   void _onReselected(int index) {
     final nav = _navKeys[index].currentState;
     if (nav != null && nav.canPop()) {
@@ -296,97 +259,51 @@ class _HomeShellState extends State<HomeShell> {
     if (_index != 0) _select(0);
   }
 
-  /// Returns every tab to its root. True when something was popped, so the
-  /// caller can wait for the transitions before measuring anything.
-  bool _returnTabsToRoot() {
-    var popped = false;
-    for (final key in _navKeys) {
-      final nav = key.currentState;
-      if (nav != null && nav.canPop()) {
-        nav.popUntil((route) => route.isFirst);
-        popped = true;
-      }
+  Future<void> _explainNotifications() async {
+    final store = OnboardingStore.instance;
+    final push = PushService.instance;
+    final uid = AuthService.instance.currentUser?.uid;
+    if (!mounted ||
+        uid == null ||
+        !store.notificationsIntent ||
+        !push.available ||
+        _index != 0 ||
+        _activeTabCanPop ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
     }
-    return popped;
-  }
-
-  Future<void> _startPendingTour() async {
-    if (await TourService.instance.takePending()) await _startAppTour();
-  }
-
-  void _onAppTourRequested() => unawaited(_startAppTour());
-
-  void _onProfileTourRequested() => unawaited(_startProfileTour());
-
-  Future<void> _settleTourTargets() async {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      await WidgetsBinding.instance.endOfFrame;
-    } else {
-      await Future<void>.delayed(AppMotion.pageTransition);
-    }
-  }
-
-  /// Switches to Profile and walks every option on it, then returns to the tab
-  /// the person was on. The verification step is left out once the email is
-  /// confirmed, because those rows are not on screen then.
-  Future<void> _startProfileTour() async {
-    await _settleTourTargets();
-    if (!mounted || SpotlightTour.isActive) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
-    // A tab can have a detail open now (A3), so return every tab to its root
-    // before anything is measured.
-    if (_returnTabsToRoot()) {
-      await _settleTourTargets();
-      if (!mounted || SpotlightTour.isActive) return;
-    }
-    final origin = _index;
-    final verified = AuthService.instance.currentUser?.emailVerified ?? true;
-    SpotlightTour.show(
-      context,
-      steps: [
-        for (final s in kProfileTourSteps)
-          if (!s.onlyWhenUnverified || !verified)
-            SpotlightStep(
-              target: s.target,
-              title: s.title,
-              body: s.body,
-              onEnter: () => _select(3),
+    unawaited(store.clearNotificationsIntent());
+    final proceed = await showAyreSheet<bool>(
+      context: context,
+      builder: (context) => AyreSheet(
+        title: 'Recommendation alerts',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              "We'll tell you when a new recommendation is published. "
+              'Allow notifications on the next screen.',
+              style: AppTypo.reading(context.tokens),
             ),
-      ],
-      onClosed: (_) {
-        if (mounted) _select(origin);
-      },
+            const SizedBox(height: AppSpace.s21),
+            AyreButton(
+              label: 'Continue',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Not now'),
+            ),
+          ],
+        ),
+      ),
     );
-  }
-
-  /// Walks the four tabs, switching to each so its nav item (and, on Home, the
-  /// header controls) can be highlighted, then returns to the tab the person
-  /// was on.
-  Future<void> _startAppTour() async {
-    // Let first paint, or a pop back from Settings, settle before measuring.
-    await _settleTourTargets();
-    if (!mounted || SpotlightTour.isActive) return;
-    if (ModalRoute.of(context)?.isCurrent == false) return;
-    if (_returnTabsToRoot()) {
-      await _settleTourTargets();
-      if (!mounted || SpotlightTour.isActive) return;
+    if (!mounted ||
+        proceed != true ||
+        AuthService.instance.currentUser?.uid != uid) {
+      return;
     }
-    final origin = _index;
-    SpotlightTour.show(
-      context,
-      steps: [
-        for (final s in buildAppTourSteps())
-          SpotlightStep(
-            target: s.target,
-            title: s.title,
-            body: s.body,
-            onEnter: () => _select(s.tab),
-          ),
-      ],
-      onClosed: (_) {
-        if (mounted) _select(origin);
-      },
-    );
+    await push.setEnabledFromSettings(true);
   }
 
   void _onAccountResolved(String name) {
@@ -468,23 +385,19 @@ class _HomeShellState extends State<HomeShell> {
     final showDock = !wide && !keyboardOpen;
     final clearance = showDock ? AyreNavMetrics.clearanceOf(context) : 0.0;
 
+    // Wait until Home is visible. A cold-start notification can open a
+    // detail or Learn first. No drag recognizer competes with those pages.
+    if (_index == 0 && OnboardingStore.instance.notificationsIntent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_explainNotifications());
+      });
+    }
     final tabContent = VerificationBannerHost(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onHorizontalDragStart: keyboardOpen
-            ? null
-            : (_) => _tabSwipeDistance = 0,
-        onHorizontalDragUpdate: keyboardOpen
-            ? null
-            : (details) => _tabSwipeDistance += details.primaryDelta ?? 0,
-        onHorizontalDragEnd: keyboardOpen ? null : _finishTabSwipe,
-        child: _TabFade(
-          index: _index,
-          tabs: [
-            for (var i = 0; i < kNavDestinations.length; i++) _tabNavigator(i),
-          ],
-        ),
+      child: _TabFade(
+        index: _index,
+        tabs: [
+          for (var i = 0; i < kNavDestinations.length; i++) _tabNavigator(i),
+        ],
       ),
     );
 

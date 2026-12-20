@@ -21,20 +21,23 @@ enum LogoPlacement {
 
 /// Transparent Investee artwork with spacing before the wordmark.
 class LogoGlyph extends StatelessWidget {
-  const LogoGlyph({super.key, required this.height, this.wordmarkGap});
+  const LogoGlyph({super.key, required this.height, this.wordmarkGap, this.ink});
 
   /// Rendered height of the square image.
   final double height;
   final double? wordmarkGap;
+  final Color? ink;
 
   static const String assetPathDark = 'assets/brand/ayre_logo.png';
   static const String assetPathLight = 'assets/brand/ayre_logo_light.png';
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final assetPath = dark ? assetPathDark : assetPathLight;
+    // The light theme also places a light wordmark on its deep-green mast.
+    final color = ink ?? context.tokens.textPrimary;
+    final assetPath = color.computeLuminance() > 0.4
+        ? assetPathDark
+        : assetPathLight;
     return Padding(
       padding: EdgeInsetsDirectional.only(end: wordmarkGap ?? height * 0.3),
       child: Image.asset(
@@ -53,7 +56,7 @@ class LogoGlyph extends StatelessWidget {
                 'in',
                 style: AppTypo.display(
                   fontSize: height * 0.6,
-                  color: t.textPrimary,
+                  color: color,
                 ),
               ),
             ),
@@ -113,6 +116,7 @@ class LogoMark extends StatelessWidget {
               children: [
                 LogoGlyph(
                   height: h,
+                  ink: color,
                   wordmarkGap: isSplash ? AppSpace.s8 : null,
                 ),
                 Text(

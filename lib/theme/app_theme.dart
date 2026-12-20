@@ -6,21 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../widgets/ayre_tab_host.dart';
 
-// ─── Investee design system — the HTML "Visual Overhaul" is the source ────
-//
-// Semantic roles map 1:1 to the reference CSS variables (`.L` light, `.D`
-// dark):
-//   --bg → background · --card → surface · --ink → textPrimary
-//   --brand → accent · --mut → foregroundMuted · --line → hairline
-//   --soft → surfaceRaised/surfaceSunken · --gs → positiveSoft
-//   --up → positive · --dn → negative
-//   --mb/--mi/--mm/--gb/--gh → [AppThemeTokens.mast] (sage mast palette)
-// Saffron `#FF9933` is the notch / logo / unread cue only: never gain/loss,
-// never body text on ivory (use `highlightText`).
-//
-// Surface model: `background` → `surface` (cards) → `surfaceRaised` (tiles,
-// segmented tracks) → `surfaceSunken` (tracks, skeletons). Cards are flat and
-// opaque-bordered; shadows appear only on the explicitly raised hero surfaces.
+// Use the same interaction and mast colours on every tab. Reserve gain and
+// loss colours for outcomes, and saffron for notches and unread markers.
 
 /// One mast variant: fill plus the ink, muted ink, translucent glass plate and
 /// watermark-motif colours that sit on it.
@@ -94,6 +81,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     required this.surface,
     required this.surfaceRaised,
     required this.surfaceSunken,
+    required this.surfaceOverlay,
     required this.accent,
     required this.accentInk,
     required this.accentSoft,
@@ -109,6 +97,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     required this.foregroundSubtle,
     required this.textDisabled,
     required this.hairline,
+    required this.featuredBorder,
+    required this.fieldBorder,
     required this.navHairline,
     required this.shadowColor,
     required this.navBg,
@@ -139,7 +129,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// `--bg` — page canvas / scaffold.
   final Color background;
 
-  /// `--card` — cards, dialogs, sheets, the dock, input fields.
+  /// `--card` — cards, the dock and input fields.
   final Color surface;
 
   /// `--soft` — icon tiles, insets, segmented tracks, subordinate data.
@@ -147,6 +137,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   /// A tonal fill recessed into its parent (progress tracks, skeletons).
   final Color surfaceSunken;
+  final Color surfaceOverlay;
 
   /// `--brand` — primary fills, selected nav / segments, switches.
   final Color accent;
@@ -158,7 +149,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color accentSoft;
 
   /// Content on an [accent] fill: the page background of the same theme
-  /// (ivory on deep green, near-black on leaf).
+  /// (ivory on deep green, green-black on pale mint).
   final Color onAccent;
 
   /// `--up` — gain fills, bars and glyphs.
@@ -185,15 +176,16 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// `--mut` — captions and secondary copy.
   final Color foregroundMuted;
 
-  /// Tertiary text. The reference defines no lighter tier, so this equals
-  /// [foregroundMuted]; information must never rely on anything fainter.
+  /// Timestamps and placeholders only.
   final Color foregroundSubtle;
 
-  /// Disabled text: muted at 60% over the surface.
+  /// Disabled text only.
   final Color textDisabled;
 
-  /// `--line` — opaque 1px card/field/divider border.
+  /// `--line` — opaque 1px card/divider border.
   final Color hairline;
+  final Color featuredBorder;
+  final Color fieldBorder;
 
   /// The dock's top edge (same opaque line).
   final Color navHairline;
@@ -234,7 +226,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Saffron-family text that clears 4.5:1 on its theme's surfaces.
   final Color highlightText;
 
-  /// Default sage or dark-green mast.
+  /// Shared mast for tabs, onboarding and sign in.
   final MastPalette mast;
 
   /// Champagne mast for Create account.
@@ -243,7 +235,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Home mast in the two app themes.
   final MastPalette mastHome;
 
-  /// The remaining tab mastheads, in order of increasing lightness after Home.
+  /// Tab aliases use the standard mast in both themes.
   final MastPalette mastReports;
   final MastPalette mastLearn;
   final MastPalette mastProfile;
@@ -273,6 +265,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color? surface,
     Color? surfaceRaised,
     Color? surfaceSunken,
+    Color? surfaceOverlay,
     Color? accent,
     Color? accentInk,
     Color? accentSoft,
@@ -288,6 +281,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color? foregroundSubtle,
     Color? textDisabled,
     Color? hairline,
+    Color? featuredBorder,
+    Color? fieldBorder,
     Color? navHairline,
     Color? shadowColor,
     Color? navBg,
@@ -319,6 +314,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       surface: surface ?? this.surface,
       surfaceRaised: surfaceRaised ?? this.surfaceRaised,
       surfaceSunken: surfaceSunken ?? this.surfaceSunken,
+      surfaceOverlay: surfaceOverlay ?? this.surfaceOverlay,
       accent: accent ?? this.accent,
       accentInk: accentInk ?? this.accentInk,
       accentSoft: accentSoft ?? this.accentSoft,
@@ -334,6 +330,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       foregroundSubtle: foregroundSubtle ?? this.foregroundSubtle,
       textDisabled: textDisabled ?? this.textDisabled,
       hairline: hairline ?? this.hairline,
+      featuredBorder: featuredBorder ?? this.featuredBorder,
+      fieldBorder: fieldBorder ?? this.fieldBorder,
       navHairline: navHairline ?? this.navHairline,
       shadowColor: shadowColor ?? this.shadowColor,
       navBg: navBg ?? this.navBg,
@@ -371,6 +369,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       surface: c(surface, other.surface),
       surfaceRaised: c(surfaceRaised, other.surfaceRaised),
       surfaceSunken: c(surfaceSunken, other.surfaceSunken),
+      surfaceOverlay: c(surfaceOverlay, other.surfaceOverlay),
       accent: c(accent, other.accent),
       accentInk: c(accentInk, other.accentInk),
       accentSoft: c(accentSoft, other.accentSoft),
@@ -386,6 +385,8 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
       foregroundSubtle: c(foregroundSubtle, other.foregroundSubtle),
       textDisabled: c(textDisabled, other.textDisabled),
       hairline: c(hairline, other.hairline),
+      featuredBorder: c(featuredBorder, other.featuredBorder),
+      fieldBorder: c(fieldBorder, other.fieldBorder),
       navHairline: c(navHairline, other.navHairline),
       shadowColor: c(shadowColor, other.shadowColor),
       navBg: c(navBg, other.navBg),
@@ -421,16 +422,13 @@ extension AppThemeContext on BuildContext {
 
 // ─── Radii ─────────────────────────────────────────────────────────────────
 // The scalar constants remain for existing consumers (and now carry the new
-// values); the asymmetric card/button silhouettes live in [AppShape].
+// values); the asymmetric card silhouette lives in [AppShape].
 abstract final class AppRadius {
   /// Large corner of the card silhouette (the small TL corner is [small]).
   static const double card = 26;
 
-  /// The small top-left corner shared by cards and buttons.
+  /// The small top-left corner of primary cards.
   static const double small = 8;
-
-  /// Large corners of the button silhouette.
-  static const double buttonLarge = 28;
 
   /// Chips, fields, segments, tiles and compact icon controls.
   static const double chip = 13;
@@ -439,7 +437,7 @@ abstract final class AppRadius {
   static const double iconTile = 13;
 
   /// Selected segment inside a segmented track.
-  static const double segmentSelected = 10;
+  static const double segmentSelected = control;
 
   /// Sheet top corners.
   static const double sheet = 26;
@@ -447,9 +445,7 @@ abstract final class AppRadius {
   static const double pill = 999;
   static const double circle = 999;
 
-  /// Retained scalar for legacy `BorderRadius.circular(AppRadius.button)`
-  /// call sites: [buttonLarge] (visually a pill at the 55px height).
-  static const double button = buttonLarge;
+  static const double button = control;
 }
 
 /// Asymmetric silhouettes and geometry from the reference. A single scalar
@@ -463,13 +459,7 @@ abstract final class AppShape {
     bottomLeft: Radius.circular(AppRadius.card),
   );
 
-  /// Button: TL 8, TR/BR/BL 28.
-  static const BorderRadius button = BorderRadius.only(
-    topLeft: Radius.circular(AppRadius.small),
-    topRight: Radius.circular(AppRadius.buttonLarge),
-    bottomRight: Radius.circular(AppRadius.buttonLarge),
-    bottomLeft: Radius.circular(AppRadius.buttonLarge),
-  );
+  static const BorderRadius button = field;
 
   /// Fields, segments, tiles, compact icon controls.
   static const BorderRadius field = BorderRadius.all(
@@ -510,12 +500,12 @@ abstract final class AppShape {
   static const double switchInset = 3;
 
   /// Minimum mast heights and the rise at the right edge.
-  static const double mastHome = 214;
-  static const double mastTab = 146;
+  static const double mastHome = mastTab;
+  static const double mastTab = 120;
   static const double mastLogin = 322;
   static const double mastRegister = 233;
   static const double mastDiagonal = 55;
-  static const double tabMastDiagonal = 34;
+  static const double tabMastDiagonal = 21;
 
   /// Summary / identity cards overlap the mast bottom by this much.
   static const double mastOverlap = 21;
@@ -648,10 +638,9 @@ abstract final class AppTextScale {
   static const double page = 34;
   static const double stat = 34;
 
-  /// Reference Home greeting (15) and name (40). Used by the new `homeName` /
-  /// subtitle roles in Phase 4.
+  /// Home greeting and account name.
   static const double homeGreeting = 15;
-  static const double homeName = 40;
+  static const double homeName = 28;
 
   /// Legacy salutation sizes, retained unchanged for the current Home and
   /// onboarding call sites until their phases migrate them.
@@ -835,7 +824,7 @@ abstract final class AppTypo {
     letterSpacing: -0.8,
   );
 
-  /// Home name: 40 / 800 / 1.1 / −0.8.
+  /// Home name: 28 / 800 / 1.1 / −0.8.
   static TextStyle homeName(AppThemeTokens t, {Color? color}) => display(
     fontSize: AppTextScale.homeName,
     color: color ?? t.textPrimary,
@@ -918,7 +907,7 @@ abstract final class AppTypo {
   static TextStyle body(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.body,
     fontWeight: FontWeight.w500,
-    color: color ?? t.foregroundMuted,
+    color: color ?? t.textPrimary,
     height: 1.4,
   );
 
@@ -1038,39 +1027,31 @@ abstract final class AppElevation {
   static const List<BoxShadow> flat = <BoxShadow>[];
 
   /// Reference: offset (0, 13), blur 34, `rgba(7,34,25,.10)`.
-  static List<BoxShadow> raised(AppThemeTokens t, Brightness brightness) => [
-    BoxShadow(
-      color: t.shadowColor.withValues(
-        alpha: brightness == Brightness.dark ? 0.32 : 0.10,
-      ),
-      blurRadius: 34,
-      offset: const Offset(0, 13),
-    ),
-  ];
+  static List<BoxShadow> raised(AppThemeTokens t, Brightness brightness) =>
+      _shadow(t, brightness, 0.10);
 
-  /// Report summary / profile identity: `.13`.
-  static List<BoxShadow> raisedStrong(
+  static List<BoxShadow> raisedStrong(AppThemeTokens t, Brightness brightness) =>
+      _shadow(t, brightness, 0.13);
+
+  static List<BoxShadow> overlay(AppThemeTokens t, Brightness brightness) =>
+      _shadow(t, brightness, 0.18, blur: 20, offset: 6);
+
+  static List<BoxShadow> _shadow(
     AppThemeTokens t,
     Brightness brightness,
-  ) => [
-    BoxShadow(
-      color: t.shadowColor.withValues(
-        alpha: brightness == Brightness.dark ? 0.40 : 0.13,
+    double alpha, {
+    double blur = 34,
+    double offset = 13,
+  }) {
+    if (brightness == Brightness.dark) return flat;
+    return [
+      BoxShadow(
+        color: t.shadowColor.withValues(alpha: alpha),
+        blurRadius: blur,
+        offset: Offset(0, offset),
       ),
-      blurRadius: 34,
-      offset: const Offset(0, 13),
-    ),
-  ];
-
-  static List<BoxShadow> overlay(AppThemeTokens t, Brightness brightness) => [
-    BoxShadow(
-      color: t.shadowColor.withValues(
-        alpha: brightness == Brightness.dark ? 0.40 : 0.18,
-      ),
-      blurRadius: 20,
-      offset: const Offset(0, 6),
-    ),
-  ];
+    ];
+  }
 }
 
 // ─── Theme builder ─────────────────────────────────────────────────────────
@@ -1112,72 +1093,60 @@ abstract final class AppTheme {
     );
   }
 
-  static const _darkStandardMast = MastPalette._darkTab(
-    Color(0xFF1B2B22),
-    Color(0xFFB3C0B8),
+  static const _lightMast = MastPalette._lightTab(Color(0xFF0F3D2E));
+  static const _darkMast = MastPalette._darkTab(
+    Color(0xFF17271E),
+    Color(0xFFB7C6BC),
   );
 
-  static const _darkChampagneMast = MastPalette(
-    fill: Color(0xFF2C2819),
-    ink: Color(0xFFF2EFE6),
-    muted: Color(0xFFCFC6A4),
-    glass: Color(0x1AF2EFE6),
-    motif: Color(0x0DF2EFE6),
-  );
-
-  // Dark — near-black green canvas, charcoal-green cards, leaf accent.
   static const _dark = AppThemeTokens(
-    background: Color(0xFF0F1512),
-    surface: Color(0xFF18211C),
-    surfaceRaised: Color(0xFF202C26),
-    surfaceSunken: Color(0xFF202C26),
-    accent: Color(0xFF3FAE7C),
-    accentInk: Color(0xFF3FAE7C),
-    accentSoft: Color(0xFF202C26),
-    // The reference page background: near-black on leaf.
-    onAccent: Color(0xFF0F1512),
+    background: Color(0xFF0E1411),
+    surface: Color(0xFF161F1A),
+    surfaceRaised: Color(0xFF1E2A23),
+    surfaceSunken: Color(0xFF111A15),
+    surfaceOverlay: Color(0xFF25352C),
+    accent: Color(0xFFE3F2E9),
+    accentInk: Color(0xFFA8DCC0),
+    accentSoft: Color(0xFF1E3A2D),
+    onAccent: Color(0xFF0E1411),
     positive: Color(0xFF5FD39A),
-    positiveSoft: Color(0xFF1C3B2D),
+    positiveSoft: Color(0xFF17382A),
     negative: Color(0xFFF08A77),
-    // 16% of the dark negative over the card (the literal 12% is too faint).
-    negativeSoft: Color(0x29F08A77),
-    // Stale / attention: champagne foreground on the dark champagne fill.
-    neutral: Color(0xFFCFC6A4),
-    neutralSoft: Color(0xFF2C2819),
+    negativeSoft: Color(0xFF3A211D),
+    neutral: Color(0xFFD9CFA9),
+    neutralSoft: Color(0xFF2E2A1A),
     textPrimary: Color(0xFFF2EFE6),
-    foregroundMuted: Color(0xFFA3B0A8),
-    foregroundSubtle: Color(0xFFA3B0A8),
-    // Muted at 60% over the surface.
-    textDisabled: Color(0x99A3B0A8),
-    hairline: Color(0xFF27342D),
-    navHairline: Color(0xFF27342D),
-    shadowColor: Color(0xFF000000),
-    navBg: Color(0xFF18211C),
-    skeleton: Color(0xFF202C26),
-    avatarFill: Color(0xFF202C26),
+    foregroundMuted: Color(0xFFB4C2B9),
+    foregroundSubtle: Color(0xFF93A39A),
+    textDisabled: Color(0xFF6B7A71),
+    hairline: Color(0xFF2C3B33),
+    featuredBorder: Color(0xFF34463C),
+    fieldBorder: Color(0xFF6B7F73),
+    navHairline: Color(0xFF2C3B33),
+    shadowColor: transparent,
+    navBg: Color(0xFF161F1A),
+    skeleton: Color(0xFF1E2A23),
+    avatarFill: Color(0xFF1E2A23),
     avatarInk: Color(0xFFF2EFE6),
-    positiveText: Color(0xFF5FD39A),
-    negativeText: Color(0xFFF08A77),
-    neutralText: Color(0xFFCFC6A4),
+    positiveText: Color(0xFF7FE0AE),
+    negativeText: Color(0xFFF59C8B),
+    neutralText: Color(0xFFD9CFA9),
     highlight: Color(0xFFFF9933),
-    // Filled NEW badge foreground, as shown in the reference.
     onHighlight: Color(0xFF2B1600),
-    highlightSoft: Color(0x33FF9933),
-    highlightText: Color(0xFFFF9933),
-    mast: _darkStandardMast,
-    mastChampagne: _darkChampagneMast,
-    // The standard green starts the progression from Home to Profile.
-    mastHome: _darkStandardMast,
-    mastReports: MastPalette._darkTab(Color(0xFF24382D), Color(0xFFB9C6BE)),
-    mastLearn: MastPalette._darkTab(Color(0xFF2D4538), Color(0xFFBFCCC4)),
-    mastProfile: MastPalette._darkTab(Color(0xFF365243), Color(0xFFC5D2CA)),
+    highlightSoft: Color(0xFF3A2A12),
+    highlightText: Color(0xFFFFB066),
+    mast: _darkMast,
+    mastChampagne: MastPalette._darkTab(Color(0xFF2C2819), Color(0xFFD9CFA9)),
+    mastHome: _darkMast,
+    mastReports: _darkMast,
+    mastLearn: _darkMast,
+    mastProfile: _darkMast,
     notch: Color(0xFFFF9933),
-    homeAvatarFill: Color(0xFFF7F5EF),
-    homeAvatarInk: Color(0xFF0F3D2E),
-    focusRing: Color(0xFF3FAE7C),
-    // Black at 60%.
+    homeAvatarFill: Color(0xFFF2EFE6),
+    homeAvatarInk: Color(0xFF0E1411),
+    focusRing: Color(0xFFA8DCC0),
     scrim: Color(0x99000000),
-    splashTrack: Color(0xFF27342D),
+    splashTrack: Color(0xFF2C3B33),
   );
 
   // Light — ivory canvas, white cards, deep-green brand.
@@ -1186,6 +1155,7 @@ abstract final class AppTheme {
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFECF1E6),
     surfaceSunken: Color(0xFFECF1E6),
+    surfaceOverlay: Color(0xFFFFFFFF),
     accent: Color(0xFF0F3D2E),
     accentInk: Color(0xFF0F3D2E),
     accentSoft: Color(0xFFECF1E6),
@@ -1203,6 +1173,8 @@ abstract final class AppTheme {
     foregroundSubtle: Color(0xFF5A6660),
     textDisabled: Color(0x995A6660),
     hairline: Color(0xFFE3E3D6),
+    featuredBorder: Color(0xFFE3E3D6),
+    fieldBorder: Color(0xFF76837B),
     navHairline: Color(0xFFE3E3D6),
     // `rgba(7,34,25,…)` base for the reference shadows.
     shadowColor: Color(0xFF072219),
@@ -1218,15 +1190,7 @@ abstract final class AppTheme {
     onHighlight: Color(0xFF2B1600),
     highlightSoft: Color(0x29FF9933),
     highlightText: Color(0xFF8A4500),
-    // `.L` default mast.
-    mast: MastPalette(
-      fill: Color(0xFFDDE7D5),
-      ink: Color(0xFF0F3D2E),
-      muted: Color(0xFF4A6A57),
-      glass: Color(0x140F3D2E),
-      motif: Color(0x120F3D2E),
-    ),
-    // `.L.t2` champagne.
+    mast: _lightMast,
     mastChampagne: MastPalette(
       fill: Color(0xFFF0E6C8),
       ink: Color(0xFF0F3D2E),
@@ -1234,18 +1198,10 @@ abstract final class AppTheme {
       glass: Color(0x142B2A12),
       motif: Color(0x120F3D2E),
     ),
-    // `.L.hg` deep-green Home mast.
-    mastHome: MastPalette(
-      fill: Color(0xFF0F3D2E),
-      ink: Color(0xFFF7F5EF),
-      muted: Color(0xFFA9C2B3),
-      glass: Color(0x1FF7F5EF),
-      motif: Color(0x12F7F5EF),
-    ),
-    // Home green blended toward ivory at 7%, 14%, and 21%.
-    mastReports: MastPalette._lightTab(Color(0xFF1F4A3C)),
-    mastLearn: MastPalette._lightTab(Color(0xFF2F5749)),
-    mastProfile: MastPalette._lightTab(Color(0xFF406457)),
+    mastHome: _lightMast,
+    mastReports: _lightMast,
+    mastLearn: _lightMast,
+    mastProfile: _lightMast,
     notch: Color(0xFFFF9933),
     homeAvatarFill: Color(0xFFF7F5EF),
     homeAvatarInk: Color(0xFF0F3D2E),
@@ -1273,22 +1229,22 @@ abstract final class AppTheme {
       tertiary: t.highlight,
       onTertiary: t.onHighlight,
       error: t.negativeText,
-      onError: isDark ? t.background : const Color(0xFFFFFFFF),
+      onError: isDark ? t.background : t.surface,
       surface: t.surface,
       onSurface: t.textPrimary,
       onSurfaceVariant: t.foregroundMuted,
-      outline: t.hairline,
+      outline: t.fieldBorder,
       outlineVariant: t.navHairline,
       shadow: t.shadowColor,
       scrim: t.scrim,
       surfaceTint: transparent,
       surfaceDim: t.background,
-      surfaceBright: t.surface,
+      surfaceBright: t.surfaceOverlay,
       surfaceContainerLowest: t.background,
       surfaceContainerLow: t.background,
       surfaceContainer: t.surface,
       surfaceContainerHigh: t.surfaceRaised,
-      surfaceContainerHighest: t.surfaceRaised,
+      surfaceContainerHighest: t.surfaceOverlay,
       inverseSurface: t.textPrimary,
       onInverseSurface: t.background,
       inversePrimary: t.accentInk,
@@ -1399,20 +1355,20 @@ abstract final class AppTheme {
         systemOverlayStyle: overlayStyle(brightness),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: t.surface,
+        backgroundColor: t.surfaceOverlay,
         surfaceTintColor: transparent,
         elevation: 0,
         modalElevation: 0,
-        modalBackgroundColor: t.surface,
+        modalBackgroundColor: t.surfaceOverlay,
         modalBarrierColor: t.scrim,
         dragHandleColor: t.foregroundMuted,
         dragHandleSize: const Size(34, 4),
-        shape: const RoundedRectangleBorder(borderRadius: AppShape.sheetTop),
+        shape: AppShape.cardBorder(t, radius: AppShape.sheetTop),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: t.surface,
-        hintStyle: AppTypo.fieldValue(t, color: t.foregroundMuted),
+        hintStyle: AppTypo.fieldValue(t, color: t.foregroundSubtle),
         labelStyle: AppTypo.fieldLabel(t),
         floatingLabelStyle: AppTypo.fieldLabel(t, color: t.accentInk),
         helperStyle: AppTypo.meta(t),
@@ -1427,11 +1383,11 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.hairline),
+          borderSide: BorderSide(color: t.fieldBorder),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.hairline),
+          borderSide: BorderSide(color: t.fieldBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
@@ -1480,6 +1436,7 @@ abstract final class AppTheme {
           foregroundColor: t.textPrimary,
           disabledForegroundColor: t.textDisabled,
           backgroundColor: transparent,
+          disabledBackgroundColor: t.surfaceRaised,
           surfaceTintColor: transparent,
           elevation: 0,
           minimumSize: buttonMin,
@@ -1498,7 +1455,14 @@ abstract final class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
           textStyle: AppTypo.ui(fontSize: 13, fontWeight: FontWeight.w800),
-        ).copyWith(side: _buttonFocusEdge(t)),
+        ).copyWith(
+          side: _buttonFocusEdge(t),
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? t.surfaceRaised
+                : null,
+          ),
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -1515,9 +1479,9 @@ abstract final class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         shape: RoundedRectangleBorder(
           borderRadius: AppShape.field,
-          side: BorderSide(color: t.hairline),
+          side: BorderSide(color: t.fieldBorder),
         ),
-        side: BorderSide(color: t.hairline),
+        side: BorderSide(color: t.fieldBorder),
         checkmarkColor: t.onAccent,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -1528,7 +1492,7 @@ abstract final class AppTheme {
         linearMinHeight: 3,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: t.surface,
+        backgroundColor: t.surfaceOverlay,
         contentTextStyle: AppTypo.bodyStrong(t),
         actionTextColor: t.accentInk,
         elevation: 0,
@@ -1542,13 +1506,13 @@ abstract final class AppTheme {
       ),
       splashFactory: NoSplash.splashFactory,
       splashColor: t.accent.withValues(alpha: 0.06),
-      highlightColor: t.accent.withValues(alpha: 0.04),
+      highlightColor: t.accentInk.withValues(alpha: 0.12),
       hoverColor: t.accent.withValues(alpha: 0.05),
       focusColor: t.focusRing.withValues(alpha: 0.14),
       iconTheme: IconThemeData(color: t.textPrimary),
       primaryIconTheme: IconThemeData(color: t.textPrimary),
       dialogTheme: DialogThemeData(
-        backgroundColor: t.surface,
+        backgroundColor: t.surfaceOverlay,
         surfaceTintColor: transparent,
         elevation: 0,
         shadowColor: transparent,
@@ -1558,7 +1522,7 @@ abstract final class AppTheme {
         shape: AppShape.cardBorder(t),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: t.surface,
+        color: t.surfaceOverlay,
         surfaceTintColor: transparent,
         elevation: 0,
         shadowColor: transparent,
@@ -1567,7 +1531,7 @@ abstract final class AppTheme {
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(t.surface),
+          backgroundColor: WidgetStatePropertyAll(t.surfaceOverlay),
           surfaceTintColor: const WidgetStatePropertyAll(transparent),
           elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
@@ -1577,7 +1541,7 @@ abstract final class AppTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: t.surface,
+          color: t.surfaceOverlay,
           borderRadius: AppShape.field,
           border: Border.all(color: t.hairline),
         ),
@@ -1600,7 +1564,7 @@ abstract final class AppTheme {
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) =>
-              states.contains(WidgetState.selected) ? transparent : t.hairline,
+              states.contains(WidgetState.selected) ? transparent : t.fieldBorder,
         ),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -1609,13 +1573,13 @@ abstract final class AppTheme {
               states.contains(WidgetState.selected) ? t.accent : transparent,
         ),
         checkColor: WidgetStatePropertyAll(t.onAccent),
-        side: BorderSide(color: t.foregroundMuted, width: 1.5),
+        side: BorderSide(color: t.fieldBorder, width: 1.5),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? t.accent
-              : t.foregroundMuted,
+              : t.fieldBorder,
         ),
       ),
       listTileTheme: ListTileThemeData(

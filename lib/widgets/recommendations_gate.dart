@@ -9,7 +9,6 @@ import 'ayre_signals_section.dart';
 import 'explore_reports_card.dart';
 import 'locked_recommendations.dart';
 import 'recommendation_heading.dart';
-import 'recommendation_theme.dart';
 
 /// Chooses what Home shows in the Recommendations area:
 ///
@@ -42,32 +41,30 @@ class RecommendationsGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RecommendationTheme(
-      child: ListenableBuilder(
-        listenable: RecommendationAccess.instance,
-        builder: (context, _) => switch (RecommendationAccess.instance.access) {
-          RecommendationAccessState.unlocked => SignalsSection(
-            key: const ValueKey('recommendations-unlocked'),
-            marketData: marketData,
-            active: active,
-            controller: controller,
-            forceColumns: forceColumns,
-          ),
-          RecommendationAccessState.resolving => const _ResolvingSkeleton(
-            key: ValueKey('recommendations-resolving'),
-          ),
-          RecommendationAccessState.locked => Column(
-            key: const ValueKey('recommendations-locked'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const LockedRecommendationsSection(),
-              const SizedBox(height: AppSpace.cardGap),
-              ExploreReportsCard(onOpen: onOpenReports),
-              const CardLessonLink.report(),
-            ],
-          ),
-        },
-      ),
+    return ListenableBuilder(
+      listenable: RecommendationAccess.instance,
+      builder: (context, _) => switch (RecommendationAccess.instance.access) {
+        RecommendationAccessState.unlocked => SignalsSection(
+          key: const ValueKey('recommendations-unlocked'),
+          marketData: marketData,
+          active: active,
+          controller: controller,
+          forceColumns: forceColumns,
+        ),
+        RecommendationAccessState.resolving => const _ResolvingSkeleton(
+          key: ValueKey('recommendations-resolving'),
+        ),
+        RecommendationAccessState.locked => Column(
+          key: const ValueKey('recommendations-locked'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const LockedRecommendationsSection(),
+            const SizedBox(height: AppSpace.cardGap),
+            ExploreReportsCard(onOpen: onOpenReports),
+            const CardLessonLink.report(),
+          ],
+        ),
+      },
     );
   }
 }

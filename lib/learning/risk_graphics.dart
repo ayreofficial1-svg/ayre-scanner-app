@@ -113,9 +113,9 @@ class RiskPlot extends StatelessWidget {
                     : (e) => select(e.localPosition),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.rule),
+                    color: colors.sunken,
+                    borderRadius: AppShape.field,
+                    border: Border.all(color: adjustable ? colors.fieldBorder : colors.line),
                   ),
                   child: RepaintBoundary(
                     child: CustomPaint(
@@ -327,8 +327,8 @@ class _PlotPainter extends CustomPainter {
           tp.dispose();
         }
 
-        tag('Falls by $down%', colors.loss, false);
-        tag('Needs to rise $up% to get back', colors.gain, true);
+        tag('↓ −$down%', colors.loss, false);
+        tag('↑ +$up% to recover', colors.gain, true);
       }
     }
     if (plot.square case final square?) {
@@ -434,31 +434,29 @@ class PriceLadderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint();
-    for (final (top, bottom, tint) in [
-      (exit, entry, colors.gain),
-      (entry, stop, colors.loss),
-    ]) {
-      final band = Rect.fromLTRB(0, top, size.width, bottom);
-      canvas.drawRect(band, pen..color = tint.withValues(alpha: .13));
-      if (top == entry) {
-        canvas.save();
-        canvas.clipRect(band);
-        for (var x = -band.height; x < band.width; x += 12) {
-          canvas.drawLine(
-            Offset(x, bottom),
-            Offset(x + band.height, top),
-            pen..color = tint.withValues(alpha: .14),
-          );
-        }
-        canvas.restore();
-      }
+    canvas.drawRect(Offset.zero & size, pen..color = colors.sunken);
+    // Mark gain and loss distances on opposite edges, with a dashed loss
+    // band so a colour-blind reader can distinguish them at a glance.
+    pen.strokeWidth = 4;
+    canvas.drawLine(
+      Offset(size.width - 2, exit),
+      Offset(size.width - 2, entry),
+      pen..color = colors.gain,
+    );
+    for (double y = entry; y < stop; y += 9) {
+      canvas.drawLine(
+        Offset(2, y),
+        Offset(2, math.min(y + 5, stop)),
+        pen..color = colors.loss,
+      );
     }
+    pen.strokeWidth = 1;
     for (var i = 0; i <= 20; i++) {
       final y = 30 + (size.height - 60) * i / 20;
       canvas.drawLine(
         Offset(0, y),
         Offset(i % 5 == 0 ? 11 : 5, y),
-        pen..color = colors.muted.withValues(alpha: .65),
+        pen..color = colors.muted,
       );
     }
     for (final (index, y) in [stop, entry, exit].indexed) {

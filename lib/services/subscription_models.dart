@@ -60,31 +60,87 @@ class SubscriptionFailure {
   };
 }
 
-/// One plan as the store reports it. Every text field comes from store data;
-/// nothing here is written by hand.
+/// One plan as the store reports it. Prices represent the regular charge,
+/// even when the first billing phase is a free trial.
 class SubscriptionPlan {
   const SubscriptionPlan({
     required this.productId,
     required this.title,
     required this.price,
+    this.basePlanId,
+    this.rawPrice,
+    this.currencyCode,
+    this.billingMonths,
+    this.billingDays,
+    this.billingCycles,
     this.period,
     this.trial,
+    this.introductoryPrice,
     this.platformProduct,
   });
 
   final String productId;
+  final String? basePlanId;
+
+  // Multiple Google Play base plans can share an entitlement product ID.
+  String get selectionId =>
+      basePlanId == null ? productId : '$productId/$basePlanId';
 
   /// The store's title for the plan.
   final String title;
 
   /// The store's localised price string.
   final String price;
+  final double? rawPrice;
+  final String? currencyCode;
+
+  /// Calendar periods and fixed-day periods are compared separately.
+  final int? billingMonths;
+  final int? billingDays;
+
+  /// Null for auto-renewing plans, one for a prepaid period.
+  final int? billingCycles;
 
   /// The billing period in words, when the store reports it.
   final String? period;
 
-  /// A trial or introductory offer line, only when the store reports one.
+  /// Only present for an eligible free trial.
   final String? trial;
+  final String? introductoryPrice;
+
+  String get renewalPrice => period == null ? price : '$price/$period';
+  String get offer =>
+      [?trial, ?introductoryPrice, renewalPrice].join(', then ');
+  String get purchaseLabel => trial != null
+      ? 'Start free trial'
+      : 'Subscribe · ${introductoryPrice ?? renewalPrice}';
+
+  /// A tie, missing metadata or mixed currencies cannot support a value claim.
+  static SubscriptionPlan? bestValue(List<SubscriptionPlan> plans) {
+    if (plans.length < 2) return null;
+    final currency = plans.first.currencyCode;
+    if (currency == null || currency.isEmpty) return null;
+    final compareMonths = plans.first.billingMonths != null;
+    SubscriptionPlan? best;
+    var lowest = double.infinity;
+    for (final plan in plans) {
+      final amount = plan.rawPrice;
+      final units = compareMonths ? plan.billingMonths : plan.billingDays;
+      if (plan.currencyCode != currency ||
+          amount == null || !amount.isFinite || amount <= 0 ||
+          units == null || units <= 0) {
+        return null;
+      }
+      final perUnit = amount / units;
+      if ((perUnit - lowest).abs() < 1e-9) {
+        best = null;
+      } else if (perUnit < lowest) {
+        best = plan;
+        lowest = perUnit;
+      }
+    }
+    return best;
+  }
 
   /// Opaque reference to the platform product, used at purchase time.
   final Object? platformProduct;

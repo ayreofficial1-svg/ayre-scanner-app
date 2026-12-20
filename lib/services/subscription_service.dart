@@ -35,6 +35,7 @@ class SubscriptionService extends ChangeNotifier {
   String? _productId;
   DateTime? _expiresAt;
   List<SubscriptionPlan> _plans = const [];
+  int _planRequest = 0;
   SubscriptionOperation _operation = SubscriptionOperation.idle;
   SubscriptionFailure? _lastFailure;
   final List<GatewayUpdate> _held = [];
@@ -52,6 +53,11 @@ class SubscriptionService extends ChangeNotifier {
   DateTime? get expiresAt => _expiresAt;
 
   List<SubscriptionPlan> get plans => _plans;
+  SubscriptionPlan? get trialPlan =>
+      _plans.where((plan) => plan.trial != null).firstOrNull;
+  String? get trialOffer => trialPlan?.offer;
+  SubscriptionPlan? get suggestedPlan =>
+      trialPlan ?? SubscriptionPlan.bestValue(_plans) ?? _plans.firstOrNull;
   SubscriptionOperation get operation => _operation;
   bool get busy => _operation != SubscriptionOperation.idle;
   SubscriptionFailure? get lastFailure => _lastFailure;
@@ -85,6 +91,12 @@ class SubscriptionService extends ChangeNotifier {
   /// Called when an account signs in: shows that account's cached entitlement
   /// at once, then confirms it with the store.
   Future<void> attachUser(String uid) async {
+    // An introductory offer lookup can still be pending from onboarding.
+    // Refresh it in the signed-in context and ignore the old result.
+    ++_planRequest;
+    if (_operation == SubscriptionOperation.loadingPlans) {
+      _operation = SubscriptionOperation.idle;
+    }
     _uid = uid;
     _entitlement = EntitlementState.unknown;
     _cachedEntitlement = null;
@@ -118,6 +130,7 @@ class SubscriptionService extends ChangeNotifier {
   /// Called when the account signs out or changes. Clears this account's
   /// in-memory state and cached entitlement.
   void detachUser() {
+    ++_planRequest;
     final leaving = _uid;
     _uid = null;
     _entitlement = EntitlementState.unknown;
@@ -136,6 +149,7 @@ class SubscriptionService extends ChangeNotifier {
   /// Loads plans from the store.
   Future<void> loadPlans() async {
     if (_operation != SubscriptionOperation.idle) return;
+    final request = ++_planRequest;
     _operation = SubscriptionOperation.loadingPlans;
     _lastFailure = null;
     notifyListeners();
@@ -144,6 +158,9 @@ class SubscriptionService extends ChangeNotifier {
       result = await _gateway.loadPlans(kSubscriptionProductIds);
     } catch (_) {
       result = PlanLoadResult.failed(SubscriptionFailureKind.unknown);
+    }
+    if (request != _planRequest || _operation != SubscriptionOperation.loadingPlans) {
+      return;
     }
     _plans = result.plans;
     _lastFailure = _adapt(result.failure);

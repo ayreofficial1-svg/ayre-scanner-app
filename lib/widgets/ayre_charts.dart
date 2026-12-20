@@ -109,16 +109,7 @@ class _ChartDrawOnState extends State<ChartDrawOn>
 
 // ─── ProgressRing ──────────────────────────────────────────────────────────
 
-/// Circular course/lesson progress (Spec §12.2): 64px across, 6px thick, track
-/// in [AppThemeTokens.surfaceRaised], fill in the brand accent — switching to
-/// [AppThemeTokens.positive] on completion, which is the one place a
-/// completion genuinely is an affirmative outcome rather than a brand action.
-///
-/// Confirms plan §7 open decision #4 from the other direction: `ProgressRule`
-/// (`ayre_components.dart`) is a linear `LinearProgressIndicator`-backed bar
-/// despite the suggestive name, so this was written from scratch rather than
-/// adapted. Both survive — Learn's list rows use the rule, the continue-card
-/// uses the ring.
+/// Circular course progress uses the same accent at every percentage.
 class ProgressRing extends StatelessWidget {
   const ProgressRing({
     super.key,
@@ -139,8 +130,6 @@ class ProgressRing extends StatelessWidget {
   final Widget? label;
 
   final bool showPercent;
-
-  bool get _complete => value >= 0.999;
 
   double diameterOf(BuildContext context) {
     if (!showPercent || label != null) return size;
@@ -164,7 +153,7 @@ class ProgressRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final clamped = value.clamp(0.0, 1.0);
-    final fill = _complete ? t.positive : t.accent;
+    final fill = t.accent;
 
     final caption =
         label ??
@@ -174,7 +163,7 @@ class ProgressRing extends StatelessWidget {
                 format: (v) => '${v.round()}%',
                 fontSize: size * 0.24,
                 fontWeight: FontWeight.w600,
-                color: _complete ? t.positiveText : t.textPrimary,
+                color: t.textPrimary,
                 textAlign: TextAlign.center,
                 semanticsLabel: '${(clamped * 100).round()} percent complete',
               )

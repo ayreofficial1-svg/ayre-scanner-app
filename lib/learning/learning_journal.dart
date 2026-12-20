@@ -272,22 +272,19 @@ class _AccountJournalState extends State<_AccountJournal> {
       children: [
         Text(
           'Your notes are saved on this device, for this account only. Please leave out account numbers, passwords and any other sensitive details.',
-          style: AppTypo.body(t),
+          style: AppTypo.reading(t),
         ),
         LearnDisclosure(
           title: 'Where notes are kept',
           subtitle: 'Saved on this device for this account',
           child: Text(
             "Investee keeps your notes in the app's own stored preferences, and it doesn't add any extra encryption of its own. If you sign out, your entries are kept so they're still here when you come back. They don't sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app's data can also wipe out your notes.",
-            style: AppTypo.body(t),
+            style: AppTypo.reading(t),
           ),
         ),
         if (error != null) ...[
           const SizedBox(height: AppSpace.xs),
-          Semantics(
-            liveRegion: true,
-            child: Text(error, style: AppTypo.body(t, color: t.negativeText)),
-          ),
+          LearnFieldError(error),
         ],
         const SizedBox(height: AppSpace.s13),
         if (entries == null)
@@ -533,7 +530,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 child: Text(
                   _prompts[_prompt],
                   key: ValueKey(_prompt),
-                  style: LearnColors.of(context).title(23),
+                  style: LearnColors.of(context).sectionTitle,
                 ),
               ),
             ),
@@ -557,6 +554,7 @@ class _EntryEditorState extends State<_EntryEditor> {
               maxLines: 7,
               maxLength: 1600,
               textCapitalization: TextCapitalization.sentences,
+              errorBuilder: (context, message) => LearnFieldError(message),
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Enter a note.'
                   : null,
@@ -791,7 +789,7 @@ const _promptNames = [
   'My plan', 'Evidence', 'Orders', 'Money at risk', 'Shared risks', 'Pressure',
 ];
 const _prompts = [
-  'What is my plan, and where did the idea for it come from?',
+  'What is my plan, and what led me to it?',
   'What would I have to see to change my mind about this?',
   'If the price suddenly jumps, how might my order get filled (executed)?',
   'How much am I putting at risk, counting costs and the chance of a gap (the price jumping from one level to another without trading in between)?',
@@ -873,9 +871,6 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      if (!MediaQuery.disableAnimationsOf(context)) {
-        HapticFeedback.selectionClick();
-      }
       final updated = await _JournalStore.writeMarks(
         widget.uid,
         index: index,
@@ -941,7 +936,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
           liveRegion: true,
           child: Text(
             '$considered considered · $flagged to review',
-            style: c.title(22),
+            style: c.sectionTitle,
           ),
         ),
         Text(
@@ -1030,7 +1025,7 @@ class _CheckRow extends StatelessWidget {
       duration: duration,
       decoration: BoxDecoration(
         color: mark.isEmpty ? c.surface : c.tint(flagged ? 'risk' : 'market'),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppShape.field,
         border: Border.all(color: mark.isEmpty ? c.line : accent),
       ),
       padding: const EdgeInsets.all(14),
@@ -1039,7 +1034,7 @@ class _CheckRow extends StatelessWidget {
         children: [
           Text(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
           const SizedBox(height: 6),
-          Text(prompt, style: c.reading.copyWith(fontSize: 16)),
+          Text(prompt, style: c.reading),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -1053,14 +1048,14 @@ class _CheckRow extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      backgroundColor: mark == value ? accent : c.surface,
-                      foregroundColor: mark == value ? c.paper : c.ink,
-                      side: BorderSide(color: mark == value ? accent : c.line),
+                      backgroundColor: mark == value ? c.accent : c.surface,
+                      foregroundColor: mark == value ? c.onAccent : c.ink,
+                      side: BorderSide(color: mark == value ? c.accent : c.fieldBorder),
                     ),
                     icon: AyreIcon(
                       index == 0 ? AyreGlyph.check : AyreGlyph.flag,
                       size: 16,
-                      color: mark == value ? c.paper : c.muted,
+                      color: mark == value ? c.onAccent : c.muted,
                     ),
                     label: Text(value),
                   ),

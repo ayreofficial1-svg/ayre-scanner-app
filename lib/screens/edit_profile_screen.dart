@@ -65,6 +65,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await AuthService.instance.updateDisplayName(_name.text);
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _saving = false;
         _saveError = e.message;
@@ -80,10 +81,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final t = context.tokens;
     final canSave = _dirty && _valid && !_saving;
     final verified = AuthService.instance.currentUser?.emailVerified;
-    void save() {
-      HapticFeedback.mediumImpact();
-      _save();
-    }
 
     return AyrePageScaffold(
       title: 'Edit profile',
@@ -111,7 +108,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
             errorText: _dirty && !_valid ? _problem : _saveError,
-            onSubmitted: canSave ? (_) => save() : null,
+            onSubmitted: canSave ? (_) => _save() : null,
           ),
         ),
         if (widget.handle case final email? when email.isNotEmpty) ...[
@@ -141,7 +138,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         AyreButton(
           label: 'Save',
           busy: _saving,
-          onPressed: canSave ? save : null,
+          onPressed: canSave ? _save : null,
         ),
         const SizedBox(height: AppSpace.s13),
         AyreButton(

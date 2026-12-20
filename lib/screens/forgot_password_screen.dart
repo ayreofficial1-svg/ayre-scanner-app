@@ -57,7 +57,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
@@ -73,9 +72,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _loading = false;
         _sent = true;
       });
+      HapticFeedback.mediumImpact();
       _startCooldown();
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _loading = false;
         _error = e.message;

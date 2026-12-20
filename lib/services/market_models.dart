@@ -63,6 +63,7 @@ class Signal {
     this.exitRange,
     this.stop,
     this.addedOn,
+    this.revisedAt,
   });
 
   final String symbol;
@@ -75,6 +76,7 @@ class Signal {
   final SignalPriceRange? exitRange;
   final num? stop;
   final String? addedOn;
+  final String? revisedAt;
 
   // Two recommendations for the same symbol can have different lifetimes.
   // Older saved copies and payloads may only identify the symbol.
@@ -114,7 +116,12 @@ class Signal {
       exitPrice: _num(json, const ['exit_price', 'exitPrice']),
       exitRange: _range(json, 'exit'),
       stop: _num(json, const ['stop_loss', 'stoploss', 'stop']),
-      addedOn: _str(json, const ['date_added', 'added_on', 'created_at']),
+      // Older recommendations only recorded the day they were added.
+      addedOn: _str(json, const [
+        'published_on', 'date_added', 'added_on', 'created_at',
+      ]),
+      // Ordinary administrative changes also set updated_at.
+      revisedAt: _str(json, const ['revised_at', 'revised_on']),
     );
   }
 
@@ -137,6 +144,7 @@ class Signal {
     },
     if (stop != null) 'stop_loss': stop,
     if (addedOn != null) 'date_added': addedOn,
+    if (revisedAt != null) 'revised_at': revisedAt,
   };
 }
 
@@ -359,10 +367,8 @@ class InsightNote {
 
 /// One stock row inside a [WeeklyReport] — an admin-confirmed outcome for a
 /// past week, never computed by the app or the backend (see
-/// IMPLEMENTATION_SPEC_weekly_report_and_sentiment.md §A.4). [outcome] is
-/// exactly `"target"` or `"stop_loss"` — the same two spellings the backend
-/// validates on write, so a row that doesn't match either is dropped by
-/// [tryParse] rather than shown with a guessed meaning.
+/// IMPLEMENTATION_SPEC_weekly_report_and_sentiment.md §A.4). Keep unfamiliar
+/// outcome codes so the UI can show a neutral state without losing the row.
 class WeeklyReportStock {
   const WeeklyReportStock({
     required this.symbol,
@@ -380,9 +386,9 @@ class WeeklyReportStock {
   });
 
   final String symbol;
-  final num profitPct;
+  final num? profitPct;
 
-  /// `"target"` or `"stop_loss"` — see [targetHit].
+  /// Only `target` and `stop_loss` are confirmed outcomes.
   final String outcome;
 
   /// Optional company name shown under the symbol (Phase 6). Never required
@@ -418,24 +424,16 @@ class WeeklyReportStock {
   final int? durationDays;
 
   bool get targetHit => outcome == 'target';
+  bool get stopLossHit => outcome == 'stop_loss';
 
   static WeeklyReportStock? tryParse(Map<String, dynamic> json) {
     final symbol = _str(json, const ['symbol']);
     if (symbol == null) return null;
-    // `_str(...)?.toLowerCase()` is `String?` — even after the guard below
-    // only lets 'target'/'stop_loss' through, Dart doesn't type-promote a
-    // nullable local from a value-equality check (only from a `== null`
-    // check), so passing it straight to `outcome` (a non-nullable `String`
-    // field) doesn't typecheck. Resolving to a definite literal here avoids
-    // that without a null-assertion (`!`), which the rest of this file's
-    // `tryParse` methods never use.
-    final rawOutcome = _str(json, const ['outcome'])?.toLowerCase();
-    if (rawOutcome != 'target' && rawOutcome != 'stop_loss') return null;
-    final String outcome = rawOutcome == 'target' ? 'target' : 'stop_loss';
+    final outcome = _str(json, const ['outcome'])?.toLowerCase() ?? 'unknown';
     final rawBullish = json['bullish'];
     return WeeklyReportStock(
       symbol: symbol,
-      profitPct: _num(json, const ['profit_pct', 'profitPct']) ?? 0,
+      profitPct: _num(json, const ['profit_pct', 'profitPct']),
       outcome: outcome,
       name: _str(json, const ['name', 'company_name', 'companyName']),
       bullish: rawBullish is bool ? rawBullish : true,
@@ -458,7 +456,7 @@ class WeeklyReportStock {
   /// Round-trips through [tryParse]; see [Signal.toJson].
   Map<String, dynamic> toJson() => {
     'symbol': symbol,
-    'profit_pct': profitPct,
+    'profit_pct': ?profitPct,
     'outcome': outcome,
     if (name != null) 'name': name,
     'bullish': bullish,

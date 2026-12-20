@@ -49,12 +49,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (_password.text.isNotEmpty && _password.text == _current.text) {
       return 'Choose a password different from your current one';
     }
+    if (!_check.valid) return 'Follow the password requirements below.';
     return null;
   }
 
   Future<void> _submit() async {
     if (_busy) return;
-    HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
@@ -62,7 +62,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     });
     final ok =
         _currentError == null &&
-        _check.valid &&
         _newError == null &&
         AuthValidators.confirm(_password.text, _confirm.text) == null;
     if (!ok) return;
@@ -74,9 +73,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         newPassword: _password.text,
       );
       if (!mounted) return;
+      HapticFeedback.mediumImpact();
       Navigator.of(context).pop(true);
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _busy = false;
         _error = e.message;
@@ -154,14 +155,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ],
           ),
         ),
-        if (_submitted && !_check.valid) ...[
-          const SizedBox(height: AppSpace.md),
-          const AuthMessage(
-            message:
-                'Your new password does not meet the requirements '
-                'above.',
-          ),
-        ],
         if (_error != null) ...[
           const SizedBox(height: AppSpace.md),
           AuthMessage(message: _error!),

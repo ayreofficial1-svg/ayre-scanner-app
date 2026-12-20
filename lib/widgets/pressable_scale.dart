@@ -13,7 +13,7 @@ class PressableScale extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.borderRadius = AppRadius.card,
+    this.borderRadius = AppRadius.control,
     this.shape,
     this.scale = 0.99,
     this.hoverTint = true,
@@ -69,13 +69,15 @@ class _PressableScaleState extends State<PressableScale> {
           : (pressed ? AppMotion.pressIn : AppMotion.buttonPress),
       curve: pressed ? AppMotion.ease : AppMotion.easeInOut,
       child: Container(
-        foregroundDecoration: showRing
+        foregroundDecoration: showRing || pressed
             ? BoxDecoration(
                 borderRadius: radius,
-                border: Border.all(
-                  color: widget.focusColor ?? t.focusRing,
-                  width: 2,
-                ),
+                color: pressed
+                    ? (widget.focusColor ?? t.accentInk).withValues(alpha: 0.10)
+                    : null,
+                border: showRing
+                    ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
+                    : null,
               )
             : null,
         child: Material(
@@ -95,7 +97,8 @@ class _PressableScaleState extends State<PressableScale> {
                 : AppTheme.transparent,
             focusColor: t.accent.withValues(alpha: 0.08),
             splashColor: t.accent.withValues(alpha: 0.07),
-            highlightColor: t.accent.withValues(alpha: 0.04),
+            highlightColor: widget.focusColor?.withValues(alpha: 0.14) ??
+                t.surfaceRaised,
             child: widget.child,
           ),
         ),
@@ -151,7 +154,7 @@ class _PressableScaleRowState extends State<PressableScaleRow> {
           focusColor: t.accent.withValues(alpha: 0.08),
           hoverColor: t.accent.withValues(alpha: 0.05),
           splashColor: t.accent.withValues(alpha: 0.06),
-          highlightColor: t.accent.withValues(alpha: 0.03),
+          highlightColor: t.surfaceRaised,
           child: widget.child,
         ),
       ),

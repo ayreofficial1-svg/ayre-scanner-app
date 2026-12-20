@@ -1,5 +1,5 @@
 name: ayre_scanner
-description: "Investee: market research and signals."
+description: "Investee: market research and recommendations."
 publish_to: 'none'
 
 version: 2.1.0+2
@@ -24,11 +24,14 @@ dependencies:
   firebase_auth: ^6.1.0
   # Opens the required attribution link for the free "Ticker Logos by
   # AllInvestView" service the bundled assets/logos/ images were sourced
-  # from (see lib/screens/settings_screen.dart).
+  # from (see lib/screens/credits_screen.dart).
   url_launcher: ^6.3.0
   # Subscriptions through the App Store and Google Play. Only
   # lib/services/store_subscription_gateway.dart talks to this package.
   in_app_purchase: ^3.2.3
+  # Read subscription periods and eligible offers on each platform.
+  in_app_purchase_android: ^0.5.5
+  in_app_purchase_storekit: ^0.4.17
 
 dev_dependencies:
   flutter_test:

@@ -7,7 +7,6 @@
 // The "Testing" group in Settings with one switch that turns the paywall ON
 // or OFF on this device.
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../services/paywall_test_switch.dart';
 import '../../services/subscription_config.dart';
@@ -35,7 +34,6 @@ class PaywallTestingGroup extends StatelessWidget {
           builder: (context, _) {
             final value = PaywallTestSwitch.instance.enabled;
             void toggle(bool next) {
-              HapticFeedback.mediumImpact();
               PaywallTestSwitch.instance.set(next);
             }
 

@@ -60,13 +60,6 @@ class AyreInstrumentTile extends StatefulWidget {
 }
 
 class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
-  /// Backing for transparent logos. Logos are drawn for a white page, so the
-  /// plate is white in both light and dark mode; the few light-on-transparent
-  /// marks get a dark plate instead. These are image backings, not UI
-  /// surfaces, so they deliberately do not follow the theme.
-  static const Color _lightPlate = Color(0xFFFFFFFF);
-  static const Color _darkPlate = Color(0xFF061D16);
-
   /// `null` = not yet resolved this session (monogram shown meanwhile), `''`
   /// = confidently no logo, anything else = a display URL.
   String? _logoUrl;
@@ -141,7 +134,12 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
     // of tile colour around the artwork. The plate behind it is only what
     // shows through a transparent logo, and is chosen so the artwork stays
     // legible (see [StockLogoService.needsDarkPlate]).
-    final dark = StockLogoService.needsDarkPlate(widget.symbol);
+    // The known light-on-transparent exceptions need dark contrast. All
+    // other marks get an ivory plate at night and a white plate by day.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final plate = StockLogoService.needsDarkPlate(widget.symbol)
+        ? t.mast.fill
+        : dark ? t.textPrimary : t.surface;
     final radius = BorderRadius.circular(AppRadius.iconTile);
     return ExcludeSemantics(
       child: SizedBox(
@@ -155,11 +153,11 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
             border: Border.all(color: t.hairline),
           ),
           child: ClipRRect(
-            // Clip to the radius minus the 1 px edge so the artwork meets
+            // Clip to the shared control radius so the artwork meets
             // the hairline with no gap.
-            borderRadius: BorderRadius.circular(AppRadius.iconTile - 1),
+            borderRadius: radius,
             child: ColoredBox(
-              color: dark ? _darkPlate : _lightPlate,
+              color: plate,
               child: Image.asset(
                 logoUrl,
                 key: ValueKey(logoUrl),

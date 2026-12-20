@@ -215,7 +215,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'the price is when it runs, so it doesn\'t protect you.',
     ),
     LessonQuestion(
-      'An SL-M (stop-loss market) order reaches its trigger price. What '
+      'An SL-M (stop loss market) order reaches its trigger price. What '
       'usually happens next?',
       [
         'It turns into a limit order at the trigger price',
@@ -685,7 +685,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'levels': [
     LessonQuestion(
-      'Your entry price is ₹100, your stop is ₹90 and your planned exit price '
+      'Your entry price is ₹100, your stop loss is ₹90 and your planned exit price '
       'is ₹120. Where do you start measuring both the possible gain and the '
       'possible loss?',
       ['₹90', '₹100', '₹120'],
@@ -694,11 +694,11 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'measured from the price where you got in.',
     ),
     LessonQuestion(
-      'You keep your ₹100 entry price but move your stop from ₹90 down to '
+      'You keep your ₹100 entry price but move your stop loss from ₹90 down to '
       '₹85. What\'s the new planned loss per share?',
       ['₹5', '₹10', '₹15'],
       2,
-      '₹100 − ₹85 = ₹15. Moving the stop lower added ₹5 to the original ₹10 '
+      '₹100 − ₹85 = ₹15. Moving the stop loss lower added ₹5 to the original ₹10 '
       'of risk.',
     ),
     LessonQuestion(
@@ -739,7 +739,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'into a market order.',
     ),
     LessonQuestion(
-      'You bought at ₹100, planned a stop at ₹90, and ended up selling at '
+      'You bought at ₹100, planned a stop loss at ₹90, and ended up selling at '
       '₹84. How much did you lose, before fees?',
       ['₹10', '₹6', '₹16'],
       2,
@@ -749,9 +749,9 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'price_path': [
     LessonQuestion(
-      'Your stop is ₹90 and your planned exit price is ₹120. The price path '
+      'Your stop loss is ₹90 and your planned exit price is ₹120. The price path '
       'stays between ₹94 and ₹115. Which level does it touch?',
-      ['Neither', 'The stop', 'The planned exit price'],
+      ['Neither', 'The stop loss', 'The planned exit price'],
       0,
       'The whole path stays inside the two levels: the lowest point (₹94) is '
       'above ₹90 and the highest point (₹115) is below ₹120.',
@@ -901,11 +901,11 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'position_size': [
     LessonQuestion(
-      'A ₹100 risk budget allows 20 shares when the stop is ₹5 away. If the '
+      'A ₹100 risk budget allows 20 shares when the stop loss is ₹5 away. If the '
       'distance doubles, how many shares fit now?',
       ['20 shares', '40 shares', '10 shares'],
       2,
-      'With the stop twice as far away, each share now uses ₹10 of the same '
+      'With the stop loss twice as far away, each share now uses ₹10 of the same '
       '₹100 budget, so you can only buy half as many: 10 shares.',
     ),
     LessonQuestion(
@@ -917,17 +917,17 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'the ₹50 in this example.',
     ),
     LessonQuestion(
-      'You set a stop ₹5 below your entry price. What could push your actual '
+      'You set a stop loss ₹5 below your entry price. What could push your actual '
       'loss beyond ₹5 per share, before fees?',
       [
         'Buying a smaller quantity on its own',
-        'A fill exactly at the stop',
-        'A downward gap past the stop',
+        'A fill exactly at the stop loss',
+        'A downward gap past the stop loss',
       ],
       2,
-      'After a gap, the next buyer may be offering less than your stop price, '
+      'After a gap, the next buyer may be offering less than your stop loss price, '
       'so you sell lower than planned. A smaller quantity or a fill at the '
-      'stop wouldn\'t make the loss per share bigger.',
+      'stop loss wouldn\'t make the loss per share bigger.',
     ),
   ],
   'cost_drag': [
@@ -1200,7 +1200,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'Which part of a recommendation explains why the analyst published it?',
       ['The rationale', 'The price levels', 'The duration'],
       0,
-      'The rationale gives the reasons behind the idea, so you can compare '
+      'The rationale gives the reasons behind the recommendation, so you can compare '
       'them with the evidence yourself. The price levels and duration '
       'describe the plan, not the thinking behind it.',
     ),
@@ -1216,7 +1216,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'security. It isn\'t an order and it isn\'t an analyst ID.',
     ),
     LessonQuestion(
-      'What does "Date added" tell you on a recommendation?',
+      'What does “Published” tell you on a recommendation?',
       [
         'When the recommendation was published',
         'When your purchase settled',
@@ -1349,16 +1349,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'weekly_report_card': [
     LessonQuestion(
-      'Why should a Weekly Report show a stop outcome as well as a gain?',
+      'Why should a Weekly Report show a stop loss outcome as well as a gain?',
       [
         'Both kinds of outcome belong in the record',
-        'A stop cancels out a losing result',
+        'A stop loss cancels out a losing result',
         'Only a gain counts as a closed recommendation',
       ],
       0,
       'If you leave the losses out, the past results look better than they '
-      'really were. A stop doesn\'t cancel anything, and a recommendation '
-      'that hit its stop is just as closed as one that hit its target.',
+      'really were. A stop loss doesn\'t cancel anything, and a recommendation '
+      'that hit its stop loss is just as closed as one that hit its exit price.',
     ),
     LessonQuestion(
       'A report shows a gain of ₹10 on an entry price of ₹200. What\'s the '
@@ -1739,13 +1739,13 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'useful thing to do.',
     ),
     LessonQuestion(
-      'Your entry price stays at ₹100. You move your stop from ₹95 to ₹90 '
+      'Your entry price stays at ₹100. You move your stop loss from ₹95 to ₹90 '
       'because a loss feels painful. What happens to your planned risk per '
       'share?',
       ['It doubles', 'It halves', 'It stays at ₹5'],
       0,
-      'The gap between your entry and your stop grows from ₹5 to ₹10. Moving '
-      'the stop further away means you\'ve agreed to risk more, not less.',
+      'The gap between your entry and your stop loss grows from ₹5 to ₹10. Moving '
+      'the stop loss further away means you\'ve agreed to risk more, not less.',
     ),
   ],
   'confirmation_bias': [
@@ -1924,15 +1924,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'myth_fact': [
     LessonQuestion(
-      'A ₹90 stop triggers when a share opens at ₹84. Could you still end up '
+      'A ₹90 stop loss triggers when a share opens at ₹84. Could you still end up '
       'receiving less than ₹90?',
       [
-        'No, the stop locks in ₹90',
+        'No, the stop loss locks in ₹90',
         'Yes, a buyer might only offer less than ₹90',
-        'Only if you moved the stop down yourself',
+        'Only if you moved the stop loss down yourself',
       ],
       1,
-      'A gap can skip over prices. The stop can set off an order even when '
+      'A gap can skip over prices. The stop loss can set off an order even when '
       'nobody is offering ₹90, so it doesn\'t guarantee that price.',
     ),
     LessonQuestion(

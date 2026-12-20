@@ -1,13 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'ayre_components.dart' show ContentWidth;
+import 'ayre_masthead.dart';
 import 'ayre_nav_metrics.dart';
 import 'ayre_tab_host.dart';
 
-/// The shared scroll frame of the five tabs: pull-to-refresh, a centred
+/// The shared scroll frame of the four tabs: pull-to-refresh, a centred
 /// reading measure, theme-aware gutters and a bottom padding that always
 /// clears the dock and system insets.
 ///
@@ -22,6 +24,7 @@ class AyreTabScroll extends StatelessWidget {
     this.maxWidth,
     this.eager = false,
     this.header,
+    this.compactTitle,
   });
 
   /// Full-bleed header (a masthead block) laid out as the first scroll item
@@ -29,14 +32,15 @@ class AyreTabScroll extends StatelessWidget {
   /// the screen edges without per-screen negative offsets.
   final Widget? header;
 
+  /// The title to show once the full mast has collapsed.
+  final String? compactTitle;
+
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
   final ScrollController? controller;
   final double? maxWidth;
 
-  /// Builds every child at once (a scroll view over a plain `Column`) instead
-  /// of lazily. Needed where something must find an off-screen row by key —
-  /// the Profile tour.
+  /// Keeps off-screen notification targets mounted for ensureVisible.
   final bool eager;
 
   /// Bottom padding of the list: never less than the real system inset or the
@@ -84,22 +88,33 @@ class AyreTabScroll extends StatelessWidget {
           : padded;
     }
 
-    final Widget list = eager
-        ? SingleChildScrollView(
-            controller: controller,
-            physics: physics,
-            padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [?header, for (final c in children) gutterWrap(c)],
-            ),
-          )
-        : ListView(
-            controller: controller,
-            physics: physics,
-            padding: padding,
-            children: [?header, for (final c in children) gutterWrap(c)],
-          );
+    final frame = header is AyreMastScaffold ? header as AyreMastScaffold : null;
+    final mast = frame?.mast ?? header;
+    final items = [for (final child in children) gutterWrap(child)];
+    final list = CustomScrollView(
+      controller: controller,
+      physics: physics,
+      slivers: [
+        if (mast != null)
+          if (compactTitle != null)
+            _CollapsingMast(mast: mast, title: compactTitle!)
+          else
+            SliverToBoxAdapter(child: mast),
+        if (frame?.overlapChild != null)
+          SliverToBoxAdapter(child: frame!.buildOverlap(context)),
+        SliverPadding(
+          padding: padding,
+          sliver: eager
+              ? SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: items,
+                  ),
+                )
+              : SliverList.list(children: items),
+        ),
+      ],
+    );
 
     final body = hasHeader
         ? list
@@ -112,6 +127,86 @@ class AyreTabScroll extends StatelessWidget {
       onRefresh: onRefresh!,
       edgeOffset: MediaQuery.paddingOf(context).top + AppSpace.xl,
       child: body,
+    );
+  }
+}
+
+class _CollapsingMast extends StatelessWidget {
+  const _CollapsingMast({required this.mast, required this.title});
+
+  final Widget mast;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final top = MediaQuery.paddingOf(context).top;
+    final compactHeight = top + kToolbarHeight;
+    final compact = AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyleOver(t.mast.fill, Theme.of(context).brightness),
+      child: ColoredBox(
+        color: t.mast.fill,
+        child: SafeArea(
+          bottom: false,
+          child: ContentWidth(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutterOf(context)),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypo.sectionTitle(t, color: t.mast.ink),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Measure the expanded content with its real safe area and text scale.
+    // The week picker, for example, can need a second line on small phones.
+    return SliverResizingHeader(
+      minExtentPrototype: SizedBox(height: compactHeight),
+      maxExtentPrototype: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: compactHeight + AppSpace.s8),
+        // This second copy is for measurement only. It must never receive
+        // keyboard focus or appear in screen reader navigation.
+        child: ExcludeFocus(child: ExcludeSemantics(child: mast)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final remaining = constraints.maxHeight - compactHeight;
+          if (remaining <= 0) return compact;
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: mast,
+                ),
+                if (remaining < AppSpace.s8)
+                  IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Opacity(
+                        opacity: 1 - remaining / AppSpace.s8,
+                        child: compact,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

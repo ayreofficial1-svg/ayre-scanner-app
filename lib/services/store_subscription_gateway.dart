@@ -2,6 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart'
+    show RecurrenceMode;
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart'
+    show SK2Product, SK2SubscriptionOfferPaymentMode, SK2SubscriptionOfferType;
+import 'package:in_app_purchase_storekit/store_kit_wrappers.dart'
+    show SKProductDiscountPaymentMode;
 
 import 'subscription_config.dart';
 import 'subscription_gateway.dart';
@@ -9,8 +17,8 @@ import 'subscription_models.dart';
 
 /// [SubscriptionGateway] on Flutter's official `in_app_purchase` plugin (D-1).
 ///
-/// Uses only the plugin's platform-agnostic API. Every text field of a plan
-/// comes from the store's own product data.
+/// Platform-specific product details supply the billing interval, renewal
+/// price and trial terms. The original product is used for checkout.
 ///
 /// Platform notes:
 ///  * Android: owned subscriptions are read by asking the store to restore
@@ -95,25 +103,122 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
               : SubscriptionFailureKind.unknown,
         );
       }
-      // The first (default) offer for each product. One tile per product even
-      // when the store reports several offers.
-      final seen = <String>{};
-      final plans = <SubscriptionPlan>[];
+      // Google Play can return a base plan and a separate eligible offer
+      // for that same plan. Retain the trial's exact product/offer token.
+      final plans = <String, SubscriptionPlan>{};
       for (final details in response.productDetails) {
-        if (!seen.add(details.id)) continue;
-        plans.add(
-          SubscriptionPlan(
-            productId: details.id,
-            title: details.title,
-            price: details.price,
-            platformProduct: details,
-          ),
-        );
+        final plan = await _readPlan(details);
+        final previous = plans[plan.selectionId];
+        if (previous == null || previous.trial == null && plan.trial != null) {
+          plans[plan.selectionId] = plan;
+        }
       }
-      return PlanLoadResult.plans(plans);
+      return PlanLoadResult.plans(plans.values.toList(growable: false));
     } catch (_) {
       return PlanLoadResult.failed(SubscriptionFailureKind.unknown);
     }
+  }
+
+  Future<SubscriptionPlan> _readPlan(ProductDetails product) async {
+    var price = product.price;
+    var rawPrice = product.rawPrice;
+    var currency = product.currencyCode;
+    String? basePlanId;
+    int? billingCycles;
+    _StorePeriod? period;
+    _StorePeriod? trial;
+    final introductory = <String>[];
+    if (product is GooglePlayProductDetails) {
+      final index = product.subscriptionIndex;
+      final offers = product.productDetails.subscriptionOfferDetails;
+      if (offers != null && index != null && index < offers.length &&
+          offers[index].pricingPhases.isNotEmpty) {
+        final offer = offers[index];
+        basePlanId = offer.basePlanId;
+        final phases = offer.pricingPhases;
+        // ProductDetails.price is the *first* phase, often zero.
+        final recurring = phases.last;
+        billingCycles = switch (recurring.recurrenceMode) {
+          RecurrenceMode.infiniteRecurring => null,
+          RecurrenceMode.finiteRecurring => recurring.billingCycleCount,
+          RecurrenceMode.nonRecurring => 1,
+        };
+        price = recurring.formattedPrice;
+        rawPrice = recurring.priceAmountMicros / 1000000;
+        currency = recurring.priceCurrencyCode;
+        period = _StorePeriod.parse(recurring.billingPeriod);
+        for (final phase in phases.take(phases.length - 1)) {
+          final interval = _StorePeriod.parse(phase.billingPeriod);
+          if (interval == null) continue;
+          final cycles = phase.billingCycleCount;
+          if (phase.priceAmountMicros == 0 && phase == phases.first) {
+            trial = interval.repeated(cycles);
+          } else {
+            introductory.add(
+              '${phase.formattedPrice}/${interval.label}'
+              '${cycles > 0 ? ' for ${interval.repeated(cycles).duration}' : ''}',
+            );
+          }
+        }
+      }
+    } else if (product is AppStoreProduct2Details) {
+      final info = product.sk2Product.subscription;
+      if (info != null) {
+        final renewal = info.subscriptionPeriod;
+        period = _StorePeriod(renewal.value, renewal.unit.name);
+        for (final offer in info.promotionalOffers) {
+          if (offer.type == SK2SubscriptionOfferType.introductory &&
+              offer.paymentMode == SK2SubscriptionOfferPaymentMode.freeTrial) {
+            trial = _StorePeriod(
+              offer.period.value, offer.period.unit.name,
+            ).repeated(offer.periodCount);
+            break;
+          }
+        }
+      }
+    } else if (product is AppStoreProductDetails) {
+      final renewal = product.skProduct.subscriptionPeriod;
+      if (renewal != null && renewal.numberOfUnits > 0) {
+        period = _StorePeriod(renewal.numberOfUnits, renewal.unit.name);
+      }
+      final offer = product.skProduct.introductoryPrice;
+      // StoreKit 1 spells the enum value "freeTrail".
+      if (offer != null &&
+          offer.paymentMode == SKProductDiscountPaymentMode.freeTrail) {
+        final length = offer.subscriptionPeriod;
+        trial = _StorePeriod(
+          length.numberOfUnits, length.unit.name,
+        ).repeated(offer.numberOfPeriods);
+      }
+    }
+    if (trial != null && product is! GooglePlayProductDetails) {
+      // An App Store introductory offer can be configured but unavailable
+      // to this Apple ID. Never promise it on an inconclusive response.
+      try {
+        if (!await SK2Product.isIntroductoryOfferEligible(product.id)) {
+          trial = null;
+        }
+      } catch (_) {
+        trial = null;
+      }
+    }
+    return SubscriptionPlan(
+      productId: product.id,
+      basePlanId: basePlanId,
+      title: product.title,
+      price: price,
+      rawPrice: rawPrice,
+      currencyCode: currency,
+      period: period?.label,
+      billingMonths: period?.months,
+      billingDays: period?.days,
+      billingCycles: billingCycles,
+      trial: trial != null && trial.count > 0
+          ? '${trial.count}-${trial.unit} free trial'
+          : null,
+      introductoryPrice: introductory.isEmpty ? null : introductory.join(', then '),
+      platformProduct: product,
+    );
   }
 
   @override
@@ -306,4 +411,34 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
     _started = false;
     await _updates.close();
   }
+}
+
+class _StorePeriod {
+  const _StorePeriod(this.count, this.unit);
+
+  final int count;
+  final String unit;
+
+  static _StorePeriod? parse(String iso) {
+    final match = RegExp(r'^P([1-9]\d*)([DWMY])$').firstMatch(iso);
+    if (match == null) return null;
+    const units = {'D': 'day', 'W': 'week', 'M': 'month', 'Y': 'year'};
+    return _StorePeriod(int.parse(match[1]!), units[match[2]]!);
+  }
+
+  _StorePeriod repeated(int cycles) =>
+      _StorePeriod(count * (cycles > 0 ? cycles : 1), unit);
+
+  String get label => count == 1 ? unit : duration;
+  String get duration => '$count $unit${count == 1 ? '' : 's'}';
+  int? get months => switch (unit) {
+    'month' => count,
+    'year' => count * 12,
+    _ => null,
+  };
+  int? get days => switch (unit) {
+    'day' => count,
+    'week' => count * 7,
+    _ => null,
+  };
 }

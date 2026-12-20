@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// The Investee icon vocabulary on a 24-unit grid, with the supplied artwork
 /// and additional glyphs for existing controls.
 enum FinanceGlyph {
@@ -61,7 +63,7 @@ class FinanceIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolved =
-        color ?? IconTheme.of(context).color ?? const Color(0xFF124B32);
+        color ?? IconTheme.of(context).color ?? context.tokens.textPrimary;
     Widget icon = SizedBox(
       width: size,
       height: size,

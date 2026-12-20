@@ -36,15 +36,11 @@ class DailyConceptHero extends StatelessWidget {
     final daily = concept.lessonIn(library);
     final next = suggestion;
     if (daily == null && next == null) return const SizedBox.shrink();
-    final resume = next != null && library.resume?.id == next.id;
-    final step = next == null ? 0 : library.stepOf(next);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (daily != null)
           AyreCard(
-            color: c.tint(daily.subject.id),
-            borderColor: c.chapterInk(daily.subject.id).withValues(alpha: .22),
             padding: const EdgeInsets.all(18),
             onTap: () => showLearnPage(
               context,
@@ -59,7 +55,7 @@ class DailyConceptHero extends StatelessWidget {
                     MediaQuery.textScalerOf(context).scale(16) * 17;
                 final question = Text(
                   concept.titleFor(daily),
-                  style: c.title(24),
+                  style: c.sectionTitle,
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -93,10 +89,10 @@ class DailyConceptHero extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Explore today’s concept',
-                            style: c.label.copyWith(fontSize: 15, color: accent),
+                            style: c.label.copyWith(color: c.forest),
                           ),
                         ),
-                        AyreIcon(AyreGlyph.forward, color: accent, size: 18),
+                        AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
                       ],
                     ),
                   ],
@@ -104,11 +100,9 @@ class DailyConceptHero extends StatelessWidget {
               },
             ),
           ),
-        if (next != null && (resume || next.id != daily?.id))
+        if (next != null && next.id != daily?.id)
           LearnRow(
-            title: resume
-                ? 'Continue lesson  ·  Step ${step == 0 ? 1 : step} of ${next.pages.length}'
-                : library.progress.completed.isEmpty
+            title: library.progress.completed.isEmpty
                 ? 'Start here'
                 : 'Up next',
             subtitle: next.title,
@@ -118,7 +112,7 @@ class DailyConceptHero extends StatelessWidget {
               thickness: 3,
               showPercent: false,
               label: AyreIcon(
-                resume ? AyreGlyph.play : AyreGlyph.learn,
+                AyreGlyph.learn,
                 color: c.forest,
                 size: 18,
               ),
@@ -246,12 +240,12 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
             style: c.kicker.copyWith(color: c.chapterInk(lesson.subject.id)),
           ),
           const SizedBox(height: 12),
-          Semantics(header: true, child: Text(headline, style: c.title())),
+          Semantics(header: true, child: Text(headline, style: c.pageTitle)),
           const SizedBox(height: 18),
           DecoratedBox(
             decoration: BoxDecoration(
               color: c.tint(lesson.subject.id),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppShape.field,
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -296,17 +290,14 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           const SizedBox(height: 12),
           LearnRow(
             title: lesson.title == headline ? 'Open the full lesson' : lesson.title,
-            subtitle: [
-              if (lesson.number != null) 'Lesson ${lesson.number}',
-              lesson.metadata,
-            ].join('  ·  '),
+            subtitle: lesson.metadata,
             onTap: () =>
                 openLesson(context, lesson, resume: !library.explored(lesson)),
           ),
           if (lesson.questions.isNotEmpty)
             LearnRow(
               title: 'Practise this concept',
-              subtitle: 'Optional flashcards and reviews that come back on a schedule.',
+              subtitle: 'Review with flashcards',
               leading: AyreIcon(AyreGlyph.refresh, color: c.forest),
               onTap: () =>
                   showLearnPage(context, PracticeScreen(topic: lesson.key)),
@@ -315,7 +306,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
             LearnRow(
               leading: AyreIcon(AyreGlyph.history, color: c.forest),
               title: 'Past concepts',
-              subtitle: 'Revisit a question you’ve seen before. Try answering it from memory before you look at the example.',
+              subtitle: 'Revisit earlier questions',
               onTap: () => showLearnPage(context, _Archive(today: _today)),
             ),
           const SizedBox(height: 18),
@@ -354,13 +345,13 @@ class _RevealState extends State<_Reveal> {
       button: true,
       child: Material(
         color: c.sage,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppShape.field,
         child: InkWell(
           onTap: () {
             setState(() => _expanded = !_expanded);
             if (_expanded) unawaited(LearningScope.of(context).markDay());
           },
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppShape.field,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -370,7 +361,7 @@ class _RevealState extends State<_Reveal> {
                   children: [
                     Expanded(
                       child: Text(
-                        _expanded ? 'The idea' : widget.label,
+                        _expanded ? 'The concept' : widget.label,
                         style: c.label.copyWith(color: c.forest),
                       ),
                     ),
@@ -395,7 +386,7 @@ class _RevealState extends State<_Reveal> {
                       : Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            'What’s the one idea you’d want to remember tomorrow?',
+                            'What’s one point you’d like to remember tomorrow?',
                             style: c.meta,
                           ),
                         ),
@@ -539,7 +530,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
             _loading
                 ? 'Checking your reminder…'
                 : time == null
-                ? 'Pick a time to receive a reminder on this device.'
+                ? 'Choose a reminder time for this device.'
                 : 'Scheduled around ${time.format(context)} local time.',
             style: c.reading,
           ),

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../learning/contextual_learning.dart';
 import '../services/market_models.dart';
@@ -14,6 +13,7 @@ import 'ayre_masthead.dart';
 import 'ayre_sheet.dart';
 import 'ayre_tab_scroll.dart';
 import 'figure.dart';
+import 'first_use_tip.dart';
 import 'pressable_scale.dart';
 import 'responsive.dart';
 
@@ -67,7 +67,6 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
 
   void _select(int index) {
     if (index < 0 || index >= widget.reports.length || index == _index) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _selectedId = widget.reports[index].id;
       _showAll = false;
@@ -78,7 +77,6 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
   void _openPicker() {
     final reports = widget.reports;
     final selectedIndex = _index;
-    HapticFeedback.selectionClick();
     showAyreSheet<void>(
       context: context,
       builder: (_) => _WeekPickerSheet(
@@ -122,6 +120,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     );
 
     return AyreTabScroll(
+      compactTitle: 'Reports',
       eager: true,
       controller: widget.controller,
       onRefresh: widget.onRefresh,
@@ -133,16 +132,27 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           hasSummary: true,
           onOlder: index < reports.length - 1 ? () => _select(index + 1) : null,
           onNewer: index > 0 ? () => _select(index - 1) : null,
-          onPick: reports.length > 1 ? _openPicker : null,
+          onPick: _openPicker,
         ),
         overlapChild: _ReportSummary(stocks: stocks, animate: animate),
       ),
       children: [
-        const ContextualLearning(LearnContext.reports),
+        const SizedBox(height: AppSpace.s13),
+        const FirstUseTip.reports(),
+        const CardLessonLink.report(),
+        const SizedBox(height: AppSpace.s8),
         if (widget.stale) ...[
-          Text(
-            'Showing the last available reports.',
-            style: AppTypo.meta(context.tokens),
+          Semantics(
+            liveRegion: true,
+            child: AyreCard(
+              radius: AppRadius.control,
+              color: context.tokens.neutralSoft,
+              padding: const EdgeInsets.all(AppSpace.s13),
+              child: Text(
+                'Showing the last available reports.',
+                style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
+              ),
+            ),
           ),
           const SizedBox(height: AppSpace.s13),
         ],
@@ -178,7 +188,6 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
             expanded: _showAll,
             count: stocks.length,
             onTap: () {
-              HapticFeedback.selectionClick();
               setState(() => _showAll = !_showAll);
             },
           ),
@@ -216,30 +225,27 @@ class WeeklyReportMast extends StatelessWidget {
     final week = report;
     final status = index == 0 ? 'Latest week' : 'Earlier week';
 
+    final titleStyle = AppTypo.pageTitle(t, color: p.ink);
+    final title = Semantics(
+      header: true,
+      child: Text('Reports', style: titleStyle),
+    );
+
     return AyreMasthead.tab(
       tone: tone,
-      height: week == null && !hasSummary ? 116 : AppShape.mastTab,
       overlap: hasSummary ? AppShape.mastOverlap : 0,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Weekly Report',
-              style: AppTypo.pageTitle(t, color: p.ink),
-            ),
-          ),
-          if (week != null) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Wrap(
-              spacing: AppSpace.s8,
-              runSpacing: AppSpace.s8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Semantics(
-                  label:
-                      '${_spokenWeekRange(week.weekStart, week.weekEnd)}. $status'
+      child: week == null
+          ? title
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final date = formatWeekRange(week.weekStart, week.weekEnd);
+                final dateStyle = AppTypo.bodyStrong(t, color: p.ink);
+                final pickerWidth = singleLineTextWidth(context, date, dateStyle) +
+                    (onPick == null ? 0 : AppSpace.xs + 16);
+                final titleWidth = singleLineTextWidth(context, 'Reports', titleStyle);
+                final space = constraints.maxWidth - titleWidth - AppSpace.s8;
+                final picker = Semantics(
+                  label: '${_spokenWeekRange(week.weekStart, week.weekEnd)}. $status'
                       '${total > 1 ? ', ${index + 1} of $total' : ''}',
                   button: onPick != null,
                   onTap: onPick,
@@ -250,92 +256,65 @@ class WeeklyReportMast extends StatelessWidget {
                     shape: AppShape.field,
                     focusColor: p.ink,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: onPick == null ? 0 : AppSpace.minTarget,
-                      ),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: Wrap(
-                          spacing: AppSpace.s8,
-                          runSpacing: AppSpace.s8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              formatWeekRange(week.weekStart, week.weekEnd),
-                              style: AppTypo.subtitle(t, color: p.muted),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: p.glass,
-                                      borderRadius: AppShape.field,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      child: Text(
-                                        status,
-                                        style: AppTypo.meta(t, color: p.ink),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (onPick != null) ...[
-                                  const SizedBox(width: AppSpace.s8),
-                                  FinanceIcon(
-                                    FinanceGlyph.chevron,
-                                    quarterTurns: 1,
-                                    size: 16,
-                                    color: p.ink,
-                                  ),
-                                ],
-                              ],
+                      constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: Text(date, style: dateStyle)),
+                          if (onPick != null) ...[
+                            const SizedBox(width: AppSpace.xs),
+                            FinanceIcon(
+                              FinanceGlyph.chevron,
+                              quarterTurns: 1,
+                              size: 16,
+                              color: p.ink,
                             ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                if (total > 1)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                );
+                // The week picker reaches every report even when both
+                // adjacent-week shortcuts would crowd the date.
+                if (space < pickerWidth) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, picker],
+                  );
+                }
+                final shortcuts = total > 1 &&
+                    space >= pickerWidth + 2 * AppSpace.minTarget;
+                return Row(
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: AppSpace.s8),
+                    if (shortcuts)
                       MastIconButton(
                         palette: p,
                         semanticLabel: 'Older week',
                         onTap: onOlder,
-                        child: FinanceIcon(
+                        child: const FinanceIcon(
                           FinanceGlyph.chevron,
                           quarterTurns: 2,
                           size: 20,
-                          color: p.ink,
                         ),
                       ),
+                    picker,
+                    if (shortcuts)
                       MastIconButton(
                         palette: p,
                         semanticLabel: 'Newer week',
                         onTap: onNewer,
-                        child: FinanceIcon(
+                        child: const FinanceIcon(
                           FinanceGlyph.chevron,
                           size: 20,
-                          color: p.ink,
                         ),
                       ),
-                    ],
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -349,13 +328,12 @@ class _ReportSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final unknown = stocks.where((s) => !s.targetHit && !s.stopLossHit).length;
     final cells = [
       (stocks.length, 'Recommendations'),
       (stocks.where((stock) => stock.targetHit).length, 'Exit price hit'),
-      (
-        stocks.where((stock) => stock.outcome == 'stop_loss').length,
-        'Stop hit',
-      ),
+      (stocks.where((stock) => stock.stopLossHit).length, 'Stop loss hit'),
+      if (unknown > 0) (unknown, 'Outcome unavailable'),
     ];
     const valueSize = 21.0;
     const valueWeight = FontWeight.w800;
@@ -408,6 +386,7 @@ class _ReportSummary extends StatelessWidget {
 
     return AyreCard(
       strongShadow: true,
+      notch: true,
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -563,8 +542,16 @@ class WeeklyResultCard extends StatelessWidget {
     required this.stock,
     required this.report,
     this.marker,
-  });
+  }) : sample = false;
 
+  const WeeklyResultCard.sample({
+    super.key,
+    required this.stock,
+    required this.report,
+  }) : sample = true,
+       marker = null;
+
+  final bool sample;
   final ReportMarker? marker;
 
   final WeeklyReportStock stock;
@@ -573,14 +560,17 @@ class WeeklyResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final outcome = stock.targetHit ? 'Exit price hit' : 'Stop hit';
-    final outcomeColor = stock.targetHit ? t.positiveText : t.negativeText;
+    final (outcome, outcomeColor) = switch (stock.outcome) {
+      'target' => ('Exit price hit', t.positiveText),
+      'stop_loss' => (sample ? 'Stop hit' : 'Stop loss hit', t.negativeText),
+      _ => ('Outcome unavailable', t.foregroundMuted),
+    };
     final name = stock.name?.trim() ?? '';
     final hasName =
         name.isNotEmpty && name.toUpperCase() != stock.symbol.toUpperCase();
     final pct = stock.profitPct;
     final pnl = stock.pnlAmount;
-    final returnText = pct.isFinite ? formatDelta(pct) : '—';
+    final returnText = pct != null && pct.isFinite ? formatDelta(pct) : '—';
     final profitText = pnl != null && pnl.isFinite
         ? _formatSignedRupees(pnl)
         : null;
@@ -613,7 +603,10 @@ class WeeklyResultCard extends StatelessWidget {
     final symbolStyle = AppTypo.rowLabel(
       t,
     ).copyWith(fontSize: 17, fontWeight: FontWeight.w800);
-    final returnStyle = AppTypo.ticker(fontSize: 18, color: signedTone(pct));
+    final returnStyle = AppTypo.ticker(
+      fontSize: 18,
+      color: pct == null ? t.foregroundMuted : signedTone(pct),
+    );
     final profitStyle = AppTypo.value(
       t,
       color: pnl == null ? null : signedTone(pnl),
@@ -652,14 +645,63 @@ class WeeklyResultCard extends StatelessWidget {
       ],
     );
 
-    final header = marker?.call(ReportField.identity, identity) ?? identity;
+    const sampleChip = AyreChip(label: 'Sample', tone: ChipTone.neutral);
+    if (sample) {
+      return _ReportStockFrame(
+        summary: [
+          'Sample, not a real result',
+          hasName ? name : stock.symbol,
+          outcome,
+          if (movement != null) 'Entry price $entryValue, exit price $exitValue',
+        ].join(', '),
+        outcomeColor: outcomeColor,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.xs,
+              children: [
+                Text(hasName ? name : stock.symbol, style: symbolStyle),
+                sampleChip,
+              ],
+            ),
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.xs,
+              children: [
+                Text(outcome, style: AppTypo.bodyStrong(t, color: outcomeColor)),
+                if (movement != null) Text(movement, style: AppTypo.value(t)),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    final header = marker?.call(
+      ReportField.identity,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [sampleChip, const SizedBox(height: AppSpace.xs), identity],
+      ),
+    ) ?? identity;
     final result = marker?.call(ReportField.returns, returns) ?? returns;
-    return _ReportStockFrame(
+    String changeLabel(num value) =>
+        value > 0 ? 'Gain' : (value < 0 ? 'Loss' : 'Change');
+
+    final frame = _ReportStockFrame(
       summary: marker != null ? null : [
         stock.symbol,
         if (hasName) name,
-        if (pct.isFinite) '${pct.toStringAsFixed(2)} percent',
-        if (profitText != null) 'Profit per share $profitText',
+        if (pct != null && pct.isFinite)
+          '${changeLabel(pct)} ${pct.abs().toStringAsFixed(2)} percent',
+        if (pnl != null && pnl.isFinite)
+          '${changeLabel(pnl)} per share ${_compactRupees(pnl.abs())}',
         if (entryPrice == null)
           'Entry price unavailable'
         else
@@ -670,47 +712,53 @@ class WeeklyResultCard extends StatelessWidget {
         else
           '$exitLabel, $exitValue',
       ].join(', '),
-        outcomeColor: outcomeColor,
-        header: LayoutBuilder(
-          builder: (context, constraints) {
-            final identityWidth =
-                AyreInstrumentTile.defaultSize +
-                AppSpace.s13 +
-                singleLineTextWidth(context, stock.symbol, symbolStyle);
-            final returnWidth = math.max(
-              singleLineTextWidth(context, returnText, returnStyle),
-              profitPerShare == null
-                  ? 0.0
-                  : singleLineTextWidth(context, profitPerShare, profitStyle),
-            );
-            if (identityWidth + AppSpace.s8 + returnWidth <=
-                constraints.maxWidth) {
-              return Row(
-                children: [
-                  Expanded(child: header),
-                  const SizedBox(width: AppSpace.s8),
-                  SizedBox(width: returnWidth, child: result),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      outcomeColor: outcomeColor,
+      header: LayoutBuilder(
+        builder: (context, constraints) {
+          final identityWidth =
+              AyreInstrumentTile.defaultSize +
+              AppSpace.s13 +
+              singleLineTextWidth(context, stock.symbol, symbolStyle);
+          final returnWidth = math.max(
+            singleLineTextWidth(context, returnText, returnStyle),
+            profitPerShare == null
+                ? 0.0
+                : singleLineTextWidth(context, profitPerShare, profitStyle),
+          );
+          if (identityWidth + AppSpace.s8 + returnWidth <=
+              constraints.maxWidth) {
+            return Row(
               children: [
-                header,
-                const SizedBox(height: AppSpace.s8),
-                result,
+                Expanded(child: header),
+                const SizedBox(width: AppSpace.s8),
+                SizedBox(width: returnWidth, child: result),
               ],
             );
-          },
-        ),
-        details: _StockDetails(
-          marker: marker,
-          fields: [
-            (label: entryLabel, value: entryValue, color: t.textPrimary),
-            (label: 'Outcome', value: outcome, color: outcomeColor),
-            (label: exitLabel, value: exitValue, color: t.textPrimary),
-          ],
-        ),
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              const SizedBox(height: AppSpace.s8),
+              result,
+            ],
+          );
+        },
+      ),
+      details: _StockDetails(
+        marker: marker,
+        fields: [
+          (label: entryLabel, value: entryValue, color: t.textPrimary),
+          (label: 'Outcome', value: outcome, color: outcomeColor),
+          (label: exitLabel, value: exitValue, color: t.textPrimary),
+        ],
+      ),
+    );
+    if (marker == null) return frame;
+    return Semantics(
+      container: true,
+      label: 'Sample, not a real result',
+      child: frame,
     );
   }
 }
@@ -718,13 +766,13 @@ class WeeklyResultCard extends StatelessWidget {
 class _ReportStockFrame extends StatelessWidget {
   const _ReportStockFrame({
     required this.header,
-    required this.details,
+    this.details,
     this.outcomeColor,
     this.summary,
   });
 
   final Widget header;
-  final Widget details;
+  final Widget? details;
   final Color? outcomeColor;
   final String? summary;
 
@@ -742,7 +790,6 @@ class _ReportStockFrame extends StatelessWidget {
     final t = context.tokens;
 
     return AyreCard(
-      radius: AppRadius.control,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -775,28 +822,16 @@ class _ReportStockFrame extends StatelessWidget {
                 ),
             ],
           ),
-          const HairlineDivider(),
-          ColoredBox(
-            color: Color.alphaBlend(
-              t.background.withValues(alpha: 0.45),
-              t.surface,
+          if (details case final body?) ...[
+            const HairlineDivider(),
+            ColoredBox(
+              color: t.surfaceSunken,
+              child: Padding(
+                padding: _padding,
+                child: summary == null ? body : ExcludeSemantics(child: body),
+              ),
             ),
-            child: Padding(
-              padding: _padding,
-              child: summary == null
-                  ? details
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The header already reads out the price and outcome.
-                        // Keep the lesson link separately focusable.
-                        ExcludeSemantics(child: details),
-                        const SizedBox(height: AppSpace.xs),
-                        const CardLessonLink.report(),
-                      ],
-                    ),
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -1005,6 +1040,7 @@ class WeeklyReportSummarySkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AyreCard(
       strongShadow: true,
+      notch: true,
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
       child: Row(
         children: [
@@ -1174,6 +1210,6 @@ String _compactRupees(num value) {
 /// without decimals; anything with a fractional part keeps two, same
 /// rounding [formatPrice] itself uses everywhere else.
 String _formatSignedRupees(num value) {
-  final sign = value >= 0 ? '+' : '−';
+  final sign = value > 0 ? '↑ +' : (value < 0 ? '↓ −' : '');
   return '$sign${_compactRupees(value.abs())}';
 }

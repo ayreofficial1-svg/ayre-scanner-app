@@ -9,15 +9,19 @@ import '../learning/learn_design.dart';
 import '../learning/learning_catalog.dart';
 import '../learning/learning_glossary.dart';
 import '../learning/learning_repository.dart';
+import '../legal/legal_content.dart'
+    show kMarketRiskStatement, kSebiRegistrationDisclaimer;
 import '../services/app_lifecycle.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
+import '../widgets/ayre_charts.dart' show ProgressRing;
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_icons.dart';
-import 'practice_screen.dart';
 import '../widgets/ayre_tab_scroll.dart';
+import '../widgets/first_use_tip.dart';
 import 'daily_concept_screen.dart';
 import 'learning_library.dart';
+import 'practice_screen.dart';
 
 class LearnTab extends StatefulWidget {
   const LearnTab({
@@ -89,16 +93,14 @@ class _LearnTabState extends State<LearnTab> {
     final done = library.articles.where(library.explored).toList();
     final paths = library.collections.where((s) => s.order.isNotEmpty);
     final mast = context.tokens.mastLearn;
-    final days = library.progress.days.length;
+    final resume = library.resume;
     return AyreTabScroll(
+      compactTitle: 'Learn',
       controller: widget.scrollController,
       maxWidth: 760,
       onRefresh: library.refresh,
       header: AyreMasthead.tab(
         tone: AyreMastTone.learn,
-        height: 146,
-        overlap: 34,
-        contentBottomClearance: 16,
         child: Row(
           children: [
             Expanded(
@@ -106,6 +108,8 @@ class _LearnTabState extends State<LearnTab> {
                 header: true,
                 child: Text(
                   'Learn',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypo.pageTitle(context.tokens, color: mast.ink),
                 ),
               ),
@@ -130,14 +134,33 @@ class _LearnTabState extends State<LearnTab> {
           selected: _section,
           onSelect: (section) => setState(() => _section = section),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        if (resume != null) ...[
+          LearnRow(
+            title: 'Continue',
+            subtitle: resume.title,
+            leading: ProgressRing(
+              value: library.fractionOf(resume),
+              size: 40,
+              thickness: 3,
+              showPercent: false,
+              label: AyreIcon(AyreGlyph.play, color: c.forest, size: 18),
+            ),
+            onTap: () => openLesson(context, resume, resume: true),
+          ),
+          const SizedBox(height: 14),
+        ],
+        const FirstUseTip.learn(),
         if (library.historyNotice case final message?)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(message, style: c.meta),
           ),
         if (_section == _Section.paths) ...[
-          DailyConceptHero(day: _day, suggestion: library.upNext),
+          DailyConceptHero(
+            day: _day,
+            suggestion: resume == null ? library.upNext : null,
+          ),
           LearnHeading(
             'Learning paths',
             action: 'All lessons',
@@ -145,7 +168,7 @@ class _LearnTabState extends State<LearnTab> {
           ),
           Text(
             'Start with the question you have today, or work through a learning path from the beginning.',
-            style: c.reading.copyWith(fontSize: 15, color: c.muted),
+            style: c.reading,
           ),
           const SizedBox(height: 14),
           for (final (index, subject) in paths.indexed)
@@ -160,7 +183,7 @@ class _LearnTabState extends State<LearnTab> {
           if (done.isNotEmpty)
             LearnRow(
               title: 'Concepts you’ve learned',
-              subtitle: '${done.length} complete  ·  $days ${days == 1 ? "day" : "days"} of learning  ·  ${library.progress.weeklyMinutes} min this week',
+              subtitle: '${done.length} complete · ${library.progress.weeklyMinutes} min this week',
               leading: AyreIcon(AyreGlyph.check, color: c.forest),
               onTap: () => showLearnPage(context, const CollectedConcepts()),
             ),
@@ -176,7 +199,7 @@ class _LearnTabState extends State<LearnTab> {
         const SizedBox(height: 16),
         LearnRow(
           title: 'About Investee Learn',
-          subtitle: 'Research, examples and market risks',
+          subtitle: 'Research and market risks',
           leading: AyreIcon(AyreGlyph.about, color: c.forest),
           onTap: () => showLearnPage(context, const _AboutLearn()),
         ),
@@ -195,29 +218,23 @@ class _LearnTabState extends State<LearnTab> {
         );
 
     return [
-      Text('Learn by doing', style: c.title(26)),
+      Text('Learn by doing', style: c.sectionTitle),
       const SizedBox(height: 6),
       tool(
         'Practice',
-        'Take one question at a time. Review tricky cards tomorrow.',
+        'Review a question at a time',
         AyreGlyph.refresh,
         const PracticeScreen(),
       ),
       tool(
-        'Glossary',
-        'Look up a word, see it in a short example and follow the lesson link to try it in context.',
-        AyreGlyph.learn,
-        const GlossaryScreen(),
-      ),
-      tool(
         'Educational calculators',
-        'Change one number at a time and watch which part of the result changes.',
+        'Explore costs, returns and risk',
         AyreGlyph.sliders,
         const BrowseLessons(calculators: true),
       ),
       tool(
         'Interactive lessons',
-        'Make a prediction, move a price or explore a sample report.',
+        'Try a simulation',
         AyreGlyph.play,
         const BrowseLessons(labs: true),
       ),
@@ -225,20 +242,20 @@ class _LearnTabState extends State<LearnTab> {
       if (library.find('pretrade_checklist') case final checklist?)
         tool(
           'Review checklist',
-          'Use the six questions in lesson 59 to see which assumptions you’ve checked and which ones still need work.',
+          'Check your assumptions',
           AyreGlyph.check,
           ReflectionTool(lesson: checklist),
         ),
       if (library.find('trade_journal') case final journal?)
         tool(
           'Personal journal',
-          'Write about a real choice or an imaginary one. The prompts in lesson 60 help you compare what you expected, how you felt and what you later learned.',
+          'Reflect on your decisions',
           AyreGlyph.edit,
           ReflectionTool(lesson: journal),
         ),
       tool(
         'Saved notes',
-        'Return to your takeaways and the lessons behind them.',
+        'Revisit lesson notes',
         AyreGlyph.document,
         const SavedLibrary(notesOnly: true),
       ),
@@ -248,7 +265,7 @@ class _LearnTabState extends State<LearnTab> {
   List<Widget> _guides(BuildContext context) {
     final c = LearnColors.of(context);
     return [
-      Text('What is this?', style: c.title(26)),
+      Text('What is this?', style: c.sectionTitle),
       const SizedBox(height: 8),
       Text(
         'Find the same explanations you can open from cards and information buttons across Investee.',
@@ -256,10 +273,10 @@ class _LearnTabState extends State<LearnTab> {
       ),
       const SizedBox(height: 12),
       for (final (topic, icon, detail) in const [
-        (LearnContext.recommendations, AyreGlyph.document, 'Explore the details of a made-up (fictional) recommendation.'),
-        (LearnContext.reports, AyreGlyph.report, 'Dates, outcomes and your own result'),
-        (LearnContext.updates, AyreGlyph.bell, 'What an exit update means for your shares'),
-        (LearnContext.registration, AyreGlyph.shield, 'What to look for in SEBI’s register'),
+        (LearnContext.recommendations, AyreGlyph.document, 'Explore a sample card'),
+        (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
+        (LearnContext.updates, AyreGlyph.bell, 'What an exit update means'),
+        (LearnContext.registration, AyreGlyph.shield, 'Check SEBI’s register'),
       ])
         LearnRow(
           title: topic.title,
@@ -278,9 +295,9 @@ class _LearnTabState extends State<LearnTab> {
 }
 
 enum _Section {
-  paths('Paths'),
-  tools('Tools'),
-  guides('Guides');
+  paths('Courses'),
+  tools('Practice'),
+  guides('Reference');
 
   const _Section(this.label);
   final String label;
@@ -296,12 +313,12 @@ class _SectionPicker extends StatelessWidget {
     final c = LearnColors.of(context);
     return AyreCard(
       padding: const EdgeInsets.all(5),
-      radius: 20,
-      featured: !c.dark,
-      borderColor: c.line,
+      radius: AppRadius.control,
+      color: c.raised,
+      borderColor: c.fieldBorder,
       child: LayoutBuilder(
         builder: (context, bounds) {
-          final stacked = MediaQuery.textScalerOf(context).scale(15) * 16 >
+          final stacked = MediaQuery.textScalerOf(context).scale(15) * 18 >
               bounds.maxWidth;
           final buttons = [
             for (final section in _Section.values)
@@ -310,22 +327,22 @@ class _SectionPicker extends StatelessWidget {
                 button: true,
                 inMutuallyExclusiveGroup: true,
                 child: Material(
-                  color: section == selected ? c.forest : c.surface,
+                  color: section == selected ? c.accent : c.raised,
                   animationDuration: Duration.zero,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: AppShape.field,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: AppShape.field,
                     onTap: () => onSelect(section),
                     child: Builder(
                       builder: (context) {
                         final focused = Focus.maybeOf(context)?.hasFocus ?? false;
-                        final ink = section == selected ? c.paper : c.muted;
+                        final ink = section == selected ? c.onAccent : c.muted;
                         return Container(
                           constraints: const BoxConstraints(minHeight: 48),
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: AppShape.field,
                             border: Border.all(
                               width: 2,
                               color: focused ? ink : Colors.transparent,
@@ -334,7 +351,7 @@ class _SectionPicker extends StatelessWidget {
                           child: Text(
                             section.label,
                             textAlign: TextAlign.center,
-                            style: c.label.copyWith(fontSize: 15, color: ink),
+                            style: c.label.copyWith(color: ink),
                           ),
                         );
                       },
@@ -364,11 +381,28 @@ class _SymbolTile extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: c.tint('market'),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppShape.field,
       ),
       child: AyreIcon(glyph, color: c.forest, size: 23),
     );
   }
+}
+
+/// The signed-out introduction has no learning repository or saved progress.
+class SampleLearningPathCard extends StatelessWidget {
+  const SampleLearningPathCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => const _PathCardContent(
+    subjectId: 'market',
+    title: 'From shop to share',
+    detail: 'The bakery opens · A second owner',
+    index: 0,
+    range: 'Lessons 1–4',
+    done: 2,
+    total: 4,
+    sample: true,
+  );
 }
 
 class _PathCard extends StatelessWidget {
@@ -380,20 +414,55 @@ class _PathCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
-    final c = LearnColors.of(context);
     final lessons = library.inSubject(subject);
     final numbers = lessons.map((lesson) => lesson.number).whereType<int>();
-    final done = lessons.where(library.explored).length;
-    final accent = c.chapterInk(subject.id);
-    final range = numbers.isEmpty
-        ? subject.level
-        : 'Lessons ${numbers.first}–${numbers.last}';
+    return _PathCardContent(
+      subjectId: subject.id,
+      title: subject.title,
+      detail: subject.level,
+      index: index,
+      range: numbers.isEmpty
+          ? '${lessons.length} lessons'
+          : 'Lessons ${numbers.first}–${numbers.last}',
+      done: lessons.where(library.explored).length,
+      total: lessons.length,
+      onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
+    );
+  }
+}
+
+class _PathCardContent extends StatelessWidget {
+  const _PathCardContent({
+    required this.subjectId,
+    required this.title,
+    required this.detail,
+    required this.index,
+    required this.range,
+    required this.done,
+    required this.total,
+    this.sample = false,
+    this.onTap,
+  });
+
+  final String subjectId;
+  final String title;
+  final String detail;
+  final int index;
+  final String range;
+  final int done;
+  final int total;
+  final bool sample;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final accent = c.chapterInk(subjectId);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: sample ? 0 : 12),
       child: AyreCard(
-        radius: 19,
         padding: const EdgeInsets.all(14),
-        onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
+        onTap: onTap,
         child: LayoutBuilder(
           builder: (context, bounds) {
             final showArt = bounds.maxWidth >=
@@ -405,11 +474,11 @@ class _PathCard extends StatelessWidget {
                     width: 76,
                     height: 90,
                     decoration: BoxDecoration(
-                      color: c.tint(subject.id),
-                      borderRadius: BorderRadius.circular(14),
+                      color: c.tint(subjectId),
+                      borderRadius: AppShape.field,
                     ),
                     padding: const EdgeInsets.all(5),
-                    child: LearnArt(subject: subject.id, compact: true),
+                    child: LearnArt(subject: subjectId, compact: true),
                   ),
                   const SizedBox(width: 14),
                 ],
@@ -417,14 +486,21 @@ class _PathCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (sample) ...[
+                        const Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: AyreChip(label: 'Sample', tone: ChipTone.neutral),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Text(
-                        '0${index + 1}   /   $range',
+                        '${(index + 1).toString().padLeft(2, '0')}   /   $range',
                         style: c.meta.copyWith(color: accent),
                       ),
                       const SizedBox(height: 4),
-                      Text(subject.title, style: c.title(21)),
+                      Text(title, style: c.sectionTitle),
                       const SizedBox(height: 4),
-                      Text(subject.level, style: c.meta),
+                      Text(detail, style: c.meta),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -433,25 +509,27 @@ class _PathCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
                                 minHeight: 5,
-                                value: lessons.isEmpty ? 0 : done / lessons.length,
-                                backgroundColor: c.line,
-                                color: accent,
+                                value: total == 0 ? 0 : done / total,
+                                backgroundColor: c.raised,
+                                color: c.accent,
                                 semanticsLabel: 'Path progress',
-                                semanticsValue: '$done of ${lessons.length} lessons complete',
+                                semanticsValue: '$done of $total lessons complete',
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           ExcludeSemantics(
-                            child: Text('$done/${lessons.length}', style: c.meta),
+                            child: Text('$done/$total', style: c.meta),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                AyreIcon(AyreGlyph.forward, color: accent, size: 18),
+                if (onTap != null) ...[
+                  const SizedBox(width: 8),
+                  AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
+                ],
               ],
             );
           },
@@ -515,11 +593,12 @@ class _AboutLearn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
+    final library = LearningScope.of(context);
     return LearnPage(
       title: 'About Investee Learn',
       child: LearnList(
         children: [
-          Text('Investee Learn', style: c.title()),
+          Text('Investee Learn', style: c.pageTitle),
           const SizedBox(height: 12),
           Text(
             'What happens after you place an order? Why can a business make a profit and still run short of cash? Start with the question you have today, or work through a learning path from the beginning.',
@@ -527,33 +606,30 @@ class _AboutLearn extends StatelessWidget {
           ),
           const LearnHeading('Where do Investee’s stock recommendations come from?'),
           Text(
-            'A Research Analyst (RA) studies a company, its business and the factors that could affect its share price. The stock recommendations you see on Investee are based on that research. Each one reflects the analyst’s view when it was published. It doesn’t take your personal finances, goals or ability to bear a loss into account.',
+            'A Research Analyst (RA) studies a company, its business and the factors that could affect its share price. The stock recommendations you see on Investee are based on that research. Each one reflects the analyst’s view when it was published.',
             style: c.reading,
           ),
+          const SizedBox(height: 8),
+          const ResearchDisclosure(),
           const LearnHeading('About the Learn tab'),
           Text(
-            'The lessons use fictional stocks, prices and trades to explain how the market works. These examples are for learning only. They don’t show the analyst’s past performance or tell you which stocks to buy, hold or sell. Lessons 71 and 72 explain findings from studies by the Securities and Exchange Board of India (SEBI).',
+            'The lessons use fictional stocks, prices and trades to explain how the market works. These examples are for learning only. They don’t show the analyst’s past performance or tell you which stocks to buy, hold or sell. These lessons explain findings from studies by the Securities and Exchange Board of India (SEBI).',
             style: c.reading,
           ),
+          for (final id in const ['sebi_derivatives', 'sebi_behaviour'])
+            if (library.find(id) case final lesson?) LessonRow(lesson: lesson),
           const SizedBox(height: 20),
           AyreCard(
-            color: c.tint('risk'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Market risk', style: c.label),
                 const SizedBox(height: 6),
-                Text(
-                  'Investment in securities market are subject to market risks. Read all the related documents carefully before investing.',
-                  style: c.reading,
-                ),
+                Text(kMarketRiskStatement, style: c.reading),
                 const SizedBox(height: 16),
                 Text('Registration and returns', style: c.label),
                 const SizedBox(height: 6),
-                Text(
-                  'Registration granted by SEBI and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.',
-                  style: c.reading,
-                ),
+                Text(kSebiRegistrationDisclaimer, style: c.reading),
               ],
             ),
           ),

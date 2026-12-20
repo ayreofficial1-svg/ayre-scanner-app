@@ -251,10 +251,10 @@ class _Illustration extends CustomPainter {
 
     final ink = colors.chapterInk(cover);
     final gold = _accentFor(cover, colors);
-    final pine = Color.lerp(ink, colors.paper, colors.dark ? .28 : .35)!;
-    final faint = ink.withValues(alpha: colors.dark ? .11 : .08);
-    final grid = ink.withValues(alpha: .19);
-    final paper = colors.paper;
+    final pine = colors.muted;
+    final faint = colors.raised;
+    final grid = colors.line;
+    final paper = colors.sunken;
 
     Paint pen(Color color, double width) => Paint()
       ..color = color
@@ -466,7 +466,7 @@ class _Illustration extends CustomPainter {
         );
         canvas.drawRect(
           const Rect.fromLTWH(26, 72, 170, 28),
-          Paint()..color = colors.loss.withValues(alpha: .15),
+          Paint()..color = colors.lossSoft,
         );
         for (final (y, color) in [
           (16.0, colors.gain),
@@ -487,7 +487,7 @@ class _Illustration extends CustomPainter {
             Offset(102, 94),
             Offset(128, 68),
           ], true),
-          Paint()..color = colors.loss.withValues(alpha: .25),
+          Paint()..color = colors.lossSoft,
         );
         canvas.drawPath(
           Path()..addPolygon(const [

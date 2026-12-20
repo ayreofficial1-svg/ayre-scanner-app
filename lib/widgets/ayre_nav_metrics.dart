@@ -51,7 +51,6 @@ abstract final class AyreNavMetrics {
 
   /// Gap between slot and label.
   static const double labelGap = 5;
-  static const double dockRowGap = AppSpace.xxs;
 
   /// Saffron marker: 34×4 on the dock's top edge, skewed −24°.
   static const double markerWidth = 34;
@@ -94,14 +93,6 @@ abstract final class AyreNavMetrics {
         2 * horizontalPadding;
   }
 
-  static int dockColumnsOf(BuildContext context) {
-    final count = kNavDestinations.length;
-    // At larger text sizes give every destination more room to fit its name.
-    return _widestLabel(context) * count <= _dockContentWidthOf(context)
-        ? count
-        : 2;
-  }
-
   static double railWidthOf(BuildContext context) => math.max(
     railWidth,
     math.min(MediaQuery.sizeOf(context).width / 4, _widestLabel(context)),
@@ -122,11 +113,12 @@ abstract final class AyreNavMetrics {
         .reduce(math.max);
   }
 
-  static double dockLabelHeightOf(BuildContext context, [int? columns]) =>
-      labelHeightFor(
-        context,
-        _dockContentWidthOf(context) / (columns ?? dockColumnsOf(context)),
-      );
+  /// The single row keeps the system text scale. Reserve enough height for
+  /// the longest wrapping label on a narrow display.
+  static double dockLabelHeightOf(BuildContext context) => labelHeightFor(
+    context,
+    _dockContentWidthOf(context) / kNavDestinations.length,
+  );
 
   static double dockItemHeightFor(double labelHeight) =>
       topPadding + slotHeight + labelGap + labelHeight;
@@ -140,14 +132,8 @@ abstract final class AyreNavMetrics {
   static double barHeightFor({
     required double labelHeight,
     double bottomInset = 0,
-    int? columns,
   }) {
-    final count = kNavDestinations.length;
-    final rows = (count / (columns ?? count)).ceil();
-    final content =
-        rows * dockItemHeightFor(labelHeight) +
-        (rows - 1) * dockRowGap +
-        bottomPaddingFor(bottomInset);
+    final content = dockItemHeightFor(labelHeight) + bottomPaddingFor(bottomInset);
     return math.max(minHeight, content);
   }
 
@@ -160,11 +146,9 @@ abstract final class AyreNavMetrics {
   static double clearanceOf(BuildContext context, {double? bottomInset}) {
     final media = MediaQuery.of(context);
     if (usesRail(media.size.width)) return 0;
-    final columns = dockColumnsOf(context);
     return barHeightFor(
-      columns: columns,
       bottomInset: bottomInset ?? media.viewPadding.bottom,
-      labelHeight: dockLabelHeightOf(context, columns),
+      labelHeight: dockLabelHeightOf(context),
     );
   }
 }

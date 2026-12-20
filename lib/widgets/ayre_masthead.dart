@@ -10,13 +10,13 @@ import 'responsive.dart';
 
 /// Which [MastPalette] a masthead uses.
 enum AyreMastTone {
-  /// Default sage (light) / dark-green (dark) mast.
+  /// Shared mast.
   standard,
 
   /// Champagne variant for registration.
   champagne,
 
-  /// Tab palettes, progressively lighter in light mode.
+  /// All four tabs resolve to the same palette.
   home,
   reports,
   learn,
@@ -92,8 +92,8 @@ class AyreMasthead extends StatelessWidget {
     final safe = MediaQuery.paddingOf(context);
     final top = safe.top;
     final gutter = AppSpace.gutterOf(context);
-    final targetTop = _tab ? 42.0 : contentTop;
-    final minimumTopPad = _tab ? AppSpace.s8 : AppSpace.s13;
+    final targetTop = _tab ? 34.0 : contentTop;
+    final minimumTopPad = _tab ? AppSpace.xxs : AppSpace.s13;
     final topPad = math.max(minimumTopPad, targetTop - top);
     final diagonal = _tab ? AppShape.tabMastDiagonal : AppShape.mastDiagonal;
     final resolved =
@@ -116,8 +116,9 @@ class AyreMasthead extends StatelessWidget {
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight:
-                    height - overlap + math.max(0, top + topPad - targetTop),
+                minHeight: _tab
+                    ? math.max(height - overlap, top + kToolbarHeight + AppSpace.s8)
+                    : height - overlap + math.max(0.0, top + topPad - targetTop),
               ),
               child: Padding(
                 padding: EdgeInsets.only(
@@ -125,7 +126,7 @@ class AyreMasthead extends StatelessWidget {
                   right: safe.right,
                   top: top,
                   bottom:
-                      contentBottomClearance ?? math.max(0, diagonal - overlap),
+                      contentBottomClearance ?? math.max(_tab ? 8.0 : 0.0, diagonal - overlap),
                 ).add(resolved),
                 child: _tab
                     ? Align(
@@ -224,18 +225,37 @@ class AyreMastScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (overlapChild == null) return mast;
-    final gutter = AppSpace.gutterOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [mast, buildOverlap(context)],
+    );
+  }
+
+  /// The tab's mast pins independently. The diagonal behind the first card
+  /// scrolls with the card, so it never paints over the card's controls.
+  Widget buildOverlap(BuildContext context) {
+    return Stack(
       children: [
-        mast,
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: AppShape.mastOverlap,
+          child: CustomPaint(
+            painter: _MastPainter(
+              palette: context.tokens.mast,
+              overlap: 0,
+              diagonal: AppShape.tabMastDiagonal,
+            ),
+          ),
+        ),
         SafeArea(
           top: false,
           bottom: false,
           child: ContentWidth(
             maxWidth: maxWidth,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: gutter),
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutterOf(context)),
               child: overlapChild,
             ),
           ),
@@ -283,24 +303,23 @@ class MastIconButton extends StatelessWidget {
           shape: AppShape.field,
           focusColor: p.ink,
           onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? 0.45 : 1,
-            child: SizedBox(
-              width: AppSpace.minTarget,
-              height: AppSpace.minTarget,
-              child: Center(
-                child: Container(
-                  width: AppShape.iconTileSize,
-                  height: AppShape.iconTileSize,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: plateColor,
-                    borderRadius: AppShape.field,
+          child: SizedBox(
+            width: AppSpace.minTarget,
+            height: AppSpace.minTarget,
+            child: Center(
+              child: Container(
+                width: AppShape.iconTileSize,
+                height: AppShape.iconTileSize,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: onTap == null ? t.surfaceRaised : plateColor,
+                  borderRadius: AppShape.field,
+                ),
+                child: IconTheme.merge(
+                  data: IconThemeData(
+                    color: onTap == null ? t.textDisabled : filled ? p.muted : p.ink,
                   ),
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: filled ? p.muted : p.ink),
-                    child: child,
-                  ),
+                  child: child,
                 ),
               ),
             ),

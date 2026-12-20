@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_components.dart' show ContentWidth;
 import '../widgets/ayre_icons.dart';
+import '../widgets/ayre_page_header.dart';
 import 'lab_memory.dart';
 import 'lesson_stage.dart' show AyreSlider;
 
@@ -17,50 +19,39 @@ class LearnColors {
   final AppThemeTokens _tokens;
   Color get gain => _tokens.positiveText;
   Color get loss => _tokens.negativeText;
+  Color get lossSoft => _tokens.negativeSoft;
   Color get paper => _tokens.background;
   Color get surface => _tokens.surface;
   Color get ink => _tokens.textPrimary;
-  Color get muted => Color.lerp(_tokens.foregroundMuted, ink, dark ? .17 : .13)!;
-  Color get line => Color.lerp(_tokens.hairline, muted, dark ? .21 : .14)!;
-  Color get rule => _tokens.hairline;
+  Color get muted => _tokens.foregroundMuted;
+  Color get line => _tokens.hairline;
+  Color get fieldBorder => _tokens.fieldBorder;
+  Color get raised => _tokens.surfaceRaised;
+  Color get sunken => _tokens.surfaceSunken;
   Color get sage => _tokens.accentSoft;
-  Color get forest => dark ? _tokens.positiveText : _tokens.accentInk;
+  Color get forest => _tokens.accentInk;
+  Color get accent => _tokens.accent;
+  Color get onAccent => _tokens.onAccent;
   Color get gold => _tokens.highlightText;
 
-  // Chapter colours are for paper, ink and illustrations. Reserve the
-  // financial gain/loss pair for diagrams that actually compare outcomes.
-  Color chapterInk(String subject) {
-    final (day, night) = switch (subject) {
-      'risk' => (0xFF804613, 0xFFF6BC79),
-      'app' => (0xFF285976, 0xFF92CCEA),
-      'analysis' => (0xFF6A5324, 0xFFE7C781),
-      'psychology' => (0xFF674B79, 0xFFD4B1E8),
-      'derivatives' => (0xFF434F8A, 0xFFACBDFF),
-      'safety' => (0xFF155F5E, 0xFF87D6D2),
-      _ => (0xFF18563F, 0xFF87DBAE),
-    };
-    return Color(dark ? night : day);
-  }
+  // Keep the financial colours exclusive to outcomes in the illustrations.
+  Color chapterInk(String subject) => switch (subject) {
+    'risk' || 'safety' => _tokens.neutralText,
+    'analysis' || 'derivatives' => _tokens.highlightText,
+    _ => _tokens.accentInk,
+  };
 
-  Color tint(String subject) =>
-      Color.lerp(surface, chapterInk(subject), dark ? .105 : .095)!;
+  Color tint(String subject) => switch (subject) {
+    'risk' || 'safety' => _tokens.neutralSoft,
+    'analysis' || 'derivatives' => _tokens.highlightSoft,
+    _ => _tokens.accentSoft,
+  };
 
-  TextStyle title([double size = 32]) =>
-      AppTypo.display(fontSize: size, height: 1.17, color: ink);
-
-  TextStyle get reading => AppTypo.ui(fontSize: 17, height: 1.55, color: ink);
-  TextStyle get label => AppTypo.ui(
-    fontSize: 16,
-    fontWeight: FontWeight.w700,
-    height: 1.35,
-    color: ink,
-  );
-  TextStyle get meta => AppTypo.ui(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    height: 1.45,
-    color: muted,
-  );
+  TextStyle get pageTitle => AppTypo.pageTitle(_tokens);
+  TextStyle get sectionTitle => AppTypo.sectionTitle(_tokens);
+  TextStyle get reading => AppTypo.reading(_tokens);
+  TextStyle get label => AppTypo.rowLabel(_tokens);
+  TextStyle get meta => AppTypo.caption(_tokens);
   TextStyle get kicker => meta.copyWith(
     fontWeight: FontWeight.w700,
     letterSpacing: .65,
@@ -86,50 +77,72 @@ class LearnPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = LearnColors.of(context);
+    final separateActions = actions.length > 1 &&
+        (MediaQuery.sizeOf(context).width < 480 ||
+            MediaQuery.textScalerOf(context).scale(15) > 20);
     return Scaffold(
-      backgroundColor: c.paper,
+      backgroundColor: context.tokens.background,
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
+        top: false,
+        child: ContentWidth(
+          child: LayoutBuilder(
+            builder: (context, bounds) => Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    children: [
-                      BackButton(color: c.forest),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight:
-                                  (MediaQuery.sizeOf(context).height * 0.20)
-                                      .clamp(48.0, 128.0)
-                                      .toDouble(),
-                            ),
-                            child: SingleChildScrollView(
-                              primary: false,
-                              child: Text(title, style: c.label),
-                            ),
-                          ),
+                // Let very long translated titles scroll without obscuring
+                // the lesson or its controls when text is enlarged.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * .4),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AyrePageHeader(
+                          title: title,
+                          trailing: separateActions || actions.isEmpty
+                              ? null
+                              : Wrap(alignment: WrapAlignment.end, children: actions),
                         ),
-                      ),
-                      ...actions,
-                    ],
+                        if (separateActions)
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppSpace.gutterOf(context),
+                            ),
+                            child: Wrap(alignment: WrapAlignment.end, children: actions),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                Divider(height: 1, thickness: 1, color: c.rule),
+                Divider(height: 1, thickness: 1, color: context.tokens.hairline),
                 Expanded(child: child),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class LearnFieldError extends StatelessWidget {
+  const LearnFieldError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 18, color: t.negative),
+          const SizedBox(width: AppSpace.s8),
+          Expanded(
+            child: Text(message, style: AppTypo.body(t, color: t.negativeText)),
+          ),
+        ],
       ),
     );
   }
@@ -170,7 +183,7 @@ class LearnHeading extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(text, style: LearnColors.of(context).title(23)),
+            child: Text(text, style: LearnColors.of(context).sectionTitle),
           ),
           if (action != null)
             TextButton(
@@ -187,7 +200,7 @@ class LearnHeading extends StatelessWidget {
   }
 }
 
-/// Flexible editorial row with no fixed height or truncation.
+/// Labels wrap. Keep the supporting preview to one line.
 class LearnRow extends StatelessWidget {
   const LearnRow({
     super.key,
@@ -212,11 +225,12 @@ class LearnRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         focusColor: c.sage,
-        highlightColor: c.forest.withValues(alpha: .09),
+        highlightColor: c.raised,
+        borderRadius: AppShape.field,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.rule)),
+            border: Border(bottom: BorderSide(color: c.line)),
           ),
           padding: const EdgeInsets.symmetric(vertical: 13),
           child: Row(
@@ -229,7 +243,12 @@ class LearnRow extends StatelessWidget {
                     Text(title, style: c.label),
                     if (subtitle != null) ...[
                       const SizedBox(height: 4),
-                      Text(subtitle!, style: c.meta),
+                      Text(
+                        subtitle!,
+                        style: c.meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ],
                 ),
@@ -336,8 +355,8 @@ class LearnCanvas extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border.all(color: c.rule),
-        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.line),
+        borderRadius: AppShape.card,
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -388,7 +407,7 @@ class LearnBars extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: ColoredBox(
-              color: c.line.withValues(alpha: 0.45),
+              color: c.sunken,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(
                   begin: 0,

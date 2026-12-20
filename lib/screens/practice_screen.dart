@@ -68,19 +68,18 @@ class PracticeScreen extends StatelessWidget {
       child: LearnList(
         children: [
           AyreCard(
-            color: c.tint(focus?.subject.id ?? 'market'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (topic != null && focus != null) ...[
                   Text('From this lesson', style: c.kicker),
                   const SizedBox(height: 6),
-                  Text(focus.title, style: c.title(24)),
+                  Text(focus.title, style: c.sectionTitle),
                 ] else
-                  Text('Recall one idea at a time', style: c.title(26)),
+                  Text('Recall one concept at a time', style: c.sectionTitle),
                 const SizedBox(height: 10),
                 Text(
-                  'Take one question at a time. Pick an answer or turn the card over to read the explanation. There’s no score. If an idea feels familiar, you’ll see it less often. If you’re unsure, you can review it tomorrow.',
+                  'Take one question at a time. Choose an answer or turn the card over to read the explanation. There’s no score. If a concept feels familiar, you’ll see it less often. If you’re unsure, you can review it tomorrow.',
                   style: c.reading,
                 ),
                 const SizedBox(height: 18),
@@ -92,7 +91,7 @@ class PracticeScreen extends StatelessWidget {
                   )
                 else
                   Text(
-                    'You’re up to date. Pick any path to practise more.',
+                    'You’re up to date. Choose any path to practise more.',
                     style: c.label,
                   ),
                 if (topic == null && scheduled.isNotEmpty) ...[
@@ -160,7 +159,7 @@ class LessonPracticeRow extends StatelessWidget {
       ),
     ),
     subtitle:
-        '${lesson.questions.length} ${lesson.questions.length == 1 ? "card" : "cards"} · ${lesson.metadata}',
+        '${lesson.questions.length} ${lesson.questions.length == 1 ? "card" : "cards"} · ${lesson.minutes} min',
     onTap: onTap,
   );
 }
@@ -224,7 +223,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
               child: AyreIcon(AyreGlyph.check, color: c.forest, size: 48),
             ),
             const SizedBox(height: 18),
-            Text('After a session', style: c.title(26)),
+            Text('After a session', style: c.sectionTitle),
             const SizedBox(height: 12),
             Text(
               'This is a good place to pause. You can revisit the lesson behind a tricky question or come back for another short review later.',
@@ -253,8 +252,8 @@ class _PracticeDeckState extends State<_PracticeDeck> {
         children: [
           LinearProgressIndicator(
             value: (_index + 1) / widget.cards.length,
-            color: c.chapterInk(item.lesson.subject.id),
-            backgroundColor: c.line,
+            color: c.accent,
+            backgroundColor: c.raised,
             semanticsLabel: 'Card ${_index + 1} of ${widget.cards.length}',
             borderRadius: BorderRadius.circular(4),
           ),
@@ -278,7 +277,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                       compact: true,
                     ),
                   ),
-                Text(q.prompt, style: c.title(22)),
+                Text(q.prompt, style: c.sectionTitle),
                 if (!_open) ...[
                   for (final (i, option) in q.options.indexed)
                     LearnRow(

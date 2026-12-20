@@ -1,230 +1,84 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../learning/contextual_learning.dart';
 import '../screens/paywall_screen.dart';
+import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
-import 'ayre_icons.dart';
+import 'paywall_widgets.dart';
+import 'plan_compare_card.dart';
 import 'recommendation_heading.dart';
-import 'recommendation_theme.dart';
 
-/// The Recommendations area while the paywall applies and there is no
-/// subscription.
-///
-/// Locked means absent, not hidden: the cards behind the overlay are fixed
-/// decorative placeholders, identical for everyone on every launch. They hold
-/// no symbol, name, number or count taken from real recommendations, and the
-/// blur is cosmetic only — nothing real is ever drawn underneath it.
-class LockedRecommendationsSection extends StatelessWidget {
+/// The locked state requests only the store catalogue. Its sample never
+/// mounts a live recommendation section or reads the market data cache.
+class LockedRecommendationsSection extends StatefulWidget {
   const LockedRecommendationsSection({super.key});
 
-  /// The placeholder layer keeps this height whatever the text size, so the
-  /// overlay never has to share space with it at the large text setting.
-  static const double _minHeight = 330;
-
-  static const String _headline = 'Subscribe to unlock recommendations';
-  static const String _body =
-      "See the analyst's entry, stop and exit price and the reasons "
-      'behind each recommendation.';
-  static const String _overlayLabel =
-      'Recommendations are locked. Subscribe to unlock them.';
-
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const RecommendationHeading(),
-        Stack(
-          children: [
-            const Positioned.fill(child: _PlaceholderLayer()),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _minHeight),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s13,
-                    vertical: AppSpace.lg,
-                  ),
-                  child: Semantics(
-                    container: true,
-                    label: _overlayLabel,
-                    child: AyreCard(
-                      featured: true,
-                      notch: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const ExcludeSemantics(child: _LockTile()),
-                          const SizedBox(height: AppSpace.s13),
-                          ExcludeSemantics(
-                            child: Text(
-                              _headline,
-                              style: AppTypo.sectionTitle(context.tokens),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          ExcludeSemantics(
-                            child: Text(
-                              _body,
-                              style: AppTypo.body(
-                                context.tokens,
-                                color: RecommendationTheme.isNight(context)
-                                    ? RecommendationInk.nightBody
-                                    : null,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.md),
-                          AyreButton(
-                            label: 'View plans',
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              PaywallScreen.open(context);
-                            },
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          const CardLessonLink.recommendation(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  State<LockedRecommendationsSection> createState() =>
+      _LockedRecommendationsSectionState();
 }
 
-class _LockTile extends StatelessWidget {
-  const _LockTile();
+class _LockedRecommendationsSectionState
+    extends State<LockedRecommendationsSection> {
+  final _service = SubscriptionService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _service.plans.isEmpty) _service.loadPlans();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final night = RecommendationTheme.isNight(context);
-    return Container(
-      width: AppShape.prominentTileSize,
-      height: AppShape.prominentTileSize,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: night ? t.accentSoft : t.surfaceRaised,
-        borderRadius: AppShape.field,
-      ),
-      child: AyreIcon(
-        AyreGlyph.lock,
-        size: 24,
-        color: night ? t.accentInk : t.foregroundMuted,
-      ),
-    );
-  }
-}
-
-/// Two identical cards drawn from grey shapes and masked glyphs, blurred and
-/// clipped to the area behind the overlay. Excluded from semantics and touch.
-class _PlaceholderLayer extends StatelessWidget {
-  const _PlaceholderLayer();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: IgnorePointer(
-        child: ClipRect(
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-            child: const OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: 0,
-              maxHeight: double.infinity,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _PlaceholderCard(),
-                  SizedBox(height: AppSpace.cardGap),
-                  _PlaceholderCard(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderCard extends StatelessWidget {
-  const _PlaceholderCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return const AyreCard(
-      padding: EdgeInsets.all(AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SkeletonBlock(
-                width: AppShape.iconTileSize,
-                height: AppShape.iconTileSize,
-                radius: AppRadius.iconTile,
-              ),
-              SizedBox(width: AppSpace.s13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonBlock(width: 110, height: 18),
-                    SizedBox(height: AppSpace.xxs),
-                    SkeletonBlock(width: 170, height: 12),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppSpace.md),
-          SkeletonBlock(height: 8, radius: AppRadius.pill),
-          SizedBox(height: AppSpace.md),
-          Row(
-            children: [
-              Expanded(child: _MaskedLevel()),
-              SizedBox(width: AppSpace.s8),
-              Expanded(child: _MaskedLevel()),
-              SizedBox(width: AppSpace.s8),
-              Expanded(child: _MaskedLevel()),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MaskedLevel extends StatelessWidget {
-  const _MaskedLevel();
-
-  @override
-  Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SkeletonBlock(width: 40, height: 10),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          '₹ ••••',
-          style: AppTypo.levelPrice(
-            context.tokens,
-            color: context.tokens.foregroundMuted,
+        const RecommendationHeading(),
+        const PaywallSample(),
+        const SizedBox(height: AppSpace.cardGap),
+        AyreCard(
+          featured: true,
+          notch: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('Subscription', style: AppTypo.sectionTitle(t)),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              for (final benefit in PlanCompareCard.subscriptionBenefits)
+                PaywallBenefitRow(benefit),
+              const SizedBox(height: AppSpace.s8),
+              Text('Weekly reports and Learn are free.', style: AppTypo.body(t)),
+              const SizedBox(height: AppSpace.s13),
+              ListenableBuilder(
+                listenable: _service,
+                builder: (context, _) {
+                  final plan = _service.suggestedPlan;
+                  if (plan == null && _service.busy) {
+                    return const SkeletonBlock(width: 180, height: 18);
+                  }
+                  return Text(
+                    plan?.offer ?? 'Plans and prices are shown before you pay.',
+                    style: AppTypo.bodyStrong(t),
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpace.s13),
+              AyreButton(
+                label: 'View plans',
+                onPressed: () => PaywallScreen.open(context),
+              ),
+            ],
           ),
         ),
+        const SizedBox(height: AppSpace.xs),
+        const CardLessonLink.recommendation(),
       ],
     );
   }

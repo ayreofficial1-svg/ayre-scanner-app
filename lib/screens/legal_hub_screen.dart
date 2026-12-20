@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/market_data_service.dart';
 import '../theme/app_theme.dart';
@@ -24,7 +23,6 @@ class LegalHubScreen extends StatelessWidget {
   final MarketDataService marketData;
 
   void _open(BuildContext context, Widget screen) {
-    HapticFeedback.selectionClick();
     Navigator.of(context).push(terminalRoute(builder: (_) => screen));
   }
 

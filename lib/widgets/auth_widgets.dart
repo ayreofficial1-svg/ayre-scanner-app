@@ -98,8 +98,25 @@ class _AuthFieldState extends State<AuthField> {
             decoration: InputDecoration(
               hintText: widget.hint,
               hintMaxLines: 4,
-              hintStyle: AppTypo.fieldValue(t, color: t.foregroundMuted),
-              error: widget.errorText == null ? null : Text(widget.errorText!),
+              hintStyle: AppTypo.fieldValue(t, color: t.foregroundSubtle),
+              error: hasError
+                  ? Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.error_outline, size: 16, color: t.negativeText),
+                          const SizedBox(width: AppSpace.s8),
+                          Expanded(
+                            child: Text(
+                              widget.errorText!,
+                              style: AppTypo.meta(t, color: t.negativeText),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : null,
               filled: true,
               fillColor: t.surface,
               contentPadding: const EdgeInsets.symmetric(
@@ -138,14 +155,13 @@ class _AuthFieldState extends State<AuthField> {
   }
 }
 
-/// A calm message block: a soft neutral panel with an info glyph — never red.
-/// An auth failure is the app declining a credential, not a market move.
+/// Errors have an explicit glyph and a live-region message.
 class AuthMessage extends StatelessWidget {
-  const AuthMessage({super.key, required this.message, this.glyph});
+  const AuthMessage({super.key, required this.message, this.glyph, this.notice = false});
 
   final String message;
 
-  /// Overrides the default info glyph (for a success tick, say).
+  final bool notice;
   final AyreGlyph? glyph;
 
   @override
@@ -157,7 +173,7 @@ class AuthMessage extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpace.md),
         decoration: BoxDecoration(
-          color: t.surfaceRaised,
+          color: glyph != null || notice ? t.surfaceRaised : t.negativeSoft,
           border: Border.all(color: t.hairline),
           borderRadius: AppShape.field,
         ),
@@ -166,13 +182,13 @@ class AuthMessage extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: glyph == null
-                  ? FinanceIcon(
-                      FinanceGlyph.info,
+              child: glyph != null
+                  ? AyreIcon(glyph!, size: 16, color: t.accentInk)
+                  : Icon(
+                      notice ? Icons.info_outline : Icons.error_outline,
                       size: 18,
-                      color: t.foregroundMuted,
-                    )
-                  : AyreIcon(glyph!, size: 16, color: t.positiveText),
+                      color: notice ? t.foregroundMuted : t.negativeText,
+                    ),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -249,7 +265,7 @@ class _Row extends StatelessWidget {
                     ? FinanceIcon(
                         FinanceGlyph.check,
                         size: 14,
-                        color: t.positiveText,
+                        color: t.accentInk,
                         strokeWidth: 2,
                       )
                     : Container(
@@ -257,7 +273,7 @@ class _Row extends StatelessWidget {
                         height: 6,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: t.foregroundSubtle,
+                          color: t.foregroundMuted,
                         ),
                       ),
               ),
@@ -271,7 +287,7 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// A plain text action (13/800 positive) with a ≥48 hit area, for the
+/// A plain text action (13/800 accent) with a ≥48 hit area, for the
 /// "Forgot password?" and "Sign in" links.
 class AuthTextLink extends StatelessWidget {
   const AuthTextLink({super.key, required this.label, required this.onTap});
@@ -290,6 +306,7 @@ class AuthTextLink extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
+        highlightColor: t.surfaceRaised,
         borderRadius: AppShape.field,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -305,7 +322,7 @@ class AuthTextLink extends StatelessWidget {
                 style: AppTypo.ui(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: onTap == null ? t.textDisabled : t.positiveText,
+                  color: onTap == null ? t.textDisabled : t.accentInk,
                 ),
               ),
             ),

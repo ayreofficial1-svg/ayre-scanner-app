@@ -26,9 +26,9 @@ const _myths = [
     false,
   ),
   (
-    'Stop orders',
-    '“My order will fill exactly at the stop.”',
-    'A stop can trigger at ₹90, but a market order could still fill at ₹88, because it fills at the next price available. And a stop-limit order might not fill at all.',
+    'Stop loss orders',
+    '“My order will fill exactly at the stop loss.”',
+    'A stop loss can trigger at ₹90, but a market order could still fill at ₹88, because it fills at the next price available. And a stop-limit order might not fill at all.',
     false,
   ),
   (
@@ -59,10 +59,10 @@ const _myths = [
 
 const _stories = [
   (
-    'The stop is getting close',
-    'Asha\'s example starts with a price of ₹100 and a stop at ₹95. The price is now ₹97, so the stop is only ₹2 away.\n\n'
+    'The stop loss is getting close',
+    'Asha\'s example starts with a price of ₹100 and a stop loss at ₹95. The price is now ₹97, so the stop loss is only ₹2 away.\n\n'
         'Asha doesn\'t want to admit she\'s losing.',
-    ['Original plan', 'Move to ₹90', 'Remove stop'],
+    ['Original plan', 'Move to ₹90', 'Remove stop loss'],
   ),
   (
     'A chat fills with tips',
@@ -147,7 +147,7 @@ class _StoryDeckState extends State<_StoryDeck> {
         Text(
           widget.myths
               ? 'Tap a card to reveal the answer. Swipe to move to another card.'
-              : 'Pick one response, then swipe to see another story.',
+              : 'Choose a response, then swipe to see another story.',
           style: c.meta,
         ),
         const SizedBox(height: 8),
@@ -167,9 +167,9 @@ class _StoryDeckState extends State<_StoryDeck> {
               if (widget.myths)
                 Material(
                   color: c.tint('psychology'),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppShape.field,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppShape.field,
                     onTap: () {
                       setState(() => _revealed = !_revealed);
                       LabMemory.save(context, 'revealed.$_index', _revealed);
@@ -216,7 +216,7 @@ class _StoryDeckState extends State<_StoryDeck> {
                               liveRegion: true,
                               child: Text(
                                 _revealed ? _myths[_index].$3 : intro,
-                                style: _revealed ? c.reading : c.title(23),
+                                style: _revealed ? c.reading : c.sectionTitle,
                               ),
                             ),
                             Text(
@@ -332,26 +332,26 @@ class _Consequences extends StatelessWidget {
             ),
             Text(
               'Solid line · price goes from ₹100 to ₹97\n'
-              '${stop == null ? 'No active stop' : 'Dashed line · stop at ₹$stop'}',
+              '${stop == null ? 'No active stop loss' : 'Dashed line · stop loss at ₹$stop'}',
               style: AppTypo.meta(t),
             ),
           ],
         );
         result = stop == null
-            ? 'No stop in the plan'
-            : '₹${100 - stop} planned loss per share';
+            ? 'No stop loss in the plan'
+            : '↓ −₹${100 - stop} planned loss per share';
         explanation = switch (variant) {
           0 =>
-            'With the stop at ₹95, the loss you planned for is ₹5. '
-                'If the price jumps past the stop, the loss you actually take could be bigger. '
+            'With the stop loss at ₹95, the loss you planned for is ₹5. '
+                'If the price jumps past the stop loss, the loss you actually take could be bigger. '
                 'People often find even a small loss hard to accept, because losses feel worse than gains of the same size. '
                 'This is called loss aversion.',
           1 =>
-            'With the stop at ₹90, the loss you planned for doubles to ₹10. '
+            'With the stop loss at ₹90, the loss you planned for doubles to ₹10. '
                 'The price is still ₹97. '
-                'Moving the stop doesn\'t change the price, only the plan.',
+                'Moving the stop loss doesn\'t change the price, only the plan.',
           _ =>
-            'A stop that has been cancelled can\'t trigger. '
+            'A stop loss that has been cancelled can\'t trigger. '
                 'If the price fell to ₹80, you\'d have lost ₹20 per share from your entry price, and it could fall even further.',
         };
       case 1:
@@ -425,18 +425,18 @@ class _Consequences extends StatelessWidget {
             (
               label: 'Earlier loss',
               value: 100.0,
-              display: '−₹100',
+              display: '↓ −₹100',
               color: colors.muted,
             ),
             (
               label: 'New loss',
               value: loss.toDouble(),
-              display: '−₹$loss',
+              display: '↓ −₹$loss',
               color: colors.loss,
             ),
           ],
         );
-        result = '₹${100 + loss} combined loss';
+        result = '↓ −₹${100 + loss} combined loss';
         explanation =
             'The price moves by the same amount in each example. '
             'A bigger position magnifies the loss. '
@@ -580,7 +580,7 @@ class _MarketRolesState extends State<_MarketRoles> {
               AyreIcon(AyreGlyph.down, color: colors.muted),
               Text(
                 _services[_selected].$3,
-                style: colors.title(22),
+                style: colors.sectionTitle,
                 textAlign: TextAlign.center,
               ),
               AyreIcon(AyreGlyph.down, color: colors.muted),

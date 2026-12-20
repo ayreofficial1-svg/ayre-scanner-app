@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
 import '../services/app_lifecycle.dart';
@@ -9,7 +8,7 @@ import '../services/market_data_service.dart';
 import '../services/settings_store.dart';
 import '../services/subscription_service.dart';
 import '../services/market_models.dart';
-import '../onboarding/tour_content.dart' show TourKeys;
+import '../widgets/first_use_tip.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_avatar.dart';
 import '../widgets/ayre_components.dart';
@@ -19,56 +18,11 @@ import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_signals_section.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/pressable_scale.dart';
-import '../widgets/recommendation_theme.dart';
 import '../widgets/recommendations_gate.dart';
-import '../widgets/responsive.dart';
 import '../widgets/state_views.dart';
 import 'home_shell.dart' show initialsFor;
 import 'insight_note_screen.dart';
 import 'notifications_screen.dart';
-
-// Keep the shared scroll frame and shell untouched. Home borrows the board's
-// graphite surfaces and steel-blue controls without enabling its chart theme.
-ThemeData _homeTheme(BuildContext context) {
-  final theme = Theme.of(context);
-  if (theme.brightness == Brightness.light) return theme;
-
-  final home = RecommendationTheme.nightTokens(context.tokens).copyWith(
-    background: const Color(0xFF0E141C),
-    mastHome: const MastPalette(
-      fill: Color(0xFF1B3550),
-      ink: Color(0xFFF4F8FC),
-      muted: Color(0xFFC1D6EB),
-      glass: Color(0x20D6EBFF),
-      motif: Color(0x11ACD2FF),
-    ),
-    homeAvatarFill: const Color(0xFFC6E1FF),
-    homeAvatarInk: const Color(0xFF122B45),
-    highlight: const Color(0xFFFFB568),
-    textDisabled: const Color(0xFF7D8B9C),
-  );
-  return theme.copyWith(
-    extensions: [
-      for (final extension in theme.extensions.values)
-        if (extension is! AppThemeTokens) extension,
-      home,
-    ],
-    colorScheme: theme.colorScheme.copyWith(
-      primary: home.accent,
-      onPrimary: home.onAccent,
-      surface: home.surface,
-      onSurface: home.textPrimary,
-      onSurfaceVariant: home.foregroundMuted,
-      outline: home.hairline,
-      error: home.negativeText,
-    ),
-    iconTheme: theme.iconTheme.copyWith(color: home.textPrimary),
-    splashColor: home.accent.withValues(alpha: 0.10),
-    highlightColor: home.accent.withValues(alpha: 0.07),
-    hoverColor: home.accent.withValues(alpha: 0.06),
-    focusColor: home.accent.withValues(alpha: 0.15),
-  );
-}
 
 /// Home.
 ///
@@ -185,7 +139,8 @@ class _HomeTabState extends State<HomeTab> {
     if (!_loading) _focusPending = false;
     Scrollable.ensureVisible(
       target,
-      alignment: 0.05,
+      // Pin the heading below the collapsed mast even for a long list.
+      alignment: 0,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : AppMotion.pageTransition,
@@ -226,6 +181,7 @@ class _HomeTabState extends State<HomeTab> {
 
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
+      compactTitle: 'Home',
       eager: true,
       header: AyreMasthead.tab(
         tone: AyreMastTone.home,
@@ -242,6 +198,7 @@ class _HomeTabState extends State<HomeTab> {
       ]),
       children: [
         const SizedBox(height: AppSpace.s13),
+        const FirstUseTip.home(),
         KeyedSubtree(
           key: _signalsKey,
           child: Entrance(
@@ -270,14 +227,7 @@ class _HomeTabState extends State<HomeTab> {
         ],
       ],
     );
-    final theme = _homeTheme(context);
-    return Theme(
-      data: theme,
-      child: ColoredBox(
-        color: theme.extension<AppThemeTokens>()!.background,
-        child: scroll,
-      ),
-    );
+    return ColoredBox(color: context.tokens.background, child: scroll);
   }
 
   /// False only when the desk answered with nothing to show.
@@ -289,7 +239,6 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   void _openInsight(InsightNote note) {
-    HapticFeedback.selectionClick();
     Navigator.of(
       context,
     ).push(terminalRoute(builder: (_) => InsightNoteScreen(note: note)));
@@ -307,33 +256,6 @@ String _greetingFor(DateTime now) {
   return 'Good evening';
 }
 
-String _dateFor(DateTime now) {
-  const weekdays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
-}
-
 class _Header extends StatelessWidget {
   const _Header({required this.name, required this.onOpenProfile});
 
@@ -345,36 +267,11 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     final mast = t.mastHome;
     final resolved = name.trim();
-    final now = DateTime.now();
-    final date = _dateFor(now);
-    const brand = 'investee';
-    const brandMarkWidth = 23.0;
-    final brandStyle = AppTypo.display(
-      fontSize: 22,
-      height: 1,
-      color: mast.ink,
-    );
-    final wordmark = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset(
-          'assets/brand/investee_mark_on_dark.png',
-          width: brandMarkWidth,
-          height: 17,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true,
-        ),
-        const SizedBox(width: AppSpace.s8),
-        Flexible(
-          child: Text(brand, semanticsLabel: 'Investee', style: brandStyle),
-        ),
-      ],
-    );
+    final greeting = _greetingFor(DateTime.now());
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ListenableBuilder(
-          key: TourKeys.homeAlerts,
           listenable: NotificationLog.instance,
           builder: (context, _) {
             final unread = NotificationLog.instance.hasUnread;
@@ -383,7 +280,6 @@ class _Header extends StatelessWidget {
               filled: true,
               semanticLabel: unread ? 'Alerts, unread' : 'Alerts',
               onTap: () {
-                HapticFeedback.selectionClick();
                 Navigator.of(context).push(
                   terminalRoute(builder: (_) => const NotificationsScreen()),
                 );
@@ -416,55 +312,47 @@ class _Header extends StatelessWidget {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final brandWidth =
-                brandMarkWidth +
-                AppSpace.s8 +
-                singleLineTextWidth(context, brand, brandStyle);
-            const controlsWidth = 2 * AppSpace.minTarget + AppSpace.xxs;
-            if (brandWidth + AppSpace.s8 + controlsWidth <=
-                constraints.maxWidth) {
-              return Row(
-                children: [
-                  Expanded(child: wordmark),
-                  const SizedBox(width: AppSpace.s8),
-                  controls,
-                ],
-              );
-            }
-            return Column(
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                wordmark,
-                const SizedBox(height: AppSpace.xxs),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: controls,
+                Row(
+                  children: [
+                    Image.asset(
+                      'assets/brand/investee_mark_on_dark.png',
+                      width: 23,
+                      height: 17,
+                      semanticLabel: 'Investee',
+                    ),
+                    const SizedBox(width: AppSpace.s8),
+                    Expanded(
+                      child: Text(
+                        greeting,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypo.subtitle(t, color: mast.muted),
+                      ),
+                    ),
+                  ],
                 ),
+                if (resolved.isNotEmpty)
+                  Text(
+                    resolved,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypo.homeName(t, color: mast.ink),
+                  ),
               ],
-            );
-          },
-        ),
-        const SizedBox(height: AppSpace.s13),
-        Text(_greetingFor(now), style: AppTypo.subtitle(t, color: mast.muted)),
-        if (resolved.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(resolved, style: AppTypo.homeName(t, color: mast.ink)),
-        ],
-        SizedBox(height: resolved.isNotEmpty ? AppSpace.s8 : AppSpace.xxs),
-        Text(
-          date,
-          style: AppTypo.ui(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: mast.muted,
+            ),
           ),
         ),
+        const SizedBox(width: AppSpace.s8),
+        controls,
       ],
     );
   }

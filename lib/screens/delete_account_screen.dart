@@ -44,15 +44,16 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   Future<void> _delete() async {
     if (!_canDelete) return;
     FocusScope.of(context).unfocus();
-    HapticFeedback.heavyImpact();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await AccountSession.deleteAccount(password: _password.text);
+      HapticFeedback.heavyImpact();
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _busy = false;
         _error = e.message;

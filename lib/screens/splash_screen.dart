@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_logo.dart';
 import '../widgets/responsive.dart';
 
-const _tagline = 'Market research and signals.';
+const _tagline = 'Market research and recommendations.';
 
 TextStyle _taglineStyle(AppThemeTokens t) => AppTypo.ui(
   fontSize: 13,

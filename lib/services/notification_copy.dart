@@ -17,14 +17,13 @@ class NotificationCopy {
 
   static const _exitProfit = <String>[
     'Book Profit',
-    'Exit Signal',
+    'Exit recommendation',
     'Time to Exit',
-    'Sell Signal',
     'Take Profit',
   ];
 
   // Used when the exit is at a loss: "Book Profit" would be wrong there.
-  static const _exitLoss = <String>['Exit Signal', 'Time to Exit', 'Sell Signal'];
+  static const _exitLoss = <String>['Exit recommendation', 'Time to Exit'];
 
   // ── Public ───────────────────────────────────────────────────────────────
 
@@ -33,10 +32,10 @@ class NotificationCopy {
     bool revised = false,
     num? potentialReturnPct,
   }) {
-    final heading = revised ? 'Pick Updated' : 'Fresh Pick';
+    final heading = revised ? 'Revised recommendation' : 'New recommendation';
     final body = potentialReturnPct != null && potentialReturnPct.isFinite
-        ? 'Potential return: ${potentialReturnPct.toStringAsFixed(2)}%.'
-        : 'Open Signals for details.';
+        ? 'Potential return: ${_direction(potentialReturnPct)}${potentialReturnPct.abs().toStringAsFixed(2)}%.'
+        : 'Open Recommendations for details.';
     return (title: '$heading: $stock', body: body);
   }
 
@@ -47,13 +46,18 @@ class NotificationCopy {
   }) {
     final loss = profit < 0;
     final pool = loss ? _exitLoss : _exitProfit;
-    final heading = pool[_pick(loss ? 'exit-loss' : 'exit', pool.length)];
-    final label = loss ? 'Loss' : 'Profit';
+    final heading = profit == 0
+        ? 'Exit recommendation'
+        : pool[_pick(loss ? 'exit-loss' : 'exit', pool.length)];
+    final label = loss ? 'Loss' : profit > 0 ? 'Profit' : 'Flat';
     return (
       title: '$heading: $stock',
-      body: '$label ${formatRupees(profit.abs())}. Open Alerts for details.',
+      body: '$label ${_direction(profit)}${formatRupees(profit.abs())}. Open Alerts for details.',
     );
   }
+
+  static String _direction(num value) =>
+      value > 0 ? '↑ +' : value < 0 ? '↓ −' : '';
 
   /// `₹2,850`, `₹120.50`, `₹1,23,456` — Indian grouping, decimals only when
   /// the amount actually has paise.

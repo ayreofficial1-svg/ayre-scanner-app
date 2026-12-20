@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/market_models.dart' show InsightNote;
 import '../theme/app_theme.dart';
@@ -28,7 +27,6 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
   int _resolved(int count) => _index < count ? _index : 0;
 
   void _step(int delta, int count) {
-    HapticFeedback.selectionClick();
     setState(() => _index = (_resolved(count) + delta + count) % count);
   }
 
@@ -42,11 +40,7 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
 
     final t = context.tokens;
     // A card divider is too faint to serve as a small page indicator.
-    final inactiveDot = Color.lerp(
-      t.hairline,
-      t.foregroundMuted,
-      Theme.of(context).brightness == Brightness.dark ? 0.42 : 0.68,
-    )!;
+    final inactiveDot = t.fieldBorder;
     final count = notes.length;
     final index = _resolved(count);
     final duration = MediaQuery.disableAnimationsOf(context)

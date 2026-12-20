@@ -74,9 +74,9 @@ class AyrePageHeader extends StatelessWidget {
                       height: AppShape.iconTileSize,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: t.surface,
+                        color: backEnabled ? t.surface : t.surfaceRaised,
                         borderRadius: AppShape.field,
-                        border: Border.all(color: t.hairline),
+                        border: Border.all(color: t.fieldBorder),
                       ),
                       child: AyreIcon(
                         AyreGlyph.back,

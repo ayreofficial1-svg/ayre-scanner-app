@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 import 'finance_icons.dart';
 
 /// Ayre's icon vocabulary — drawn for this identity rather than pulled from a
@@ -204,7 +206,7 @@ class AyreIcon extends StatelessWidget {
       );
     }
     final resolved =
-        color ?? IconTheme.of(context).color ?? const Color(0xFF000000);
+        color ?? IconTheme.of(context).color ?? context.tokens.textPrimary;
     final icon = SizedBox(
       width: size,
       height: size,

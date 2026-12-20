@@ -346,7 +346,7 @@ class LabelledFigure extends StatelessWidget {
 /// Signed, fixed-decimal delta. The sign is part of the string so direction
 /// survives where color and glyph are stripped. Uses a true minus, not a hyphen.
 String formatDelta(num value, {bool percent = true, int decimals = 2}) {
-  final sign = value >= 0 ? '+' : '−';
+  final sign = value > 0 ? '↑ +' : value < 0 ? '↓ −' : '';
   return '$sign${_group(value.abs().toStringAsFixed(decimals))}${percent ? '%' : ''}';
 }
 

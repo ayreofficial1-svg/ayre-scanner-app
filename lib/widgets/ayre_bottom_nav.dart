@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'ayre_icons.dart';
@@ -9,22 +8,14 @@ import 'ayre_nav_metrics.dart';
 
 export 'ayre_nav_metrics.dart' show NavDestination, kNavDestinations;
 
-/// A stable handle on a destination, used by tests, the spotlight tour and the
-/// tooltip/semantics wiring.
+/// A stable handle shared by dock and rail destinations.
 Key navDestinationKey(String label) => ValueKey('nav-destination-$label');
 
 /// The always-visible bottom navigation: a full-width card dock with a 1px
 /// top border and 26px top corners, flush with the window bottom.
 ///
-/// Four equally spaced destinations, each an outline glyph in a transparent
-/// 55×34 slot with an 11/700 label. The dock uses two rows when needed to fit
-/// the destination labels at the chosen text size. Selection is the brand
-/// colour plus one saffron marker (34×4, skewed −24°) that glides between
-/// item centres.
-///
-/// [onSelected] fires only for a *new* index (with the selection haptic).
-/// [onReselected] fires when the already-selected item is tapped; it never
-/// plays a haptic.
+/// Labels wrap within one row at large text sizes. The marker and the
+/// full-width hit targets stay aligned across all four destinations.
 class AyreBottomNav extends StatelessWidget {
   const AyreBottomNav({
     super.key,
@@ -43,11 +34,9 @@ class AyreBottomNav extends StatelessWidget {
     final media = MediaQuery.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
 
-    final columns = AyreNavMetrics.dockColumnsOf(context);
-    final labelHeight = AyreNavMetrics.dockLabelHeightOf(context, columns);
+    final labelHeight = AyreNavMetrics.dockLabelHeightOf(context);
     final inset = media.viewPadding.bottom;
     final barHeight = AyreNavMetrics.barHeightFor(
-      columns: columns,
       labelHeight: labelHeight,
       bottomInset: inset,
     );
@@ -56,10 +45,8 @@ class AyreBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: AppShape.sheetTop,
-        border: Border(
-          top: BorderSide(color: highContrast ? t.foregroundMuted : t.hairline),
-          left: BorderSide(color: t.hairline),
-          right: BorderSide(color: t.hairline),
+        border: Border.all(
+          color: highContrast ? t.foregroundMuted : t.hairline,
         ),
       ),
       child: SizedBox(
@@ -70,7 +57,6 @@ class AyreBottomNav extends StatelessWidget {
             right: AyreNavMetrics.horizontalPadding + media.viewPadding.right,
           ),
           child: _DockItems(
-            columns: columns,
             selectedIndex: selectedIndex,
             onSelected: onSelected,
             onReselected: onReselected,
@@ -95,14 +81,12 @@ class AyreBottomNav extends StatelessWidget {
 
 class _DockItems extends StatelessWidget {
   const _DockItems({
-    required this.columns,
     required this.selectedIndex,
     required this.onSelected,
     required this.onReselected,
     required this.labelHeight,
   });
 
-  final int columns;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final ValueChanged<int>? onReselected;
@@ -113,60 +97,43 @@ class _DockItems extends StatelessWidget {
     final t = context.tokens;
     final count = kNavDestinations.length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final rows = (count / columns).ceil();
-    final itemHeight = AyreNavMetrics.dockItemHeightFor(labelHeight);
-
-    Widget row(int rowIndex) => Row(
+    final items = Row(
       children: [
-        for (var i = rowIndex * columns; i < (rowIndex + 1) * columns; i++)
+        for (var i = 0; i < count; i++)
           Expanded(
-            child: i < count
-                ? _NavItem(
-                    key: navDestinationKey(kNavDestinations[i].label),
-                    index: i,
-                    destination: kNavDestinations[i],
-                    selected: i == selectedIndex,
-                    onTap: () =>
-                        _handleTap(i, selectedIndex, onSelected, onReselected),
-                    labelHeight: labelHeight,
-                    vertical: false,
-                  )
-                : const SizedBox.shrink(),
+            child: _NavItem(
+              key: navDestinationKey(kNavDestinations[i].label),
+              index: i,
+              destination: kNavDestinations[i],
+              selected: i == selectedIndex,
+              onTap: () => _handleTap(i, selectedIndex, onSelected, onReselected),
+              labelHeight: labelHeight,
+              vertical: false,
+            ),
           ),
       ],
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final slotWidth = constraints.maxWidth / columns;
+        final slotWidth = constraints.maxWidth / count;
         // The marker's left edge, centred on the selected item. The dock is
         // inset by its own padding, so the marker is positioned in the same
         // coordinate space as the items.
         final markerLeft =
-            slotWidth * (selectedIndex % columns) +
+            slotWidth * selectedIndex +
             (slotWidth - AyreNavMetrics.markerWidth) / 2;
-        final markerTop =
-            (selectedIndex ~/ columns) *
-            (itemHeight + AyreNavMetrics.dockRowGap);
         return FocusTraversalGroup(
           policy: ReadingOrderTraversalPolicy(),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Column(
-                children: [
-                  for (var i = 0; i < rows - 1; i++) ...[
-                    SizedBox(height: itemHeight, child: row(i)),
-                    const SizedBox(height: AyreNavMetrics.dockRowGap),
-                  ],
-                  Expanded(child: row(rows - 1)),
-                ],
-              ),
+              items,
               AnimatedPositionedDirectional(
                 duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
                 curve: AppMotion.easeInOut,
                 start: markerLeft,
-                top: markerTop,
+                top: 0,
                 width: AyreNavMetrics.markerWidth,
                 height: AyreNavMetrics.markerHeight,
                 child: ExcludeSemantics(
@@ -203,11 +170,9 @@ void _handleTap(
   ValueChanged<int>? onReselected,
 ) {
   if (index == selectedIndex) {
-    // A re-tap never plays the selection haptic.
     onReselected?.call(index);
     return;
   }
-  HapticFeedback.selectionClick();
   onSelected(index);
 }
 

@@ -2,7 +2,7 @@ part of 'learn_art.dart';
 
 // Warm chapters use jade details so their two inks remain distinct.
 Color _accentFor(String subject, LearnColors colors) =>
-    subject == 'risk' || subject == 'analysis' ? colors.forest : colors.gold;
+    colors.chapterInk(subject) == colors.forest ? colors.gold : colors.forest;
 
 /// Chapter plates share a 100-unit drawing area. Small copies keep the
 /// silhouette and drop the fine marks used in the full-width chapter header.
@@ -21,8 +21,8 @@ class _ChapterArt extends CustomPainter {
     final ink = colors.chapterInk(subject);
     final accent = _accentFor(subject, colors);
     final paper = colors.surface;
-    final wash = Color.lerp(paper, ink, colors.dark ? .27 : .23)!;
-    final halo = ink.withValues(alpha: colors.dark ? .09 : .07);
+    final wash = colors.tint(subject);
+    final halo = colors.raised;
     final width = math.max(2.1, 1.2 / scale);
 
     canvas.save();

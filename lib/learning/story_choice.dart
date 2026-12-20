@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/ayre_icons.dart';
 import 'learn_design.dart';
 
@@ -28,19 +28,16 @@ class StoryChoice extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () {
-            if (duration != Duration.zero) HapticFeedback.selectionClick();
-            onTap();
-          },
+          borderRadius: AppShape.field,
+          onTap: onTap,
           child: AnimatedContainer(
             duration: duration,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? c.sage : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selected ? c.forest : c.line),
+              borderRadius: AppShape.field,
+              border: Border.all(color: selected ? c.forest : c.fieldBorder),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -56,7 +53,7 @@ class StoryChoice extends StatelessWidget {
                   ),
                 ),
                 Flexible(
-                  child: Text(label, style: c.label.copyWith(fontSize: 14)),
+                  child: Text(label, style: c.label.copyWith(color: selected ? c.forest : c.ink)),
                 ),
               ],
             ),

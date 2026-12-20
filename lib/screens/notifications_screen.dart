@@ -56,7 +56,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               : TextButton(
                   onPressed: _clear,
                   style: TextButton.styleFrom(
-                    foregroundColor: context.tokens.foregroundMuted,
+                    foregroundColor: context.tokens.accentInk,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpace.s8,
@@ -71,7 +71,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               StatePanel.empty(
                 headline: 'Nothing recorded yet',
                 message: SettingsStore.instance.inAppAlerts
-                    ? 'New picks and alerts you open or receive while using the app appear here.'
+                    ? 'New recommendations and alerts you open or receive while using the app appear here.'
                     : 'In-app alerts are switched off in Settings, so nothing is being recorded.',
                 glyph: AyreGlyph.bell,
                 pullToRefreshHint: false,
@@ -192,7 +192,7 @@ class _NoticeRow extends StatelessWidget {
                       time,
                       style: AppTypo.num(
                         fontSize: 12,
-                        color: t.foregroundMuted,
+                        color: t.foregroundSubtle,
                       ),
                     ),
                   ],
@@ -201,7 +201,7 @@ class _NoticeRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     notice.body,
-                    style: AppTypo.body(t, color: t.foregroundMuted),
+                    style: AppTypo.body(t),
                   ),
                 ],
               ],

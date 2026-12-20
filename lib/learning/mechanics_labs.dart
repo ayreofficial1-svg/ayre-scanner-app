@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
@@ -84,7 +83,7 @@ class _TradingDayLabState extends State<_TradingDayLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Semantics(liveRegion: true, child: Text(stage.$1, style: c.title(23))),
+        Semantics(liveRegion: true, child: Text(stage.$1, style: c.sectionTitle)),
         SpringValue(
           value: _index / 4,
           builder: (_, progress, child) =>
@@ -106,12 +105,12 @@ class _TradingDayLabState extends State<_TradingDayLab> {
                           child: CircleAvatar(
                             radius: 17,
                             backgroundColor: index == _index
-                                ? c.forest
-                                : c.surface,
+                                ? c.accent
+                                : c.raised,
                             child: AyreIcon(
                               item.$2,
                               size: 20,
-                              color: index == _index ? c.paper : c.muted,
+                              color: index == _index ? c.onAccent : c.muted,
                             ),
                           ),
                         ),
@@ -330,7 +329,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(_buy ? 'Buy one share' : 'Sell one share', style: c.title(23)),
+        Text(_buy ? 'Buy one share' : 'Sell one share', style: c.sectionTitle),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -395,7 +394,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                         : _sent
                         ? 'Sending…'
                         : _orders[_order],
-                    style: c.title(22),
+                    style: c.sectionTitle,
                   ),
                 ),
                 Row(
@@ -462,7 +461,6 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
         AyreButton(
           label: 'Try this order',
           onPressed: () {
-            if (!reduced) HapticFeedback.selectionClick();
             setState(() {
               _sent = true;
               _round++;
@@ -505,7 +503,7 @@ class _BookDepth extends CustomPainter {
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-          pen..color = (bid ? c.gain : c.loss).withValues(alpha: .13),
+          pen..color = bid ? c.sage : c.raised,
         );
       }
     }
@@ -648,10 +646,10 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
     final lower = [86, math.max(candle.open, candle.close), 86, 86];
     final upper = [114, 114, math.min(candle.open, candle.close), 114];
     final direction = candle.close == candle.open
-        ? 'Flat'
+        ? 'Flat '
         : candle.close > candle.open
-        ? 'Up'
-        : 'Down';
+        ? 'Up ↑ +'
+        : 'Down ↓ −';
     final difference = (candle.close - candle.open).abs();
     final explanations = [
       'Body · The opening price is where the candle starts. The body runs '
@@ -679,8 +677,8 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         Semantics(
           liveRegion: true,
           child: Text(
-            'Candle ${_selected + 1} · $direction ₹$difference',
-            style: c.title(23),
+            'Candle ${_selected + 1} · $direction₹$difference',
+            style: c.sectionTitle,
           ),
         ),
         Text(
@@ -923,9 +921,6 @@ class _PriceHandleState extends State<_PriceHandle> {
   void _end() => setState(() => _startY = null);
   void _move(int next) {
     if (next < widget.min || next > widget.max) return;
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      HapticFeedback.selectionClick();
-    }
     widget.onChanged(next);
   }
 
@@ -933,7 +928,7 @@ class _PriceHandleState extends State<_PriceHandle> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final raised = _startY != null;
-    final ink = widget.selected ? c.paper : c.ink;
+    final ink = widget.selected ? c.onAccent : c.ink;
     final up = widget.value < widget.max;
     final down = widget.value > widget.min;
     return LabHandle(
@@ -973,9 +968,9 @@ class _PriceHandleState extends State<_PriceHandle> {
               Transform.scale(scale: scale, child: child),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: widget.selected ? c.forest : c.paper,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: widget.selected ? c.forest : c.line),
+              color: widget.selected ? c.accent : c.surface,
+              borderRadius: AppShape.field,
+              border: Border.all(color: widget.selected ? c.accent : c.fieldBorder),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
@@ -1034,9 +1029,11 @@ class _CandlePainter extends CustomPainter {
       final center = slot * (i + 0.5);
       final halfWidth = math.min(12.0, slot * 0.28);
       final fill = Paint()
-        ..color = candle.close >= candle.open
-            ? tokens.positiveText
-            : tokens.negativeText;
+        ..color = candle.close == candle.open
+            ? tokens.foregroundMuted
+            : candle.close > candle.open
+            ? tokens.positive
+            : tokens.negative;
       canvas.drawLine(
         Offset(center, y(candle.high)),
         Offset(center, y(candle.low)),
@@ -1166,7 +1163,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
       children: [
         Text(
           '${_guide.label} · ₹${_chosenValue.round()}',
-          style: c.title(23),
+          style: c.sectionTitle,
         ),
         Text(
           'Drag one of the three labels up or down. The trend line starts at ₹87.',
@@ -1381,8 +1378,8 @@ class _GuidePainter extends CustomPainter {
       if (active) canvas.drawCircle(end, 5, paint);
     }
 
-    guide(_Guide.support, tokens.positiveText, support, support);
-    guide(_Guide.resistance, tokens.negativeText, resistance, resistance);
+    guide(_Guide.support, tokens.neutralText, support, support);
+    guide(_Guide.resistance, tokens.highlightText, resistance, resistance);
     guide(_Guide.trend, tokens.accentInk, 87, trendEnd);
 
     // A crossing must stay visible even when a guide coincides with the price.

@@ -5,21 +5,19 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'responsive.dart';
 
-/// A semicircle showing entry's position between the stop and target.
+/// A semicircle showing entry's position between the stop loss and exit price.
 class RecommendationRangeGauge extends StatefulWidget {
   const RecommendationRangeGauge({
     super.key,
     required this.position,
     required this.riskColor,
     required this.rewardColor,
-    this.glowOpacity = .25,
     required this.animate,
   });
 
   final double position;
   final Color riskColor;
   final Color rewardColor;
-  final double glowOpacity;
   final bool animate;
 
   @override
@@ -29,8 +27,8 @@ class RecommendationRangeGauge extends StatefulWidget {
 class _RangeGaugeState extends State<RecommendationRangeGauge>
     with SingleTickerProviderStateMixin {
   static const _maxRadius = 102.0;
-  static const _buyLabel = 'Strong buy';
-  static const _sellLabel = 'Strong sell';
+  static const _exitLabel = 'Exit price';
+  static const _stopLabel = 'Stop loss';
 
   late final _controller = AnimationController(
     vsync: this,
@@ -78,19 +76,19 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
       fontWeight: FontWeight.w800,
     );
     final preferredLabelWidth = math.max(
-      singleLineTextWidth(context, _buyLabel, labelStyle),
-      singleLineTextWidth(context, _sellLabel, labelStyle),
+      singleLineTextWidth(context, _exitLabel, labelStyle),
+      singleLineTextWidth(context, _stopLabel, labelStyle),
     );
     final wrappedLabelWidth = singleLineTextWidth(
       context,
-      'Strong',
+      'price',
       labelStyle,
     );
 
     return Semantics(
       label:
-          '$_sellLabel on the left. $_buyLabel on the right. '
-          'The entry is $percent percent of the way from the stop to the target.',
+          '$_stopLabel on the left. $_exitLabel on the right. '
+          'The entry is $percent percent of the way from the stop loss to the exit price.',
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -132,7 +130,6 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                           tokens: t,
                           riskColor: widget.riskColor,
                           rewardColor: widget.rewardColor,
-                          glowOpacity: widget.glowOpacity,
                         ),
                       ),
                     ),
@@ -145,8 +142,8 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        endpointLabel(_sellLabel, widget.riskColor),
-                        endpointLabel(_buyLabel, widget.rewardColor),
+                        endpointLabel(_stopLabel, t.negativeText),
+                        endpointLabel(_exitLabel, t.positiveText),
                       ],
                     ),
                   ),
@@ -167,7 +164,6 @@ class _RangeGaugePainter extends CustomPainter {
     required this.tokens,
     required this.riskColor,
     required this.rewardColor,
-    required this.glowOpacity,
   }) : super(repaint: animation);
 
   static const stroke = 10.0;
@@ -180,7 +176,6 @@ class _RangeGaugePainter extends CustomPainter {
   final AppThemeTokens tokens;
   final Color riskColor;
   final Color rewardColor;
-  final double glowOpacity;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -199,22 +194,12 @@ class _RangeGaugePainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawArc(arc, math.pi, sweep, false, paint..color = tokens.hairline);
+    canvas.drawArc(arc, math.pi, sweep, false, paint..color = tokens.surfaceRaised);
 
     void drawSegment(double from, double to, Color color) {
       final end = math.min(to, sweep * reveal);
       final span = end - from;
       if (span <= 0) return;
-      final tint = RadialGradient(
-        colors: [
-          color.withValues(alpha: 0),
-          color.withValues(alpha: glowOpacity),
-        ],
-        stops: const [0.58, 1],
-        radius: 0.5,
-      ).createShader(arc);
-      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = tint);
-
       final round = span > 2 * cap;
       final startInset = round && from > 0 ? cap : 0.0;
       final endInset = round && end < sweep ? cap : 0.0;
@@ -258,6 +243,5 @@ class _RangeGaugePainter extends CustomPainter {
       animation != old.animation ||
       riskColor != old.riskColor ||
       rewardColor != old.rewardColor ||
-      glowOpacity != old.glowOpacity ||
       tokens != old.tokens;
 }

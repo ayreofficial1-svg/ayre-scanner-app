@@ -187,10 +187,10 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             PUSH_CHANNEL_ID,
-            "Signals and alerts",
+            "Recommendations and alerts",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "New scanner picks and messages from Investee"
+            description = "New recommendations and messages from Investee"
         }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)

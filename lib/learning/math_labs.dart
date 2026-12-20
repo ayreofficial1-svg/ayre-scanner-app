@@ -67,20 +67,20 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
     final motion = !MediaQuery.disableAnimationsOf(context);
     return LabColumn(
       children: [
-        RiskResult('How much you need to gain to get back to ₹100', gain),
+        RiskResult('How much you need to gain to get back to ₹100', recovery > 0 ? '↑ +$gain' : gain),
         LearnBars(
           scale: 100,
           items: [
             (
               label: 'Lost from ₹100',
               value: _loss,
-              display: _percent(_loss),
+              display: _loss > 0 ? '↓ −${_percent(_loss)}' : '0%',
               color: colors.loss,
             ),
             (
               label: 'Needed from ${labMoney(left)}',
               value: recovery,
-              display: gain,
+              display: recovery > 0 ? '↑ +$gain' : gain,
               color: colors.gain,
             ),
           ],
@@ -137,10 +137,10 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
               excludeSemantics: true,
               child: Material(
                 color: _loss == preset ? colors.sage : colors.surface,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppShape.field,
                 child: InkWell(
                   onTap: () => _change(preset),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppShape.field,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 48),
                     padding: const EdgeInsets.symmetric(
@@ -151,14 +151,14 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
                       children: [
                         Expanded(
                           child: Text(
-                            '−${_percent(preset)}',
+                            '↓ −${_percent(preset)}',
                             style: colors.label.copyWith(color: colors.loss),
                           ),
                         ),
                         Text('→', style: colors.label),
                         Expanded(
                           child: Text(
-                            '${preset == 10 ? '≈' : '+'}'
+                            '${preset == 10 ? '≈ ' : ''}↑ +'
                             '${_gainLabel(_curve[preset.round()])}',
                             textAlign: TextAlign.end,
                             style: colors.label.copyWith(color: colors.gain),
@@ -267,7 +267,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
       final label = index == 0 ? 'A' : 'B';
       return RiskSeries(
         curves[index],
-        index == 0 ? colors.gain : colors.ink,
+        index == 0 ? colors.forest : colors.ink,
         'Run $label: ${labMoney(curves[index][count])} after '
         '${outcomes.where((won) => won).length} wins. '
         'Longest run of losses: ${_streak(outcomes, lossesOnly: true).length}.',
@@ -281,7 +281,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
           _example
               ? 'Average result per trade after ten trades'
               : 'What you\'d expect to make or lose per trade, on average',
-          labMoney(expectancy),
+          signedLabMoney(expectancy),
         ),
         Wrap(
           spacing: 8,
@@ -526,7 +526,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           },
         ),
         AyreSlider(
-          title: 'Stop',
+          title: 'Stop loss',
           min: 1,
           max: _entry - 1,
           value: _stop,
@@ -754,15 +754,15 @@ class _CostWaterfall extends StatelessWidget {
       c.gold,
       c.ink,
       c.muted,
-      Color.lerp(c.loss, c.ink, .48)!,
+      context.tokens.neutralText,
     ];
     return LabColumn(
       children: [
         RiskResult(
           count == amounts.length ? 'Final result after costs' : 'Result so far',
-          labMoney(net),
+          signedLabMoney(net),
         ),
-        Text('Profit before costs · ${labMoney(gross)}', style: c.label),
+        Text('Profit before costs · ${signedLabMoney(gross)}', style: c.label),
         LayoutBuilder(
           builder: (context, constraints) {
             final unit = constraints.maxWidth / scale;
@@ -1143,7 +1143,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
     final regain = '${recovery.toStringAsFixed(1)}%';
     return LabColumn(
       children: [
-        RiskResult('Gain needed to recover after period 4', regain),
+        RiskResult('Gain needed to recover after period 4', recovery > 0 ? '↑ +$regain' : regain),
         ChartDrawOn(
           builder: (_, t) => RiskPlot(
             reveal: t,
@@ -1249,7 +1249,7 @@ class _DiversificationLabState extends State<_DiversificationLab> {
       children: [
         RiskResult(
           'Loss on ₹500',
-          '${labMoney(lost)} · ${(lost / 5).toStringAsFixed(1)}%',
+          '${signedLabMoney(-lost)} · ↓ −${(lost / 5).toStringAsFixed(1)}%',
         ),
         ExcludeSemantics(
           child: Row(
@@ -1270,8 +1270,8 @@ class _DiversificationLabState extends State<_DiversificationLab> {
                             height: 100,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: Color.lerp(c.sage, c.surface, fall),
-                              borderRadius: BorderRadius.circular(14),
+                              color: i < affected ? context.tokens.negativeSoft : c.surface,
+                              borderRadius: AppShape.field,
                               border: Border.all(
                                 color: i < affected ? c.loss : c.muted,
                               ),
@@ -1284,7 +1284,7 @@ class _DiversificationLabState extends State<_DiversificationLab> {
                                   FittedBox(
                                     child: Text(
                                       String.fromCharCode(65 + i),
-                                      style: c.title(22),
+                                      style: c.sectionTitle,
                                     ),
                                   ),
                                   DirectionGlyph(

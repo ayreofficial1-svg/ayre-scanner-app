@@ -72,7 +72,6 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
   }
 
   Future<void> _manage() async {
-    HapticFeedback.selectionClick();
     final url = defaultTargetPlatform == TargetPlatform.iOS
         ? kIosManageSubscriptionsUrl
         : kAndroidManageSubscriptionsUrl;
@@ -85,11 +84,13 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
 
   Future<void> _restore() async {
     if (_service.busy) return;
-    HapticFeedback.selectionClick();
     final outcome = await _service.restore();
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
       HapticFeedback.mediumImpact();
+    } else if (outcome.kind == SubscriptionOutcomeKind.failed &&
+        outcome.failure?.silent != true) {
+      HapticFeedback.heavyImpact();
     }
     final message = restoreOutcomeMessage(outcome);
     if (message != null) _toast(message);

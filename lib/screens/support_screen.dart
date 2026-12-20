@@ -1,22 +1,18 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../onboarding/onboarding_flow.dart';
 import '../services/device_info.dart';
-import '../services/tour_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
-import 'settings_screen.dart';
-// TEMPORARY (testing) — remove before production
-import 'testing/replay_onboarding_row.dart';
 
 const String kSupportAddress = 'support@ayrescanner.app';
 
 /// A real destination for Help and Support: the address to write to, copyable
 /// without leaving the app, the build details a reply will ask for, and the
-/// tutorials (app and Settings).
+/// introduction for anyone who would like to see it again.
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
@@ -25,7 +21,6 @@ class SupportScreen extends StatelessWidget {
     String text,
     String confirmation,
   ) async {
-    HapticFeedback.selectionClick();
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -46,46 +41,19 @@ class SupportScreen extends StatelessWidget {
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Tutorials', eyebrow: true),
+        const SectionLabel(label: 'Getting started', eyebrow: true),
         RowGroup(
           children: [
             SettingRow(
               glyph: AyreGlyph.course,
-              title: 'App tutorial',
-              subtitle: 'The four tabs and the Home controls.',
-              onTap: () {
-                HapticFeedback.selectionClick();
-                // The tutorial switches tabs, which only the shell can
-                // do, so go back to it and ask.
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                TourService.instance.requestAppTour();
-              },
+              title: 'Replay introduction',
+              subtitle: 'See sample recommendations, reports and lessons.',
+              onTap: () => Navigator.of(context, rootNavigator: true).push(
+                terminalRoute<void>(
+                  builder: (_) => const OnboardingFlow.replay(),
+                ),
+              ),
             ),
-            SettingRow(
-              glyph: AyreGlyph.profile,
-              title: 'Profile tutorial',
-              subtitle: 'What each option on Profile does.',
-              onTap: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                TourService.instance.requestProfileTour();
-              },
-            ),
-            SettingRow(
-              glyph: AyreGlyph.sliders,
-              title: 'Settings tutorial',
-              subtitle: 'Where to find each option in Settings.',
-              onTap: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).push(
-                  terminalRoute(
-                    builder: (_) => const SettingsScreen(startTour: true),
-                  ),
-                );
-              },
-            ),
-            // TEMPORARY (testing) — remove before production
-            if (kDebugMode) const ReplayOnboardingRow(),
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
@@ -99,7 +67,7 @@ class SupportScreen extends StatelessWidget {
               trailing: AyreIcon(
                 AyreGlyph.copy,
                 size: 16,
-                color: t.foregroundSubtle,
+                color: t.foregroundMuted,
               ),
               onTap: () => _copy(context, kSupportAddress, 'Address copied'),
             ),

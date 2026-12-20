@@ -587,7 +587,7 @@ class _StepBar extends StatelessWidget {
                   excludeSemantics: true,
                   child: InkWell(
                     onTap: onContents,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppShape.field,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: Row(
@@ -641,7 +641,7 @@ class _StepBar extends StatelessWidget {
                     height: 4,
                     margin: const EdgeInsets.symmetric(horizontal: 1.5),
                     decoration: BoxDecoration(
-                      color: i == index ? c.gold : i < index ? c.forest : c.line,
+                      color: i <= index ? c.accent : c.raised,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -681,7 +681,7 @@ class _LessonContents extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(lesson.title, style: c.title(22)),
+          Text(lesson.title, style: c.sectionTitle),
           const SizedBox(height: 14),
           for (final (i, page) in lesson.pages.indexed)
             Semantics(
@@ -689,9 +689,9 @@ class _LessonContents extends StatelessWidget {
               button: true,
               child: Material(
                 color: selected == i ? c.sage : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: AppShape.field,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppShape.field,
                   onTap: () => onStep(i),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
@@ -701,13 +701,13 @@ class _LessonContents extends StatelessWidget {
                           alignment: Alignment.center,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           decoration: BoxDecoration(
-                            color: selected == i ? c.forest : c.paper,
-                            borderRadius: BorderRadius.circular(10),
+                            color: selected == i ? c.accent : c.raised,
+                            borderRadius: AppShape.field,
                           ),
                           child: Text(
                             '${i + 1}',
                             style: c.label.copyWith(
-                              color: selected == i ? c.paper : c.muted,
+                              color: selected == i ? c.onAccent : c.muted,
                             ),
                           ),
                         ),
@@ -732,8 +732,8 @@ class _LessonContents extends StatelessWidget {
           LearnRow(
             title: continuous ? 'Read step by step' : 'Read on one page',
             subtitle: continuous
-                ? 'Swipe between steps or use the arrows.'
-                : 'Scroll through every step in order.',
+                ? 'Swipe or use the arrows'
+                : 'Scroll through all steps',
             leading: AyreIcon(
               continuous ? AyreGlyph.course : AyreGlyph.document,
               color: c.forest,
@@ -779,7 +779,7 @@ class _ExplanationSheet extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 color: c.sage,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppShape.field,
               ),
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -953,7 +953,7 @@ class _StoryPageState extends State<_StoryPage>
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(page.label, style: c.title(25)),
+                    child: Text(page.label, style: c.sectionTitle),
                   ),
                 ),
               ],
@@ -968,7 +968,7 @@ class _StoryPageState extends State<_StoryPage>
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Semantics(header: true, child: Text(page.label, style: c.title(28))),
+                Semantics(header: true, child: Text(page.label, style: c.pageTitle)),
                 if (lab)
                   TextButton.icon(
                     icon: AyreIcon(AyreGlyph.refresh, color: c.forest, size: 17),
@@ -1064,14 +1064,14 @@ class _StoryPageState extends State<_StoryPage>
             if (lesson.questions.isNotEmpty)
               LearnRow(
                 title: 'Practise this lesson',
-                subtitle: "Optional flashcards. There's no score.",
+                subtitle: 'Review with flashcards',
                 leading: AyreIcon(AyreGlyph.refresh, color: c.forest),
                 onTap: () =>
                     showLearnPage(context, PracticeScreen(topic: lesson.key)),
               ),
             LearnRow(
               title: 'Write my takeaway',
-              subtitle: 'Save a personal reflection to my journal',
+              subtitle: 'Save to my journal',
               leading: AyreIcon(AyreGlyph.edit, color: c.forest),
               onTap: () =>
                   saveLessonTakeaway(context, lesson.title, lesson.summary),
@@ -1141,12 +1141,8 @@ class _LessonCover extends StatelessWidget {
           width: wide ? 164 : double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: [c.tint(lesson.subject.id), c.surface],
-            ),
-            borderRadius: BorderRadius.circular(20),
+            color: c.sunken,
+            borderRadius: AppShape.field,
           ),
           child: LearnArt(subject: lesson.subject.id, concept: art),
         );
@@ -1210,7 +1206,7 @@ class _Title extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: c.sage,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: AppShape.field,
                 ),
                 child: Text(
                   'Lesson $number',
@@ -1221,7 +1217,7 @@ class _Title extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Semantics(header: true, child: Text(lesson.title, style: c.title(29))),
+        Semantics(header: true, child: Text(lesson.title, style: c.pageTitle)),
         if (reviewed != null || historical || india) ...[
           const SizedBox(height: 12),
           Text(
@@ -1281,8 +1277,8 @@ class _BlockView extends StatelessWidget {
       case BlockKind.pitfall:
         return Container(
           decoration: BoxDecoration(
-            color: Color.alphaBlend(c.gold.withValues(alpha: .08), c.surface),
-            borderRadius: BorderRadius.circular(18),
+            color: context.tokens.highlightSoft,
+            borderRadius: AppShape.field,
           ),
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -1295,10 +1291,10 @@ class _BlockView extends StatelessWidget {
           ),
         );
       case BlockKind.hook:
-        return linked(c.reading.copyWith(fontSize: 18));
+        return linked(c.reading);
       case BlockKind.heading:
         if (body.isEmpty) return const SizedBox.shrink();
-        return Semantics(header: true, child: linked(c.title(21)));
+        return Semantics(header: true, child: linked(c.sectionTitle));
       case BlockKind.illustration:
         if (body.isNotEmpty || block.art != null || guide == null) {
           return LearnCanvas(
@@ -1346,7 +1342,7 @@ class _BlockView extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: c.sage,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppShape.field,
             ),
             child: Text(
               body,
@@ -1391,7 +1387,7 @@ class _BlockView extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             color: c.sage,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppShape.field,
           ),
           padding: const EdgeInsets.all(18),
           child: linked(c.reading.copyWith(fontWeight: FontWeight.w600)),
@@ -1450,7 +1446,7 @@ class _Related extends StatelessWidget {
       children: [
         if (lesson.key == 'complaints')
           LearnRow(
-            title: 'Open Grievance',
+            title: 'Grievance redressal',
             onTap: () => showLearnPage(context, const GrievanceScreen()),
           ),
         if (lesson.subject.id == 'app')
@@ -1550,7 +1546,12 @@ class _NoteEditorState extends State<_NoteEditor> {
             minLines: 3,
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Your note'),
+            decoration: InputDecoration(
+              labelText: 'Your note',
+              error: _failed
+                  ? const LearnFieldError('Could not save your note. Try again.')
+                  : null,
+            ),
           ),
           Text(
             'This note is saved on this device, for your account. '
@@ -1558,8 +1559,6 @@ class _NoteEditorState extends State<_NoteEditor> {
             'To remove the note, clear the text and save.',
             style: c.meta,
           ),
-          if (_failed)
-            Text('Could not save your note. Try again.', style: c.reading),
           const SizedBox(height: 12),
           AyreButton(label: 'Save note', onPressed: _busy ? null : _save),
         ],

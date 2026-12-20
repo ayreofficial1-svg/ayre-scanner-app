@@ -10,78 +10,9 @@ import 'ayre_icons.dart';
 import 'ayre_tab_scroll.dart';
 import 'figure.dart';
 import 'recommendation_gauge.dart';
-import 'recommendation_theme.dart';
 import 'responsive.dart';
 
 typedef _RangeText = ({String low, String high});
-
-class _RecommendationPalette {
-  const _RecommendationPalette({
-    this.night = false,
-    required this.neutral,
-    required this.forest,
-    required this.risk,
-    required this.reward,
-    required this.dial,
-    required this.outline,
-    required this.chevronFill,
-    required this.chevronInk,
-  });
-
-  // Only the Home palette opts in. The lesson uses its own gauge styling.
-  final bool night;
-  final Color neutral;
-  final Color forest;
-  final Color risk;
-  final Color reward;
-  final Color dial;
-  final Color outline;
-  final Color chevronFill;
-  final Color chevronInk;
-
-  static _RecommendationPalette of(BuildContext context) {
-    final theme = Theme.of(context);
-    final local = theme.extension<RecommendationInk>();
-    if (local != null) {
-      final t = context.tokens;
-      final night = theme.brightness == Brightness.dark;
-      return _RecommendationPalette(
-        night: night,
-        neutral: t.surfaceRaised,
-        forest: local.targetSurface,
-        risk: t.negativeText,
-        reward: night ? t.positive : t.positiveText,
-        dial: t.surfaceSunken,
-        outline: t.hairline,
-        chevronFill: t.accentSoft,
-        chevronInk: t.accentInk,
-      );
-    }
-    // The numbered exercise in Learn shares the gauge, but keeps its
-    // existing artwork and colours outside the recommendation area.
-    return theme.brightness == Brightness.dark
-          ? const _RecommendationPalette(
-              neutral: Color(0xFF202C26),
-              forest: Color(0xFF10382D),
-              risk: Color(0xFFFF898F),
-              reward: Color(0xFF71E6A9),
-              dial: Color(0xFF15231E),
-              outline: Color(0xFF34483E),
-              chevronFill: Color(0xFF304A3D),
-              chevronInk: Color(0xFFB9F0D2),
-            )
-          : const _RecommendationPalette(
-              neutral: Color(0xFFF9FBFA),
-              forest: Color(0xFF0F3D2E),
-              risk: Color(0xFFAF1830),
-              reward: Color(0xFF08643E),
-              dial: Color(0xFFECF1E6),
-              outline: Color(0xFFDCE5DE),
-              chevronFill: Color(0xFFE2EFE7),
-              chevronInk: Color(0xFF0F4936),
-            );
-  }
-}
 
 /// Only the published bounds and stop are displayed on Home.
 class RecommendationLevels extends StatelessWidget {
@@ -101,8 +32,6 @@ class RecommendationLevels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final colors = _RecommendationPalette.of(context);
-    final onForest = Theme.of(context).extension<RecommendationInk>();
     final ranges = [entry, exit].nonNulls;
     final hasPaise = ranges.any((r) => r.low % 1 != 0 || r.high % 1 != 0);
     final decimals = hasPaise ? 2 : 0;
@@ -123,7 +52,7 @@ class RecommendationLevels extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colors.forest,
+        color: t.surfaceSunken,
         borderRadius: AppShape.field,
       ),
       foregroundDecoration: BoxDecoration(
@@ -155,8 +84,7 @@ class RecommendationLevels extends StatelessWidget {
               if (amounts.isNotEmpty) ...[
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.neutral,
-                    gradient: colors.night ? RecommendationInk.nightEntry : null,
+                    color: t.surfaceSunken,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,25 +93,19 @@ class RecommendationLevels extends StatelessWidget {
                       _RangeCaption(
                         label: 'Entry range',
                         icon: AyreGlyph.entry,
-                        labelColor: colors.night ? t.accentInk : t.textPrimary,
+                        labelColor: t.textPrimary,
                         bounds: entryText,
                         priceStyle: priceStyle,
-                        connectorStyle: connector.copyWith(
-                          color: colors.night
-                              ? Color.lerp(t.foregroundMuted, t.textPrimary, .35)!
-                              : t.foregroundMuted,
-                        ),
+                        connectorStyle: connector.copyWith(color: t.foregroundMuted),
                         stacked: stacked,
                       ),
                       SizedBox(
                         height: AppSpace.s34,
                         child: CustomPaint(
                           painter: _MarketDivider(
-                            forest: colors.forest,
-                            accent: colors.night
-                                ? RecommendationInk.nightCandles
-                                : t.accentInk,
-                            rim: colors.night ? RecommendationInk.nightRim : null,
+                            forest: t.surfaceSunken,
+                            accent: t.accentInk,
+                            rim: t.hairline,
                           ),
                         ),
                       ),
@@ -192,15 +114,15 @@ class RecommendationLevels extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.xs),
                 _RangeCaption(
-                  label: 'Target',
+                  label: 'Exit price',
                   icon: AyreGlyph.target,
-                  labelColor: onForest?.target ?? const Color(0xFF93F1BE),
+                  labelColor: t.positiveText,
                   bounds: targetText,
                   priceStyle: priceStyle.copyWith(
-                    color: onForest?.price ?? t.mastHome.ink,
+                    color: t.positiveText,
                   ),
                   connectorStyle: connector.copyWith(
-                    color: onForest?.connector ?? t.mastHome.muted,
+                    color: t.foregroundMuted,
                   ),
                   stacked: stacked,
                 ),
@@ -209,8 +131,8 @@ class RecommendationLevels extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(AppSpace.md),
                   child: Text(
-                    'Entry and target ranges unavailable',
-                    style: AppTypo.hint(t, color: colors.night ? t.foregroundMuted : (onForest?.price ?? t.mastHome.ink)),
+                    'Entry and exit price ranges unavailable',
+                    style: AppTypo.hint(t),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -328,14 +250,13 @@ class _StopFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final colors = _RecommendationPalette.of(context);
     final amount = '₹${formatPrice(price, decimals: price % 1 == 0 ? 0 : 2)}';
 
     return Semantics(
       label: 'Stop loss, $amount',
       excludeSemantics: true,
       child: ColoredBox(
-        color: colors.night ? t.negativeSoft : colors.neutral,
+        color: t.surfaceSunken,
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Wrap(
@@ -349,7 +270,7 @@ class _StopFooter extends StatelessWidget {
                 children: [
                   AyreIcon(
                     AyreGlyph.shield,
-                    color: colors.risk,
+                    color: t.negativeText,
                     size: 19,
                     strokeWidth: 2.1,
                   ),
@@ -357,12 +278,7 @@ class _StopFooter extends StatelessWidget {
                   Flexible(
                     child: Text(
                       'Stop loss',
-                      style: AppTypo.bodyStrong(
-                        t,
-                        color: colors.night
-                            ? Color.lerp(colors.risk, t.textPrimary, .40)!
-                            : colors.risk,
-                      )
+                      style: AppTypo.bodyStrong(t, color: t.negativeText)
                           .copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -370,7 +286,7 @@ class _StopFooter extends StatelessWidget {
               ),
               Text(
                 amount,
-                style: AppTypo.levelPrice(t, color: colors.risk)
+                style: AppTypo.levelPrice(t, color: t.negativeText)
                     .copyWith(fontSize: 18),
               ),
             ],
@@ -450,7 +366,6 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final colors = _RecommendationPalette.of(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : AppMotion.expand;
     final open = _expanded || !widget.interactive;
@@ -492,7 +407,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                       children: [
                         TextSpan(
                           text: '1',
-                          style: TextStyle(color: colors.risk),
+                          style: TextStyle(color: t.negativeText),
                         ),
                         TextSpan(
                           text: ' : ',
@@ -500,7 +415,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                         ),
                         TextSpan(
                           text: ratio,
-                          style: TextStyle(color: colors.reward),
+                          style: TextStyle(color: t.positiveText),
                         ),
                       ],
                     ),
@@ -513,7 +428,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
               const SizedBox(width: AppSpace.xs),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.chevronFill,
+                  color: t.surfaceRaised,
                   shape: BoxShape.circle,
                 ),
                 child: Padding(
@@ -524,7 +439,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                     curve: AppMotion.easeInOut,
                     child: AyreIcon(
                       AyreGlyph.down,
-                      color: colors.chevronInk,
+                      color: t.accentInk,
                       strokeWidth: 2.2,
                     ),
                   ),
@@ -537,10 +452,10 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     );
 
     return Material(
-      color: colors.neutral,
+      color: t.surfaceSunken,
       shape: RoundedRectangleBorder(
         borderRadius: AppShape.field,
-        side: BorderSide(color: colors.outline),
+        side: BorderSide(color: t.hairline),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -613,30 +528,27 @@ class _RiskRewardDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final colors = _RecommendationPalette.of(context);
-    final onForest = Theme.of(context).extension<RecommendationInk>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(color: colors.outline, child: const SizedBox(height: 1)),
+        ColoredBox(color: t.hairline, child: const SizedBox(height: 1)),
         ColoredBox(
-          color: colors.dial,
+          color: t.surfaceSunken,
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.s13),
             child: RecommendationRangeGauge(
               // The entry divides the full span into one unit of risk
               // and rewardRatio units of potential gain.
               position: 1 / (1 + rewardRatio),
-              riskColor: colors.risk,
-              rewardColor: colors.reward,
-              glowOpacity: colors.night ? .11 : .25,
+              riskColor: t.negative,
+              rewardColor: t.positive,
               animate: animate,
             ),
           ),
         ),
         ColoredBox(
           // Keep the emphasis on the two amounts when the dial is open.
-          color: colors.forest,
+          color: t.surfaceSunken,
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,
@@ -646,29 +558,27 @@ class _RiskRewardDetails extends StatelessWidget {
               TextSpan(
                 style: AppTypo.bodyStrong(
                   t,
-                  color: colors.night
-                      ? RecommendationInk.nightBody
-                      : onForest?.price ?? t.mastHome.ink,
+                  color: t.textPrimary,
                 ),
                 children: [
-                  const TextSpan(text: 'For every '),
+                  const TextSpan(text: 'Planned risk '),
                   TextSpan(
-                    text: '₹1',
+                    text: '↓ −₹1',
                     style: AppTypo.value(
                       t,
                       fontSize: 16,
-                      color: onForest?.risk ?? const Color(0xFFFF9C9C),
+                      color: t.negativeText,
                     ),
                   ),
-                  const TextSpan(text: ' at risk,\nthe potential gain is '),
+                  const TextSpan(text: '\nPotential gain '),
                   TextSpan(
-                    text: gain,
+                    text: rewardRatio < 0.005
+                        ? '↑ less than +₹0.01'
+                        : '↑ +$gain',
                     style: AppTypo.value(
                       t,
                       fontSize: 16,
-                      color: colors.night
-                          ? colors.reward
-                          : onForest?.target ?? const Color(0xFF93F1BE),
+                      color: t.positiveText,
                     ),
                   ),
                 ],

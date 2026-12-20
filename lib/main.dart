@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'onboarding/onboarding_flow.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/register_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/account_session.dart';
 import 'services/api_service.dart';
@@ -23,7 +24,6 @@ import 'services/reachability.dart';
 import 'services/settings_store.dart';
 import 'services/store_subscription_gateway.dart';
 import 'services/subscription_service.dart';
-import 'services/tour_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/ayre_components.dart';
 import 'widgets/ayre_logo.dart';
@@ -48,7 +48,8 @@ enum _AccountState { preparing, ready, failed }
 class _AyreScannerAppState extends State<AyreScannerApp> {
   static const _themeModeKey = 'theme_mode';
 
-  ThemeMode _themeMode = ThemeMode.light;
+  // Match the native launch surface until a saved preference is available.
+  ThemeMode _themeMode = ThemeMode.system;
   bool _splashComplete = false;
   AuthPhase? _lastPhase;
   Future<void> _accountWork = Future<void>.value();
@@ -98,9 +99,9 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         );
       }
     }
-    // Anyone who reaches the app signed in has no use for the first-run tour.
+    // Anyone who reaches the app signed in has no use for the introduction.
     // This also covers an updated install whose user was already signed in, so
-    // a later sign-out lands on Login rather than the tour.
+    // a later sign-out lands on Login.
     if (phase == AuthPhase.signedIn) {
       unawaited(OnboardingStore.instance.markCompleted());
     }
@@ -173,8 +174,8 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     final prefs = await SharedPreferences.getInstance();
     final mode = switch (prefs.getString(_themeModeKey)) {
       'dark' => ThemeMode.dark,
-      'system' => ThemeMode.system,
-      _ => ThemeMode.light,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.system,
     };
     if (!mounted || mode == _themeMode) return;
     setState(() => _themeMode = mode);
@@ -400,7 +401,7 @@ class AuthUnavailableScreen extends StatelessWidget {
 
 /// Runs the splash, then shows whichever screen the auth state calls for:
 /// initialising → splash, unavailable → blocking error, signed out → the
-/// first-run tour, then sign in,
+/// introduction, then registration or sign-in,
 /// signed in → the app. A cached signed-in user enters the app even offline.
 class _StartupGate extends StatelessWidget {
   const _StartupGate({
@@ -417,58 +418,94 @@ class _StartupGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: OnboardingStore.instance,
-      builder: (context, _) => ValueListenableBuilder<AuthPhase>(
-        valueListenable: AuthService.instance.phase,
-        builder: (context, phase, _) {
-          if (!splashComplete) {
-            return AyreSplashScreen(onFinished: onSplashComplete);
-          }
-          final store = OnboardingStore.instance;
-          return switch (phase) {
-            AuthPhase.initializing => AyreSplashScreen(
-              onFinished: onSplashComplete,
-            ),
-            AuthPhase.unavailable => AuthUnavailableScreen(
-              onRetry: () => unawaited(AuthService.instance.init()),
-            ),
-            // The flag is read during bootstrap, so this wait is normally
-            // imperceptible; the plain canvas matches where the splash fades.
-            AuthPhase.signedOut when !store.loaded => Scaffold(
-              backgroundColor: context.tokens.background,
-            ),
-            AuthPhase.signedOut
-                when shouldShowOnboarding(
+    final store = OnboardingStore.instance;
+    return ValueListenableBuilder<AuthPhase>(
+      valueListenable: AuthService.instance.phase,
+      builder: (context, phase, _) {
+        if (!splashComplete) {
+          return AyreSplashScreen(onFinished: onSplashComplete);
+        }
+        return switch (phase) {
+          AuthPhase.initializing => AyreSplashScreen(
+            onFinished: onSplashComplete,
+          ),
+          AuthPhase.unavailable => AuthUnavailableScreen(
+            onRetry: () => unawaited(AuthService.instance.init()),
+          ),
+          // Only listen here. Dismissing a first-use tip should not cause
+          // the signed-in shell to recreate its data services.
+          AuthPhase.signedOut => ListenableBuilder(
+            listenable: store,
+            builder: (context, _) {
+              if (!store.loaded) {
+                return Scaffold(backgroundColor: context.tokens.background);
+              }
+              return _SignedOutFlow(
+                introduce: shouldShowOnboarding(
                   phase: phase,
                   loaded: store.loaded,
                   completed: store.completed,
-                ) =>
-              OnboardingScreen(
-                onFinished: ({required bool startTour}) {
-                  // Only "Get started" offers the spotlight tutorial after
-                  // sign-in; Skip leaves nothing pending.
-                  if (startTour) unawaited(TourService.instance.markPending());
-                  unawaited(store.markCompleted());
-                },
+                ),
+              );
+            },
+          ),
+          AuthPhase.signedIn => ValueListenableBuilder<_AccountState>(
+            valueListenable: accountState,
+            builder: (context, state, _) => switch (state) {
+              _AccountState.preparing => const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
               ),
-            AuthPhase.signedOut => const LoginScreen(),
-            AuthPhase.signedIn => ValueListenableBuilder<_AccountState>(
-              valueListenable: accountState,
-              builder: (context, state, _) => switch (state) {
-                _AccountState.preparing => const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                ),
-                _AccountState.failed => AuthUnavailableScreen(
-                  onRetry: retryAccount,
-                  localDataError: true,
-                ),
-                _AccountState.ready => HomeShell(),
-              },
-            ),
-          };
-        },
-      ),
+              _AccountState.failed => AuthUnavailableScreen(
+                onRetry: retryAccount,
+                localDataError: true,
+              ),
+              _AccountState.ready => HomeShell(),
+            },
+          ),
+        };
+      },
+    );
+  }
+}
+
+/// Both account screens are roots when entered from the introduction. Signing
+/// in disposes this state, so a later sign-out always defaults to Login.
+class _SignedOutFlow extends StatefulWidget {
+  const _SignedOutFlow({required this.introduce});
+
+  final bool introduce;
+
+  @override
+  State<_SignedOutFlow> createState() => _SignedOutFlowState();
+}
+
+class _SignedOutFlowState extends State<_SignedOutFlow> {
+  OnboardingExit? _entry;
+
+  void _finish(OnboardingExit exit, bool notificationsIntent) {
+    setState(() => _entry = exit);
+    // A first install stays opted out until the explanation is accepted on
+    // Home. Existing installations never pass this branch.
+    unawaited(SettingsStore.instance.setPushEnabled(false).catchError(
+      (Object _) => debugPrint('Could not save the notification preference.'),
+    ));
+    unawaited(OnboardingStore.instance.markCompleted(
+      notificationsIntent: notificationsIntent,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.introduce) return OnboardingFlow(onFinished: _finish);
+    if (_entry == OnboardingExit.createAccount) {
+      return RegisterScreen(
+        onSignIn: () => setState(() => _entry = OnboardingExit.signIn),
+      );
+    }
+    return LoginScreen(
+      onCreateAccount: _entry == null
+          ? null
+          : () => setState(() => _entry = OnboardingExit.createAccount),
     );
   }
 }

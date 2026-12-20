@@ -8,6 +8,7 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
 import '../widgets/paywall_widgets.dart';
+import '../widgets/plan_compare_card.dart';
 import '../widgets/state_views.dart';
 import 'subscription_status_screen.dart';
 
@@ -91,15 +92,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final plans = _service.plans;
     if (plans.isEmpty) return null;
     for (final plan in plans) {
-      if (plan.productId == _selectedId) return plan;
+      if (plan.selectionId == _selectedId) return plan;
     }
-    return plans.first;
+    return _service.suggestedPlan;
   }
 
   Future<void> _purchase() async {
     final plan = _selectedPlan;
     if (plan == null || _service.busy) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _failedAttempt = null;
       _message = null;
@@ -109,6 +109,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.failed &&
         outcome.failure?.silent != true) {
+      HapticFeedback.heavyImpact();
       setState(() {
         _failedAttempt = _Attempt.purchase;
         _message =
@@ -119,7 +120,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Future<void> _restore() async {
     if (_service.busy) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _failedAttempt = null;
       _message = null;
@@ -136,6 +136,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _message = restoreOutcomeMessage(outcome);
         });
       case SubscriptionOutcomeKind.failed:
+        if (outcome.failure?.silent != true) HapticFeedback.heavyImpact();
         setState(() {
           _restoreIntent = false;
           if (outcome.failure?.silent != true) {
@@ -170,7 +171,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         final t = context.tokens;
         if (_confirmation != null) {
           return AyrePageScaffold(
-            title: 'Unlock recommendations',
+            title: 'Plans',
             children: [
               Semantics(
                 container: true,
@@ -213,6 +214,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         final operation = _service.operation;
         final pending = _service.entitlement == EntitlementState.pending;
         final selected = _selectedPlan;
+        final best = SubscriptionPlan.bestValue(plans);
         final busy = _service.busy;
         final storeUnavailable =
             plans.isEmpty &&
@@ -223,65 +225,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 (!_loadedOnce && failure == null));
 
         return AyrePageScaffold(
-          title: 'Unlock recommendations',
+          title: 'Plans',
           children: [
-            // Hero
-            AyreCard(
-              featured: true,
-              notch: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: AppShape.prominentTileSize,
-                    height: AppShape.prominentTileSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: t.surfaceRaised,
-                      borderRadius: AppShape.field,
-                    ),
-                    child: AyreIcon(
-                      AyreGlyph.lock,
-                      size: 24,
-                      color: t.foregroundMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.s13),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Unlock recommendations',
-                      style: AppTypo.sectionTitle(t),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    "Get the analyst's entry, exit and stop-loss levels and "
-                    'the reasoning behind each pick.',
-                    style: AppTypo.body(t),
-                  ),
-                ],
-              ),
-            ),
-
-            // Benefits
+            const PaywallSample(),
             const SizedBox(height: AppSpace.sectionGap),
             const SectionLabel(
-              label: 'What you get',
-              eyebrow: true,
+              label: 'Unlock recommendations',
               padding: EdgeInsets.only(bottom: AppSpace.s8),
             ),
-            const AyreCard(
+            AyreCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PaywallBenefitRow(
-                    'Entry, exit and stop-loss levels for every recommendation',
-                  ),
-                  PaywallBenefitRow("The analyst's reasoning behind each pick"),
-                  PaywallBenefitRow(
-                    'Alerts when picks are added or updated',
-                  ),
+                  for (final benefit in PlanCompareCard.subscriptionBenefits)
+                    PaywallBenefitRow(benefit),
+                  const SizedBox(height: AppSpace.s8),
+                  Text('Weekly reports and Learn are free.', style: AppTypo.body(t)),
                 ],
               ),
             ),
@@ -323,11 +282,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     if (i > 0) const SizedBox(height: AppSpace.cardGap),
                     PaywallPlanTile(
                       plan: plans[i],
-                      selected: plans[i].productId == selected?.productId,
+                      selected: plans[i].selectionId == selected?.selectionId,
+                      bestValue: plans[i] == best,
                       enabled: !busy && !pending,
                       onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _selectedId = plans[i].productId);
+                        setState(() => _selectedId = plans[i].selectionId);
                       },
                     ),
                   ],
@@ -361,12 +320,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ],
 
             // Actions
-            if (plans.isNotEmpty) ...[
+            if (selected != null) ...[
               const SizedBox(height: AppSpace.s21),
               AyreButton(
-                label: 'Subscribe',
+                label: selected.purchaseLabel,
                 busy: operation == SubscriptionOperation.purchasing,
-                onPressed: (busy || pending || selected == null)
+                onPressed: (busy || pending)
                     ? null
                     : _purchase,
               ),

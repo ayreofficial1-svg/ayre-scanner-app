@@ -15,6 +15,7 @@ import 'auth_service.dart';
 import 'device_info.dart';
 import 'firebase_bootstrap.dart';
 import 'notification_copy.dart';
+import 'onboarding_store.dart';
 import 'recommendation_access.dart';
 import 'settings_store.dart';
 
@@ -38,8 +39,8 @@ import 'settings_store.dart';
 ///    is recorded straight into [NotificationLog] (the list behind Home's
 ///    bell) and surfaced as an in-app banner.
 ///  * **Preferences** — the Settings switches decide what is registered with
-///    the backend. "Push notifications" off unregisters the device; "New
-///    signal alerts" off keeps the device registered but opts it out of
+///    the backend. "Push notifications" off unregisters the device;
+///    "Recommendation alerts" off keeps the device registered but opts it out of
 ///    signal pushes (see `signals` in the register call).
 ///
 ///  * **Locked recommendations** — while the paywall applies and there is no
@@ -82,8 +83,7 @@ class PushService extends ChangeNotifier {
   Timer? _retryTimer;
   int _attempts = 0;
   bool _dirty = false;
-  bool _askAgain = false;
-  bool _asked = false;
+  bool _requestPermission = false;
   Future<void>? _syncing;
   Future<int>? _registration;
   String _status = 'Checking notification access…';
@@ -154,7 +154,9 @@ class PushService extends ChangeNotifier {
   }
 
   Future<bool> setDailyReminderTime(TimeOfDay time) async {
+    if (!_signedIn) return false;
     await _syncDailyTopics();
+    if (!_signedIn) return false;
     final saved = await _learningCall<bool>('setReminderTime', {
       'hour': time.hour,
       'minute': time.minute,
@@ -225,7 +227,7 @@ class PushService extends ChangeNotifier {
     _session++;
     _uid = uid;
     _lastSynced = null;
-    _asked = false;
+    _requestPermission = false;
     _report('Checking notification access…');
     _queue();
   }
@@ -235,7 +237,7 @@ class PushService extends ChangeNotifier {
     _acceptLaunchTap = false;
     _uid = null;
     _dirty = false;
-    _askAgain = false;
+    _requestPermission = false;
     _retryTimer?.cancel();
     _lastSynced = null;
     _pendingOpenSignals = false;
@@ -299,8 +301,23 @@ class PushService extends ChangeNotifier {
     _queue();
   }
 
+  /// Only an explicit action in Settings or the signed-in Home explanation
+  /// can enable a permission request. Sessions and retries are silent.
+  Future<void> setEnabledFromSettings(bool enabled) async {
+    if (!_signedIn) return;
+    unawaited(OnboardingStore.instance.clearNotificationsIntent());
+    _requestPermission = enabled;
+    try {
+      await SettingsStore.instance.setPushEnabled(enabled);
+    } catch (_) {
+      // The preference and listener notification are applied synchronously.
+      debugPrint('Could not save the notification preference.');
+    }
+  }
+
   void retry() {
-    _askAgain = true;
+    if (!_signedIn || !SettingsStore.instance.pushEnabled) return;
+    _requestPermission = true;
     _lastSynced = null;
     _queue();
   }
@@ -374,6 +391,10 @@ class PushService extends ChangeNotifier {
   static const _nativeTimeout = Duration(seconds: 10);
 
   Future<void> _sync(int session) async {
+    // Consume this action before any asynchronous work. A scheduled retry
+    // after a connectivity failure must never bring up the OS dialog.
+    final explicit = _requestPermission;
+    _requestPermission = false;
     if (!await FirebaseBootstrap.ensureInitialised().timeout(_nativeTimeout)) {
       if (_active(session)) _retryLater('Firebase is unavailable.');
       return;
@@ -383,8 +404,6 @@ class PushService extends ChangeNotifier {
     _listen(messaging, session);
     final settings = SettingsStore.instance;
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    final explicit = _askAgain;
-    _askAgain = false;
 
     if (!settings.pushEnabled) {
       await _removeDevice(session, 'Off on this device.');
@@ -395,9 +414,9 @@ class PushService extends ChangeNotifier {
         .timeout(_nativeTimeout);
     if (!_active(session) || !settings.pushEnabled) return;
     final status = permission.authorizationStatus;
-    if ((status == AuthorizationStatus.notDetermined && (!_asked || explicit)) ||
-        (!ios && explicit && status == AuthorizationStatus.denied)) {
-      _asked = true;
+    if (explicit &&
+        (status == AuthorizationStatus.notDetermined ||
+            (!ios && status == AuthorizationStatus.denied))) {
       _report('Allow notifications in the system prompt.');
       permission = await messaging.requestPermission()
           .timeout(const Duration(minutes: 2));
@@ -418,7 +437,7 @@ class PushService extends ChangeNotifier {
         session,
         channelEnabled
             ? 'Blocked by your device. Allow notifications for Investee.'
-            : 'Turn on Signals and alerts in device settings.',
+            : 'Turn on Recommendations and alerts in device settings.',
         blocked: true,
         canAsk: canAsk,
       );
@@ -513,8 +532,8 @@ class PushService extends ChangeNotifier {
       quiet
           ? 'Registered. Turn on banners in device settings for visible alerts.'
           : signals
-              ? 'Registered for messages and signal alerts.'
-              : 'Registered for messages. Signal alerts are off.',
+              ? 'Registered for messages and recommendation alerts.'
+              : 'Registered for messages. Recommendation alerts are off.',
       quiet: quiet,
     );
   }

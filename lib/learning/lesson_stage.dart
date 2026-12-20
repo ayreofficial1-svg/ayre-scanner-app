@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/ayre_charts.dart' show ChartDrawOn;
 import '../widgets/ayre_components.dart' show showSectionInfo;
 import '../widgets/ayre_icons.dart';
@@ -16,6 +17,13 @@ String labMoney(num value, {int? decimals}) {
   final precision = decimals ?? (rounded % 1 == 0 ? 0 : 2);
   final number = formatPrice(rounded.abs(), decimals: precision);
   return '${rounded < 0 ? '−' : ''}₹$number';
+}
+
+/// Only changes in value have a direction. Prices and balances stay unsigned.
+String signedLabMoney(num value) {
+  final rounded = (value * 100).round() / 100;
+  if (rounded == 0) return labMoney(0);
+  return '${rounded > 0 ? '↑ +' : '↓ −'}${labMoney(rounded.abs())}';
 }
 
 /// Keep the controls and figure together. Readers can open the worked
@@ -64,7 +72,7 @@ class LessonStage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: c.sage,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: AppShape.field,
                       ),
                       child: Text(
                         (i + 1).toString(),
@@ -86,9 +94,9 @@ class LessonStage extends StatelessWidget {
     final c = LearnColors.of(context);
     final notes = walkthrough;
     return Material(
-      color: Color.alphaBlend(c.sage.withValues(alpha: .25), c.paper),
+      color: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: AppShape.card,
         side: BorderSide(color: c.line),
       ),
       clipBehavior: Clip.antiAlias,
@@ -337,9 +345,6 @@ class _AyreSliderState extends State<AyreSlider> {
     void setValue(double next) {
       if (!active || (_lastTick ?? value) == next) return;
       if (_dragging) _lastTick = next;
-      if (!MediaQuery.disableAnimationsOf(context)) {
-        HapticFeedback.selectionClick();
-      }
       widget.onChanged(next);
     }
 
@@ -349,8 +354,8 @@ class _AyreSliderState extends State<AyreSlider> {
     void decrease() => setValue(down);
     final bubble = DecoratedBox(
       decoration: BoxDecoration(
-        color: _dragging ? c.forest : c.sage,
-        borderRadius: BorderRadius.circular(16),
+        color: _dragging ? c.accent : c.sage,
+        borderRadius: AppShape.field,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
@@ -358,7 +363,7 @@ class _AyreSliderState extends State<AyreSlider> {
           display,
           fontWeight: FontWeight.w800,
           fontSize: 16,
-          color: _dragging ? c.paper : c.forest,
+          color: _dragging ? c.onAccent : c.forest,
         ),
       ),
     );
@@ -509,8 +514,8 @@ class _SliderTrack extends CustomPainter {
     final pen = Paint()
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
-    final tint = divisions == 0 ? colors.muted : colors.forest;
-    canvas.drawLine(left, right, pen..color = colors.line);
+    final tint = divisions == 0 ? colors.muted : colors.accent;
+    canvas.drawLine(left, right, pen..color = colors.fieldBorder);
     canvas.drawLine(left, thumb, pen..color = tint);
     if (divisions > 0 && right.dx - left.dx >= divisions * 10) {
       for (var tick = 0; tick <= divisions; tick++) {
@@ -518,7 +523,7 @@ class _SliderTrack extends CustomPainter {
         canvas.drawCircle(
           Offset.lerp(left, right, part)!,
           1.4,
-          pen..color = part <= fraction ? colors.paper : colors.muted,
+          pen..color = part <= fraction ? colors.onAccent : colors.sunken,
         );
       }
     }
@@ -527,7 +532,7 @@ class _SliderTrack extends CustomPainter {
     }
     canvas.drawCircle(thumb, 12 * scale, pen..color = colors.paper);
     canvas.drawCircle(thumb, 10 * scale, pen..color = tint);
-    canvas.drawCircle(thumb, 3 * scale, pen..color = colors.paper);
+    canvas.drawCircle(thumb, 3 * scale, pen..color = colors.onAccent);
   }
 
   @override
@@ -538,5 +543,5 @@ class _SliderTrack extends CustomPainter {
       old.scale != scale ||
       old.focused != focused ||
       old.colors.dark != colors.dark ||
-      old.colors.forest != colors.forest;
+      old.colors.accent != colors.accent;
 }

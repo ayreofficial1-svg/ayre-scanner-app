@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../legal/legal_content.dart' show kResearchNotice;
 import '../theme/app_theme.dart';
 import 'ayre_icons.dart';
 import 'finance_icons.dart';
@@ -80,6 +80,7 @@ class AyreCard extends StatelessWidget {
         : BorderRadius.circular(radius!);
     final edgeColor = accentColor ?? t.accent;
     final brightness = Theme.of(context).brightness;
+    final emphasized = brightness == Brightness.dark && (featured || strongShadow);
     final shouldClip = clip ?? (padding == EdgeInsets.zero);
 
     final padded = Padding(padding: padding, child: child);
@@ -89,10 +90,12 @@ class AyreCard extends StatelessWidget {
         color: color ?? t.surface,
         borderRadius: borderRadius,
         border: Border.all(
-          color: accentEdge
+          color: emphasized
+              ? t.featuredBorder
+              : accentEdge
               ? edgeColor.withValues(alpha: 0.55)
               : (borderColor ?? t.hairline),
-          width: accentEdge ? 1.5 : 1,
+          width: accentEdge && !emphasized ? 1.5 : 1,
         ),
         boxShadow: strongShadow
             ? AppElevation.raisedStrong(t, brightness)
@@ -105,7 +108,7 @@ class AyreCard extends StatelessWidget {
           : padded,
     );
 
-    if (notch) {
+    if (notch || emphasized) {
       card = Stack(
         clipBehavior: Clip.none,
         children: [
@@ -174,6 +177,15 @@ class InkPanel extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// One compact disclosure per research screen.
+class ResearchDisclosure extends StatelessWidget {
+  const ResearchDisclosure({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(kResearchNotice, style: AppTypo.meta(context.tokens));
 }
 
 /// A section header (D-2): sentence-case, 17 sp, primary text — the real third
@@ -294,7 +306,6 @@ class SectionInfoButton extends StatelessWidget {
   static const double _glyphSize = 20;
 
   void _open(BuildContext context) {
-    HapticFeedback.selectionClick();
     showSectionInfo(
       context: context,
       title: title,
@@ -450,7 +461,7 @@ class HairlineDivider extends StatelessWidget {
 
 enum AyreButtonKind { primary, outline, danger, destructive }
 
-/// The reference button: 55 minimum height, TL 8 / others 28 silhouette,
+/// The shared button: 55 minimum height, 13px control corners,
 /// 15/800 label. Primary is a solid brand fill with `onAccent` content;
 /// outline is a 1.5px ink edge with ink content; danger is a transparent
 /// button with `negativeText` content and a negative edge. Never saffron.
@@ -477,7 +488,9 @@ class AyreButton extends StatelessWidget {
     final t = context.tokens;
     final enabled = onPressed != null && !busy;
 
-    final (Color bg, Color fg, Color edge, double edgeWidth) = switch (kind) {
+    final (Color bg, Color fg, Color edge, double edgeWidth) = !enabled
+        ? (t.surfaceRaised, t.textDisabled, t.surfaceRaised, 1.0)
+        : switch (kind) {
       AyreButtonKind.primary => (t.accent, t.onAccent, t.accent, 1.0),
       AyreButtonKind.outline => (
         AppTheme.transparent,
@@ -500,51 +513,48 @@ class AyreButton extends StatelessWidget {
       button: true,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: PressableScale(
-          onTap: enabled ? onPressed : null,
-          shape: AppShape.button,
-          scale: 0.985,
-          child: Container(
-            width: expand ? double.infinity : null,
-            constraints: const BoxConstraints(
-              minHeight: AppShape.controlHeight,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.s21,
-              vertical: AppSpace.md,
-            ),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: AppShape.button,
-              border: Border.all(color: edge, width: edgeWidth),
-            ),
-            child: Row(
-              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (busy)
-                  SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-                  )
-                else ...[
-                  if (glyph != null) ...[
-                    AyreIcon(glyph!, size: 18, color: fg),
-                    const SizedBox(width: AppSpace.sm),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: AppTypo.button(t, color: fg),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+      child: PressableScale(
+        onTap: enabled ? onPressed : null,
+        shape: AppShape.button,
+        scale: 0.985,
+        child: Container(
+          width: expand ? double.infinity : null,
+          constraints: const BoxConstraints(
+            minHeight: AppShape.controlHeight,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s21,
+            vertical: AppSpace.md,
+          ),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: AppShape.button,
+            border: Border.all(color: edge, width: edgeWidth),
+          ),
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (busy)
+                SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
+                )
+              else ...[
+                if (glyph != null) ...[
+                  AyreIcon(glyph!, size: 18, color: fg),
+                  const SizedBox(width: AppSpace.sm),
                 ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: AppTypo.button(t, color: fg),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -590,6 +600,7 @@ class _AyreSwitchState extends State<AyreSwitch> {
       label: widget.semanticLabel,
       toggled: value,
       enabled: enabled,
+      onTap: enabled ? () => widget.onChanged!(!value) : null,
       child: FocusableActionDetector(
         enabled: enabled,
         onShowFocusHighlight: (v) => setState(() => _focused = v),
@@ -603,50 +614,48 @@ class _AyreSwitchState extends State<AyreSwitch> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: enabled ? () => widget.onChanged!(!value) : null,
           child: SizedBox(
             width: AppShape.switchWidth + 8,
             height: AppSpace.minTarget,
             child: Center(
-              child: Opacity(
-                opacity: enabled ? 1 : 0.45,
-                child: Container(
-                  foregroundDecoration: _focused
-                      ? BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.chip + 3,
-                          ),
-                          border: Border.all(color: t.focusRing, width: 2),
-                        )
-                      : null,
-                  child: AnimatedContainer(
+              child: Container(
+                foregroundDecoration: _focused
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          AppRadius.chip + 3,
+                        ),
+                        border: Border.all(color: t.focusRing, width: 2),
+                      )
+                    : null,
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: AppMotion.easeInOut,
+                  width: AppShape.switchWidth,
+                  height: AppShape.switchHeight,
+                  padding: const EdgeInsets.all(AppShape.switchInset),
+                  decoration: BoxDecoration(
+                    color: value ? t.accent : t.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: value ? t.accent : t.fieldBorder),
+                  ),
+                  child: AnimatedAlign(
                     duration: duration,
                     curve: AppMotion.easeInOut,
-                    width: AppShape.switchWidth,
-                    height: AppShape.switchHeight,
-                    padding: const EdgeInsets.all(AppShape.switchInset),
-                    decoration: BoxDecoration(
-                      color: value ? t.accent : t.surfaceRaised,
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                      border: Border.all(color: value ? t.accent : t.hairline),
-                    ),
-                    child: AnimatedAlign(
+                    alignment: value
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: AnimatedContainer(
                       duration: duration,
                       curve: AppMotion.easeInOut,
-                      alignment: value
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: AnimatedContainer(
-                        duration: duration,
-                        curve: AppMotion.easeInOut,
-                        width: AppShape.switchThumb,
-                        height: AppShape.switchThumb,
-                        decoration: BoxDecoration(
-                          // Off thumb is `foregroundMuted` (≥3:1 on the soft
-                          // off-track in both themes).
-                          color: value ? t.onAccent : t.foregroundMuted,
-                          shape: BoxShape.circle,
-                        ),
+                      width: AppShape.switchThumb,
+                      height: AppShape.switchThumb,
+                      decoration: BoxDecoration(
+                        // Off thumb is `foregroundMuted` (≥3:1 on the soft
+                        // off-track in both themes).
+                        color: value ? t.onAccent : t.foregroundMuted,
+                        shape: BoxShape.circle,
                       ),
                     ),
                   ),
@@ -703,6 +712,7 @@ class AyreSegmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: t.surfaceRaised,
+        border: Border.all(color: t.fieldBorder),
         borderRadius: AppShape.field,
       ),
       child: LayoutBuilder(
@@ -815,7 +825,7 @@ enum ChipTone {
   /// Negative outcome: tinted red fill, negative text.
   negative,
 
-  /// The filled saffron NEW badge (`#2B1600` ink).
+  /// New items use saffron text on a soft saffron fill.
   badge,
 }
 
@@ -860,7 +870,7 @@ class AyreChip extends StatelessWidget {
       ChipTone.brand => (t.accentInk, t.accentSoft),
       ChipTone.success => (t.positiveText, t.positiveSoft),
       ChipTone.negative => (t.negativeText, t.negativeSoft),
-      ChipTone.badge => (t.onHighlight, t.highlight),
+      ChipTone.badge => (t.highlightText, t.highlightSoft),
     };
 
     return Container(
@@ -925,10 +935,12 @@ class SettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final tone = danger ? t.negativeText : t.textPrimary;
+    final tone = !enabled
+        ? t.textDisabled
+        : danger ? t.negativeText : t.textPrimary;
     final titleStyle = AppTypo.rowLabel(
       t,
-      color: danger ? t.negativeText : null,
+      color: tone,
     );
     final accessory = trailing;
     final accessoryWidth = switch (accessory) {
@@ -942,83 +954,80 @@ class SettingRow extends StatelessWidget {
     };
     final showChevron = onTap != null && (accessory == null || status != null);
 
-    final row = Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s21,
-            vertical: AppSpace.hairlineRowPadding,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final available =
-                  constraints.maxWidth -
-                  AppShape.iconTileSize -
-                  AppSpace.s13 -
-                  (showChevron ? AppSpace.s8 + 18 : 0);
-              final stackAccessory =
-                  accessoryWidth != null &&
-                  singleLineTextWidth(context, title, titleStyle) +
-                          AppSpace.s8 +
-                          accessoryWidth >
-                      available;
-              return Row(
-                children: [
-                  Container(
-                    width: AppShape.iconTileSize,
-                    height: AppShape.iconTileSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: danger ? t.negativeSoft : t.surfaceRaised,
-                      borderRadius: AppShape.field,
-                    ),
-                    child: AyreIcon(glyph, size: 22, color: tone),
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s21,
+          vertical: AppSpace.hairlineRowPadding,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final available =
+                constraints.maxWidth -
+                AppShape.iconTileSize -
+                AppSpace.s13 -
+                (showChevron ? AppSpace.s8 + 18 : 0);
+            final stackAccessory =
+                accessoryWidth != null &&
+                singleLineTextWidth(context, title, titleStyle) +
+                        AppSpace.s8 +
+                        accessoryWidth >
+                    available;
+            return Row(
+              children: [
+                Container(
+                  width: AppShape.iconTileSize,
+                  height: AppShape.iconTileSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: danger ? t.negativeSoft : t.surfaceRaised,
+                    borderRadius: AppShape.field,
                   ),
-                  const SizedBox(width: AppSpace.s13),
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(title, style: titleStyle),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle!,
-                            style: AppTypo.body(t, color: t.foregroundMuted),
-                          ),
-                        ],
-                        if (stackAccessory && accessory != null) ...[
-                          const SizedBox(height: AppSpace.xxs),
-                          accessory,
-                        ],
+                  child: AyreIcon(glyph, size: 22, color: tone),
+                ),
+                const SizedBox(width: AppSpace.s13),
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: titleStyle),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: AppTypo.body(t, color: t.foregroundMuted),
+                        ),
                       ],
-                    ),
+                      if (stackAccessory && accessory != null) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        accessory,
+                      ],
+                    ],
                   ),
-                  if (accessory != null && !stackAccessory) ...[
-                    const SizedBox(width: AppSpace.s8),
-                    if (toggled != null)
-                      accessory
-                    else if (accessoryWidth != null)
-                      SizedBox(width: accessoryWidth, child: accessory)
-                    else
-                      Flexible(child: accessory),
-                  ],
-                  if (showChevron) ...[
-                    const SizedBox(width: AppSpace.s8),
-                    AyreIcon(
-                      AyreGlyph.forward,
-                      size: 18,
-                      color: t.foregroundMuted,
-                    ),
-                  ],
+                ),
+                if (accessory != null && !stackAccessory) ...[
+                  const SizedBox(width: AppSpace.s8),
+                  if (toggled != null)
+                    accessory
+                  else if (accessoryWidth != null)
+                    SizedBox(width: accessoryWidth, child: accessory)
+                  else
+                    Flexible(child: accessory),
                 ],
-              );
-            },
-          ),
+                if (showChevron) ...[
+                  const SizedBox(width: AppSpace.s8),
+                  AyreIcon(
+                    AyreGlyph.forward,
+                    size: 18,
+                    color: t.foregroundMuted,
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1071,6 +1080,7 @@ class RowGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return AyreCard(
       padding: const EdgeInsets.symmetric(vertical: 4),
+      radius: AppRadius.control,
       notch: notch,
       clip: true,
       color: color,
@@ -1123,7 +1133,7 @@ class SignalStrength extends StatelessWidget {
       (_heightSteps.length - of).clamp(0, _heightSteps.length),
     );
     return Semantics(
-      label: 'Signal strength $level of $of',
+      label: 'Recommendation strength $level of $of',
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1166,11 +1176,7 @@ class ProgressRule extends StatelessWidget {
   final double value;
   final double height;
 
-  /// Overrides the brand accent. Added in Phase 5 for Learn's completion
-  /// state (§13.4), where a finished course reads in
-  /// [AppThemeTokens.positive] — the one case where progress genuinely is an
-  /// outcome rather than a brand-carrying action, matching the same switch
-  /// `ProgressRing` makes at 100%.
+  /// Optional custom progress ink.
   final Color? color;
 
   @override
@@ -1190,10 +1196,8 @@ class ProgressRule extends StatelessWidget {
 
 // ─── Skeletons ─────────────────────────────────────────────────────────────
 
-/// A soft skeleton block shaped like the content it stands in for. Static by
-/// design: the reference loading state is a calm card silhouette, never a
-/// spinner and never an endless shimmer or pulse.
-class SkeletonBlock extends StatelessWidget {
+/// A low-contrast highlight moves across the loading placeholder.
+class SkeletonBlock extends StatefulWidget {
   const SkeletonBlock({
     super.key,
     this.width,
@@ -1206,13 +1210,56 @@ class SkeletonBlock extends StatelessWidget {
   final double radius;
 
   @override
+  State<SkeletonBlock> createState() => _SkeletonBlockState();
+}
+
+class _SkeletonBlockState extends State<SkeletonBlock>
+    with SingleTickerProviderStateMixin {
+  late final _shimmer = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shimmer.stop();
+    } else if (!_shimmer.isAnimating) {
+      _shimmer.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.tokens.skeleton,
-        borderRadius: BorderRadius.circular(radius),
+    final t = context.tokens;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _shimmer,
+        builder: (context, _) {
+          final x = _shimmer.value * 4 - 2;
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: t.surfaceRaised,
+              borderRadius: BorderRadius.circular(widget.radius),
+              gradient: _shimmer.isAnimating
+                  ? LinearGradient(
+                      begin: Alignment(x - 1, 0),
+                      end: Alignment(x + 1, 0),
+                      colors: [t.surfaceRaised, t.surfaceOverlay, t.surfaceRaised],
+                    )
+                  : null,
+            ),
+          );
+        },
       ),
     );
   }
@@ -1454,7 +1501,7 @@ class AyreFilterChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? t.accent : t.surface,
             borderRadius: AppShape.field,
-            border: Border.all(color: selected ? t.accent : t.hairline),
+            border: Border.all(color: selected ? t.accent : t.fieldBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

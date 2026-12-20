@@ -15,7 +15,10 @@ import 'terms_screen.dart';
 /// Creates the account. Success needs no navigation: the startup gate listens
 /// to the auth state, closes this page and opens the app.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.onSignIn});
+
+  /// Set when this form is the root destination after the introduction.
+  final VoidCallback? onSignIn;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -60,7 +63,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   PasswordCheck get _check => PasswordCheck(_password.text, _email.text);
 
   Future<void> _submit() async {
-    HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
@@ -83,6 +85,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       TextInput.finishAutofillContext();
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _loading = false;
         _error = e.message;
@@ -100,7 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _confirm.text.isNotEmpty && _confirm.text == _password.text;
 
     return AuthScaffold(
-      showBack: true,
+      showBack: widget.onSignIn == null,
       title: 'Create account',
       subtitle: 'Set up your Investee account.',
       tone: AyreMastTone.champagne,
@@ -141,6 +144,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 hint: 'Create a password',
                 password: true,
                 autofillHints: const [AutofillHints.newPassword],
+                errorText: _submitted && !_check.valid
+                    ? 'Follow the password requirements below.'
+                    : null,
                 enabled: !_loading,
                 onChanged: (_) => setState(() {}),
               ),
@@ -168,14 +174,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       FinanceIcon(
                         FinanceGlyph.check,
                         size: 14,
-                        color: t.positiveText,
+                        color: t.accentInk,
                         strokeWidth: 2,
                       ),
                       const SizedBox(width: AppSpace.xs),
                       Flexible(
                         child: Text(
                           'Passwords match',
-                          style: AppTypo.caption(t, color: t.positiveText),
+                          style: AppTypo.caption(t, color: t.accentInk),
                         ),
                       ),
                     ],
@@ -185,12 +191,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
           ),
         ),
-        if (_submitted && !_check.valid) ...[
-          const SizedBox(height: AppSpace.s13),
-          const AuthMessage(
-            message: 'Your password does not meet the requirements above.',
-          ),
-        ],
         if (_error != null) ...[
           const SizedBox(height: AppSpace.s13),
           AuthMessage(message: _error!),
@@ -206,7 +206,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 recognizer: _termsTap,
                 style: AppTypo.meta(
                   t,
-                  color: t.positiveText,
+                  color: t.accentInk,
                 ).copyWith(
                   decoration: TextDecoration.underline,
                   fontWeight: FontWeight.w700,
@@ -218,7 +218,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 recognizer: _privacyTap,
                 style: AppTypo.meta(
                   t,
-                  color: t.positiveText,
+                  color: t.accentInk,
                 ).copyWith(
                   decoration: TextDecoration.underline,
                   fontWeight: FontWeight.w700,
@@ -243,7 +243,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Text('Already have an account?', style: AppTypo.meta(t)),
               AuthTextLink(
                 label: 'Sign in',
-                onTap: _loading ? null : () => Navigator.of(context).maybePop(),
+                onTap: _loading
+                    ? null
+                    : widget.onSignIn ??
+                        () => Navigator.of(context).maybePop(),
               ),
             ],
           ),

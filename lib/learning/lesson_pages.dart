@@ -124,7 +124,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
       ),
       LessonPage(
         'idea',
-        'The idea',
+        'The concept',
         [LessonBlock(kind: BlockKind.idea, body: guide.explanation)],
         simple: guide.simple,
         deeper: guide.deeper,
@@ -226,7 +226,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
   }
   return [
     LessonPage('opening', 'Introduction', intro, heroKey: course.heroKey),
-    if (idea.isNotEmpty) LessonPage('idea', 'The idea', idea),
+    if (idea.isNotEmpty) LessonPage('idea', 'The concept', idea),
     if (play.isNotEmpty) LessonPage('play', 'Explore', play),
     if (pitfalls.isNotEmpty) LessonPage('pitfall', 'Watch out', pitfalls),
     LessonPage('takeaway', takeaway.isEmpty ? 'Finish reading' : 'Takeaway', [

@@ -5,7 +5,6 @@ import '../services/account_session.dart';
 import '../services/auth_service.dart';
 import '../services/email_verification.dart';
 import '../services/market_data_service.dart';
-import '../onboarding/tour_content.dart';
 import '../services/settings_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_avatar.dart';
@@ -25,20 +24,7 @@ import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'support_screen.dart' show SupportScreen;
 
-/// Profile — who you are, what the app has told you, where to get help, and
-/// how to leave.
-///
-/// Laid out as inset groups in the order people reach for them:
-///
-/// 1. Identity (tap to edit — the only way into Edit profile)
-/// 2. Email verification, only while the address is unconfirmed
-/// 3. Alerts and Settings
-/// 4. Help
-/// 5. Legal and disclosures
-/// 6. Sign out, alone at the bottom
-///
-/// Preferences, account security, version and credits live in Settings, so
-/// nothing is listed in both places.
+/// Account and support shortcuts, with the sign-out action kept separate.
 class ProfileTab extends StatefulWidget {
   const ProfileTab({
     super.key,
@@ -76,12 +62,10 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   void _push(Widget screen) {
-    HapticFeedback.selectionClick();
     Navigator.of(context).push(terminalRoute(builder: (_) => screen));
   }
 
   Future<void> _editProfile() async {
-    HapticFeedback.selectionClick();
     final updated = await Navigator.of(context).push<String>(
       terminalRoute(
         builder: (_) => EditProfileScreen(displayName: _name, handle: _email),
@@ -96,15 +80,12 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Future<void> _confirmSignOut() async {
-    // Warning weight on open: this leads somewhere consequential.
-    HapticFeedback.heavyImpact();
     final confirmed = await showAyreSheet<bool>(
       context: context,
       builder: (_) => const _SignOutSheet(),
     );
     if (confirmed != true || !mounted) return;
 
-    HapticFeedback.heavyImpact();
     setState(() => _signingOut = true);
     // The startup gate returns to Sign in by itself once the account signs
     // out, and clears the navigation stack.
@@ -123,33 +104,24 @@ class _ProfileTabState extends State<ProfileTab> {
 
     return AyreTabScroll(
       controller: widget.scrollController,
-      eager: true,
+      compactTitle: 'Profile',
       header: AyreMastScaffold(
         mast: AyreMasthead.tab(
           tone: tone,
           overlap: AppShape.mastOverlap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Profile',
-                  style: AppTypo.pageTitle(t, color: p.ink),
-                ),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                'Your account, alerts and help.',
-                style: AppTypo.subtitle(t, color: p.muted),
-              ),
-            ],
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Profile',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypo.pageTitle(t, color: p.ink),
+            ),
           ),
         ),
         overlapChild: ListenableBuilder(
           listenable: auth.user,
           builder: (context, _) => _IdentityCard(
-            key: TourKeys.profileIdentity,
             name: _name,
             email: _email,
             verified: auth.currentUser?.emailVerified,
@@ -182,7 +154,6 @@ class _ProfileTabState extends State<ProfileTab> {
                         'Open the verification link sent to your sign-in email, then check again here.',
                   ),
                   RowGroup(
-                    key: TourKeys.profileVerify,
                     children: [
                       SettingRow(
                         glyph: AyreGlyph.mail,
@@ -211,7 +182,8 @@ class _ProfileTabState extends State<ProfileTab> {
             );
           },
         ),
-        const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: AppSpace.sectionGap),
+        const SectionLabel(label: 'Account', eyebrow: true),
         ListenableBuilder(
           listenable: NotificationLog.instance,
           builder: (context, _) {
@@ -219,10 +191,9 @@ class _ProfileTabState extends State<ProfileTab> {
             return RowGroup(
               children: [
                 SettingRow(
-                  key: TourKeys.profileAlerts,
                   glyph: AyreGlyph.bell,
                   title: 'Alerts',
-                  subtitle: 'New signals, updates and exit calls',
+                  subtitle: 'Recommendations and updates',
                   status: unread ? 'New' : null,
                   trailing: unread
                       ? const AyreChip(label: 'New', tone: ChipTone.badge)
@@ -230,12 +201,12 @@ class _ProfileTabState extends State<ProfileTab> {
                   onTap: () => _push(const NotificationsScreen()),
                 ),
                 SettingRow(
-                  key: TourKeys.profileSettings,
                   glyph: AyreGlyph.sliders,
                   title: 'Settings',
                   subtitle: 'Appearance, notifications and account',
                   onTap: () => _push(const SettingsScreen()),
                 ),
+                const PlanStatusRow.profile(),
               ],
             );
           },
@@ -245,33 +216,30 @@ class _ProfileTabState extends State<ProfileTab> {
         RowGroup(
           children: [
             SettingRow(
-              key: TourKeys.profileSupport,
               glyph: AyreGlyph.support,
               title: 'Help and support',
-              subtitle: 'Contact the team and replay tutorials',
+              subtitle: 'Contact us or replay the introduction',
               onTap: () => _push(const SupportScreen()),
             ),
             SettingRow(
-              key: TourKeys.profileFaq,
               glyph: AyreGlyph.about,
               title: 'FAQ',
               subtitle: 'Answers to common questions',
               onTap: () => _push(const FaqScreen()),
             ),
             SettingRow(
-              key: TourKeys.profileGrievance,
-              glyph: AyreGlyph.insights,
+              glyph: AyreGlyph.flag,
               title: 'Grievance redressal',
               subtitle: 'Raise a complaint or concern',
               onTap: () => _push(const GrievanceScreen()),
             ),
           ],
         ),
-        const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: AppSpace.sectionGap),
+        const SectionLabel(label: 'Legal', eyebrow: true),
         RowGroup(
           children: [
             SettingRow(
-              key: TourKeys.profileLegal,
               glyph: AyreGlyph.shield,
               title: 'Legal and disclosures',
               subtitle: 'Terms, privacy, risk and analyst information',
@@ -279,14 +247,12 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: AppSpace.sectionGap),
         RowGroup(
           children: [
             SettingRow(
-              key: TourKeys.profileSignOut,
               glyph: AyreGlyph.signOut,
               title: 'Sign out',
-              subtitle: 'End this session on this device',
               enabled: !_signingOut,
               trailing: _signingOut
                   ? SizedBox.square(
@@ -310,7 +276,6 @@ class _ProfileTabState extends State<ProfileTab> {
 /// card is the "Edit profile" control, so there is no separate button.
 class _IdentityCard extends StatelessWidget {
   const _IdentityCard({
-    super.key,
     required this.name,
     required this.email,
     required this.verified,
@@ -407,6 +372,7 @@ class _SignOutSheet extends StatelessWidget {
           const SizedBox(height: AppSpace.s13),
           AyreButton(
             label: 'Sign out',
+            kind: AyreButtonKind.destructive,
             onPressed: () => Navigator.of(context).pop(true),
           ),
         ],

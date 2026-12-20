@@ -84,7 +84,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
         ClipPath(
           clipper: const _TicketClipper(),
           child: ColoredBox(
-            color: colors.paper,
+            color: colors.sunken,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -100,6 +100,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
                   ),
                   Wrap(
                     alignment: WrapAlignment.center,
+                    spacing: 4,
                     runSpacing: 6,
                     children: [
                       for (final (index, item) in _parts.indexed)
@@ -218,8 +219,10 @@ class _LabelSegment extends StatelessWidget {
     onTap: onTap,
     excludeSemantics: true,
     child: Material(
-      color: ink.withValues(alpha: selected ? .13 : .04),
+      color: selected ? context.tokens.accent : context.tokens.surfaceRaised,
+      borderRadius: AppShape.field,
       child: InkWell(
+        borderRadius: AppShape.field,
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(
@@ -228,17 +231,18 @@ class _LabelSegment extends StatelessWidget {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12),
           decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? ink : ink.withValues(alpha: .25),
-                width: 3,
-              ),
+            borderRadius: AppShape.field,
+            border: Border.all(
+              color: selected ? context.tokens.accent : context.tokens.fieldBorder,
             ),
           ),
           child: Text(
             text,
             textAlign: TextAlign.center,
-            style: AppTypo.num(fontSize: 21, color: ink),
+            style: AppTypo.num(
+              fontSize: 21,
+              color: selected ? context.tokens.onAccent : ink,
+            ),
           ),
         ),
       ),
@@ -319,7 +323,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.sm,
       children: [
-        RiskResult('Result per unit at expiry', labMoney(result)),
+        RiskResult('Result per unit at expiry', signedLabMoney(result)),
         ChartDrawOn(
           key: ValueKey(_type),
           builder: (_, t) => RiskPlot(
@@ -327,7 +331,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
               RiskSeries(
                 prices,
                 colors.forest,
-                '${_type.label} at ${labMoney(_expiryPrice)} · ${labMoney(result)}',
+                '${_type.label} at ${labMoney(_expiryPrice)} · ${signedLabMoney(result)}',
               ),
             ],
             description:
@@ -335,7 +339,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
                 '${labMoney(breakEven)}. The most a buyer can lose on the '
                 'option, before costs, is ${labMoney(_premium)}.',
             axis: 'Underlying price · ${labMoney(_low)} to ${labMoney(_high)}',
-            format: labMoney,
+            format: signedLabMoney,
             square: Offset(_strike - _low, -_premium),
             diamond: Offset(breakEven - _low, 0),
             highlightLoss: true,
@@ -462,7 +466,7 @@ class _TimeDecayLab extends StatelessWidget {
                 labMoney(_curve[elapsed], decimals: 2),
               ),
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: AppShape.field,
                 child: ColoredBox(
                   color: LearnColors.of(context).line,
                   child: Align(
@@ -481,7 +485,7 @@ class _TimeDecayLab extends StatelessWidget {
                 series: [
                   RiskSeries(
                     _curve,
-                    LearnColors.of(context).gain,
+                    LearnColors.of(context).forest,
                     'Time value falls from ₹20 to zero over 30 days.',
                   ),
                 ],
@@ -631,7 +635,7 @@ class _LeverageLabState extends State<_LeverageLab> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    '${_move < 0 ? 'Loss' : 'Gain'} of ${labMoney(units)} · '
+                    '${_move < 0 ? 'Loss' : 'Gain'} ${signedLabMoney(_move * units)} · '
                     '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
                     style: colors.label,
                   ),

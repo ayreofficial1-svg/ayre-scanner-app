@@ -10,7 +10,6 @@ Future<bool> confirmClearAlertHistory(BuildContext context) async {
   final log = NotificationLog.instance;
   if (log.entries.isEmpty) return false;
 
-  HapticFeedback.selectionClick();
   final confirmed = await showAyreSheet<bool>(
     context: context,
     builder: (sheetContext) => AyreSheet(
@@ -43,7 +42,7 @@ Future<bool> confirmClearAlertHistory(BuildContext context) async {
     return false;
   }
 
-  HapticFeedback.mediumImpact();
   await log.clear();
+  HapticFeedback.mediumImpact();
   return true;
 }

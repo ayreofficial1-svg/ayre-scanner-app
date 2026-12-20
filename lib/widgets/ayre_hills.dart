@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// Header ornament (v5 §2A, "Header decorative hill shapes"): three soft,
 /// overlapping translucent silhouettes anchored to the top-right corner of
 /// the box they're given, in brand green / ivory at low alpha, furthest-back shape
@@ -12,38 +14,23 @@ import 'package:flutter/material.dart';
 /// the screen edge and let the viewport clip it: that is the "bleeding off
 /// the top-right" look the reference shows.
 ///
-/// Shared by the Home header (Phase 2) and the Profile header (Phase 6,
-/// "same soft layered shape device").
-///
-/// Light: brand deep green (`#0F3D2E`) at ~4/8/12 %. Dark: brand ivory
-/// (`#F7F5EF`) at ~5/9/13 %. Written out as ARGB so the layering stays exactly
-/// as specified rather than being re-derived from float alphas.
 class AyreHills extends StatelessWidget {
   const AyreHills({super.key, this.width = 260, this.height = 170});
 
   final double width;
   final double height;
 
-  // Outermost (back) → innermost (front).
-  static const List<Color> _light = [
-    Color(0x0A0F3D2E),
-    Color(0x140F3D2E),
-    Color(0x1F0F3D2E),
-  ];
-  static const List<Color> _dark = [
-    Color(0x0DF7F5EF),
-    Color(0x17F7F5EF),
-    Color(0x21F7F5EF),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = context.tokens.mast.ink;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: CustomPaint(
           size: Size(width, height),
-          painter: _HillsPainter(colors: dark ? _dark : _light),
+          painter: _HillsPainter(colors: [
+            for (final alpha in const [0.05, 0.09, 0.13])
+              ink.withValues(alpha: alpha),
+          ]),
         ),
       ),
     );

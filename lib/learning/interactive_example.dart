@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import 'lab_memory.dart';
@@ -30,9 +30,6 @@ class _PredictionPromptState extends State<PredictionPrompt> {
       _revealed = !_revealed;
     });
     LabMemory.save(context, 'revealed', _revealed);
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      HapticFeedback.selectionClick();
-    }
   }
 
   @override
@@ -51,12 +48,12 @@ class _PredictionPromptState extends State<PredictionPrompt> {
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: c.ink,
-                  side: BorderSide(color: c.line),
+                  side: BorderSide(color: c.ink, width: 1.5),
                   minimumSize: const Size(48, 48),
                   alignment: AlignmentDirectional.centerStart,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppShape.field,
                   ),
                 ),
                 onPressed: () => _reveal(i),
@@ -323,7 +320,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           50,
         ),
         _ => (
-          "If you're long, meaning you bought the share, your result is ${labMoney(n - 100)}. If you're short, meaning you sold it first, your result is ${labMoney(100 - n)}.",
+          "If you're long, meaning you bought the share, your result is ${signedLabMoney(n - 100)}. If you're short, meaning you sold it first, your result is ${signedLabMoney(100 - n)}.",
           'Opening price',
           100,
           'Current price',
@@ -337,7 +334,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
         children: [
           Semantics(
             liveRegion: true,
-            child: Text(headline, style: c.title(22)),
+            child: Text(headline, style: c.sectionTitle),
           ),
           if (g.key == 'exchange')
             _BidAndAsk(bid: n)
@@ -359,8 +356,8 @@ class _InteractiveExampleState extends State<InteractiveExample> {
                 (
                   label: second,
                   value: b.toDouble(),
-                  display: display(b),
-                  color: c.gold,
+                  display: g.key == 'absolute_return' ? signedLabMoney(b) : display(b),
+                  color: g.key == 'absolute_return' ? c.gain : c.gold,
                 ),
               ],
             ),
@@ -445,9 +442,6 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           ),
         TextButton(
           onPressed: () {
-            if (!MediaQuery.disableAnimationsOf(context)) {
-              HapticFeedback.selectionClick();
-            }
             setState(() => _open = !_open);
             LabMemory.save(context, 'open', _open);
           },
@@ -616,7 +610,7 @@ class _Delivery extends StatelessWidget {
                         : const Duration(milliseconds: 240),
                     height: 66,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppShape.field,
                       color: i < matched ? c.sage : c.surface,
                       border: Border.all(
                         color: i < matched ? c.forest : c.line,
@@ -662,7 +656,7 @@ class _Breakdown extends StatelessWidget {
           style: c.label,
         ),
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppShape.field,
           child: ColoredBox(
             color: c.forest,
             child: TweenAnimationBuilder<double>(

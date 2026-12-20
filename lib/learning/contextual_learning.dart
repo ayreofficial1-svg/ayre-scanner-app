@@ -4,19 +4,18 @@ import '../screens/lesson_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
-import '../widgets/recommendation_theme.dart' show RecommendationTheme;
 import 'learn_design.dart';
 import 'learning_repository.dart';
 
 enum LearnContext {
   recommendations(
     'Understanding recommendations',
-    'The analyst suggests an entry range, a target and a stop-loss level. Reading the card won’t place an order.',
+    'The analyst gives an entry price, exit price and stop loss. Reading the card won’t place an order.',
     'recommendation_card',
     related: {
-      'levels': 'Here you can see how your entry price, your stop and your exit price decide how much you plan to lose and how much you could possibly gain.',
-      'potential_return': "The percentage shows how far away the exit price is. It doesn't tell you how likely it is that the price will actually get there.",
-      'rationale': 'Find out the reasons behind a recommendation, and the assumptions it depends on.',
+      'levels': 'Compare planned loss and gain',
+      'potential_return': "Distance to the exit price",
+      'rationale': 'Reasons and assumptions',
     },
   ),
   reports(
@@ -24,8 +23,8 @@ enum LearnContext {
     "The outcome tells you which level the report records as reached. The returns and rupee amounts are worked out using the report's own assumptions.",
     'weekly_report_card',
     related: {
-      'personal_results': "Your own result can be different, because your fills (the prices your orders actually got executed at), your quantities and your costs may not match the report's.",
-      'option_label': 'On an options label, the month, the strike (the price the option is set at) and CE or PE (call or put) together describe which contract it is.',
+      'personal_results': "Compare prices, sizes and costs",
+      'option_label': 'Read an options contract',
     },
   ),
   registration(
@@ -34,11 +33,11 @@ enum LearnContext {
     'verify_registration',
   ),
   updates(
-    'Understanding research alerts',
+    'Understanding recommendation alerts',
     'An update records a change made to a recommendation. An exit update closes the recommendation in the research record.',
     'exit_updates',
     related: {
-      'potential_return': 'The percentage on a recommendation shows the distance from the entry price to the published exit price.',
+      'potential_return': 'From entry to exit price',
     },
   );
 
@@ -50,12 +49,6 @@ enum LearnContext {
   // Keep the extra explanations beside their lesson links, outside quick help.
   final Map<String, String> related;
 }
-
-// Match Home actions and reserve the board's positive ink for price gains.
-Color _guideInk(BuildContext context, LearnContext topic, LearnColors colors) =>
-    topic == LearnContext.recommendations && RecommendationTheme.isNight(context)
-        ? context.tokens.accentInk
-        : colors.forest;
 
 class CardLessonLink extends StatelessWidget {
   const CardLessonLink.recommendation({super.key})
@@ -69,18 +62,18 @@ class CardLessonLink extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final c = LearnColors.of(context);
-    final ink = _guideInk(context, topic, c);
+    final ink = context.tokens.accentInk;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
         style: TextButton.styleFrom(
           backgroundColor: c.sage,
           foregroundColor: ink,
-          textStyle: c.label.copyWith(fontSize: 14),
+          textStyle: c.label,
           minimumSize: const Size(48, 40),
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          shape: const StadiumBorder(),
+          shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
         ),
         icon: AyreIcon(AyreGlyph.about, size: 18, color: ink),
         label: const Text('What is this?'),
@@ -100,7 +93,7 @@ class ContextualLearning extends StatelessWidget {
   Widget build(BuildContext context) {
     if (LearningScope.maybeOf(context) == null) return const SizedBox.shrink();
     final c = LearnColors.of(context);
-    final ink = _guideInk(context, topic, c);
+    final ink = context.tokens.accentInk;
     void open() => showLearnGuide(context, topic);
     final icon = AyreIcon(AyreGlyph.about, size: 20, color: ink);
     if (iconOnly) {
@@ -124,7 +117,7 @@ class ContextualLearning extends StatelessWidget {
           children: [
             icon,
             const SizedBox(width: 8),
-            Flexible(child: Text(topic.title, style: c.label.copyWith(color: ink, fontSize: 15))),
+            Flexible(child: Text(topic.title, style: c.label.copyWith(color: ink))),
           ],
         ),
       ),

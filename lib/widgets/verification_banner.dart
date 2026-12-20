@@ -67,9 +67,13 @@ void _toast(BuildContext context, String message) {
 Future<void> resendVerification(BuildContext context) async {
   final service = EmailVerificationService.instance;
   if (!service.canResend) return;
-  HapticFeedback.selectionClick();
   final failure = await service.resend();
   if (!context.mounted) return;
+  if (failure == null) {
+    HapticFeedback.mediumImpact();
+  } else {
+    HapticFeedback.heavyImpact();
+  }
   _toast(
     context,
     failure == null
@@ -82,9 +86,10 @@ Future<void> resendVerification(BuildContext context) async {
 Future<void> checkVerification(BuildContext context) async {
   final service = EmailVerificationService.instance;
   if (service.checking) return;
-  HapticFeedback.selectionClick();
   final result = await service.recheck();
   if (!context.mounted) return;
+  if (result == VerifyCheck.verified) HapticFeedback.mediumImpact();
+  if (result == VerifyCheck.failed) HapticFeedback.heavyImpact();
   _toast(context, switch (result) {
     VerifyCheck.verified => 'Your email is verified. Thank you.',
     VerifyCheck.notYet =>

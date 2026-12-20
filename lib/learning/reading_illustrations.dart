@@ -38,7 +38,7 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“The bakery could sell more bread this quarter.”',
         'Claim',
-        'This is the main idea the note puts forward: that sales will grow.',
+        'The analyst expects sales to grow.',
       ),
       (
         '“Last month it signed two new cafés as customers.”',
@@ -212,7 +212,7 @@ class _TimelineState extends State<_Timeline> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.heading, style: c.title(22)),
+        Text(widget.heading, style: c.sectionTitle),
         const SizedBox(height: 6),
         Text('Tap a point on the timeline to see what changed.', style: c.meta),
         const SizedBox(height: 10),
@@ -230,7 +230,7 @@ class _TimelineState extends State<_Timeline> {
                 button: true,
                 selected: index == _selected,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppShape.field,
                   onTap: () {
                     setState(() => _selected = index);
                     LabMemory.save(context, 'event', index);
@@ -246,12 +246,12 @@ class _TimelineState extends State<_Timeline> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: index == _selected ? c.forest : c.sage,
+                            color: index == _selected ? c.accent : c.sage,
                           ),
                           child: AyreIcon(
                             step.$1,
                             size: 18,
-                            color: index == _selected ? c.paper : c.forest,
+                            color: index == _selected ? c.onAccent : c.forest,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -276,7 +276,7 @@ class _TimelineState extends State<_Timeline> {
         DecoratedBox(
           decoration: BoxDecoration(
             color: c.tint('market'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppShape.field,
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -338,7 +338,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
           decoration: BoxDecoration(
             color: c.paper,
             border: Border.all(color: c.line),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppShape.field,
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -379,7 +379,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                               Expanded(
                                 child: Text(
                                   item.$1,
-                                  style: c.label.copyWith(fontSize: 15),
+                                  style: c.label,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -409,7 +409,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                                 spacing: 4,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Text(item.$2, style: c.title(20)),
+                                  Text(item.$2, style: c.sectionTitle),
                                   Text(item.$3, style: c.reading),
                                 ],
                               ),
@@ -449,7 +449,10 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text('$distance% potential return', style: c.title(23)),
+          child: Text(
+            distance == 0 ? '0% potential return' : '↑ +$distance% potential return',
+            style: c.sectionTitle,
+          ),
         ),
         const SizedBox(height: 12),
         LearnBars(
@@ -482,7 +485,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
             LabMemory.save(context, 'exitPrice', value);
           },
         ),
-        Text('How likely?', style: c.title(21)),
+        Text('How likely?', style: c.sectionTitle),
         const SizedBox(height: 8),
         Text(
           "The gap between the two prices changes as you move the exit price. But these two prices alone can't tell you how likely it is that the price will actually get there.",
@@ -534,7 +537,7 @@ class _ShareChangesState extends State<_ShareChanges> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Semantics(liveRegion: true, child: Text(caption, style: c.title(23))),
+        Semantics(liveRegion: true, child: Text(caption, style: c.sectionTitle)),
         RepaintBoundary(
           child: TweenAnimationBuilder<double>(
             duration: MediaQuery.disableAnimationsOf(context)
@@ -673,7 +676,7 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
           _period == 0
               ? 'Within one day'
               : '${_length[_period]} trading sessions',
-          style: c.title(22),
+          style: c.sectionTitle,
         ),
         Row(
           children: [
@@ -687,7 +690,7 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
                   margin: const EdgeInsets.symmetric(horizontal: 1),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(3),
-                    color: i < _length[_period] ? c.forest : c.line,
+                    color: i < _length[_period] ? c.accent : c.raised,
                   ),
                 ),
               ),
@@ -747,10 +750,10 @@ class _BasketState extends State<_Basket> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text('Basket · ${labMoney(100 + change)}', style: c.title(23)),
+          child: Text('Basket · ${labMoney(100 + change)}', style: c.sectionTitle),
         ),
         Text(
-          "The basket starts at ₹100. Company A's price gains 10% and company B's price loses 10%.",
+          "The basket starts at ₹100. Company A gains ↑ +10% and company B loses ↓ −10%.",
           style: c.reading,
         ),
         Padding(
@@ -903,7 +906,7 @@ class _MarketMapState extends State<_MarketMap> {
     final c = LearnColors.of(context);
     return LabColumn(
       children: [
-        Text('Two airlines · one fuel price', style: c.title(23)),
+        Text('Two airlines · one fuel price', style: c.sectionTitle),
         LearnBars(
           scale: 1000,
           items: [
@@ -978,7 +981,7 @@ class _ContractState extends State<_Contract> {
           widget.option
               ? 'The right to ${_put ? 'sell' : 'buy'} at ₹100'
               : 'Both sides agree on ₹100',
-          style: c.title(22),
+          style: c.sectionTitle,
         ),
         if (widget.option)
           Wrap(
@@ -1002,13 +1005,13 @@ class _ContractState extends State<_Contract> {
             (
               label: 'Buyer · ${outcome(buyer)}',
               value: buyer,
-              display: labMoney(buyer),
+              display: signedLabMoney(buyer),
               color: outcomeColor(buyer),
             ),
             (
               label: 'Seller · ${outcome(-buyer)}',
               value: -buyer,
-              display: labMoney(-buyer),
+              display: signedLabMoney(-buyer),
               color: outcomeColor(-buyer),
             ),
           ],
@@ -1064,7 +1067,7 @@ class _DailyChangeState extends State<_DailyChange> {
       children: [
         RiskResult(
           'You bought at ₹100 · your change for ten units',
-          labMoney((_second - 100) * 10),
+          signedLabMoney((_second - 100) * 10),
         ),
         RiskPlot(
           series: [
@@ -1075,7 +1078,7 @@ class _DailyChangeState extends State<_DailyChange> {
             ),
           ],
           description:
-              'Day one costs you ₹30. Day two changes your balance by ${labMoney(dayTwo)}.',
+              'Day one costs you ₹30. Day two changes your balance by ${signedLabMoney(dayTwo)}.',
           axis: 'Start → Day 1 → Day 2',
           format: labMoney,
         ),
@@ -1090,7 +1093,7 @@ class _DailyChangeState extends State<_DailyChange> {
           },
         ),
         Text(
-          'Day one costs you ₹30. Day two starts from ₹97, so that day on its own changes your balance by ${labMoney(dayTwo)}.',
+          'Day one costs you ₹30. Day two starts from ₹97, so that day on its own changes your balance by ${signedLabMoney(dayTwo)}.',
           style: c.reading,
         ),
       ],
@@ -1144,7 +1147,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
       children: [
         Text(
           continuous ? 'Active in all five years' : 'Net losses after costs',
-          style: c.title(22),
+          style: c.sectionTitle,
         ),
         Text(
           continuous
@@ -1240,7 +1243,7 @@ class _AverageCostState extends State<_AverageCost> {
           liveRegion: true,
           child: Text(
             '$units · ${labMoney(average)} each on average',
-            style: c.title(22),
+            style: c.sectionTitle,
           ),
         ),
         const SizedBox(height: 12),
@@ -1365,7 +1368,7 @@ class _SameSequenceState extends State<_SameSequence> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Three losses, several explanations', style: c.title(22)),
+        Text('Three losses, several explanations', style: c.sectionTitle),
         const SizedBox(height: 16),
         Wrap(
           spacing: 6,
@@ -1426,9 +1429,9 @@ class _TaxGuideState extends State<_TaxGuide> {
     final c = LearnColors.of(context);
     return LabColumn(
       children: [
-        Text('The same ₹30 gain, from two sources', style: c.title(22)),
+        Text('The same ₹30 gain, from two sources', style: c.sectionTitle),
         Text(
-          'Pick a transaction to see why the source matters.',
+          'Choose a transaction to see why the source matters.',
           style: c.reading,
         ),
         Wrap(
@@ -1466,7 +1469,7 @@ class _TaxGuideState extends State<_TaxGuide> {
                 Center(child: AyreIcon(AyreGlyph.down, color: c.forest)),
                 Text(
                   _business ? 'Business income' : 'Capital gain',
-                  style: c.title(21),
+                  style: c.sectionTitle,
                 ),
                 Text(
                   _business

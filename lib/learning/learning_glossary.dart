@@ -36,7 +36,8 @@ class GlossaryTerm {
     'Exit call' => 'Exit update',
     'Entry' => 'Entry price',
     'Exit' => 'Exit price',
-    'Target' => 'Target (planned exit price)',
+    'Stop' => 'Stop loss',
+    'Target' => 'Planned exit price',
     _ => name,
   };
 }
@@ -898,9 +899,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Stop',
-    'A stop is the price at which you plan to get out, to limit a loss.',
+    'A stop loss is the price at which you plan to sell to limit a loss.',
     'gap_stop',
-    'You set a stop at ₹90. If the price gaps down, the sale it triggers can fill at ₹87.',
+    'You set a stop loss at ₹90. If the price gaps down, the sale it triggers can fill at ₹87.',
     ['stop-loss', 'stop loss', 'stop order', 'stoploss', 'stop price'],
   ),
   GlossaryTerm(
@@ -970,9 +971,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Target',
-    'A target is another name for your planned exit price, if the trade goes well.',
+    'Your planned exit price is where you intend to sell if the trade goes well.',
     'levels',
-    'A target of ₹120 means you plan to exit at ₹120. The price may never get there.',
+    'A planned exit price of ₹120 means you plan to exit at ₹120. The price may never get there.',
     ['target price'],
   ),
   GlossaryTerm(
@@ -1365,13 +1366,13 @@ void showDefinition(BuildContext context, GlossaryTerm term) {
             ),
             Semantics(
               header: true,
-              child: Text(term.label, style: c.title(29)),
+              child: Text(term.label, style: c.pageTitle),
             ),
             Text(term.definition, style: c.reading),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: c.tint('analysis'),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: AppShape.field,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -1380,17 +1381,14 @@ void showDefinition(BuildContext context, GlossaryTerm term) {
                   spacing: 6,
                   children: [
                     Text('Example', style: c.label.copyWith(color: c.gold)),
-                    Text(term.example, style: c.reading.copyWith(fontSize: 16)),
+                    Text(term.example, style: c.reading),
                   ],
                 ),
               ),
             ),
             if (lesson != null)
               LearnRow(
-                title: [
-                  reading ? 'Back to lesson' : 'Open lesson',
-                  if (lesson.number case final n?) '$n',
-                ].join(' '),
+                title: reading ? 'Back to lesson' : 'Open lesson',
                 subtitle: lesson.title,
                 leading: MediaQuery.textScalerOf(sheet).scale(16) <= 22
                     ? SizedBox(
@@ -1540,9 +1538,10 @@ class _LessonTextState extends State<LessonText> {
           text: word,
           recognizer: _recognizer(term),
           style: TextStyle(
+            color: colors.forest,
             decoration: TextDecoration.underline,
             decorationStyle: TextDecorationStyle.dotted,
-            decorationColor: colors.muted,
+            decorationColor: colors.forest,
             decorationThickness: 1.1,
           ),
         ),
@@ -1615,10 +1614,10 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                   child: TextButton(
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
-                      foregroundColor: letter == _initial ? c.paper : c.forest,
-                      backgroundColor: letter == _initial ? c.forest : c.sage,
+                      foregroundColor: letter == _initial ? c.onAccent : c.forest,
+                      backgroundColor: letter == _initial ? c.accent : c.sage,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: AppShape.field,
                       ),
                     ),
                     onPressed: () {
@@ -1744,11 +1743,11 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          foregroundColor: active ? c.paper : c.forest,
-          backgroundColor: active ? c.forest : c.sage,
-          textStyle: c.label.copyWith(fontSize: 14),
+          foregroundColor: active ? c.onAccent : c.forest,
+          backgroundColor: active ? c.accent : c.sage,
+          textStyle: c.label,
         ),
-        icon: AyreIcon(AyreGlyph.down, size: 16, color: active ? c.paper : c.forest),
+        icon: AyreIcon(AyreGlyph.down, size: 16, color: active ? c.onAccent : c.forest),
         label: Text(label),
         onPressed: onTap,
       );
@@ -1818,7 +1817,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                   if (_query.isEmpty && _initial == null && !_savedOnly)
                     Text(
                       'Look up a word, see it in a short example and follow the lesson link to try it in context.',
-                      style: c.reading.copyWith(fontSize: 15, color: c.muted),
+                      style: c.reading,
                     ),
                   Wrap(
                     spacing: 8,
@@ -1859,7 +1858,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: c.forest,
                               minimumSize: const Size(48, 48),
-                              side: BorderSide(color: c.line),
+                              side: BorderSide(color: c.ink, width: 1.5),
                             ),
                             onPressed: () => showDefinition(context, term),
                             child: Text(term.label),
@@ -1894,7 +1893,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                       Expanded(
                         child: Text(
                           section.key,
-                          style: c.title(24).copyWith(color: c.forest),
+                          style: c.sectionTitle.copyWith(color: c.forest),
                         ),
                       ),
                       const SizedBox(width: 12),

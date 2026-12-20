@@ -13,7 +13,10 @@ import 'register_screen.dart';
 /// Email + password sign in. Success needs no navigation: the startup gate
 /// listens to the auth state and swaps to the app.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.onCreateAccount});
+
+  /// Switch root forms when the user chose Sign in in the introduction.
+  final VoidCallback? onCreateAccount;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,7 +37,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
-    HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     AuthService.instance.clearNotice();
     setState(() {
@@ -53,6 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
       TextInput.finishAutofillContext();
     } on AuthFailure catch (e) {
       if (!mounted) return;
+      HapticFeedback.heavyImpact();
       setState(() {
         _loading = false;
         _error = e.message;
@@ -87,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.s13),
-                  child: AuthMessage(message: notice),
+                  child: AuthMessage(message: notice, notice: true),
                 ),
         ),
         AutofillGroup(
@@ -144,7 +147,17 @@ class _LoginScreenState extends State<LoginScreen> {
         AyreButton(
           label: 'Create account',
           kind: AyreButtonKind.outline,
-          onPressed: _loading ? null : () => _open(const RegisterScreen()),
+          onPressed: _loading
+              ? null
+              : () {
+                  final create = widget.onCreateAccount;
+                  if (create == null) {
+                    _open(const RegisterScreen());
+                  } else {
+                    AuthService.instance.clearNotice();
+                    create();
+                  }
+                },
         ),
       ],
     );

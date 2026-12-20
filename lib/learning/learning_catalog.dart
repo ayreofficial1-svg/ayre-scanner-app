@@ -710,7 +710,7 @@ const guides = [
         'You can ask for the best price available now, or you can name the '
         'most you\'re willing to pay.',
     deeper:
-        'There are also stop orders. A stop-limit order sends a limit order '
+        'There are also stop loss orders. A stop-limit order sends a limit order '
         'once the price reaches your trigger. A stop-market order sends a '
         'market order at the trigger, so it takes whatever price is '
         'available. Some brokers also offer GTT orders, which send an order '
@@ -1279,7 +1279,7 @@ const guides = [
     'would you walk away if things go badly, and at what price would you be '
     'happy to sell if things go well?',
     'A trade plan has three prices. Your entry price is the price you buy at. '
-    'Your stop is the price where you\'ve decided to sell if the share falls, '
+    'Your stop loss is the price where you\'ve decided to sell if the share falls, '
     'so that a loss doesn\'t keep growing. Your planned exit price is the '
     'price where you hope to sell and take your gain. Once you have all '
     'three, you can compare how much you\'re risking with how much you could '
@@ -1292,43 +1292,43 @@ const guides = [
         'Write down three things before you buy: what you pay, the price '
         'where you\'d cut a loss, and the price where you hope to sell.',
     deeper:
-        'The planned exit price is also called a target. If the gain you\'re '
+        'If the gain you\'re '
         'hoping for is twice the loss you\'re willing to take, we write the '
         'risk-to-reward ratio as 1 to 2.',
     steps: [
       'Your entry price, the price you buy at, is ₹100.',
-      'You set a stop at ₹90, so the loss you\'ve planned for is ₹10.',
+      'You set a stop loss at ₹90, so the loss you\'ve planned for is ₹10.',
       'You set an exit price of ₹120, so the gain you could make is ₹20.',
     ],
     prediction:
-        'You keep the ₹100 entry and lower the stop from ₹90 to ₹85. Does the '
+        'You keep the ₹100 entry and lower the stop loss from ₹90 to ₹85. Does the '
         'planned loss grow, shrink or stay the same?',
     activity:
-        'It grows. You’ve moved the stop ₹5 farther away, so your planned '
+        'It grows. You’ve moved the stop loss ₹5 farther away, so your planned '
         'loss rises from ₹10 to ₹15 per share. Try moving the entry instead. '
-        'As it moves closer to the target, there’s less to gain and more to '
+        'As it moves closer to the exit price, there’s less to gain and more to '
         'lose if both other prices stay fixed.',
     example:
-        'You buy at ₹100 and set a stop at ₹90. If the stop is hit, you lose '
+        'You buy at ₹100 and set a stop loss at ₹90. If the stop loss is hit, you lose '
         '₹10 on each share. You also plan to sell at ₹120, which would give '
         'you ₹20 on each share. That\'s twice the loss you planned for, so '
         'the risk-to-reward ratio is 1 to 2.',
     formula: 'Risk = ₹100 − ₹90 = ₹10\nReward = ₹120 − ₹100 = ₹20',
     pitfall:
-        'A stop is only a plan, not a promise. If the price jumps past it, '
-        'you may not get to sell at your stop price. The next lesson shows '
+        'A stop loss is only a plan, not a promise. If the price jumps past it, '
+        'you may not get to sell at your stop loss price. The next lesson shows '
         'how that happens.',
   ),
   Guide(
     'gap_stop',
-    'Why did my stop sell at a worse price than I set?',
-    'You set your stop at ₹90. But when it triggered, your shares sold at '
+    'Why did my sale go through below my stop loss?',
+    'You set your stop loss at ₹90. But when it triggered, your shares sold at '
     '₹84. What happened?',
-    'When the price touches your stop, that triggers an order to sell. But a '
+    'When the price touches your stop loss, that triggers an order to sell. But a '
     'trigger doesn\'t decide the price you get. The price you actually get '
     'depends on what buyers are willing to pay at that moment. If the price '
     'has dropped fast, the buyers may be at ₹84, not ₹90.',
-    'A stop only starts the order. The price you get comes from the buyers '
+    'A stop loss only starts the order. The price you get comes from the buyers '
     'who are actually there.',
     'order_types',
     number: 22,
@@ -1340,18 +1340,18 @@ const guides = [
         'price. Your final average price then depends on how many shares each '
         'buyer takes.',
     steps: [
-      'Your stop trigger is ₹90.',
-      'The market opens at ₹84, which is below your stop.',
+      'Your stop loss trigger is ₹90.',
+      'The market opens at ₹84, which is below your stop loss.',
       'Your sale happens at ₹84, so you lose ₹6 more per share than you '
       'planned.',
     ],
     prediction:
-        'Compare three openings after a ₹96 close. When does the stop '
+        'Compare three openings after a ₹96 close. When does the stop loss '
         'trigger?',
     activity:
-        'Open at ₹96. The price is above the stop. No sale happens at the '
+        'Open at ₹96. The price is above the stop loss. No sale happens at the '
         'open.\n\n'
-        'Open at ₹90. The stop triggers. A sale at ₹90 gives the planned ₹10 '
+        'Open at ₹90. The stop loss triggers. A sale at ₹90 gives the planned ₹10 '
         'loss.\n\n'
         'Open at ₹84. The price has jumped below the trigger. This example '
         'assumes the market order finds a buyer at the open. The lower the '
@@ -1362,17 +1362,17 @@ const guides = [
         'loss per share (₹100 − ₹84), before fees, which is more than the ₹10 '
         'you planned for.',
     pitfall:
-        'If you use a stop with a price limit, your order may not sell at all '
+        'If you use a stop loss with a price limit, your order may not sell at all '
         'when the market jumps past that limit. You\'d be left holding the '
         'share.',
   ),
   Guide(
     'price_path',
-    'What if the price touched both my stop and my exit price in one day?',
-    'You were away all day. When you check, the price touched both your stop '
+    'What if the price touched both my stop loss and my exit price in one day?',
+    'You were away all day. When you check, the price touched both your stop loss '
     'and your planned exit price. So did you win or lose?',
     'To find out, you need to know which happened first. If the price fell to '
-    'your stop first and you sold there, you were out of the trade. A rise to '
+    'your stop loss first and you sold there, you were out of the trade. A rise to '
     'your exit price afterwards can\'t change that, because you no longer own '
     'the share.',
     'The order in which prices happen matters just as much as the prices '
@@ -1391,12 +1391,12 @@ const guides = [
       'If it then closes at ₹105, that closing price hides the earlier dip.',
     ],
     prediction:
-        'With a ₹90 stop and a ₹120 target, which of these three routes ends '
+        'With a ₹90 stop loss and a ₹120 exit price, which of these three routes ends '
         'the trade?',
     activity:
-        'Stop first. ₹100 → ₹103 → ₹98 → ₹95 → ₹90. The example closes down '
+        'Stop loss first. ₹100 → ₹103 → ₹98 → ₹95 → ₹90. The example closes down '
         '10%.\n\n'
-        'Target first. ₹100 → ₹96 → ₹104 → ₹112 → ₹120. It closes up 20%.\n\n'
+        'Exit price first. ₹100 → ₹96 → ₹104 → ₹112 → ₹120. It closes up 20%.\n\n'
         'Neither. ₹100 → ₹106 → ₹97 → ₹110 → ₹103. The trade stays open. ₹103 '
         'is the latest price, so there’s no final sale result.',
     example:
@@ -1409,7 +1409,7 @@ const guides = [
     'potential_return',
     'What does "potential return" really tell me?',
     'Next to a recommendation you see a percentage. Is it the chance that the '
-    'idea will work?',
+    'recommendation will work?',
     'No, it isn\'t. Start with your entry price. Then work out how far the '
     'price would need to rise to reach your planned exit price. Express that '
     'rise as a percentage of your entry price, and you have the potential '
@@ -1434,8 +1434,8 @@ const guides = [
     ],
     prediction: 'Does a larger percentage make the move more likely?',
     activity:
-        'Keep the entry at ₹100. A target of ₹110 is 10% higher. A target of '
-        '₹120 is 20% higher. Changing the target changes the calculation. It '
+        'Keep the entry at ₹100. An exit price of ₹110 is 10% higher. An exit price of '
+        '₹120 is 20% higher. Changing the exit price changes the calculation. It '
         'can’t make a buyer appear at either price.',
     example:
         'The price goes from ₹100 to ₹120, a gap of ₹20. Divide ₹20 by the '
@@ -1567,9 +1567,9 @@ const guides = [
     'You\'re willing to risk ₹100 on a trade. How many shares fit that plan?',
     'The number of shares you hold is your position size. If you hold twice '
     'as many shares, the same fall in price costs you twice as much. So your '
-    'planned loss depends on two things: how far the stop is from your entry, '
+    'planned loss depends on two things: how far the stop loss is from your entry, '
     'and how many shares you hold.',
-    'Your planned loss grows with both the distance to your stop and the '
+    'Your planned loss grows with both the distance to your stop loss and the '
     'number of shares you hold.',
     'gap_stop',
     number: 28,
@@ -1580,28 +1580,28 @@ const guides = [
         'planned, the loss per share grows. This calculation is a made-up '
         'budget that works only under the assumptions you put in.',
     steps: [
-      'Your entry price and your stop are ₹5 apart.',
+      'Your entry price and your stop loss are ₹5 apart.',
       'In this example, you hold 20 shares.',
       'Your planned risk is ₹100 (₹5 × 20), before any price gaps and fees.',
     ],
     prediction:
-        'What happens if you move the stop farther away but keep the same '
+        'What happens if you move the stop loss farther away but keep the same '
         'budget?',
     activity:
         'With ₹10,000, a hypothetical 1% budget is ₹100. At ₹100 entry and '
-        '₹95 stop, 20 shares cost ₹2,000. A ₹110 sale would earn ₹200 before '
-        'charges. A ₹90 stop instead leaves room for ten shares.\n\n'
+        '₹95 stop loss, 20 shares cost ₹2,000. A ₹110 sale would earn ₹200 before '
+        'charges. A ₹90 stop loss instead leaves room for ten shares.\n\n'
         'If the budget can’t cover one share’s planned loss, zero fit. If '
         'cash runs out first, it limits the count. Any unused budget is the '
         'amount left after multiplying the share count by the planned loss '
         'each.',
     example:
-        'You enter at ₹100 and set a stop at ₹95, so you plan to lose ₹5 per '
+        'You enter at ₹100 and set a stop loss at ₹95, so you plan to lose ₹5 per '
         'share. Your loss budget is ₹100. Divide ₹100 by ₹5 and you get 20 '
         'shares, before costs.',
     formula: 'Shares = loss budget ÷ planned loss per share, rounded down',
     pitfall:
-        'If the price gaps past your stop, your real loss can be bigger than '
+        'If the price gaps past your stop loss, your real loss can be bigger than '
         'your budget.',
   ),
   Guide(
@@ -1932,7 +1932,7 @@ const guides = [
     'You open Investee and see three prices next to a company\'s name. What '
     'do they mean?',
     'The card shows three prices set by the research analyst: an entry price, '
-    'a stop, and a planned exit price (also called a target). The note '
+    'a stop loss and a planned exit price. The note '
     'underneath explains the analyst\'s reasoning. It\'s best to read the '
     'prices together with the reason and the date. The card is the analyst\'s '
     'view, not a promise of any result.',
@@ -1953,28 +1953,25 @@ const guides = [
     ],
     prediction: 'How would you read this fictional buy recommendation?',
     activity:
-        'DEMO · Active. DEMO is a made-up stock symbol. “Active” means the '
-        'analyst hasn’t closed the recommendation. “Date added” tells you '
-        'when it was published. A recommendation can be active even if the '
-        'current price has moved away from the entry.\n\n'
+        'DEMO · Sample. DEMO is a made-up stock symbol. Look for the '
+        'publication date on a current recommendation. “Revised” means '
+        'the analyst changed the recommendation after publication.\n\n'
         'Entry price · ₹100. This is the starting price the analyst uses to '
         'compare the possible outcomes. A buyer may get a different price.\n\n'
-        'Stop-loss level · ₹90. The analyst has identified this level as a '
+        'Stop loss · ₹90. The analyst has identified this level as a '
         'point to exit if the price falls. It’s ₹10 below entry. The level '
         'doesn’t place a sell order or cap your loss at ₹10.\n\n'
-        'Price target · ₹120. The analyst thinks the stock could reach this '
-        'price over the stated period. On this sample card, “Exit price” '
-        'refers to that target. It’s ₹20 above entry. The price could fall '
-        'instead.\n\n'
+        'Exit price · ₹120. The analyst thinks the stock could reach this '
+        'price. It’s ₹20 above entry. The price could fall instead.\n\n'
         'Rationale. The analyst points to a rise in repeat orders. The sales '
         'forecast assumes customers will keep coming back. Fewer repeat '
         'orders would weaken the case for the recommendation.\n\n'
-        'Risk and reward · 1 to 2. The entry is ₹10 above the stop-loss level '
-        'and ₹20 below the target. It sits one third of the way from ₹90 to '
+        'Risk and reward · 1 to 2. The entry is ₹10 above the stop loss '
+        'and ₹20 below the exit price. It sits one third of the way from ₹90 to '
         '₹120. The ratio compares those two distances. It can’t predict which '
         'price, if either, the stock will reach.',
     example:
-        'The entry price is ₹100. A stop at ₹90 is ₹10 below the entry price '
+        'The entry price is ₹100. A stop loss at ₹90 is ₹10 below the entry price '
         '(₹100 − ₹90). A planned exit price of ₹120 is ₹20 above it (₹120 − '
         '₹100).',
     pitfall:
@@ -1990,7 +1987,7 @@ const guides = [
     'on?',
     'The reason behind a recommendation is called its rationale. A good way '
     'to read it is to separate what has already happened from what still '
-    'needs to happen for the idea to work.',
+    'needs to happen for the recommendation to work.',
     'Look for three things: the fact, the assumption, and what would change '
     'the conclusion.',
     'research_limits',
@@ -2135,10 +2132,10 @@ const guides = [
         'represent the action, expiry month, strike of 3,850 and option type. '
         'CE identifies a call.\n\n'
         'DEMO · Exit price hit. The stock goes from ₹100 on 9 June to the '
-        '₹120 target on 12 June, three calendar days later. The price moved '
+        '₹120 exit price on 12 June, three calendar days later. The price moved '
         'up ₹20 per share, or 20% of the ₹100 entry.\n\n'
-        'SAMPLE · Stop hit. The stock goes from ₹100 on 9 June to the ₹90 '
-        'stop-loss level on 11 June, two calendar days later. The price moved '
+        'SAMPLE · Stop loss hit. The stock goes from ₹100 on 9 June to the ₹90 '
+        'stop loss on 11 June, two calendar days later. The price moved '
         'down ₹10 per share, or 10%. These two rows explain the calculation '
         'using fictional prices. They don’t represent the analyst’s past '
         'performance or any investor’s trades.',
@@ -2215,7 +2212,7 @@ const guides = [
     ],
     prediction: 'Does the update sell your shares?',
     activity:
-        '3 June · Active. In this fictional recommendation, the entry price '
+        '3 June · Published. In this fictional recommendation, the entry price '
         'is ₹100. The analyst expects higher sales if the company opens new '
         'shops on schedule.\n\n'
         '10 June · New information. The company postpones the openings by six '
@@ -2551,29 +2548,29 @@ const guides = [
   ),
   Guide(
     'behavior_scenarios',
-    'What really changes when I move my stop because I\'m nervous?',
-    'Your share is creeping down towards your stop, and you\'re hoping it '
-    'will bounce back. It\'s tempting to nudge the stop a little lower. What '
+    'What really changes when I move my stop loss because I\'m nervous?',
+    'Your share is creeping down towards your stop loss, and you\'re hoping it '
+    'will bounce back. It\'s tempting to nudge the stop loss a little lower. What '
     'actually changes when you do?',
-    'A stop is the price at which you\'ve decided to sell so that a loss '
+    'A stop loss is the price at which you\'ve decided to sell so that a loss '
     'stays small. When you move it further away, you\'ve quietly decided to '
     'accept a bigger loss than you planned. Before you move it, write down '
     'one thing: has any new evidence about the company appeared, or are you '
     'just afraid of taking the loss? Naming the extra risk first, before you '
     'look at how things turn out, keeps you honest.',
     'Before you judge how things turned out, notice how much more risk you '
-    'took on when you moved the stop.',
+    'took on when you moved the stop loss.',
     'averaging_down',
     number: 52,
     simple: 'The longer you wait to sell, the more money you leave at risk.',
     deeper:
-        'Moving your stop further away raises the loss you planned for, even '
+        'Moving your stop loss further away raises the loss you planned for, even '
         'if the share price hasn\'t moved at all. A short note on why you '
         'moved it helps you tell the difference between a real new reason and '
         'plain fear of losing.',
     steps: [
       'Your entry price is ₹100.',
-      'You move your stop from ₹95 down to ₹90.',
+      'You move your stop loss from ₹95 down to ₹90.',
       'The loss you planned for doubles, from ₹5 to ₹10.',
     ],
     prediction:
@@ -2581,7 +2578,7 @@ const guides = [
     activity:
         'Asha wants to avoid a loss. Keep ₹95 and the planned loss is ₹5 per '
         'share, possibly more after a gap. Move to ₹90 and the plan allows '
-        '₹10 even though the price is still ₹97. Remove the stop and it can '
+        '₹10 even though the price is still ₹97. Remove the stop loss and it can '
         'no longer trigger. At ₹80 she’d be down ₹20 and could lose more.\n\n'
         'Dev sees a tip spreading. A post claims a company won a large order. '
         'Whether he sees 1, 6 or 18 forwards, they all trace back to one '
@@ -2597,8 +2594,8 @@ const guides = [
         'down ₹140, ₹180 or ₹260 before charges. Taking more risk to win '
         'money back in a hurry is often called revenge trading.',
     example:
-        'Say you bought at ₹100 and set your stop at ₹95. If it gets hit, you '
-        'lose ₹5 per share. Now you move the stop down to ₹90. If that one '
+        'Say you bought at ₹100 and set your stop loss at ₹95. If it gets hit, you '
+        'lose ₹5 per share. Now you move the stop loss down to ₹90. If that one '
         'gets hit, you lose ₹10 per share. Your planned loss has doubled from '
         '₹5 to ₹10, and the share price didn\'t even have to move.',
     pitfall:
@@ -2628,7 +2625,7 @@ const guides = [
         'information came from. Then compare the exciting headline with the '
         'longer record, including the stretches that go against your view.',
     steps: [
-      'You begin with an idea you like.',
+      'You start with a view you already hold.',
       'You only notice the news that supports it.',
       'So you miss the evidence that challenges it.',
     ],
@@ -2836,9 +2833,9 @@ const guides = [
     prediction: 'Which of these six statements would you trust?',
     activity:
         '1. “A 10% potential return is what I’ll earn.” Myth. In this '
-        'example, the analyst’s target is 10% above the stated entry price. '
-        'The stock might never reach the target. You could lose money.\n\n'
-        '2. “A stop guarantees my selling price.” Myth. A ₹90 trigger could '
+        'example, the analyst’s exit price is 10% above the stated entry price. '
+        'The stock might never reach the exit price. You could lose money.\n\n'
+        '2. “A stop loss guarantees my selling price.” Myth. A ₹90 trigger could '
         'release a market order that sells at ₹88. A stop-limit order could '
         'wait without selling.\n\n'
         '3. “After losing half, I can gain 50% and still be behind.” Fact. '
@@ -2873,12 +2870,12 @@ const guides = [
     number: 59,
     simple: 'Write down what you still need to find out.',
     deeper:
-        'Suppose you get in at ₹100 and set your stop at ₹90. If the price '
+        'Suppose you get in at ₹100 and set your stop loss at ₹90. If the price '
         'jumps and your order only fills at ₹84, you\'d lose ₹16 per share '
         'before costs. Writing this possibility down shows you why your '
         'planned loss might be too low.',
     steps: [
-      'Your entry price is ₹100 and your stop is ₹90.',
+      'Your entry price is ₹100 and your stop loss is ₹90.',
       'So your planned loss is ₹10 per share.',
       'One question is still open: what happens if the next trade is at ₹84?',
     ],
@@ -2900,7 +2897,7 @@ const guides = [
         'Mark each thought as Considered or Needs review. Save the questions '
         'you want to revisit in your journal.',
     example:
-        'With an entry price of ₹100 and a stop at ₹90, your plan allows a '
+        'With an entry price of ₹100 and a stop loss at ₹90, your plan allows a '
         'loss of ₹10 per share. Now ask yourself: what would change if you '
         'only got a fill at ₹84?',
     pitfall:
@@ -2931,7 +2928,7 @@ const guides = [
     prediction:
         'What would help you understand this decision a month from now?',
     activity:
-        'My takeaway. What’s one idea from this lesson I’d like to remember?\n\n'
+        'My takeaway. What’s one point from this lesson I’d like to remember?\n\n'
         'My decision. What did I expect, and why? What changed my view? How '
         'did I feel at the time? What would I check next time? A sentence '
         'about a real or fictional example is enough.\n\n'

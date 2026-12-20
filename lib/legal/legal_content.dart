@@ -47,6 +47,10 @@ const String kMarketRiskStatement =
     'Investments in the securities market are subject to market risks. Read all '
     'the related documents carefully before investing.';
 
+const String kResearchNotice =
+    'Recommendations are general research, not personal investment advice.';
+const String kResearchDisclosure = '$kResearchNotice $kMarketRiskStatement';
+
 // ════════════════════════════════════════════════════════════════════════════
 // TERMS AND CONDITIONS
 // ════════════════════════════════════════════════════════════════════════════
@@ -77,16 +81,16 @@ final LegalDocument kTermsDocument = LegalDocument(
       heading: '2. What the app provides',
       paragraphs: ['The app is a research service. It gives you:'],
       bullets: [
-        'Signals: research recommendations on listed Indian equities, each '
+        'Recommendations: research on listed Indian equities, each '
             'with a short rationale and, where published, indicative entry, '
-            'exit (target) and stop-loss price levels, a direction (bullish or '
+            'exit price and stop loss price levels, a direction (bullish or '
             'bearish) and the date it was added.',
         'Weekly Report: a record of recommendations that were closed during a '
-            'week, showing entry and exit prices, the outcome (target or '
-            'stop-loss) and the resulting return per share.',
+            'week, showing entry and exit prices, the outcome (exit price or '
+            'stop loss) and the resulting return per share.',
         'Market Insight: short written notes from the Research Analyst.',
         'Learn: educational articles about markets and investing.',
-        'Alerts: in-app and push notifications about new signals and other '
+        'Alerts: in-app and push notifications about new recommendations and other '
             'messages from the Research Analyst.',
       ],
     ),
@@ -136,20 +140,20 @@ final LegalDocument kTermsDocument = LegalDocument(
             'finances and risk tolerance, and where needed take advice from a '
             'qualified professional. Any investment you make is your own '
             'decision and at your own risk.',
-        'Price levels shown with a signal (entry, exit/target, stop-loss) are '
+        'Price levels shown with a recommendation (entry, exit price, stop loss) are '
             'indicative research levels, not orders and not promises that the '
             'price will reach them. Markets can gap, halt or hit circuit '
-            'limits, so a stop-loss may not be executed at the level shown.',
+            'limits, so a stop loss may not be executed at the level shown.',
       ],
     ),
     LegalSection(
-      heading: '6. Signals, updates and withdrawal',
+      heading: '6. Recommendations, updates and withdrawal',
       bullets: [
-        'A signal is shown only while it is active. The Research Analyst may '
-            'change, close, withdraw or replace a signal at any time, and an '
-            'updated or withdrawn signal may not always be accompanied by a '
+        'A recommendation is shown only while it is active. The Research Analyst may '
+            'change, close, withdraw or replace a recommendation at any time, and an '
+            'updated or withdrawn recommendation may not always be accompanied by a '
             'notification. Check the app before you act.',
-        'The date shown against a signal is the date it was added to the app. '
+        'The date shown is the publication date, or the date added for older recommendations. '
             'Prices move after publication, so a level that was reasonable '
             'when published may no longer be.',
         'Notifications depend on your device, network and settings and may be '
@@ -172,7 +176,7 @@ final LegalDocument kTermsDocument = LegalDocument(
       heading: '8. Third-party content',
       paragraphs: [
         'The app does not show live or delayed market prices, index levels '
-            'or similar market data. Entry, exit and stop-loss levels are '
+            'or similar market data. Entry, exit and stop loss levels are '
             'typed by the Research Analyst when a recommendation is '
             'published. Company logos are bundled with the app with '
             'attribution to AllInvestView.',
@@ -192,7 +196,7 @@ final LegalDocument kTermsDocument = LegalDocument(
       heading: '10. Acceptable use and confidentiality of content',
       paragraphs: ['Research is provided for your own use. You must not:'],
       bullets: [
-        'copy, forward, publish, sell or share signals, reports or other app '
+        'copy, forward, publish, sell or share recommendations, reports or other app '
             'content with others, including on social media or messaging '
             'groups;',
         'present the content as your own research or use it to offer research '
@@ -367,23 +371,23 @@ final LegalDocument kRiskDocument = LegalDocument(
       ],
     ),
     LegalSection(
-      heading: 'Signals are research, not certainty',
+      heading: 'Recommendations are research, not certainty',
       bullets: [
-        'A signal is the Research Analyst’s view at the time it was added. It '
+        'A recommendation is the Research Analyst’s view at the time of publication. It '
             'may prove wrong. No method of analysis, however carefully '
             'applied, predicts markets reliably.',
-        'Entry, exit (target) and stop-loss levels are indicative. The price '
-            'may never reach an entry or target level, or may move through '
+        'Entry, exit price and stop loss levels are indicative. The price '
+            'may never reach the entry or exit price, or may move through '
             'it quickly.',
-        'A stop-loss limits risk only if it is executed. Gaps at the open, '
+        'A stop loss limits risk only if it is executed. Gaps at the open, '
             'trading halts, circuit limits, low liquidity and fast markets '
             'can cause execution far from the level shown, with larger '
             'losses than planned.',
-        'Signals are general research and are not matched to your '
+        'Recommendations are general research and are not matched to your '
             'circumstances. A stock that suits one investor may not suit '
             'another.',
         'Positions concentrated in few stocks, or taken without following '
-            'the stop-loss, carry greater risk.',
+            'the stop loss, carry greater risk.',
       ],
     ),
     LegalSection(
@@ -724,10 +728,10 @@ final LegalDocument kPrivacyDocument = LegalDocument(
             'account identifier, so notifications can be tied to a signed-in '
             'account, but not with your name or e-mail address.',
         'Data kept on your device: your settings (alerts, text size, theme), '
-            'a list of alerts the app has recorded, which signals you have '
+            'a list of alerts the app has recorded, which recommendations you have '
             'seen, and cached research content (recommendations, articles, notes and '
             'reports) so screens load quickly. Alerts, '
-            'seen-signal records and cached articles are cleared when you '
+            'records of recommendations you’ve seen and cached articles are cleared when you '
             'sign out or a different account signs in.',
         'Technical data: like most online services, the server and hosting '
             'provider record technical information about requests, such as '
@@ -769,7 +773,7 @@ final LegalDocument kPrivacyDocument = LegalDocument(
       paragraphs: [
         'Your data is handled with your consent or for another purpose '
             'the law allows, such as complying with the law. You can '
-            'switch off push notifications or new-signal alerts in Settings '
+            'switch off push notifications or recommendation alerts in Settings '
             'at any time; switching push off removes your device token from '
             'the server. Withdrawing consent may mean some features stop '
             'working, and does not affect handling that was lawful before '
@@ -907,8 +911,8 @@ final List<LegalFaq> kLegalFaqs = [
         'your own broker.',
   ),
   const LegalFaq(
-    'Is a signal personal advice for me?',
-    'No. Signals are general research published to all users. They are not '
+    'Is a recommendation personal advice for me?',
+    'No. Recommendations are general research published to subscribers. They are not '
         'based on your finances or risk appetite, so consider your own '
         'situation before acting.',
   ),
@@ -918,16 +922,16 @@ final List<LegalFaq> kLegalFaqs = [
         'assured-return offer is prohibited and should be reported to SEBI.',
   ),
   const LegalFaq(
-    'What do entry, exit and stop-loss mean?',
-    'They are indicative price levels from the research: where the idea '
+    'What do entry, exit and stop loss mean?',
+    'They are indicative price levels from the research: where the recommendation '
         'was considered, a level where profit may be booked, and a level at '
-        'which the idea is considered wrong. They are not orders, and the '
+        'which the recommendation is considered wrong. They are not orders, and the '
         'market may not trade at them or may jump past them.',
   ),
   const LegalFaq(
     'What is the Weekly Report?',
     'It records recommendations closed in a week, with entry and exit prices '
-        'and whether the target or stop-loss was hit. Returns are per share '
+        'and whether the exit price or stop loss was hit. Returns are per share '
         'and before costs and taxes. It shows past results only and does not '
         'indicate future performance.',
   ),
@@ -953,7 +957,7 @@ final List<LegalFaq> kLegalFaqs = [
   ),
   const LegalFaq(
     'How do I stop notifications?',
-    'Open Profile > Settings and turn off push notifications or new-signal '
+    'Open Profile > Settings and turn off push notifications or recommendation '
         'alerts. You can also change notification permission in your phone’s '
         'settings. Turn off the separate daily reminder on the daily lesson screen.',
   ),
