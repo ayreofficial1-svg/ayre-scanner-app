@@ -701,18 +701,23 @@ class PushService extends ChangeNotifier {
         );
         final profit = NotificationCopy.parseAmount(data['profit']);
         if (stock.isEmpty && title.isEmpty) return null;
-        final copy = profit != null && profit.isFinite
+        final reported = NotificationCopy.exitBody(body);
+        final outcome = data['outcome']?.toString().trim().toLowerCase();
+        // An older push can state the result only in its message.
+        final hasResult = reported.startsWith('Target hit') ||
+            reported.startsWith('Stop loss hit');
+        final copy = profit != null && profit.isFinite && !hasResult
             ? NotificationCopy.exitSignal(
                 stock: stock,
                 profit: profit,
-                outcome: data['outcome']?.toString().trim().toLowerCase(),
+                outcome: outcome,
               )
             : null;
-        if (copy == null && body.isEmpty) return null;
+        if (copy == null && reported.isEmpty) return null;
         return Notice(
           kind: NoticeKind.exit,
           title: copy?.title ?? NotificationCopy.exitTitle(stock),
-          body: copy?.body ?? NotificationCopy.exitBody(body),
+          body: copy?.body ?? reported,
           at: _sentAt(message),
         );
     }

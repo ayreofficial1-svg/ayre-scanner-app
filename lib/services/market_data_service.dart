@@ -81,7 +81,7 @@ abstract interface class MarketDataService {
 /// content: recommendations, Learn lessons, desk notes, weekly reports and the
 /// registration details.
 class RemoteMarketDataService implements MarketDataService {
-  RemoteMarketDataService({
+  const RemoteMarketDataService({
     this.baseUrl = ApiService.baseUrl,
     this.timeout = const Duration(seconds: 12),
   });

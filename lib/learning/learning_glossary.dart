@@ -286,7 +286,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Equity is what a business has left on paper for its owners, after it subtracts everything it owes.',
     'balance_sheet',
     'A company has ₹600 in assets and owes ₹200. That leaves ₹400 in equity.',
-    ['shareholders’ equity', 'shareholders equity'],
+    ['shareholders’ equity', "shareholders' equity", 'shareholders equity'],
   ),
   GlossaryTerm(
     'Equity derivatives',

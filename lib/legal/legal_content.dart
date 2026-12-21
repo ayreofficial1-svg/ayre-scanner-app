@@ -365,8 +365,9 @@ final LegalDocument kMitcDocument = LegalDocument(
 
 final LegalDocument kRiskDocument = LegalDocument(
   title: 'Risk disclosure',
-  summary: 'You can lose money. A stop loss may execute at a different price '
-      'than planned. Past results don’t predict future returns.',
+  summary: 'You can lose money whether or not you follow a recommendation. '
+      'The sale price can differ from your stop loss. Past results don’t '
+      'predict future returns.',
   intro: '$kMarketRiskStatement $kSebiRegistrationDisclaimer',
   sections: [
     LegalSection(
@@ -964,9 +965,9 @@ final List<LegalFaq> kLegalFaqs = [
   const LegalFaq(
     'How do I stop notifications?',
     'Open Profile > Settings. Turn off Push notifications to stop phone '
-        'alerts, or Recommendation alerts to stop new and revised recommendations. '
-        'Turn off Alert history to stop saving alerts. Manage the daily '
-        'reminder separately in Today’s concept.',
+        'alerts. To stop alerts about new and revised recommendations, '
+        'turn off Recommendation alerts. Turn off Alert history to stop '
+        'saving alerts. Manage the daily reminder in Today’s concept.',
   ),
   const LegalFaq(
     'How do I close my account or ask you to delete my data?',

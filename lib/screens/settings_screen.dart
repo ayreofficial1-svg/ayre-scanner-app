@@ -417,7 +417,9 @@ class PlanStatusRow extends StatelessWidget {
         final pending = service.entitlement == EntitlementState.pending;
         return SettingRow(
           glyph: AyreGlyph.lock,
-          title: pending ? status : _profile ? 'Plan: $status' : 'Subscription',
+          title: pending
+              ? status
+              : _profile ? 'Plan: $status' : 'Subscription',
           subtitle: pending
               ? 'Your store is still approving this purchase.'
               : null,

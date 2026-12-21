@@ -47,16 +47,10 @@ import 'weekly_reports_tab.dart';
 ///    opens Alerts on Home's navigator. A daily concept tap opens the concept
 ///    on Learn's navigator.
 class HomeShell extends StatefulWidget {
-  // Not const: the default service is built at runtime. Wrapped in
-  // `PersistentMarketDataService` so the published research content (signals,
-  // courses, notes, reports) falls back to the last on-device saved copy when
-  // the backend is unreachable or the app was relaunched after being closed.
-  // `GatedMarketDataService` sits outside it, so while recommendations are
-  // locked nothing is requested, read from the saved copy, or written to it.
-  HomeShell({super.key, MarketDataService? marketData})
-    : marketData =
-          marketData ??
-          GatedMarketDataService(
+  // Keep the gate outside persistence so locked screens never read saved picks.
+  const HomeShell({super.key, MarketDataService? marketData})
+    : marketData = marketData ??
+          const GatedMarketDataService(
             PersistentMarketDataService(RemoteMarketDataService()),
           );
 
@@ -83,6 +77,7 @@ class _HomeShellState extends State<HomeShell> {
   String _accountName = '';
   bool _trialHandoff = false;
   bool _trialInterrupted = false;
+  bool _notificationPromptQueued = false;
 
   /// Bumped each time a signal notification asks to see Signals; Home scrolls
   /// the Signals section into view whenever it changes.
@@ -283,6 +278,7 @@ class _HomeShellState extends State<HomeShell> {
   void _openAlerts({bool retried = false}) {
     if (!mounted) return;
     if (_trialHandoff) _trialInterrupted = true;
+    _select(0);
     final nav = _navKeys[0].currentState;
     if (nav == null) {
       if (!retried) {
@@ -292,7 +288,6 @@ class _HomeShellState extends State<HomeShell> {
       }
       return;
     }
-    if (_index != 0) setState(() => _index = 0);
     nav.popUntil((route) => route.isFirst);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -323,10 +318,14 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _openInLearn(Widget page) {
-    final navigator = _navKeys[_learnIndex].currentState;
-    if (navigator == null) return;
     _select(_learnIndex);
-    navigator.push(terminalRoute<void>(builder: (_) => page));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _index != _learnIndex) return;
+      _navKeys[_learnIndex].currentState?.push(
+        terminalRoute<void>(builder: (_) => page),
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _queueDailyConcept() {
@@ -510,9 +509,14 @@ class _HomeShellState extends State<HomeShell> {
 
     // Wait until Home is visible. A cold-start notification can open a
     // detail or Learn first. No drag recognizer competes with those pages.
-    if (!_trialHandoff && _index == 0 && OnboardingStore.instance.notificationsIntent) {
+    if (!_notificationPromptQueued && !_trialHandoff &&
+        _index == 0 && OnboardingStore.instance.notificationsIntent) {
+      _notificationPromptQueued = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_explainNotifications());
+        if (!mounted) return;
+        unawaited(_explainNotifications().whenComplete(() {
+          _notificationPromptQueued = false;
+        }));
       });
     }
     final tabContent = VerificationBannerHost(
@@ -617,7 +621,7 @@ class _StackObserver extends NavigatorObserver {
       _onChanged();
 }
 
-/// Crossfades the two visible tabs while keeping every navigator mounted.
+/// Crossfades the two visible tabs while retaining visited navigators.
 class _TabFade extends StatefulWidget {
   const _TabFade({required this.index, required this.tabs});
 
@@ -633,6 +637,7 @@ class _TabFadeState extends State<_TabFade>
   late final AnimationController _controller;
   late final Animation<double> _opacity;
   int? _outgoingIndex;
+  late final _visited = <int>{widget.index};
 
   @override
   void initState() {
@@ -657,6 +662,7 @@ class _TabFadeState extends State<_TabFade>
   @override
   void didUpdateWidget(_TabFade oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _visited.add(widget.index);
     if (oldWidget.index == widget.index) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _finishFade();
@@ -722,7 +728,7 @@ class _TabFadeState extends State<_TabFade>
       fit: StackFit.expand,
       children: [
         for (var i = 0; i < widget.tabs.length; i++)
-          if (i != active && i != outgoing) tab(i),
+          if (_visited.contains(i) && i != active && i != outgoing) tab(i),
         if (outgoing != null) tab(outgoing),
         tab(active),
       ],

@@ -68,6 +68,18 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     // problem.
     ApiService.onReachabilityChanged = ReachabilityStore.instance.setReachable;
     unawaited(_bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scale = MediaQuery.devicePixelRatioOf(context);
+      for (final size in [24, 26, 52]) {
+        for (final path in [LogoGlyph.assetPathDark, LogoGlyph.assetPathLight]) {
+          unawaited(precacheImage(
+            ResizeImage.resizeIfNeeded((size * scale).round(), null, AssetImage(path)),
+            context,
+          ));
+        }
+      }
+    });
   }
 
   @override
@@ -212,13 +224,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         highContrastTheme: highContrast ? AppTheme.highContrastLight : null,
         highContrastDarkTheme: highContrast ? AppTheme.highContrastDark : null,
         themeMode: _themeMode,
-        // Colours (including the mast palettes) interpolate via
-        // AppThemeTokens.lerp; calm, non-bouncing ease.
-        themeAnimationDuration:
-            highContrast || MediaQuery.maybeDisableAnimationsOf(context) == true
-            ? Duration.zero
-            : AppMotion.themeSwitch,
-        themeAnimationCurve: AppMotion.themeCurve,
+        themeAnimationDuration: Duration.zero,
         builder: (context, child) {
           // Two pieces of app-wide chrome, applied once here rather than
           // re-implemented per screen: the offline notice, and the user's chosen
@@ -232,7 +238,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
               final media = MediaQuery.of(context);
               final showOffline =
                   reachability.offline && !reachability.dismissed;
-              // Use the painted surfaces, including intermediate theme frames.
+              // System bars use the final palette in the same frame.
               final t = context.tokens;
               final darkDock = t.navBg.computeLuminance() < 0.179;
               return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -440,7 +446,7 @@ class _StartupGate extends StatelessWidget {
                 onRetry: retryAccount,
                 localDataError: true,
               ),
-              _AccountState.ready => HomeShell(),
+              _AccountState.ready => const HomeShell(),
             },
           ),
         };

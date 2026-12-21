@@ -12,7 +12,7 @@ import 'recommendation_purge.dart';
 /// Sits **outside** `PersistentMarketDataService`, so while locked nothing is
 /// requested, read from the saved copy, or written to it.
 class GatedMarketDataService implements MarketDataService {
-  GatedMarketDataService(this._inner);
+  const GatedMarketDataService(this._inner);
 
   final MarketDataService _inner;
 

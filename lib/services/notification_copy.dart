@@ -31,6 +31,8 @@ class NotificationCopy {
 
   static String exitBody(String body) => body
       .replaceAll('Exit price hit', 'Target hit')
+      .replaceAll('Target reached', 'Target hit')
+      .replaceAll('Stop loss reached', 'Stop loss hit')
       .replaceAll('Stop hit', 'Stop loss hit')
       .replaceAll('Open Alerts', 'Open Alert history');
 
