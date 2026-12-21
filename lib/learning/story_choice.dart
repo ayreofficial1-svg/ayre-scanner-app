@@ -10,15 +10,18 @@ class StoryChoice extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.idleColor,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Color? idleColor;
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
+    final ink = selected ? c.onAccent : c.ink;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMotion.buttonPress;
@@ -26,18 +29,15 @@ class StoryChoice extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: Colors.transparent,
+        color: selected ? c.accent : idleColor ?? c.track,
+        borderRadius: AppShape.field,
         child: InkWell(
           borderRadius: AppShape.field,
+          focusColor: ink.withValues(alpha: .15),
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? c.sage : Colors.transparent,
-              borderRadius: AppShape.field,
-              border: Border.all(color: selected ? c.forest : c.fieldBorder),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -49,11 +49,14 @@ class StoryChoice extends StatelessWidget {
                   curve: AppMotion.ease,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: AyreIcon(AyreGlyph.check, size: 16, color: c.forest),
+                    child: AyreIcon(AyreGlyph.check, size: 16, color: ink),
                   ),
                 ),
                 Flexible(
-                  child: Text(label, style: c.label.copyWith(color: selected ? c.forest : c.ink)),
+                  child: AyreText(
+                    label,
+                    style: c.label.copyWith(color: ink),
+                  ),
                 ),
               ],
             ),

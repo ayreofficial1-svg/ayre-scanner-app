@@ -189,10 +189,10 @@ class _Page extends StatelessWidget {
           TagPill(label: category),
           const SizedBox(height: AppSpace.s8),
         ],
-        Text(note.title, style: AppTypo.sectionTitle(t)),
+        AyreText(note.title, style: AppTypo.sectionTitle(t)),
         if (body.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s8),
-          Text(textPreview(body, words: 26), style: AppTypo.body(t)),
+          AyreText(textPreview(body, words: 26), style: AppTypo.body(t)),
           const SizedBox(height: AppSpace.s13),
           AyreButton(
             label: 'Read more',

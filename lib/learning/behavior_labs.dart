@@ -161,7 +161,7 @@ class _StoryDeckState extends State<_StoryDeck> {
               Semantics(
                 liveRegion: true,
                 header: true,
-                child: Text(title, style: AppTypo.sectionTitle(t)),
+                child: AyreText(title, style: AppTypo.sectionTitle(t)),
               ),
               const SizedBox(height: AppSpace.s13),
               if (widget.myths)
@@ -196,7 +196,7 @@ class _StoryDeckState extends State<_StoryDeck> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: 10,
                           children: [
-                            Text(
+                            AyreText(
                               _revealed
                                   ? (_myths[_index].$4 ? 'Fact' : 'Myth')
                                   : 'Myth or fact?',
@@ -211,10 +211,10 @@ class _StoryDeckState extends State<_StoryDeck> {
                                   compact: true,
                                 ),
                               ),
-                            if (_revealed) Text(intro, style: c.label),
+                            if (_revealed) AyreText(intro, style: c.label),
                             Semantics(
                               liveRegion: true,
-                              child: Text(
+                              child: AyreText(
                                 _revealed ? _myths[_index].$3 : intro,
                                 style: _revealed ? c.reading : c.sectionTitle,
                               ),
@@ -237,7 +237,7 @@ class _StoryDeckState extends State<_StoryDeck> {
                     concept: scenes[_index],
                   ),
                 ),
-                Text(intro, style: c.reading),
+                AyreText(intro, style: c.reading),
                 const SizedBox(height: 16),
                 Text('Compare what happens', style: c.kicker),
                 Wrap(
@@ -282,7 +282,7 @@ class _StoryDeckState extends State<_StoryDeck> {
               onPressed: _index == 0 ? null : () => _move(-1),
               icon: const AyreIcon(AyreGlyph.back),
             ),
-            Text(
+            AyreText(
               '${widget.myths ? 'Claim' : 'Story'} ${_index + 1} of $_count',
               style: AppTypo.meta(t),
             ),
@@ -330,7 +330,7 @@ class _Consequences extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
+            AyreText(
               'Solid line · price goes from ₹100 to ₹97\n'
               '${stop == null ? 'No active stop loss' : 'Dashed line · stop loss at ₹$stop'}',
               style: AppTypo.meta(t),
@@ -445,11 +445,11 @@ class _Consequences extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(result, style: AppTypo.sectionTitle(t)),
+        AyreText(result, style: AppTypo.sectionTitle(t)),
         const SizedBox(height: AppSpace.s13),
         visual,
         const SizedBox(height: AppSpace.xs),
-        Text(explanation, style: AppTypo.reading(t)),
+        AyreText(explanation, style: AppTypo.reading(t)),
       ],
     );
   }
@@ -576,9 +576,9 @@ class _MarketRolesState extends State<_MarketRoles> {
             spacing: 8,
             children: [
               AyreIcon(_services[_selected].$1, color: colors.forest, size: 38),
-              Text(_services[_selected].$2, style: colors.label),
+              AyreText(_services[_selected].$2, style: colors.label),
               AyreIcon(AyreGlyph.down, color: colors.muted),
-              Text(
+              AyreText(
                 _services[_selected].$3,
                 style: colors.sectionTitle,
                 textAlign: TextAlign.center,
@@ -594,7 +594,7 @@ class _MarketRolesState extends State<_MarketRoles> {
                 style: colors.label,
                 textAlign: TextAlign.center,
               ),
-              Text(_services[_selected].$4, style: colors.reading),
+              AyreText(_services[_selected].$4, style: colors.reading),
             ],
           ),
         ),

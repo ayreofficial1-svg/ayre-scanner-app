@@ -8,6 +8,7 @@ import '../learning/learn_design.dart';
 import '../learning/learning_repository.dart';
 import '../learning/lesson_models.dart';
 import '../learning/swipe_stack.dart';
+import '../theme/app_text.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import 'learning_library.dart';
@@ -74,7 +75,7 @@ class PracticeScreen extends StatelessWidget {
                 if (topic != null && focus != null) ...[
                   Text('From this lesson', style: c.kicker),
                   const SizedBox(height: 6),
-                  Text(focus.title, style: c.sectionTitle),
+                  AyreText(focus.title, style: c.sectionTitle),
                 ] else
                   Text('Recall one concept at a time', style: c.sectionTitle),
                 const SizedBox(height: 10),
@@ -96,7 +97,7 @@ class PracticeScreen extends StatelessWidget {
                   ),
                 if (topic == null && scheduled.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text(
+                  AyreText(
                     '${scheduled.length} due for review. You’ll see these first.',
                     style: c.meta,
                   ),
@@ -252,13 +253,13 @@ class _PracticeDeckState extends State<_PracticeDeck> {
         children: [
           LinearProgressIndicator(
             value: (_index + 1) / widget.cards.length,
-            color: c.accent,
+            color: c.progress,
             backgroundColor: c.raised,
             semanticsLabel: 'Card ${_index + 1} of ${widget.cards.length}',
             borderRadius: BorderRadius.circular(4),
           ),
           const SizedBox(height: 14),
-          Text(item.lesson.title, style: c.meta),
+          AyreText(item.lesson.title, style: c.meta),
           const SizedBox(height: 14),
           SwipeStack(
             key: ValueKey((item.id, _open)),
@@ -277,7 +278,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                       compact: true,
                     ),
                   ),
-                Text(q.prompt, style: c.sectionTitle),
+                AyreText(q.prompt, style: c.sectionTitle),
                 if (!_open) ...[
                   for (final (i, option) in q.options.indexed)
                     LearnRow(
@@ -304,13 +305,13 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                           spacing: 10,
                           children: [
                             if (_choice != null && _choice != q.answer)
-                              Text(
+                              AyreText(
                                 'You picked “${q.options[_choice!]}”',
                                 style: c.meta,
                               ),
                             Text('Answer ${String.fromCharCode(65 + q.answer)}', style: c.kicker),
-                            Text(q.options[q.answer], style: c.label),
-                            Text(q.explanation, style: c.reading),
+                            AyreText(q.options[q.answer], style: c.label),
+                            AyreText(q.explanation, style: c.reading),
                           ],
                         ),
                       ),

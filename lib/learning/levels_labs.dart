@@ -130,7 +130,7 @@ class _LevelsLabState extends State<_LevelsLab> {
     return LabColumn(
       children: [
         if (ask) ...[
-          Text(
+          AyreText(
             'Say you buy a share at ₹100, with your stop loss at ₹90. Now you move the stop loss down from ₹90 to ₹85. What happens to the loss you planned for?',
             style: c.label,
           ),
@@ -173,7 +173,7 @@ class _LevelsLabState extends State<_LevelsLab> {
         if (!ask && !_revealing) ...[
           Semantics(
             liveRegion: stop == 85 && entry == 100 && exit == 120,
-            child: Text(
+            child: AyreText(
               _prediction != 'skip' && stop == 85 && entry == 100 && exit == 120
                   ? 'You chose “$_prediction”. Moving the stop loss ₹5 lower makes the loss you planned for bigger. It grows from ₹10 to ₹15 per share.'
                   : 'Your entry is ${labMoney(entry)}. The stop loss sits ${labMoney(entry - stop)} '
@@ -321,7 +321,7 @@ class _LevelsLabState extends State<_LevelsLab> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            Text(
+            AyreText(
               'Risk ${signedLabMoney(-risk)} · Reward ${signedLabMoney(reward)}',
               style: c.label,
             ),
@@ -369,7 +369,7 @@ class _LevelsLabState extends State<_LevelsLab> {
           ),
         ),
         if (!enabled)
-          Text(
+          AyreText(
             'Stop loss ${labMoney(stop)} · Entry ${labMoney(entry)} · Exit price ${labMoney(exit)}',
             style: c.meta,
           )
@@ -438,7 +438,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              Text(
+              AyreText(
                 'You break even if you win ${breakEven.toStringAsFixed(1)}% of your trades',
                 style: AppTypo.cardTitle(t),
               ),
@@ -469,7 +469,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
                   ),
                 ],
               ),
-              Text(
+              AyreText(
                 'Average per trade · ${signedLabMoney(average)}',
                 style: AppTypo.rowLabel(t),
               ),
@@ -499,7 +499,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
             LabMemory.save(context, 'multiple', value);
           },
         ),
-        Text(
+        AyreText(
           'Each win gains ${labMoney((_multiple * 10).round())} and each loss costs ₹10. '
           'If your win rate is exactly at break-even, your total gains are exactly equal to your total losses, before fees.',
           style: c.reading,
@@ -589,7 +589,7 @@ class _GapStopLabState extends State<_GapStopLab> {
             final filled = opened && hit;
             return LabColumn(
               children: [
-                Text(
+                AyreText(
                   progress < .5
                       ? 'Day 1 · Entry ₹100'
                       : !opened
@@ -608,7 +608,7 @@ class _GapStopLabState extends State<_GapStopLab> {
                       'Entry ₹100. Stop loss ₹90. The market closes at ₹96. '
                       '${opened ? 'It reopens at ${labMoney(_opening)}.' : 'Waiting for the next session.'}',
                 ),
-                Text('₹96 close → ${labMoney(_opening)} open', style: c.meta),
+                AyreText('₹96 close → ${labMoney(_opening)} open', style: c.meta),
                 LearnBars(
                   scale: 30,
                   items: [
@@ -657,7 +657,7 @@ class _GapStopLabState extends State<_GapStopLab> {
               ),
           ],
         ),
-        Text(
+        AyreText(
           hit
               ? _opening == 90
                     ? 'In this example, the market order sells at ₹90. You lose the ₹10 you planned for.'
@@ -703,7 +703,7 @@ class _PricePathLabState extends State<_PricePathLab> {
     final prices = _kind.prices;
     return LabColumn(
       children: [
-        Text('You start at ₹100. Pick a path and watch it play.', style: c.label),
+        AyreText('You start at ₹100. Pick a path and watch it play.', style: c.label),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -751,7 +751,7 @@ class _PricePathLabState extends State<_PricePathLab> {
             );
           },
         ),
-        Text(
+        AyreText(
           'Whichever level the price touches first ends this example. '
           'The third path never reaches either level, so there is no final result yet.',
           style: c.reading,
@@ -790,7 +790,7 @@ class _PricePlot extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!gap)
-              Text('Exit price ₹120', style: c.meta.copyWith(color: c.gain)),
+              AyreText('Exit price ₹120', style: c.meta.copyWith(color: c.gain)),
             TweenAnimationBuilder<double>(
               key: ValueKey(hit),
               tween: Tween(begin: hit && motion ? 0 : 1, end: 1),
@@ -805,7 +805,7 @@ class _PricePlot extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
+            AyreText(
               gap ? 'Stop loss ₹90, drawn as a dashed line.' : 'Stop loss ₹90 · dashed line',
               style: c.meta.copyWith(color: c.loss),
             ),
@@ -1002,8 +1002,8 @@ class _Spot extends StatelessWidget {
                     Text(label, style: AppTypo.meta(t)),
                   ],
                 ),
-                Text(value, style: AppTypo.rowLabel(t, color: color)),
-                Text(detail, style: AppTypo.body(t, color: color)),
+                AyreText(value, style: AppTypo.rowLabel(t, color: color)),
+                AyreText(detail, style: AppTypo.body(t, color: color)),
               ],
             ),
           ),
@@ -1082,10 +1082,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
         excludeSemantics: true,
         child: Material(
           color: active ? c.tint('market') : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: active ? BorderSide(color: c.forest, width: 1.5) : BorderSide.none,
-          ),
+          borderRadius: radius,
           child: InkWell(
             borderRadius: radius,
             onTap: () => _select(index),
@@ -1115,7 +1112,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                           horizontal: 8,
                           vertical: 3,
                         ),
-                        child: Text(
+                        child: AyreText(
                           '${index + 1}',
                           style: c.meta.copyWith(
                             color: active ? c.onAccent : c.forest,
@@ -1153,7 +1150,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                     icon: AyreIcon(AyreGlyph.back, color: _index == 0 ? context.tokens.textDisabled : c.forest),
                   ),
                   Expanded(
-                    child: Text(
+                    child: AyreText(
                       '${_index + 1} of ${fields.length}',
                       style: c.meta,
                       textAlign: TextAlign.center,
@@ -1174,7 +1171,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
               LinearProgressIndicator(
                 value: (_index + 1) / fields.length,
                 backgroundColor: c.raised,
-                color: c.accent,
+                color: c.progress,
                 borderRadius: BorderRadius.circular(3),
                 semanticsLabel: 'Field ${_index + 1} of ${fields.length}',
               ),
@@ -1187,8 +1184,8 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
                   children: [
-                    Text(field.label, style: c.label.copyWith(color: c.forest)),
-                    Text(field.explanation, style: c.reading),
+                    AyreText(field.label, style: c.label.copyWith(color: c.forest)),
+                    AyreText(field.explanation, style: c.reading),
                   ],
                 ),
               ),

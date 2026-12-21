@@ -120,8 +120,9 @@ class RecommendationLevels extends StatelessWidget {
                         child: CustomPaint(
                           painter: _MarketDivider(
                             // Continue the target surface up to the wave.
-                            forest: palette.targetFill,
-                            accent: t.accentInk,
+                            targetFill: palette.targetFill,
+                            candleInk: t.isDark ? t.textPrimary : t.accentInk,
+                            fadeStep: t.isDark ? .02 : .04,
                             rim: palette.divider,
                           ),
                         ),
@@ -155,7 +156,7 @@ class RecommendationLevels extends StatelessWidget {
                 ),
               if (stop case final price?) ...[
                 if (amounts.isNotEmpty || showRanges)
-                  Divider(height: 1, thickness: 1, color: palette.divider),
+                  Divider(height: 1, thickness: 1, color: palette.stopDivider),
                 _StopFooter(price: price),
               ],
             ],
@@ -187,8 +188,10 @@ class _RangeCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final entryIcon = t.isDark && icon == AyreGlyph.entry;
     final pair = bounds;
-    Widget price(String amount, [TextAlign align = TextAlign.center]) => Text(
+    Widget price(String amount, [TextAlign align = TextAlign.center]) => AyreText(
       amount,
       style: priceStyle,
       textAlign: align,
@@ -207,13 +210,18 @@ class _RangeCaption extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AyreIcon(icon, size: 18, color: labelColor, strokeWidth: 2),
+                AyreIcon(
+                  icon,
+                  size: 18,
+                  color: entryIcon ? t.positive : labelColor,
+                  strokeWidth: entryIcon ? 1.7 : 2,
+                ),
                 const SizedBox(width: AppSpace.sectionLabelBelow),
                 Flexible(
                   child: Text(
                     label,
                     style: AppTypo.bodyStrong(
-                      context.tokens,
+                      t,
                       color: labelColor,
                     ).copyWith(height: 1.25),
                     textAlign: TextAlign.center,
@@ -291,7 +299,7 @@ class _StopFooter extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
+              AyreText(
                 amount,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
@@ -421,7 +429,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                       children: [
                         TextSpan(
                           text: '1',
-                          style: TextStyle(color: t.negativeText),
+                          style: TextStyle(color: palette.riskInk),
                         ),
                         TextSpan(
                           text: ' : ',
@@ -429,11 +437,12 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                         ),
                         TextSpan(
                           text: ratio,
-                          style: TextStyle(color: t.positiveText),
+                          style: TextStyle(color: palette.rewardInk),
                         ),
                       ],
                     ),
                     textDirection: TextDirection.ltr,
+                    textScaler: AppTextScaler.figuresOf(context),
                   ),
                 ],
               ),
@@ -543,6 +552,23 @@ class _RiskRewardDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
+
+    // Move the whole amount to a new line if the label grows too wide.
+    Widget figure(String label, String amount, Color ink) => Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.xxs,
+      children: [
+        Text(label, style: AppTypo.bodyStrong(t), textAlign: TextAlign.center),
+        AyreText(
+          amount,
+          style: AppTypo.value(t, fontSize: 16, color: ink),
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+        ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -569,37 +595,19 @@ class _RiskRewardDetails extends StatelessWidget {
               horizontal: AppSpace.md,
               vertical: AppSpace.s13,
             ),
-            child: Text.rich(
-              TextSpan(
-                style: AppTypo.bodyStrong(
-                  t,
-                  color: t.textPrimary,
-                ),
+            child: Semantics(
+              excludeSemantics: true,
+              label: 'For every ₹1 at risk, the potential gain is $gain.',
+              child: Column(
                 children: [
-                  const TextSpan(text: 'Planned risk '),
-                  TextSpan(
-                    text: '↓ −₹1',
-                    style: AppTypo.value(
-                      t,
-                      fontSize: 16,
-                      color: t.negativeText,
-                    ),
-                  ),
-                  const TextSpan(text: '\nPotential gain '),
-                  TextSpan(
-                    text: rewardRatio < 0.005
-                        ? '↑ less than +₹0.01'
-                        : '↑ +$gain',
-                    style: AppTypo.value(
-                      t,
-                      fontSize: 16,
-                      color: t.positiveText,
-                    ),
+                  figure('Planned risk', '↓ −₹1', palette.riskInk),
+                  figure(
+                    'Potential gain',
+                    rewardRatio < 0.005 ? '↑ less than +₹0.01' : '↑ +$gain',
+                    palette.rewardInk,
                   ),
                 ],
               ),
-              textAlign: TextAlign.center,
-              semanticsLabel: 'For every ₹1 at risk, the potential gain is $gain.',
             ),
           ),
         ),
@@ -610,11 +618,17 @@ class _RiskRewardDetails extends StatelessWidget {
 
 /// Mirrored clusters frame the prices without depicting a stock's history.
 class _MarketDivider extends CustomPainter {
-  const _MarketDivider({required this.forest, required this.accent, this.rim});
+  const _MarketDivider({
+    required this.targetFill,
+    required this.candleInk,
+    required this.fadeStep,
+    required this.rim,
+  });
 
-  final Color forest;
-  final Color accent;
-  final Color? rim;
+  final Color targetFill;
+  final Color candleInk;
+  final double fadeStep;
+  final Color rim;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -640,7 +654,7 @@ class _MarketDivider extends CustomPainter {
       final (top, height) = candles[i];
       final inset = step * (i + .8);
       if (inset > w * .32) break;
-      paint.color = accent.withValues(alpha: .36 - .04 * i);
+      paint.color = candleInk.withValues(alpha: .36 - fadeStep * i);
       for (final x in [inset, w - inset]) {
         final bottom = top + 3 + height;
         canvas.drawLine(Offset(x, top), Offset(x, top + 3), paint);
@@ -663,23 +677,24 @@ class _MarketDivider extends CustomPainter {
       ..moveTo(0, h * .62)
       ..cubicTo(w * .24, h * .62, w * .30, h, w * .50, h)
       ..cubicTo(w * .70, h, w * .76, h * .62, w, h * .62);
-    if (rim case final stroke?) {
-      canvas.drawPath(
-        edge,
-        Paint()
-          ..color = stroke
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..color = rim
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
     edge
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(edge, paint..color = forest);
+    canvas.drawPath(edge, paint..color = targetFill);
   }
 
   @override
   bool shouldRepaint(_MarketDivider old) =>
-      forest != old.forest || accent != old.accent || rim != old.rim;
+      targetFill != old.targetFill ||
+      candleInk != old.candleInk ||
+      fadeStep != old.fadeStep ||
+      rim != old.rim;
 }

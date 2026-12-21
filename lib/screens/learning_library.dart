@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../learning/behavior_labs.dart';
@@ -11,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
+import '../widgets/responsive.dart';
 import 'lesson_screen.dart';
 import 'practice_screen.dart';
 
@@ -152,24 +155,46 @@ class SubjectScreen extends StatelessWidget {
                 LayoutBuilder(
                   builder: (context, bounds) {
                     final scaled = MediaQuery.textScalerOf(context).scale(16);
+                    // Give whole words priority over the optional artwork.
+                    var heading = c.pageTitle;
+                    final wordWidth = c.dark
+                        ? widestWordWidth(context, subject.title, heading)
+                        : 0.0;
+                    final showArt =
+                        bounds.maxWidth >= 102 + math.max(12 * scaled, wordWidth);
+                    if (wordWidth > bounds.maxWidth) {
+                      heading = heading.copyWith(
+                        fontSize: math.max(
+                          AppTextScale.cardTitle,
+                          AppTextScale.page * bounds.maxWidth / wordWidth,
+                        ),
+                      );
+                      // A smaller size may receive more nonlinear scaling.
+                      if (widestWordWidth(context, subject.title, heading) >
+                          bounds.maxWidth) {
+                        heading = heading.copyWith(
+                          fontSize: AppTextScale.cardTitle,
+                        );
+                      }
+                    }
                     return Row(
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(pathLabel, style: c.kicker.copyWith(color: accent)),
+                              AyreText(pathLabel, style: c.kicker.copyWith(color: accent)),
                               const SizedBox(height: 6),
                               Semantics(
                                 header: true,
-                                child: Text(subject.title, style: c.pageTitle),
+                                child: AyreText(subject.title, style: heading),
                               ),
                               const SizedBox(height: 6),
-                              Text('${subject.level}  ·  $minutes min', style: c.meta),
+                              AyreText('${subject.level}  ·  $minutes min', style: c.meta),
                             ],
                           ),
                         ),
-                        if (bounds.maxWidth >= 102 + 12 * scaled) ...[
+                        if (showArt) ...[
                           const SizedBox(width: 10),
                           SizedBox(
                             width: 92,
@@ -182,7 +207,7 @@ class SubjectScreen extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 14),
-                Text(subject.summary, style: c.reading),
+                AyreText(subject.summary, style: c.reading),
                 if (lessons.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   ClipRRect(
@@ -190,12 +215,12 @@ class SubjectScreen extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: done / lessons.length,
                       backgroundColor: c.raised,
-                      color: c.accent,
+                      color: c.progress,
                       semanticsLabel: 'Path progress',
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text('$done of ${lessons.length} complete', style: c.meta),
+                  AyreText('$done of ${lessons.length} complete', style: c.meta),
                 ],
               ],
             ),
@@ -205,8 +230,8 @@ class SubjectScreen extends StatelessWidget {
               const SizedBox(height: 14),
               AyreCard(
                 radius: AppRadius.control,
-                color: c.accent,
-                borderColor: c.accent,
+                color: c.dark ? c.raised : c.accent,
+                borderColor: c.dark ? context.tokens.featuredBorder : c.accent,
                 onTap: () => openLesson(context, current, resume: true),
                 child: Row(
                   children: [
@@ -214,22 +239,32 @@ class SubjectScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          AyreText(
                             [
                               if (inProgress != null) 'Continue' else 'Start here',
                               if (current.number case final n?) 'Lesson $n',
                               if (library.stepOf(current) > 0)
                                 'Step ${library.stepOf(current)} of ${current.pages.length}',
                             ].join('  ·  '),
-                            style: c.kicker.copyWith(color: c.onAccent),
+                            style: c.kicker.copyWith(
+                              color: c.dark ? c.forest : c.onAccent,
+                            ),
                           ),
                           const SizedBox(height: 4),
-                          Text(current.title, style: c.label.copyWith(color: c.onAccent)),
+                          AyreText(
+                            current.title,
+                            style: c.dark
+                                ? c.label
+                                : c.label.copyWith(color: c.onAccent),
+                          ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    AyreIcon(AyreGlyph.forward, color: c.onAccent),
+                    AyreIcon(
+                      AyreGlyph.forward,
+                      color: c.dark ? c.link : c.onAccent,
+                    ),
                   ],
                 ),
               ),
@@ -297,7 +332,7 @@ class _TrailStop extends StatelessWidget {
           heightFactor: 1,
           child: lesson.number == null
               ? AyreIcon(AyreGlyph.document, color: current ? c.onAccent : accent)
-              : Text(
+              : AyreText(
                   lesson.number.toString().padLeft(2, '0'),
                   semanticsLabel: 'Lesson ${lesson.number}',
                   style: c.label.copyWith(color: current ? c.onAccent : accent),
@@ -551,7 +586,7 @@ class ReflectionTool extends StatelessWidget {
           : 'Review checklist',
       child: LearnList(
         children: [
-          Text(lesson.course.body, style: LearnColors.of(context).reading),
+          AyreText(lesson.course.body, style: LearnColors.of(context).reading),
           const SizedBox(height: 20),
           buildBehaviorLab(lesson.key)!,
           const LearnHeading('Related reading'),
@@ -666,7 +701,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
           else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: SelectableText(entry.value, style: c.reading),
+              child: AyreText(entry.value, selectable: true, style: c.reading),
             ),
       ],
       if (shelf == _Shelf.recent) ...[
@@ -906,6 +941,7 @@ class _LearningSearchState extends State<LearningSearch> {
               focusNode: _focus,
               decoration: InputDecoration(
                 hintText: 'Lessons, practice and terms',
+                hintMaxLines: c.dark ? 2 : null,
                 prefixIcon: AyreIcon(AyreGlyph.search, color: c.forest),
                 suffixIcon: _input.text.isEmpty
                     ? null

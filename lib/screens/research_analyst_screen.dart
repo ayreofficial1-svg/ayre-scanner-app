@@ -102,8 +102,9 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
               children: [
                 Text('Registration number', style: AppTypo.meta(t)),
                 const SizedBox(height: AppSpace.s8),
-                SelectableText(
+                AyreText(
                   info.registrationNumber,
+                  selectable: true,
                   style: AppTypo.sectionTitle(t),
                 ),
               ],
@@ -112,7 +113,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
         const ContextualLearning(LearnContext.registration),
         if (info != null) ...[
           const SizedBox(height: AppSpace.xl),
-          SelectableText(info.disclaimer, style: AppTypo.reading(t)),
+          AyreText(info.disclaimer, selectable: true, style: AppTypo.reading(t)),
         ],
         const SizedBox(height: AppSpace.xl),
         const HairlineDivider(),

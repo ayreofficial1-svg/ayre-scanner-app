@@ -213,7 +213,7 @@ class _AccountJournalState extends State<_AccountJournal> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(entry.title, style: AppTypo.reading(context.tokens)),
+              AyreText(entry.title, style: AppTypo.reading(context.tokens)),
               const SizedBox(height: AppSpace.s13),
               AyreButton(
                 label: 'Delete entry',
@@ -354,8 +354,9 @@ class _AccountJournalState extends State<_AccountJournal> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SelectableText(
+                        AyreText(
                           entry.note,
+                          selectable: true,
                           style: LearnColors.of(context).reading,
                         ),
                         if (entry.emotion case final emotion?)
@@ -373,7 +374,7 @@ class _AccountJournalState extends State<_AccountJournal> {
                               onPressed: _editing ? null : () => _delete(entry),
                               child: Text(
                                 'Delete entry',
-                                style: AppTypo.body(t, color: t.negativeText),
+                                style: AppTypo.body(t, color: t.warningInk),
                               ),
                             ),
                           ],
@@ -527,7 +528,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : const Duration(milliseconds: 200),
-                child: Text(
+                child: AyreText(
                   _prompts[_prompt],
                   key: ValueKey(_prompt),
                   style: LearnColors.of(context).sectionTitle,
@@ -587,6 +588,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 for (final emotion in _emotions)
                   StoryChoice(
                     label: _emotionLabel(emotion),
+                    idleColor: LearnColors.of(context).sheetOption,
                     selected: _emotion == emotion,
                     onTap: () => setState(() {
                       _emotion = _emotion == emotion ? null : emotion;
@@ -934,7 +936,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             '$considered considered · $flagged to review',
             style: c.sectionTitle,
           ),
@@ -960,7 +962,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
                 icon: const AyreIcon(AyreGlyph.back),
                 onPressed: _index == 0 ? null : () => setState(() => _index--),
               ),
-              Text('Prompt ${_index + 1} of ${_prompts.length}', style: c.meta),
+              AyreText('Prompt ${_index + 1} of ${_prompts.length}', style: c.meta),
               IconButton(
                 tooltip: 'Next prompt',
                 icon: const AyreIcon(AyreGlyph.forward),
@@ -1018,6 +1020,7 @@ class _CheckRow extends StatelessWidget {
     final c = LearnColors.of(context);
     final flagged = mark == _states.last;
     final accent = flagged ? c.gold : c.forest;
+    final idle = mark.isEmpty ? c.track : c.surface;
     // Either mark fades back through the unmarked surface when cleared.
     final target = mark.isEmpty ? 0.0 : (flagged ? -1.0 : 1.0);
     return TweenAnimationBuilder<double>(
@@ -1028,23 +1031,21 @@ class _CheckRow extends StatelessWidget {
       curve: AppMotion.ease,
       builder: (context, value, contents) {
         final tint = c.tint(value < 0 ? 'risk' : 'market');
-        final edge = value < 0 ? c.gold : c.forest;
         return Container(
           decoration: BoxDecoration(
             color: Color.lerp(c.surface, tint, value.abs()),
             borderRadius: AppShape.field,
-            border: Border.all(color: Color.lerp(c.line, edge, value.abs())!),
           ),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(15),
           child: contents,
         );
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
+          AyreText(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
           const SizedBox(height: 6),
-          Text(prompt, style: c.reading),
+          AyreText(prompt, style: c.reading),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -1053,15 +1054,14 @@ class _CheckRow extends StatelessWidget {
               for (final (index, value) in _states.indexed)
                 Semantics(
                   selected: mark == value,
-                  child: OutlinedButton.icon(
+                  child: FilledButton.icon(
                     onPressed: onTap == null ? null : () => onTap!(value),
-                    style: OutlinedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      backgroundColor: mark == value ? c.accent : c.surface,
+                      backgroundColor: mark == value ? c.accent : idle,
                       foregroundColor: mark == value ? c.onAccent : c.ink,
-                      side: BorderSide(color: mark == value ? c.accent : c.fieldBorder),
-                    ),
+                    ).copyWith(side: c.optionFocus(selected: mark == value)),
                     icon: AyreIcon(
                       index == 0 ? AyreGlyph.check : AyreGlyph.flag,
                       size: 16,

@@ -48,9 +48,16 @@ class _FaqTileState extends State<_FaqTile> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.expand;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final answer = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.gutterOf(context),
+        0,
+        AppSpace.gutterOf(context),
+        AppSpace.s13,
+      ),
+      child: AyreText(widget.entry.answer, style: AppTypo.reading(t)),
+    );
     void toggle() => setState(() => _open = !_open);
 
     return Column(
@@ -74,7 +81,7 @@ class _FaqTileState extends State<_FaqTile> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: AyreText(
                         widget.entry.question,
                         style: AppTypo.rowLabel(t),
                       ),
@@ -82,7 +89,7 @@ class _FaqTileState extends State<_FaqTile> {
                     const SizedBox(width: AppSpace.s13),
                     AnimatedRotation(
                       turns: _open ? 0.75 : 0.25,
-                      duration: duration,
+                      duration: reduced ? Duration.zero : AppMotion.expand,
                       curve: AppMotion.easeInOut,
                       child: AyreIcon(
                         AyreGlyph.forward,
@@ -96,26 +103,21 @@ class _FaqTileState extends State<_FaqTile> {
             ),
           ),
         ),
-        AnimatedCrossFade(
-          firstChild: const SizedBox(width: double.infinity),
-          secondChild: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.gutterOf(context),
-              0,
-              AppSpace.gutterOf(context),
-              AppSpace.s13,
-            ),
-            child: Text(widget.entry.answer, style: AppTypo.reading(t)),
+        if (reduced) ...[
+          if (_open) answer,
+        ] else
+          AnimatedCrossFade(
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: answer,
+            crossFadeState: _open
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: AppMotion.expand,
+            firstCurve: AppMotion.easeInOut,
+            secondCurve: AppMotion.easeInOut,
+            sizeCurve: AppMotion.easeInOut,
+            alignment: Alignment.topLeft,
           ),
-          crossFadeState: _open
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
-          duration: duration,
-          firstCurve: AppMotion.easeInOut,
-          secondCurve: AppMotion.easeInOut,
-          sizeCurve: AppMotion.easeInOut,
-          alignment: Alignment.topLeft,
-        ),
       ],
     );
   }

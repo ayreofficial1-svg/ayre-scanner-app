@@ -75,7 +75,7 @@ class RiskPlot extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.xxs,
       children: [
-        Text(format(maximum), style: label),
+        AyreText(format(maximum), style: label),
         Semantics(
           container: true,
           image: !adjustable,
@@ -134,8 +134,8 @@ class RiskPlot extends StatelessWidget {
             },
           ),
         ),
-        Text(format(minimum), style: label),
-        Text(axis, style: label, textAlign: TextAlign.center),
+        AyreText(format(minimum), style: label),
+        AyreText(axis, style: label, textAlign: TextAlign.center),
         const SizedBox(height: AppSpace.xxs),
         for (final line in series)
           Row(
@@ -156,7 +156,7 @@ class RiskPlot extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(line.label, style: AppTypo.body(context.tokens)),
+                child: AyreText(line.label, style: AppTypo.body(context.tokens)),
               ),
             ],
           ),
@@ -297,13 +297,11 @@ class _PlotPainter extends CustomPainter {
         canvas.drawCircle(marker, 5, pen);
         canvas.drawCircle(marker, 2.5, pen..color = colors.paper);
         void tag(String text, Color color, bool right) {
+          final run = AyreText.layout(text, colors.meta.copyWith(color: color), scaler);
           final tp = TextPainter(
-            text: TextSpan(
-              text: text,
-              style: colors.meta.copyWith(color: color),
-            ),
+            text: run.span,
             textDirection: TextDirection.ltr,
-            textScaler: scaler,
+            textScaler: run.scaler,
           )..layout();
           // The same figures are always shown in the full-size key below.
           final left = right ? peak.dx + 8 : peak.dx - tp.width - 8;
@@ -374,7 +372,7 @@ class RiskResult extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpace.xxs,
       children: [
-        Text(label, style: colors.kicker),
+        AyreText(label, style: colors.kicker),
         LayoutBuilder(
           builder: (context, constraints) {
             final style = AppTypo.ticker(

@@ -96,7 +96,6 @@ class _LearnTabState extends State<LearnTab> {
     final mast = context.tokens.mastLearn;
     final resume = library.resume;
     return AyreTabScroll(
-      compactTitle: 'Learn',
       controller: widget.scrollController,
       maxWidth: 760,
       onRefresh: library.refresh,
@@ -317,8 +316,8 @@ class _SectionPicker extends StatelessWidget {
     return AyreCard(
       padding: const EdgeInsets.all(5),
       radius: AppRadius.control,
-      color: c.raised,
-      borderColor: c.fieldBorder,
+      color: c.track,
+      borderColor: AppTheme.transparent,
       child: LayoutBuilder(
         builder: (context, bounds) {
           const selectedScale = 1.035;
@@ -338,7 +337,7 @@ class _SectionPicker extends StatelessWidget {
                 button: true,
                 inMutuallyExclusiveGroup: true,
                 child: Material(
-                  color: section == selected ? c.accent : c.raised,
+                  color: section == selected ? c.accent : c.track,
                   animationDuration: Duration.zero,
                   borderRadius: AppShape.field,
                   child: InkWell(
@@ -398,7 +397,7 @@ class _SymbolTile extends StatelessWidget {
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.tint('market'),
+        color: c.dark ? c.raised : c.tint('market'),
         borderRadius: AppShape.field,
       ),
       child: AyreIcon(glyph, color: c.forest, size: 23),
@@ -511,14 +510,14 @@ class _PathCardContent extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                       ],
-                      Text(
+                      AyreText(
                         '${(index + 1).toString().padLeft(2, '0')}   /   $range',
                         style: c.meta.copyWith(color: accent),
                       ),
                       const SizedBox(height: 4),
-                      Text(title, style: c.sectionTitle),
+                      AyreText(title, style: c.sectionTitle),
                       const SizedBox(height: 4),
-                      Text(detail, style: c.meta),
+                      AyreText(detail, style: c.meta),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -529,15 +528,15 @@ class _PathCardContent extends StatelessWidget {
                                 minHeight: 5,
                                 value: total == 0 ? 0 : done / total,
                                 backgroundColor: c.raised,
-                                color: c.accent,
-                                semanticsLabel: 'Path progress',
-                                semanticsValue: '$done of $total lessons complete',
+                                color: c.progress,
+                                semanticsLabel:
+                                    'Path progress, $done of $total lessons complete',
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           ExcludeSemantics(
-                            child: Text('$done/$total', style: c.meta),
+                            child: AyreText('$done/$total', style: c.meta),
                           ),
                         ],
                       ),
@@ -655,7 +654,7 @@ class _AboutLearn extends StatelessWidget {
           for (final (title, url) in _sources)
             LearnRow(
               title: title,
-              trailing: AyreIcon(AyreGlyph.external, color: c.forest),
+              trailing: AyreIcon(AyreGlyph.external, color: c.link),
               onTap: () => _open(context, url),
             ),
         ],

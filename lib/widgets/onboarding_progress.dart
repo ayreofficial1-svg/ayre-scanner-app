@@ -40,7 +40,7 @@ class OnboardingProgress extends StatelessWidget {
                   width: 14 + 22 * selection,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Color.lerp(inactive, t.accent, selection),
+                    color: Color.lerp(inactive, t.progress, selection),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 );

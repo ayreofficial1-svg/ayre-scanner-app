@@ -212,7 +212,7 @@ class _TimelineState extends State<_Timeline> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.heading, style: c.sectionTitle),
+        AyreText(widget.heading, style: c.sectionTitle),
         const SizedBox(height: 6),
         Text('Tap a point on the timeline to see what changed.', style: c.meta),
         const SizedBox(height: 10),
@@ -260,7 +260,7 @@ class _TimelineState extends State<_Timeline> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
+                          child: AyreText(
                             step.$2,
                             style: c.label.copyWith(
                               color: index == _selected ? c.forest : c.ink,
@@ -289,14 +289,16 @@ class _TimelineState extends State<_Timeline> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('${_selected + 1} of ${steps.length}', style: c.kicker),
+                  AyreText('${_selected + 1} of ${steps.length}', style: c.kicker),
                   const SizedBox(height: 6),
-                  AnimatedSize(
-                    duration: duration,
+                  AppMotion.resize(
+                    context,
+                    duration: AppMotion.controlChange,
+                    curve: Curves.linear,
                     alignment: Alignment.topLeft,
                     child: SizedBox(
                       width: double.infinity,
-                      child: Text(steps[_selected].$3, style: c.reading),
+                      child: AyreText(steps[_selected].$3, style: c.reading),
                     ),
                   ),
                 ],
@@ -332,12 +334,11 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final reduced = MediaQuery.disableAnimationsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text(widget.instruction, style: c.reading),
+        AyreText(widget.instruction, style: c.reading),
         DecoratedBox(
           decoration: BoxDecoration(
             color: c.paper,
@@ -354,7 +355,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                   children: [
                     AyreIcon(AyreGlyph.mail, color: c.muted),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(widget.title, style: c.label)),
+                    Expanded(child: AyreText(widget.title, style: c.label)),
                   ],
                 ),
                 Divider(color: c.line, height: 12),
@@ -381,7 +382,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(
+                                child: AyreText(
                                   item.$1,
                                   style: c.label,
                                 ),
@@ -398,10 +399,10 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                       ),
                     ),
                   ),
-                  AnimatedSize(
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 210),
+                  AppMotion.resize(
+                    context,
+                    duration: const Duration(milliseconds: 210),
+                    curve: Curves.linear,
                     alignment: Alignment.topCenter,
                     child: _picked != i
                         ? const SizedBox.shrink()
@@ -413,8 +414,8 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                                 spacing: 4,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Text(item.$2, style: c.sectionTitle),
-                                  Text(item.$3, style: c.reading),
+                                  AyreText(item.$2, style: c.sectionTitle),
+                                  AyreText(item.$3, style: c.reading),
                                 ],
                               ),
                             ),
@@ -453,7 +454,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             distance == 0 ? '0% potential return' : '↑ +$distance% potential return',
             style: c.sectionTitle,
           ),
@@ -477,7 +478,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
           ],
         ),
         const SizedBox(height: 8),
-        Text('₹$distance ÷ ₹100 = $distance%', style: c.label),
+        AyreText('₹$distance ÷ ₹100 = $distance%', style: c.label),
         const SizedBox(height: 14),
         AyreSlider(
           title: 'Move the exit price',
@@ -491,7 +492,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
         ),
         Text('How likely?', style: c.sectionTitle),
         const SizedBox(height: 8),
-        Text(
+        AyreText(
           "The gap between the two prices changes as you move the exit price. But these two prices alone can't tell you how likely it is that the price will actually get there.",
           style: c.reading,
         ),
@@ -541,7 +542,7 @@ class _ShareChangesState extends State<_ShareChanges> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Semantics(liveRegion: true, child: Text(caption, style: c.sectionTitle)),
+        Semantics(liveRegion: true, child: AyreText(caption, style: c.sectionTitle)),
         RepaintBoundary(
           child: TweenAnimationBuilder<double>(
             duration: MediaQuery.disableAnimationsOf(context)
@@ -570,8 +571,8 @@ class _ShareChangesState extends State<_ShareChanges> {
               ),
           ],
         ),
-        Text(_after ? why : before, style: c.reading),
-        Text(
+        AyreText(_after ? why : before, style: c.reading),
+        AyreText(
           'This only shows the adjustment itself. Market prices can still move, and tax may apply.',
           style: c.meta,
         ),
@@ -674,7 +675,7 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(
+        AyreText(
           _period == 0
               ? 'Within one day'
               : '${_length[_period]} trading sessions',
@@ -710,7 +711,7 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           children: [
-            for (final day in [1, 15, 30]) Text('Day $day', style: c.meta),
+            for (final day in [1, 15, 30]) AyreText('Day $day', style: c.meta),
           ],
         ),
         Wrap(
@@ -728,13 +729,13 @@ class _HoldingPeriodsState extends State<_HoldingPeriods> {
               ),
           ],
         ),
-        Text(
+        AyreText(
           _period == 0
               ? 'You buy and sell the share in the same trading session.'
               : 'You keep the share across more than one session. Swing and positional holdings can both involve delivery, which means the shares actually reach your demat account.',
           style: c.reading,
         ),
-        Text(
+        AyreText(
           'Each bar stands for one trading session. How long people actually hold varies.',
           style: c.meta,
         ),
@@ -761,9 +762,9 @@ class _BasketState extends State<_Basket> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text('Basket · ${labMoney(100 + change)}', style: c.sectionTitle),
+          child: AyreText('Basket · ${labMoney(100 + change)}', style: c.sectionTitle),
         ),
-        Text(
+        AyreText(
           "The basket starts at ₹100. Company A gains ↑ +10% and company B loses ↓ −10%.",
           style: c.reading,
         ),
@@ -816,7 +817,7 @@ class _BasketState extends State<_Basket> {
             ),
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Text(
+              child: AyreText(
                 'A · $_weight%   B · ${100 - _weight}%',
                 style: c.label,
                 textAlign: TextAlign.center,
@@ -836,7 +837,7 @@ class _BasketState extends State<_Basket> {
             LabMemory.save(context, 'weight', _weight);
           },
         ),
-        Text(
+        AyreText(
           change == 0
               ? 'The two moves cancel each other out.'
               : 'The company with the bigger weight pulls the whole basket ${change < 0 ? 'down' : 'up'} by ${change.abs().round()}%.',
@@ -897,7 +898,7 @@ class _MarketCapState extends State<_MarketCap> {
         ),
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             _count == 40
                 ? 'The market caps match because 40 × ₹50 = ₹2,000.'
                 : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A's market cap?",
@@ -950,7 +951,7 @@ class _MarketMapState extends State<_MarketMap> {
             LabMemory.save(context, 'rise', v);
           },
         ),
-        Text(
+        AyreText(
           _rise == 0
               ? 'At zero neither bill rises.'
               : 'Both companies are in the same sector, so the same fuel price rise hits both. Airline A uses twice as much fuel, so the same rise costs it twice as much.',
@@ -993,7 +994,7 @@ class _ContractState extends State<_Contract> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(
+        AyreText(
           widget.option
               ? 'The right to ${_put ? 'sell' : 'buy'} at ₹100'
               : 'Both sides agree on ₹100',
@@ -1043,16 +1044,16 @@ class _ContractState extends State<_Contract> {
           },
         ),
         if (widget.option)
-          Text(
+          AyreText(
             'The right is worth ${labMoney(value)}. The buyer paid ₹4 for it, and the seller received ₹4 but now owes the payoff.',
             style: c.reading,
           )
         else
-          Text(
+          AyreText(
             'The buyer and the seller have to settle the difference. If the price rises, the buyer gains. If it falls, the seller gains.',
             style: c.reading,
           ),
-        Text(
+        AyreText(
           'This is for one unit, before fees. It ignores when the cash actually changes hands.',
           style: c.meta,
         ),
@@ -1108,7 +1109,7 @@ class _DailyChangeState extends State<_DailyChange> {
             LabMemory.save(context, 'second', v);
           },
         ),
-        Text(
+        AyreText(
           'Day one costs you ₹30. Day two starts from ₹97, so that day on its own changes your balance by ${signedLabMoney(dayTwo)}.',
           style: c.reading,
         ),
@@ -1161,11 +1162,11 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         : c.muted;
     return LabColumn(
       children: [
-        Text(
+        AyreText(
           continuous ? 'Active in all five years' : 'Net losses after costs',
           style: c.sectionTitle,
         ),
-        Text(
+        AyreText(
           continuous
               ? 'SEBI followed individuals who traded equity derivatives in every year from FY22 through FY26.'
               : "Compare two years of SEBI's study of individual traders in equity derivatives.",
@@ -1188,7 +1189,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         ),
         Semantics(
           liveRegion: true,
-          child: Text('$rate% $metric', style: c.label),
+          child: AyreText('$rate% $metric', style: c.label),
         ),
         // Switching between groups should never briefly paint the previous
         // group's count in the new group's colour.
@@ -1203,7 +1204,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
             ),
           ),
         ),
-        Text(
+        AyreText(
           continuous
               ? _selected == 2
                   ? 'The remaining $count of the 1,000 dots stand for traders who fit neither pattern.'
@@ -1223,7 +1224,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
               ),
           ],
         ),
-        Text(
+        AyreText(
           continuous
               ? 'SEBI · Trading behaviour study · 20 August 2026. The bars use a scale of 0 to 100%.'
               : 'SEBI · Profitability study · 20 August 2026. The bars use a scale of 0 to 100%.',
@@ -1257,13 +1258,13 @@ class _AverageCostState extends State<_AverageCost> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             '$units · ${labMoney(average)} each on average',
             style: c.sectionTitle,
           ),
         ),
         const SizedBox(height: 12),
-        Text(
+        AyreText(
           'You paid ₹100 for the first share. Now the price is ₹80.',
           style: c.reading,
         ),
@@ -1280,7 +1281,7 @@ class _AverageCostState extends State<_AverageCost> {
             ),
           ),
         ),
-        Text(
+        AyreText(
           'Each tile is one share. The gold tiles are the new shares.',
           style: c.meta,
         ),
@@ -1298,7 +1299,7 @@ class _AverageCostState extends State<_AverageCost> {
         ),
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             "You've spent ₹$spent for $units, and they're now worth ₹$value. "
             'The original ₹20 loss is still there. If the price fell another ₹10, '
             'the value would drop by ₹${quantity * 10}.',
@@ -1415,10 +1416,10 @@ class _SameSequenceState extends State<_SameSequence> {
         const SizedBox(height: 12),
         Semantics(
           liveRegion: true,
-          child: Text(_views[_index].$2, style: c.reading),
+          child: AyreText(_views[_index].$2, style: c.reading),
         ),
         const SizedBox(height: 10),
-        Text(
+        AyreText(
           "The sequence on its own can't tell you which explanation is right.",
           style: c.meta,
         ),
@@ -1442,7 +1443,7 @@ class _TaxGuideState extends State<_TaxGuide> {
     final c = LearnColors.of(context);
     return LabColumn(
       children: [
-        Text('The same ₹30 gain, from two sources', style: c.sectionTitle),
+        AyreText('The same ₹30 gain, from two sources', style: c.sectionTitle),
         Text(
           'Choose a transaction to see why the source matters.',
           style: c.reading,
@@ -1473,18 +1474,18 @@ class _TaxGuideState extends State<_TaxGuide> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                Text(
+                AyreText(
                   _business
                       ? 'You earn ₹30 from an eligible exchange-traded futures contract, as part of a business.'
                       : 'You sell a share you held as an investment for ₹130, after buying it for ₹100.',
                   style: c.reading,
                 ),
                 Center(child: AyreIcon(AyreGlyph.down, color: c.forest)),
-                Text(
+                AyreText(
                   _business ? 'Business income' : 'Capital gain',
                   style: c.sectionTitle,
                 ),
-                Text(
+                AyreText(
                   _business
                       ? 'Eligible trades generally count as non-speculative business income. The rules for filing and record-keeping can be different.'
                       : 'How long you held the share helps decide whether the gain is short term (STCG) or long term (LTCG).',
@@ -1494,7 +1495,7 @@ class _TaxGuideState extends State<_TaxGuide> {
             ),
           ),
         ),
-        Text(
+        AyreText(
           'India · Check the official guidance for the relevant tax year. The treatment depends on the facts of each case.',
           style: c.meta,
         ),

@@ -163,6 +163,9 @@ class _OnboardingPageState extends State<OnboardingPage>
     final gutter = AppSpace.gutterOf(context);
     final ink = t.mast.ink;
     final replay = widget.total == _chapters.length;
+    final largeSignIn = _last &&
+        Theme.of(context).brightness == Brightness.dark &&
+        MediaQuery.textScalerOf(context).scale(15) > 20;
     final bar = Row(
       children: [
         if (widget.index > 0)
@@ -173,8 +176,8 @@ class _OnboardingPageState extends State<OnboardingPage>
           ),
         if (_last)
           Expanded(
-            flex: 2,
-            child: Text(
+            flex: largeSignIn ? 1 : 2,
+            child: AyreText(
               '${widget.index + 1} of ${widget.total}',
               textAlign: TextAlign.center,
               style: AppTypo.meta(t, color: t.mast.muted),
@@ -306,7 +309,7 @@ class _Story extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpace.s13),
-        Text(
+        AyreText(
           chapter.body,
           style: AppTypo.reading(t, color: t.foregroundMuted)
               .copyWith(fontSize: 16, height: 1.5),
@@ -337,7 +340,7 @@ class _Story extends StatelessWidget {
         ),
         if (chapter.note.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s13),
-          Text(chapter.note, style: AppTypo.meta(t)),
+          AyreText(chapter.note, style: AppTypo.meta(t)),
         ],
       ],
     );

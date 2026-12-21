@@ -83,7 +83,7 @@ class _TradingDayLabState extends State<_TradingDayLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Semantics(liveRegion: true, child: Text(stage.$1, style: c.sectionTitle)),
+        Semantics(liveRegion: true, child: AyreText(stage.$1, style: c.sectionTitle)),
         SpringValue(
           value: _index / 4,
           builder: (_, progress, child) =>
@@ -132,8 +132,8 @@ class _TradingDayLabState extends State<_TradingDayLab> {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           children: [
-            Text(first, style: c.label),
-            Text(second, style: c.label),
+            AyreText(first, style: c.label),
+            AyreText(second, style: c.label),
           ],
         ),
         TweenAnimationBuilder<double>(
@@ -166,11 +166,11 @@ class _TradingDayLabState extends State<_TradingDayLab> {
           ),
         ),
         if (_index == 4)
-          Text(
+          AyreText(
             '₹400 to the seller · 5 shares to the buyer',
             style: c.label,
           ),
-        Text(stage.$3, style: c.reading),
+        AyreText(stage.$3, style: c.reading),
       ],
     );
   }
@@ -191,7 +191,7 @@ class _DayTrack extends CustomPainter {
     canvas.drawLine(
       start,
       Offset.lerp(start, end, progress)!,
-      paint..color = c.forest,
+      paint..color = c.dark ? c.progress : c.forest,
     );
   }
 
@@ -361,7 +361,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                     ),
                 ],
               ),
-              Text(
+              AyreText(
                 'In this example, the latest trade is at the same price as '
                 'the best bid. When the price falls to ₹95 or below, an SL '
                 'order releases a limit sell at ₹94, and an SL-M order '
@@ -388,7 +388,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
               children: [
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: AyreText(
                     done
                         ? result
                         : _sent
@@ -430,7 +430,7 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 8,
                                   ),
-                                  child: Text(
+                                  child: AyreText(
                                     '₹${buySide ? bid - i : ask + i}',
                                     textAlign: TextAlign.center,
                                     style: i == 0 ? c.label : c.meta,
@@ -444,9 +444,9 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                   ),
                 ),
                 if (done)
-                  Text(reason, style: c.reading)
+                  AyreText(reason, style: c.reading)
                 else
-                  Text('Best ${_buy ? 'ask' : 'bid'} · ₹$price', style: c.meta),
+                  AyreText('Best ${_buy ? 'ask' : 'bid'} · ₹$price', style: c.meta),
               ],
             );
           },
@@ -676,7 +676,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             'Candle ${_selected + 1} · $direction₹$difference',
             style: c.sectionTitle,
           ),
@@ -766,7 +766,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         ),
         Semantics(
           liveRegion: true,
-          child: Text(explanations[_field], style: c.reading),
+          child: AyreText(explanations[_field], style: c.reading),
         ),
         _NumberControl(
           name: _fields[_field],
@@ -793,7 +793,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  Text(
+                  AyreText(
                     'Latest ₹${frame.close} · High ₹${frame.high} · Low ₹${frame.low}',
                     style: c.meta,
                   ),
@@ -978,12 +978,12 @@ class _PriceHandleState extends State<_PriceHandle> {
                 fit: BoxFit.scaleDown,
                 child: Column(
                   children: [
-                    Text(widget.label, style: c.meta.copyWith(color: ink)),
+                    AyreText(widget.label, style: c.meta.copyWith(color: ink)),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         AyreIcon(AyreGlyph.handle, size: 14, color: ink),
-                        Text(
+                        AyreText(
                           '₹${widget.value}',
                           style: c.label.copyWith(color: ink),
                         ),
@@ -1161,7 +1161,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(
+        AyreText(
           '${_guide.label} · ₹${_chosenValue.round()}',
           style: c.sectionTitle,
         ),
@@ -1241,8 +1241,8 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
             },
           ),
         ),
-        Text('$support · $resistance · $trend', style: c.meta),
-        if (_reveal) Text(outcome, style: c.label),
+        AyreText('$support · $resistance · $trend', style: c.meta),
+        if (_reveal) AyreText(outcome, style: c.label),
         Align(
           alignment: Alignment.centerLeft,
           child: AyreButton(
@@ -1269,7 +1269,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           max: _maximum.round(),
           onChanged: (value) => _move(value.toDouble()),
         ),
-        Text(description, style: c.reading),
+        AyreText(description, style: c.reading),
         Text('Compare two ways of reading the same prices', style: c.label),
         Wrap(
           spacing: 8,

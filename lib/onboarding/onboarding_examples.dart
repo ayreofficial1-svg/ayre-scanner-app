@@ -60,7 +60,7 @@ Future<void> showOnboardingExample(BuildContext context, int index) async {
                   style: AppTypo.reading(t),
                 ),
               ] else if (index == 1) ...[
-                Text(
+                AyreText(
                   'Both made-up stocks started at ₹100. Fablegrove reached '
                   'its target. Paperhollow fell to its stop loss.',
                   style: AppTypo.reading(t),
@@ -150,13 +150,23 @@ class _BakeryQuestionState extends State<_BakeryQuestion> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.controlChange;
+    final feedback = AyreText(
+      switch (_choice) {
+        null => 'Pick an answer to see how it works.',
+        10 => 'That’s it! Ten out of 100 is 10%. Each share gives you '
+            'a small piece of the business.',
+        _ => 'Each share is 1% of the bakery. You own ten of them. '
+            'Want to try again?',
+      },
+      style: AppTypo.bodyStrong(
+        t,
+        color: _choice == null ? t.foregroundMuted : t.accentInk,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AyreText(
           'A bakery is split into 100 equal shares. You own 10. '
           'How much of the bakery is yours?',
           style: AppTypo.reading(t),
@@ -169,16 +179,15 @@ class _BakeryQuestionState extends State<_BakeryQuestion> {
             for (final percent in const [1, 10, 50])
               Semantics(
                 selected: _choice == percent,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
                     minimumSize: const Size(78, AppSpace.minTarget),
                     foregroundColor: _choice == percent ? t.onAccent : t.accentInk,
-                    backgroundColor: _choice == percent ? t.accent : t.surface,
-                    side: BorderSide(color: _choice == percent ? t.accent : t.fieldBorder),
+                    backgroundColor: _choice == percent ? t.accent : t.sheetOption,
                     shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
-                  ),
+                  ).copyWith(side: t.optionFocus(selected: _choice == percent)),
                   onPressed: () => setState(() => _choice = percent),
-                  child: Text('$percent%'),
+                  child: AyreText('$percent%'),
                 ),
               ),
           ],
@@ -186,24 +195,14 @@ class _BakeryQuestionState extends State<_BakeryQuestion> {
         const SizedBox(height: AppSpace.sm),
         Semantics(
           liveRegion: true,
-          child: AnimatedSize(
-            duration: duration,
-            alignment: AlignmentDirectional.topStart,
-            curve: AppMotion.ease,
-            child: Text(
-              switch (_choice) {
-                null => 'Pick an answer to see how it works.',
-                10 => 'That’s it! Ten out of 100 is 10%. Each share gives you '
-                    'a small piece of the business.',
-                _ => 'Each share is 1% of the bakery. You own ten of them. '
-                    'Want to try again?',
-              },
-              style: AppTypo.bodyStrong(
-                t,
-                color: _choice == null ? t.foregroundMuted : t.accentInk,
-              ),
-            ),
-          ),
+          child: MediaQuery.disableAnimationsOf(context)
+              ? feedback
+              : AnimatedSize(
+                  duration: AppMotion.controlChange,
+                  alignment: AlignmentDirectional.topStart,
+                  curve: AppMotion.ease,
+                  child: feedback,
+                ),
         ),
       ],
     );

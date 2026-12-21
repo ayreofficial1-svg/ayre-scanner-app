@@ -1,23 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_text.dart';
+
 Size measureText(
   BuildContext context,
   String text,
   TextStyle style, {
   double maxWidth = double.infinity,
   int? maxLines,
+  TextScaler? textScaler,
 }) {
   final defaults = DefaultTextStyle.of(context);
   final effectiveStyle = style.inherit ? defaults.style.merge(style) : style;
+  final run = AyreText.layout(
+    text,
+    MediaQuery.boldTextOf(context)
+        ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
+        : effectiveStyle,
+    textScaler ?? MediaQuery.textScalerOf(context),
+  );
   final painter = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: MediaQuery.boldTextOf(context)
-          ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
-          : effectiveStyle,
-    ),
+    text: run.span,
     textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: run.scaler,
     locale: Localizations.maybeLocaleOf(context),
     textHeightBehavior: defaults.textHeightBehavior,
     maxLines: maxLines,
@@ -30,8 +35,20 @@ Size measureText(
 double singleLineTextWidth(
   BuildContext context,
   String text,
-  TextStyle style,
-) => measureText(context, text, style, maxLines: 1).width.ceilToDouble();
+  TextStyle style, {
+  TextScaler? textScaler,
+}) => measureText(context, text, style, maxLines: 1, textScaler: textScaler)
+    .width.ceilToDouble();
+
+/// Minimum space for a heading to wrap between words.
+double widestWordWidth(BuildContext context, String title, TextStyle style) {
+  var longest = 0.0;
+  for (final word in title.split(' ')) {
+    final width = singleLineTextWidth(context, word, style);
+    if (width > longest) longest = width;
+  }
+  return longest;
+}
 
 /// Keep previews the same length as text grows and wraps onto more lines.
 String textPreview(String text, {required int words}) {

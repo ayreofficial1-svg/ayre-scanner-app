@@ -14,10 +14,8 @@ import '../theme/app_theme.dart';
 /// class's doc). Whenever nothing is found — the stock isn't in the bundled
 /// set, or a bundled asset somehow fails to load — this tile falls back to
 /// the same deterministic, offline monogram it always drew:
-/// a neutral tonal fill (`surfaceRaised`, `foregroundMuted` ink), never
-/// direction-tinted, and
-/// never an identity accent (that role is `AyreAvatar`'s, reserved for
-/// people). The tile never blocks its row on a network call and never shows
+/// a neutral plate with contrasting initials, independent of the direction
+/// of the return. The tile never blocks its row on a network call and never shows
 /// a broken image — a logo either loads or the monogram remains.
 ///
 /// Rounded square by design ([AppRadius.iconTile]).
@@ -119,7 +117,7 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: t.surfaceRaised,
+            color: t.isDark ? t.textPrimary : t.surfaceRaised,
             borderRadius: BorderRadius.circular(AppRadius.iconTile),
           ),
           child: _Monogram(symbol: widget.symbol, size: size, t: t),
@@ -127,17 +125,20 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
       );
     }
 
-    // The logo *is* the tile. Every bundled file is a square artboard, and
-    // many are full-bleed (a coloured or black background running to the
-    // edge), so the image fills the frame exactly: no inner padding and no
-    // second surface behind it, which is what used to leave a visible ring
-    // of tile colour around the artwork. The plate behind it is only what
-    // shows through a transparent logo, and is chosen so the artwork stays
-    // legible (see [StockLogoService.needsDarkPlate]).
-    // Keep each transparent mark on a readable plate throughout a theme change.
-    final plate = StockLogoService.needsDarkPlate(widget.symbol)
+    // Keep the original full-bleed crop. In dark mode, cap white backdrops at
+    // ivory, print transparent white marks in dark ink, and reverse the opaque
+    // black-and-white mark. A backing alone only affects transparent pixels.
+    final lightArtwork = StockLogoService.needsDarkPlate(widget.symbol);
+    final plate = lightArtwork && !t.isDark
         ? t.mast.fill
         : t.homeAvatarFill;
+    final (Color? tint, BlendMode? blend) = switch (t.isDark) {
+      false => (null, null),
+      true when lightArtwork => (t.surface, BlendMode.srcIn),
+      true when StockLogoService.isWhiteOnBlack(widget.symbol) =>
+        (t.textPrimary, BlendMode.difference),
+      true => (t.textPrimary, BlendMode.darken),
+    };
     final radius = BorderRadius.circular(AppRadius.iconTile);
     return ExcludeSemantics(
       child: SizedBox(
@@ -154,11 +155,16 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
             // Clip to the shared control radius so the artwork meets
             // the hairline with no gap.
             borderRadius: radius,
-            child: ColoredBox(
+            child: Container(
               color: plate,
+              padding: t.isDark && lightArtwork
+                  ? EdgeInsets.all(size * 0.05)
+                  : EdgeInsets.zero,
               child: Image.asset(
                 logoUrl,
                 key: ValueKey(logoUrl),
+                color: tint,
+                colorBlendMode: blend,
                 cacheWidth: size > 0
                     ? (size * MediaQuery.devicePixelRatioOf(context)).ceil()
                     : null,
@@ -210,7 +216,7 @@ class _Monogram extends StatelessWidget {
           style: AppTypo.ui(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: t.textPrimary,
+            color: t.isDark ? t.surface : t.textPrimary,
             letterSpacing: 0.2,
           ),
         ),

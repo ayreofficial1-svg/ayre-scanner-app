@@ -67,7 +67,7 @@ class _LockedRecommendationsSectionState
                   if (plan == null && _service.busy) {
                     return const SkeletonBlock(width: 180, height: 18);
                   }
-                  return Text(
+                  return AyreText(
                     plan?.offer ?? 'Plans and prices are shown before you pay.',
                     style: AppTypo.bodyStrong(t),
                   );

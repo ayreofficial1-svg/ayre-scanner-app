@@ -204,12 +204,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         constraints: BoxConstraints(maxHeight: viewport.maxHeight * .48),
                         child: SingleChildScrollView(
                           primary: false,
-                          child: AnimatedSize(
-                            duration: reduced ? Duration.zero : AppMotion.expand,
-                            curve: AppMotion.easeInOut,
-                            alignment: Alignment.bottomCenter,
-                            child: _actions(_index),
-                          ),
+                          child: reduced
+                              ? _actions(_index)
+                              : AnimatedSize(
+                                  duration: AppMotion.expand,
+                                  curve: AppMotion.easeInOut,
+                                  alignment: Alignment.bottomCenter,
+                                  child: _actions(_index),
+                                ),
                         ),
                       ),
                   ],

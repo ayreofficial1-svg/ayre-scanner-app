@@ -148,6 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ── Appearance ───────────────────────────────────────────────
           const _SettingsGroupLabel('Appearance'),
           AyreCard(
+            borderColor: AppTheme.transparent,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,10 +167,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: AppSpace.sm),
-                AnimatedSize(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : AppMotion.controlChange,
+                AppMotion.resize(
+                  context,
+                  duration: AppMotion.controlChange,
                   curve: AppMotion.ease,
                   alignment: AlignmentDirectional.topStart,
                   child: Text(switch (theme.themeMode) {
@@ -368,7 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 glyph: AyreGlyph.about,
                 title: 'Version',
                 subtitle: 'Include this when you contact support.',
-                trailing: Text(
+                trailing: AyreText(
                   DeviceInfo.versionLabel,
                   style: AppTypo.num(
                     fontSize: AppTextScale.hint,
@@ -412,15 +412,18 @@ class PlanStatusRow extends StatelessWidget {
           EntitlementState.unknown => 'Checking…',
           EntitlementState.inactive => 'Free',
         };
+        final t = context.tokens;
+        final free = t.isDark && service.entitlement == EntitlementState.inactive;
         return SettingRow(
           glyph: AyreGlyph.lock,
           title: _profile ? 'Plan: $status' : 'Subscription',
+          titleColor: free && _profile ? t.highlight : null,
           status: _profile ? null : status,
           trailing: _profile
               ? null
-              : Text(
+              : AyreText(
                   status,
-                  style: AppTypo.hint(context.tokens),
+                  style: AppTypo.hint(t, color: free ? t.highlight : null),
                   textAlign: TextAlign.end,
                 ),
           onTap: () {
@@ -466,7 +469,7 @@ class _GroupNote extends StatelessWidget {
         AppSpace.md,
         0,
       ),
-      child: Text(text, style: AppTypo.caption(context.tokens)),
+      child: AyreText(text, style: AppTypo.caption(context.tokens)),
     );
   }
 }

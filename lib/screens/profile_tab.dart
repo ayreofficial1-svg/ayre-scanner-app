@@ -106,7 +106,6 @@ class _ProfileTabState extends State<ProfileTab> {
 
     return AyreTabScroll(
       controller: widget.scrollController,
-      compactTitle: 'Profile',
       header: AyreMastScaffold(
         mast: AyreMasthead.tab(
           tone: tone,
@@ -261,7 +260,7 @@ class _ProfileTabState extends State<ProfileTab> {
                       dimension: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: t.accent,
+                        color: t.progress,
                       ),
                     )
                   : null,

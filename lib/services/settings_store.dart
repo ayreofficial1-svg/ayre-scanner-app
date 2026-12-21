@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/app_text.dart' show AppTextSize;
 import 'recommendation_access.dart';
+
+export '../theme/app_text.dart' show AppTextSize;
 
 /// Persisted user preferences.
 ///
@@ -89,22 +92,6 @@ class SettingsStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, value);
   }
-}
-
-/// The discrete text sizes offered in Settings.
-///
-/// Deliberately a short list of named steps rather than a slider: a slider
-/// invites fiddling and produces layouts nobody tested, whereas three steps can
-/// each be verified across every screen.
-enum AppTextSize {
-  compact(label: 'Small', scale: 0.90),
-  standard(label: 'Default', scale: 1.00),
-  large(label: 'Large', scale: 1.18);
-
-  const AppTextSize({required this.label, required this.scale});
-
-  final String label;
-  final double scale;
 }
 
 /// [signal] is a new scanner pick; [revised] is a pick that was already

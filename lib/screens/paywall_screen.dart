@@ -349,7 +349,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (selected != null) ...[
               const SizedBox(height: AppSpace.s21),
               AyreButton(
-                label: selected.purchaseLabel,
+                // Keep the price and its billing period on the same line.
+                label: Theme.of(context).brightness == Brightness.dark
+                    ? selected.purchaseLabel.replaceFirst('/', '/\u2060')
+                    : selected.purchaseLabel,
                 busy: operation == SubscriptionOperation.purchasing,
                 onPressed: (busy || pending)
                     ? null

@@ -50,17 +50,17 @@ class DailyConceptHero extends StatelessWidget {
             ),
             child: LayoutBuilder(
               builder: (context, bounds) {
-                final accent = c.chapterInk(daily.subject.id);
+                final accent = c.dark ? c.gold : c.chapterInk(daily.subject.id);
                 final room = bounds.maxWidth >=
                     MediaQuery.textScalerOf(context).scale(16) * 17;
-                final question = Text(
+                final question = AyreText(
                   concept.titleFor(daily),
                   style: c.sectionTitle,
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    AyreText(
                       'Today’s concept  ·  1 min',
                       style: c.kicker.copyWith(color: accent),
                     ),
@@ -89,10 +89,10 @@ class DailyConceptHero extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Explore today’s concept',
-                            style: c.label.copyWith(color: c.forest),
+                            style: c.label.copyWith(color: c.link),
                           ),
                         ),
-                        AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
+                        AyreIcon(AyreGlyph.forward, color: c.link, size: 18),
                       ],
                     ),
                   ],
@@ -235,12 +235,12 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         key: ValueKey(date),
         children: [
           const SizedBox(height: 10),
-          Text(
+          AyreText(
             '$localDate  ·  ${lesson.subject.title}',
             style: c.kicker.copyWith(color: c.chapterInk(lesson.subject.id)),
           ),
           const SizedBox(height: 12),
-          Semantics(header: true, child: Text(headline, style: c.pageTitle)),
+          Semantics(header: true, child: AyreText(headline, style: c.pageTitle)),
           const SizedBox(height: 18),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -254,7 +254,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           ),
           if (preview.situation case final situation?) ...[
             const SizedBox(height: 14),
-            Text(situation, style: c.label),
+            AyreText(situation, style: c.label),
           ],
           if (example != null) ...[
             const SizedBox(height: 16),
@@ -262,12 +262,12 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
+                  AyreText(
                     example.contains(RegExp(r'\d')) ? 'In numbers' : 'Example',
                     style: c.kicker,
                   ),
                   const SizedBox(height: 6),
-                  Text(example, style: c.reading),
+                  AyreText(example, style: c.reading),
                   if (example.contains(RegExp(r'\d'))) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -373,16 +373,17 @@ class _RevealState extends State<_Reveal> {
                     ),
                   ],
                 ),
-                AnimatedSize(
+                AppMotion.resize(
+                  context,
                   alignment: Alignment.topLeft,
-                  duration: duration,
+                  duration: AppMotion.controlChange,
                   curve: AppMotion.ease,
                   child: _expanded
                       ? Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Semantics(
                             liveRegion: true,
-                            child: Text(widget.summary, style: c.reading),
+                            child: AyreText(widget.summary, style: c.reading),
                           ),
                         )
                       : Padding(
@@ -528,7 +529,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          AyreText(
             _loading
                 ? 'Checking your reminder…'
                 : time == null
@@ -550,7 +551,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
             ),
           if (_message case final message?) ...[
             const SizedBox(height: 8),
-            Semantics(liveRegion: true, child: Text(message, style: c.meta)),
+            Semantics(liveRegion: true, child: AyreText(message, style: c.meta)),
           ],
         ],
       ),

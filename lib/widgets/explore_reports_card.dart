@@ -63,7 +63,7 @@ class ExploreReportsCard extends StatelessWidget {
             AyreIcon(
               AyreGlyph.forward,
               size: 18,
-              color: t.accentInk,
+              color: t.link,
             ),
           ],
         ),

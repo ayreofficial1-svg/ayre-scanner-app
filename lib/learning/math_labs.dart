@@ -93,7 +93,7 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
           format: _percent,
           onChanged: _change,
         ),
-        Text(
+        AyreText(
           _loss == 0
               ? 'You still have ₹100, so there\'s nothing to win back.'
               : 'You have ${labMoney(left)} left. To win back the '
@@ -150,14 +150,14 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: AyreText(
                             '↓ −${_percent(preset)}',
                             style: colors.label.copyWith(color: colors.loss),
                           ),
                         ),
                         Text('→', style: colors.label),
                         Expanded(
-                          child: Text(
+                          child: AyreText(
                             '${preset == 10 ? '≈ ' : ''}↑ +'
                             '${_gainLabel(_curve[preset.round()])}',
                             textAlign: TextAlign.end,
@@ -303,7 +303,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
             final count = (length * t).round();
             return LabColumn(
               children: [
-                Text(
+                AyreText(
                   'Circles are wins and squares are losses. A ring marks the '
                   'longest run of losses in a row. A is the solid line, B is '
                   'the dashed line.',
@@ -337,7 +337,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
           },
         ),
         if (_example)
-          Text(
+          AyreText(
             'Both runs have four wins of ₹20 and six losses of ₹10. Each '
             'one ends ₹20 ahead. In run A, all six losses come one after '
             'another. In run B, the longest run of losses is two in a row.',
@@ -355,7 +355,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
               LabMemory.save(context, 'winRate', value);
             },
           ),
-          Text(
+          AyreText(
             'Each win adds ${labMoney(_win)} and each loss takes away '
             '${labMoney(_loss)}. With these odds, you\'d expect a total of '
             '${labMoney(100 * expectancy)} over 100 trades, before costs.',
@@ -476,12 +476,12 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
     return LabColumn(
       children: [
         RiskResult('Whole shares that fit within both limits', '$shares'),
-        Text(
+        AyreText(
           '${labMoney(budgetPaise / 100)} risk budget ÷ '
           '${labMoney(riskPaise / 100)} planned loss per share',
           style: colors.label,
         ),
-        Text(
+        AyreText(
           'Capital ${labMoney(_capital)} · Entry price ${labMoney(_entry)}',
           style: colors.meta,
         ),
@@ -489,7 +489,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           fraction: budgetPaise == 0 ? 0 : shares * riskPaise / budgetPaise,
           shares: shares,
         ),
-        Text(
+        AyreText(
           shares == 0
               ? 'Your risk budget is smaller than the planned loss on even '
                     'one share.'
@@ -500,7 +500,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
                     'budget is left over.',
           style: colors.meta,
         ),
-        Text(
+        AyreText(
           shares == 0
               ? 'No whole shares fit. Compare the planned loss on one share '
                     'with the amount in the budget.'
@@ -684,7 +684,7 @@ class _CostDragLabState extends State<_CostDragLab> {
             count: (t * amounts.length).round(),
           ),
         ),
-        Text(
+        AyreText(
           'You bought ten shares at ₹100 each. If your exit price is '
           '${labMoney(_expectedExit)}, you\'d gain ${labMoney(gross)} before '
           'costs. Each slice below takes a bit of that away from what you keep.',
@@ -717,7 +717,7 @@ class _CostDragLabState extends State<_CostDragLab> {
               LabMemory.save(context, cost.name, value);
             },
           ),
-        Text(
+        AyreText(
           'Slippage means you sold at a price lower than the one you '
           'expected, in this example. Each amount covers all ten shares '
           'together. The tax amounts here are made up.',
@@ -761,7 +761,7 @@ class _CostWaterfall extends StatelessWidget {
           count == amounts.length ? 'Final result after costs' : 'Result so far',
           signedLabMoney(net),
         ),
-        Text('Profit before costs · ${signedLabMoney(gross)}', style: c.label),
+        AyreText('Profit before costs · ${signedLabMoney(gross)}', style: c.label),
         LayoutBuilder(
           builder: (context, constraints) {
             final unit = constraints.maxWidth / scale;
@@ -807,7 +807,7 @@ class _CostWaterfall extends StatelessWidget {
             );
           },
         ),
-        Text(
+        AyreText(
           net < 0
               ? 'The costs of ${labMoney(deducted)} are ${labMoney(-net)} '
                     'more than the gain, so you\'d end up with a loss.'
@@ -819,7 +819,7 @@ class _CostWaterfall extends StatelessWidget {
           runSpacing: 6,
           children: [
             for (final (i, cost) in _SampleCost.values.indexed)
-              Text(
+              AyreText(
                 '${i < count ? '■' : '□'} ${cost.label} ${labMoney(amounts[i])}',
                 style: c.meta.copyWith(color: i < count ? shades[i] : c.muted),
               ),
@@ -879,7 +879,7 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
                   labMoney(equity[flips]),
                   roll: false,
                 ),
-                Text(
+                AyreText(
                   'Heads (●) adds ₹1 and tails (□) takes ₹1 away. A ring '
                   'marks the longest streak of the same side in a row.',
                   style: colors.meta,
@@ -935,7 +935,7 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
               ),
           ],
         ),
-        Text(
+        AyreText(
           'Compare just the first ten flips with all 100. The batches can '
           'look very different from each other, even though every single '
           'flip has a 50% chance of heads.',
@@ -980,14 +980,14 @@ class _CoinBatch extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.xs,
       children: [
-        Text(
+        AyreText(
           count == 0
               ? '$name · Ready to flip'
               : '$name · $heads of $count flips were heads ($share)',
           style: AppTypo.rowLabel(context.tokens),
         ),
         _SampleGrid(outcomes: outcomes, count: count),
-        Text(
+        AyreText(
           count == 0
               ? 'Longest streak · —'
               : 'Longest streak · ${run.length} $side in a row',
@@ -1171,7 +1171,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
             onSelect: (fraction) => _select((fraction * 8).round()),
           ),
         ),
-        Text(
+        AyreText(
           'At period $_period, the balance is ${belowPeak.toStringAsFixed(1)}% '
           'below the highest it has reached so far, which is ${labMoney(peak)}.',
           style: colors.meta,
@@ -1184,7 +1184,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
           format: (value) => value == 0 ? 'Start' : '${value.round()}',
           onChanged: (value) => _select(value.round()),
         ),
-        Text(
+        AyreText(
           'In period 4, a ${_percent(_drawdown)} drop takes your balance '
           'from ${labMoney(uneven[3])} down to ${labMoney(uneven[4])}. '
           'The gains of ${_percent(_gain)} after that are worked out on the '
@@ -1302,7 +1302,7 @@ class _DiversificationLabState extends State<_DiversificationLab> {
             ],
           ),
         ),
-        Text(
+        AyreText(
           '$affected of $holdings ${holdings == 1 ? 'holding' : 'holdings'} '
           'fell by 10%. Each holding started at ${labMoney(500 / holdings)}.',
           style: c.meta,
@@ -1337,7 +1337,7 @@ class _DiversificationLabState extends State<_DiversificationLab> {
             LabMemory.save(context, 'holdings', value);
           },
         ),
-        Text(
+        AyreText(
           _allFall
               ? 'If every holding falls by 10%, you lose ₹50, no matter '
                     'how many pieces you split your money into.'

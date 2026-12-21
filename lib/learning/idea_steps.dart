@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_text.dart';
 import 'learn_design.dart';
 import 'learning_catalog.dart';
 
@@ -84,14 +85,14 @@ class _IdeaStep extends StatelessWidget {
                     color: last ? c.accent : c.sage,
                     shape: BoxShape.circle,
                   ),
-                  child: Text(
+                  child: AyreText(
                     '$position',
                     style: c.meta.copyWith(color: last ? c.onAccent : c.forest),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
+                  child: AyreText(
                     text,
                     style: last
                         ? c.reading.copyWith(fontWeight: FontWeight.w700)

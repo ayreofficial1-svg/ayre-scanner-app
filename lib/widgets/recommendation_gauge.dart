@@ -138,8 +138,14 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        endpointLabel(_stopLabel, t.negativeText),
-                        endpointLabel(_targetLabel, t.positiveText),
+                        endpointLabel(
+                          _stopLabel,
+                          t.isDark ? widget.riskColor : t.negativeText,
+                        ),
+                        endpointLabel(
+                          _targetLabel,
+                          t.isDark ? widget.rewardColor : t.positiveText,
+                        ),
                       ],
                     ),
                   ),
@@ -181,6 +187,15 @@ class _RangeGaugePainter extends CustomPainter {
     if (radius <= 0) return;
 
     final arc = Rect.fromCircle(center: center, radius: radius);
+    final dark = tokens.isDark;
+    if (dark) {
+      // Warm the centre behind the needle. The outside blends into the card.
+      final interior = RadialGradient(
+        colors: [tokens.surfaceRaised, tokens.surface],
+      ).createShader(arc);
+      canvas.drawArc(arc, math.pi, sweep, true, Paint()..shader = interior);
+    }
+
     final reveal = _arcCurve.transform(animation.value);
     final split = sweep * position;
     final gap = math.min(1.5 / radius, math.min(split, sweep - split) / 2);
@@ -190,12 +205,29 @@ class _RangeGaugePainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawArc(arc, math.pi, sweep, false, paint..color = tokens.surfaceRaised);
+    canvas.drawArc(
+      arc,
+      math.pi,
+      sweep,
+      false,
+      paint..color = tokens.surfaceRaised,
+    );
 
     void drawSegment(double from, double to, Color color) {
       final end = math.min(to, sweep * reveal);
       final span = end - from;
       if (span <= 0) return;
+
+      // Fade each segment inward, following the same sweep as the solid arc.
+      final tint = RadialGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: dark ? 0.11 : 0.25),
+        ],
+        stops: const [0.58, 1],
+      ).createShader(arc);
+      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = tint);
+
       final round = span > 2 * cap;
       final startInset = round && from > 0 ? cap : 0.0;
       final endInset = round && end < sweep ? cap : 0.0;
@@ -212,6 +244,20 @@ class _RangeGaugePainter extends CustomPainter {
 
     drawSegment(0, split - gap, riskColor);
     drawSegment(split + gap, sweep, rewardColor);
+
+    // Reveal the ivory divider in the gap, without shifting either endpoint.
+    final divider = math.min(2 * gap, sweep * reveal - (split - gap));
+    if (dark && divider > 0) {
+      canvas.drawArc(
+        arc,
+        math.pi + split - gap,
+        divider,
+        false,
+        paint
+          ..strokeCap = StrokeCap.butt
+          ..color = tokens.textPrimary,
+      );
+    }
 
     final needleProgress = _needleCurve.transform(animation.value);
     final needleColor = tokens.textPrimary.withValues(

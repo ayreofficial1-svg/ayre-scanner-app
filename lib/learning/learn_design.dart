@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart' show ContentWidth;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
+import '../widgets/responsive.dart';
 import 'lab_memory.dart';
 import 'lesson_stage.dart' show AyreSlider;
 
@@ -37,22 +38,32 @@ class LearnColors {
   Color get muted => _tokens.foregroundMuted;
   Color get line => _tokens.hairline;
   Color get fieldBorder => _tokens.fieldBorder;
+  Color get focusRing => _tokens.focusRing;
   Color get raised => _tokens.surfaceRaised;
   Color get sunken => _tokens.surfaceSunken;
+  Color get track => _tokens.optionTrack;
+  Color get sheetOption => _tokens.sheetOption;
   Color get sage => _tokens.accentSoft;
   Color get forest => _tokens.accentInk;
   Color get accent => _tokens.accent;
   Color get onAccent => _tokens.onAccent;
-  Color get gold => _tokens.highlightText;
+  Color get progress => _tokens.progress;
+  Color get link => _tokens.link;
+  Color get gold => dark ? _tokens.highlight : _tokens.highlightText;
 
-  // Keep the financial colours exclusive to outcomes in the illustrations.
+  WidgetStateProperty<BorderSide> optionFocus({bool selected = false}) =>
+      _tokens.optionFocus(selected: selected);
+
+  // Let small accents in the artwork carry colour on dark chapter tiles.
   Color chapterInk(String subject) => switch (subject) {
+    _ when dark => ink,
     'risk' || 'safety' => _tokens.neutralText,
     'analysis' || 'derivatives' => _tokens.highlightText,
     _ => _tokens.accentInk,
   };
 
   Color tint(String subject) => switch (subject) {
+    _ when dark => sage,
     'risk' || 'safety' => _tokens.neutralSoft,
     'analysis' || 'derivatives' => _tokens.highlightSoft,
     _ => _tokens.accentSoft,
@@ -86,6 +97,18 @@ class LearnPage extends StatelessWidget {
   final Widget child;
   final List<Widget> actions;
 
+  bool _needsActionRow(BuildContext context, double width) {
+    if (actions.isEmpty) return false;
+    final enlarged = MediaQuery.textScalerOf(context).scale(15) > 20;
+    if (actions.length > 1) return width < 480 || enlarged;
+    if (!enlarged || Theme.of(context).brightness != Brightness.dark) {
+      return false;
+    }
+    final style = AppTypo.sectionTitle(context.tokens);
+    return widestWordWidth(context, title, style) >
+        AyrePageHeader.compactTitleWidth(context, width);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,9 +118,7 @@ class LearnPage extends StatelessWidget {
         child: ContentWidth(
           child: LayoutBuilder(
             builder: (context, bounds) {
-              final separateActions = actions.length > 1 &&
-                  (bounds.maxWidth < 480 ||
-                      MediaQuery.textScalerOf(context).scale(15) > 20);
+              final separateActions = _needsActionRow(context, bounds.maxWidth);
               return Column(
                 children: [
                   // Allow long titles and enlarged actions to scroll while
@@ -111,12 +132,15 @@ class LearnPage extends StatelessWidget {
                         children: [
                           AyrePageHeader(
                             title: title,
-                            trailing: separateActions || actions.isEmpty
-                                ? null
-                                : Wrap(
-                                    alignment: WrapAlignment.end,
-                                    children: actions,
-                                  ),
+                            trailing: switch (actions) {
+                              [] => null,
+                              _ when separateActions => null,
+                              [final action] => action,
+                              _ => Wrap(
+                                alignment: WrapAlignment.end,
+                                children: actions,
+                              ),
+                            },
                           ),
                           if (separateActions)
                             Padding(
@@ -156,10 +180,14 @@ class LearnFieldError extends StatelessWidget {
       liveRegion: true,
       child: Row(
         children: [
-          Icon(Icons.error_outline, size: 18, color: t.negative),
+          Icon(
+            Icons.error_outline,
+            size: 18,
+            color: t.warningEdge,
+          ),
           const SizedBox(width: AppSpace.s8),
           Expanded(
-            child: Text(message, style: AppTypo.body(t, color: t.negativeText)),
+            child: AyreText(message, style: AppTypo.body(t, color: t.warningInk)),
           ),
         ],
       ),
@@ -202,14 +230,14 @@ class LearnHeading extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(text, style: LearnColors.of(context).sectionTitle),
+            child: AyreText(text, style: LearnColors.of(context).sectionTitle),
           ),
           if (action != null)
             TextButton(
               onPressed: onTap,
               style: TextButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                foregroundColor: LearnColors.of(context).forest,
+                foregroundColor: LearnColors.of(context).link,
               ),
               child: Text(action!),
             ),
@@ -240,6 +268,7 @@ class LearnRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final enlargedText = MediaQuery.textScalerOf(context).scale(14) > 16;
+    final expandSubtitle = c.dark && enlargedText;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -247,36 +276,52 @@ class LearnRow extends StatelessWidget {
         focusColor: c.sage,
         highlightColor: c.raised,
         borderRadius: AppShape.field,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.line)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          child: Row(
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 13)],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: c.label),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle!,
-                        style: c.meta,
-                        maxLines: enlargedText ? 3 : 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
+        child: Builder(
+          builder: (context) {
+            final focused = c.dark &&
+                Focus.maybeOf(context)?.hasFocus == true &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional;
+            return Container(
+              foregroundDecoration: focused
+                  ? BoxDecoration(
+                      border: Border.all(color: c.focusRing, width: 2),
+                      borderRadius: AppShape.field,
+                    )
+                  : null,
+              constraints: const BoxConstraints(minHeight: 56),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.line)),
               ),
-              const SizedBox(width: 6),
-              trailing ?? AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
-            ],
-          ),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Row(
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 13)],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AyreText(title, style: c.label),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 4),
+                          AyreText(
+                            subtitle!,
+                            style: c.meta,
+                            maxLines: expandSubtitle ? null : enlargedText ? 3 : 2,
+                            overflow: expandSubtitle
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  trailing ?? AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -387,7 +432,7 @@ class LearnCanvas extends StatelessWidget {
             RepaintBoundary(child: child),
             if (caption != null) ...[
               const SizedBox(height: 12),
-              Text(caption!, style: c.meta),
+              AyreText(caption!, style: c.meta),
             ],
           ],
         ),
@@ -420,8 +465,8 @@ class LearnBars extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
             children: [
-              Text(item.label, style: c.meta),
-              Text(item.display, style: c.label),
+              AyreText(item.label, style: c.meta),
+              AyreText(item.display, style: c.label),
             ],
           ),
           const SizedBox(height: 5),

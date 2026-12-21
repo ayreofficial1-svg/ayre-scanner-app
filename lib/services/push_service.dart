@@ -811,13 +811,13 @@ class PushService extends ChangeNotifier {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AyreText(
                 notice.title,
                 maxLines: isPick ? null : 1,
                 overflow: isPick ? null : TextOverflow.ellipsis,
               ),
               if (notice.body.isNotEmpty)
-                Text(
+                AyreText(
                   notice.body,
                   maxLines: isPick ? null : 2,
                   overflow: isPick ? null : TextOverflow.ellipsis,

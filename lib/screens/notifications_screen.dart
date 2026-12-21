@@ -56,7 +56,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               : TextButton(
                   onPressed: _clear,
                   style: TextButton.styleFrom(
-                    foregroundColor: context.tokens.accentInk,
+                    foregroundColor: context.tokens.link,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpace.s8,
@@ -187,8 +187,8 @@ class _NoticeRow extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(notice.title, style: AppTypo.rowLabel(t)),
-                    Text(
+                    AyreText(notice.title, style: AppTypo.rowLabel(t)),
+                    AyreText(
                       time,
                       style: AppTypo.num(
                         fontSize: AppTextScale.notice,
@@ -201,7 +201,7 @@ class _NoticeRow extends StatelessWidget {
                 ),
                 if (notice.body.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xxs),
-                  Text(
+                  AyreText(
                     notice.body,
                     style: AppTypo.body(t, color: t.foregroundMuted),
                   ),

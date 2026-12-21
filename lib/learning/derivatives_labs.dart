@@ -95,7 +95,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
                     alignment: WrapAlignment.spaceBetween,
                     children: [
                       Text('ABC · Option ticket', style: colors.meta),
-                      Text('₹6 per unit', style: colors.label),
+                      AyreText('₹6 per unit', style: colors.label),
                     ],
                   ),
                   Wrap(
@@ -128,7 +128,7 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
                         ),
                     ],
                   ),
-                  Text(
+                  AyreText(
                     _put ? 'Right to sell at ₹100' : 'Right to buy at ₹100',
                     style: colors.label,
                   ),
@@ -162,8 +162,8 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 5,
             children: [
-              Text(selected.title, style: AppTypo.cardTitle(t)),
-              Text(
+              AyreText(selected.title, style: AppTypo.cardTitle(t)),
+              AyreText(
                 _part == 4 ? '$right ${selected.text}' : selected.text,
                 style: colors.reading,
               ),
@@ -219,24 +219,24 @@ class _LabelSegment extends StatelessWidget {
     onTap: onTap,
     excludeSemantics: true,
     child: Material(
-      color: selected ? context.tokens.accent : context.tokens.surfaceRaised,
+      color: selected
+          ? context.tokens.accent
+          : context.tokens.isDark
+          ? context.tokens.optionTrack
+          : context.tokens.surface,
       borderRadius: AppShape.field,
       child: InkWell(
         borderRadius: AppShape.field,
+        focusColor: (selected ? context.tokens.onAccent : context.tokens.focusRing)
+            .withValues(alpha: .15),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(
             minHeight: AppSpace.minTarget,
             minWidth: AppSpace.minTarget,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: AppShape.field,
-            border: Border.all(
-              color: selected ? context.tokens.accent : context.tokens.fieldBorder,
-            ),
-          ),
-          child: Text(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+          child: AyreText(
             text,
             textAlign: TextAlign.center,
             style: AppTypo.num(
@@ -355,8 +355,8 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.xxs,
           children: [
-            Text('■ Strike ${labMoney(_strike)}', style: AppTypo.body(t)),
-            Text(
+            AyreText('■ Strike ${labMoney(_strike)}', style: AppTypo.body(t)),
+            AyreText(
               '◆ Break-even ${labMoney(breakEven)}',
               style: AppTypo.body(t),
             ),
@@ -388,7 +388,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           format: labMoney,
           onChanged: _price,
         ),
-        Text(
+        AyreText(
           'The option is worth ${labMoney(result + _premium)} at expiry. '
           "Take off the ${labMoney(_premium)} premium you paid, and you're "
           'left with ${labMoney(result)} per unit, before fees and taxes.',
@@ -529,7 +529,7 @@ class _TimeDecayLab extends StatelessWidget {
           );
         },
       ),
-      Text(
+      AyreText(
         'In this example, the share stays at the ₹100 strike the whole time. '
         'All ₹20 of the premium is time value, which is the extra amount '
         'people pay for the time left until expiry. The bar shrinks faster '
@@ -590,7 +590,7 @@ class _LeverageLabState extends State<_LeverageLab> {
             ),
           ],
         ),
-        Text('Move the price by ₹1', style: colors.label),
+        AyreText('Move the price by ₹1', style: colors.label),
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -634,7 +634,7 @@ class _LeverageLabState extends State<_LeverageLab> {
                 ),
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: AyreText(
                     '${_move < 0 ? 'Loss' : 'Gain'} ${signedLabMoney(_move * units)} · '
                     '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
                     style: colors.label,
@@ -655,7 +655,7 @@ class _LeverageLabState extends State<_LeverageLab> {
             LabMemory.save(context, 'marginPercent', value);
           },
         ),
-        Text(
+        AyreText(
           'Every unit moves by the same ₹1, so a small price change adds up '
           'across all the units. A big loss can be larger than the deposit '
           'you put up.',

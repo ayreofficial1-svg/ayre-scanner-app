@@ -206,7 +206,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 recognizer: _termsTap,
                 style: AppTypo.meta(
                   t,
-                  color: t.accentInk,
+                  color: t.link,
                 ).copyWith(
                   decoration: TextDecoration.underline,
                   fontWeight: FontWeight.w700,
@@ -218,7 +218,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 recognizer: _privacyTap,
                 style: AppTypo.meta(
                   t,
-                  color: t.accentInk,
+                  color: t.link,
                 ).copyWith(
                   decoration: TextDecoration.underline,
                   fontWeight: FontWeight.w700,

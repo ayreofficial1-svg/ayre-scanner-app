@@ -102,6 +102,7 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final scaler = AppTextScaler.figuresOf(context);
     final style = AppTypo.ticker(
       fontSize: widget.fontSize,
       fontWeight: widget.fontWeight,
@@ -115,14 +116,14 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
     if (controller == null || !widget.roll || _from == _to) {
       return Text(
         widget.text,
+        textScaler: scaler,
         style: style,
         textAlign: widget.textAlign,
         semanticsLabel: widget.semanticsLabel,
       );
     }
 
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(widget.fontSize) * 1.15;
+    final lineHeight = scaler.scale(widget.fontSize) * 1.15;
     return Semantics(
       label: widget.semanticsLabel ?? _to,
       excludeSemantics: true,
@@ -136,7 +137,7 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
               for (var i = 0; i < _to.length; i++)
                 _from[i] == _to[i]
                     // Unchanged: no motion at all.
-                    ? Text(_to[i], style: style, maxLines: 1)
+                    ? Text(_to[i], style: style, textScaler: scaler, maxLines: 1)
                     : _RollingChar(
                         from: _from[i],
                         to: _to[i],
@@ -179,11 +180,21 @@ class _RollingChar extends StatelessWidget {
           children: [
             Transform.translate(
               offset: Offset(0, -height * progress),
-              child: Text(from, style: style, maxLines: 1),
+              child: Text(
+                from,
+                textScaler: AppTextScaler.figuresOf(context),
+                style: style,
+                maxLines: 1,
+              ),
             ),
             Transform.translate(
               offset: Offset(0, height * (1 - progress)),
-              child: Text(to, style: style, maxLines: 1),
+              child: Text(
+                to,
+                textScaler: AppTextScaler.figuresOf(context),
+                style: style,
+                maxLines: 1,
+              ),
             ),
           ],
         ),
@@ -311,6 +322,7 @@ class _CountUpFigureState extends State<CountUpFigure>
         animation: _controller,
         builder: (context, _) => Text(
           widget.format(_current),
+          textScaler: AppTextScaler.figuresOf(context),
           style: style,
           textAlign: widget.textAlign,
         ),

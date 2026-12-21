@@ -1405,7 +1405,7 @@ void showDefinition(BuildContext context, GlossaryTerm term) {
               header: true,
               child: Text(term.label, style: c.pageTitle),
             ),
-            Text(term.definition, style: c.reading),
+            AyreText(term.definition, style: c.reading),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: c.tint('analysis'),
@@ -1418,7 +1418,7 @@ void showDefinition(BuildContext context, GlossaryTerm term) {
                   spacing: 6,
                   children: [
                     Text('Example', style: c.label.copyWith(color: c.gold)),
-                    Text(term.example, style: c.reading),
+                    AyreText(term.example, style: c.reading),
                   ],
                 ),
               ),
@@ -1556,6 +1556,11 @@ class _LessonTextState extends State<LessonText> {
   Widget build(BuildContext context) {
     final colors = LearnColors.of(context);
     final spans = <InlineSpan>[];
+    final style = widget.style ?? colors.reading;
+    final sizes = InlineSizes(
+      MediaQuery.textScalerOf(context),
+      style.fontSize ?? colors.reading.fontSize!,
+    );
     final text = widget.text;
     final seen = {...widget.seen};
     var start = 0;
@@ -1563,11 +1568,11 @@ class _LessonTextState extends State<LessonText> {
       final term = match.term;
       final word = match.word;
       if (start < match.start) {
-        spans.add(TextSpan(text: text.substring(start, match.start)));
+        spans.add(sizes.span(text.substring(start, match.start)));
       }
       start = match.end;
       if (term == null || !seen.add(term.name)) {
-        spans.add(TextSpan(text: word));
+        spans.add(sizes.span(word));
         continue;
       }
       spans.add(
@@ -1575,19 +1580,20 @@ class _LessonTextState extends State<LessonText> {
           text: word,
           recognizer: _recognizer(term),
           style: TextStyle(
-            color: colors.forest,
+            color: colors.link,
             decoration: TextDecoration.underline,
             decorationStyle: TextDecorationStyle.dotted,
-            decorationColor: colors.forest,
+            decorationColor: colors.link,
             decorationThickness: 1.1,
           ),
         ),
       );
     }
-    if (start < text.length) spans.add(TextSpan(text: text.substring(start)));
+    if (start < text.length) spans.add(sizes.span(text.substring(start)));
     return Text.rich(
       TextSpan(children: spans),
-      style: widget.style ?? colors.reading,
+      style: style.copyWith(fontSize: sizes.prose),
+      textScaler: TextScaler.noScaling,
     );
   }
 }
@@ -1652,7 +1658,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       foregroundColor: letter == _initial ? c.onAccent : c.forest,
-                      backgroundColor: letter == _initial ? c.accent : c.sage,
+                      backgroundColor: letter == _initial ? c.accent : c.sheetOption,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppShape.field,
                       ),
@@ -1731,6 +1737,8 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     final library = LearningScope.of(context);
     final c = LearnColors.of(context);
     final gutter = AppSpace.gutterOf(context);
+    final floatSearchLabel =
+        c.dark && MediaQuery.textScalerOf(context).scale(15) > 20;
     final path = library.collections.where((s) => s.id == _path).firstOrNull;
     final saved = library.progress.savedTerms;
     final ranked = <GlossaryTerm, int>{
@@ -1817,11 +1825,19 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
             child: ColoredBox(
               color: c.paper,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 8),
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  floatSearchLabel ? AppSpace.md : AppSpace.xxs,
+                  gutter,
+                  AppSpace.s8,
+                ),
                 child: TextField(
                   controller: _search,
                   decoration: InputDecoration(
                     labelText: 'Search words and examples',
+                    floatingLabelBehavior: floatSearchLabel
+                        ? FloatingLabelBehavior.always
+                        : null,
                     prefixIcon: Center(
                       widthFactor: 1,
                       heightFactor: 1,
@@ -1874,7 +1890,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                       ),
                       Semantics(
                         liveRegion: true,
-                        child: Text(
+                        child: AyreText(
                           '${results.length} ${results.length == 1 ? "term" : "terms"}',
                           style: c.meta,
                         ),
@@ -1891,12 +1907,12 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                       runSpacing: 6,
                       children: [
                         for (final term in recent)
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
+                          FilledButton(
+                            style: FilledButton.styleFrom(
                               foregroundColor: c.forest,
                               minimumSize: const Size(48, 48),
-                              side: BorderSide(color: c.ink, width: 1.5),
-                            ),
+                              backgroundColor: c.track,
+                            ).copyWith(side: c.optionFocus()),
                             onPressed: () => showDefinition(context, term),
                             child: Text(term.label),
                           ),

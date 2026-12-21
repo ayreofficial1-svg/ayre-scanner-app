@@ -67,8 +67,9 @@ class CardLessonLink extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
         style: TextButton.styleFrom(
-          backgroundColor: c.sage,
+          backgroundColor: c.dark ? c.ink.withValues(alpha: .08) : c.sage,
           foregroundColor: ink,
+          side: c.dark ? BorderSide(color: c.line) : null,
           textStyle: c.label,
           minimumSize: const Size(48, 40),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -93,7 +94,7 @@ class ContextualLearning extends StatelessWidget {
   Widget build(BuildContext context) {
     if (LearningScope.maybeOf(context) == null) return const SizedBox.shrink();
     final c = LearnColors.of(context);
-    final ink = context.tokens.accentInk;
+    final ink = iconOnly ? c.forest : c.link;
     void open() => showLearnGuide(context, topic);
     final icon = AyreIcon(AyreGlyph.about, size: 20, color: ink);
     if (iconOnly) {

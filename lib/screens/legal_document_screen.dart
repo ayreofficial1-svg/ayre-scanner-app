@@ -43,23 +43,23 @@ class LegalDocumentBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (document.showLastUpdated)
-          Text('Last updated: $kLegalLastUpdated', style: AppTypo.caption(t)),
+          AyreText('Last updated: $kLegalLastUpdated', style: AppTypo.caption(t)),
         if (document.intro != null) ...[
           const SizedBox(height: AppSpace.md),
-          SelectableText(document.intro!, style: AppTypo.reading(t)),
+          AyreText(document.intro!, selectable: true, style: AppTypo.reading(t)),
         ],
         for (final section in document.sections) ...[
           const SizedBox(height: AppSpace.s21),
           if (section.heading != null) ...[
             Semantics(
               header: true,
-              child: Text(section.heading!, style: AppTypo.sectionTitle(t)),
+              child: AyreText(section.heading!, style: AppTypo.sectionTitle(t)),
             ),
             const SizedBox(height: AppSpace.s13),
           ],
           for (final (index, p) in section.paragraphs.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpace.s13),
-            SelectableText(p, style: AppTypo.reading(t)),
+            AyreText(p, selectable: true, style: AppTypo.reading(t)),
           ],
           if (section.paragraphs.isNotEmpty && section.bullets.isNotEmpty)
             const SizedBox(height: AppSpace.s13),
@@ -70,7 +70,7 @@ class LegalDocumentBody extends StatelessWidget {
           for (final (index, p) in section.closing.indexed) ...[
             if (index > 0 || section.paragraphs.isNotEmpty || section.bullets.isNotEmpty)
               const SizedBox(height: AppSpace.s13),
-            SelectableText(p, style: AppTypo.reading(t)),
+            AyreText(p, selectable: true, style: AppTypo.reading(t)),
           ],
         ],
       ],
@@ -96,7 +96,7 @@ class _Bullet extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
             child: Text('•', style: AppTypo.reading(t)),
           ),
-        Expanded(child: SelectableText(text, style: AppTypo.reading(t))),
+        Expanded(child: AyreText(text, selectable: true, style: AppTypo.reading(t))),
       ],
     );
   }

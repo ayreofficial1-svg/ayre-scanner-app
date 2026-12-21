@@ -124,6 +124,10 @@ class StockLogoService {
   static bool needsDarkPlate(String symbol) =>
       _lightArtwork.contains(_key(symbol));
 
+  /// This monochrome asset has a solid black background baked into the PNG.
+  /// An ivory backing alone cannot change the colour of that tile.
+  static bool isWhiteOnBlack(String symbol) => _key(symbol) == 'LGEINDIA';
+
   /// Resolved answers, keyed by upper-cased symbol: an `assets/logos/...`
   /// path, or `''` for "no bundled logo". Since [_bundledSymbols] never
   /// changes at runtime, this is really just a memo of string concatenation

@@ -77,7 +77,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       children: [
         Text(
           'Delete your account?',
-          style: AppTypo.sectionTitle(t, color: t.negativeText),
+          style: AppTypo.sectionTitle(t, color: t.warningInk),
         ),
         const SizedBox(height: AppSpace.sm),
         Text(

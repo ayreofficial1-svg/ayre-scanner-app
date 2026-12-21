@@ -182,7 +182,6 @@ class _HomeTabState extends State<HomeTab> {
 
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
-      scrollAwayHeader: true,
       eager: true,
       header: AyreMasthead.tab(
         tone: AyreMastTone.home,
@@ -417,7 +416,7 @@ class _Header extends StatelessWidget {
           ),
         ),
         SizedBox(height: resolved.isNotEmpty ? AppSpace.s8 : AppSpace.xxs),
-        Text(
+        AyreText(
           date,
           style: AppTypo.ui(
             fontSize: 14,

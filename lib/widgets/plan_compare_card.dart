@@ -78,10 +78,10 @@ class _Benefits extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: AppTypo.rowLabel(t)),
+            child: AyreText(title, style: AppTypo.rowLabel(t)),
           ),
           for (final item in items)
-            Text(item, style: AppTypo.body(t)),
+            AyreText(item, style: AppTypo.body(t)),
         ],
       ),
     );

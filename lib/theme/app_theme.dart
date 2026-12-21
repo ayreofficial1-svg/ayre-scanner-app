@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../widgets/ayre_tab_host.dart';
 
+export 'app_text.dart';
+
 // Use the same interaction and mast colours on every tab. Reserve gain and
 // loss colours for outcomes, and saffron for notches and unread markers.
 
@@ -28,9 +30,9 @@ class MastPalette {
       motif = const Color(0x0DF7F5EF);
 
   const MastPalette._darkTab(this.fill, this.muted)
-    : ink = const Color(0xFFECEFE7),
-      glass = const Color(0x1AECEFE7),
-      motif = const Color(0x0DECEFE7);
+    : ink = const Color(0xFFF4F0E6),
+      glass = const Color(0x1AF4F0E6),
+      motif = const Color(0x0DF4F0E6);
 
   /// `--mb` — the mast backdrop.
   final Color fill;
@@ -77,6 +79,7 @@ class MastPalette {
 @immutable
 class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   const AppThemeTokens({
+    this.isDark = false,
     required this.background,
     required this.surface,
     required this.surfaceRaised,
@@ -126,6 +129,33 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     required this.splashTrack,
   });
 
+  final bool isDark;
+
+  /// Keep these roles separate from the ivory selection fill in Dark.
+  Color get link => isDark ? positiveText : accentInk;
+  Color get progress => isDark ? positive : accent;
+  Color get switchTrack => isDark ? const Color(0xFF358360) : accent;
+  // The unoccupied half of a borderless switch must stay visible on a card.
+  Color get switchOffTrack =>
+      isDark ? Color.lerp(optionTrack, foregroundMuted, .17)! : optionTrack;
+  Color get switchThumb => isDark ? textPrimary : onAccent;
+  Color get optionTrack => isDark ? surfaceOverlay : surfaceRaised;
+  Color get sheetOption => isDark ? surface : optionTrack;
+
+  /// Selected and idle options share the same borderless treatment.
+  /// Keyboard users still get a contrasting ring on the focused option.
+  WidgetStateProperty<BorderSide> optionFocus({bool selected = false}) =>
+      WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(color: selected ? onAccent : focusRing, width: 2)
+            : BorderSide.none,
+      );
+
+  // In Dark, amber conveys a warning outside financial results.
+  Color get warningInk => isDark ? highlightText : negativeText;
+  Color get warningSoft => isDark ? highlightSoft : negativeSoft;
+  Color get warningEdge => isDark ? highlight : negative;
+
   /// `--bg` — page canvas / scaffold.
   final Color background;
 
@@ -139,7 +169,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color surfaceSunken;
   final Color surfaceOverlay;
 
-  /// `--brand` — primary fills, selected nav / segments, switches.
+  /// Primary buttons and selected segments.
   final Color accent;
 
   /// Brand colour for small text and glyphs (links, selected labels).
@@ -148,7 +178,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Low-emphasis brand wash.
   final Color accentSoft;
 
-  /// Content on an [accent] fill (ivory on deep green, green-black on mint).
+  /// Content on an [accent] fill (ivory on forest, dark ink on ivory).
   final Color onAccent;
 
   /// `--up` — gain fills, bars and glyphs.
@@ -246,7 +276,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   /// Home account-initials circle fill.
   final Color homeAvatarFill;
 
-  /// Initials on [homeAvatarFill] (deep green in both themes).
+  /// Initials on [homeAvatarFill].
   final Color homeAvatarInk;
 
   /// Focus outline for keyboard / pointer focus.
@@ -309,6 +339,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     Color? splashTrack,
   }) {
     return AppThemeTokens(
+      isDark: isDark,
       background: background ?? this.background,
       surface: surface ?? this.surface,
       surfaceRaised: surfaceRaised ?? this.surfaceRaised,
@@ -364,6 +395,7 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     if (other is! AppThemeTokens) return this;
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppThemeTokens(
+      isDark: t < 0.5 ? isDark : other.isDark,
       background: c(background, other.background),
       surface: c(surface, other.surface),
       surfaceRaised: c(surfaceRaised, other.surfaceRaised),
@@ -590,6 +622,24 @@ abstract final class AppMotion {
   static const Duration medium = pageTransition;
   static const Duration entrance = cardEntrance;
   static const Duration stagger = entranceStagger;
+
+  // A zero-duration AnimatedSize can request another layout during its own
+  // layout pass. Show the final child directly when motion is disabled.
+  static Widget resize(
+    BuildContext context, {
+    required Duration duration,
+    required Curve curve,
+    required AlignmentGeometry alignment,
+    required Widget child,
+  }) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: duration,
+      curve: curve,
+      alignment: alignment,
+      child: child,
+    );
+  }
 
   static AnimationStyle snackBarStyleOf(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context)
@@ -1098,61 +1148,65 @@ abstract final class AppTheme {
   }
 
   static const _lightMast = MastPalette._lightTab(Color(0xFF0F3D2E));
+  static const _ivory = Color(0xFFF4F0E6);
+  static const _amber = Color(0xFFE9A23B);
   static const _darkMast = MastPalette._darkTab(
-    Color(0xFF11372C),
-    Color(0xFFC1D4C9),
+    Color(0xFF14432F),
+    Color(0xFFD0DDD0),
   );
 
-  // Keep the forest hue strongest in the mast. Neutral steps separate the
-  // canvas, cards, dock, inset controls and overlays without bright shadows.
+  // Reserve black for the page. Warm neutrals separate the content layers,
+  // ivory marks selections, and colour highlights actions and outcomes.
   static const _dark = AppThemeTokens(
-    background: Color(0xFF0F1614),
-    surface: Color(0xFF192320),
-    surfaceRaised: Color(0xFF24332E),
-    surfaceSunken: Color(0xFF121C19),
-    surfaceOverlay: Color(0xFF2A3933),
-    accent: Color(0xFF9FD5B9),
-    accentInk: Color(0xFFB5E2CB),
-    accentSoft: Color(0xFF224236),
-    onAccent: Color(0xFF0F211A),
-    positive: Color(0xFF66CB99),
-    positiveSoft: Color(0xFF173D2D),
-    negative: Color(0xFFEB8F7E),
-    negativeSoft: Color(0xFF462924),
+    isDark: true,
+    background: Color(0xFF000000),
+    surface: Color(0xFF141413),
+    surfaceRaised: Color(0xFF1D1C1A),
+    surfaceSunken: Color(0xFF1D1C1A),
+    surfaceOverlay: Color(0xFF272522),
+    accent: _ivory,
+    accentInk: _ivory,
+    accentSoft: Color(0xFF272522),
+    onAccent: Color(0xFF102D21),
+    positive: Color(0xFF46C28A),
+    positiveSoft: Color(0xFF1A2921),
+    negative: Color(0xFFE5695A),
+    negativeSoft: Color(0xFF31201D),
     neutral: Color(0xFFDCC38B),
-    neutralSoft: Color(0xFF3A3120),
-    textPrimary: Color(0xFFECEFE7),
-    foregroundMuted: Color(0xFFB8C6BE),
-    foregroundSubtle: Color(0xFFA0B0A7),
-    textDisabled: Color(0xFF83958B),
-    hairline: Color(0xFF36463F),
-    featuredBorder: Color(0xFF4A6056),
-    fieldBorder: Color(0xFF81968B),
-    navHairline: Color(0xFF41534B),
+    neutralSoft: Color(0xFF302A20),
+    textPrimary: _ivory,
+    foregroundMuted: Color(0xFFB9B4A8),
+    foregroundSubtle: Color(0xFF8C877B),
+    textDisabled: Color(0xFF79766C),
+    // 12% and 14% ivory over a card. Opaque so adjoining edges stay even.
+    hairline: Color(0xFF2F2E2C),
+    featuredBorder: Color(0xFF333331),
+    fieldBorder: Color(0xFF817E76),
+    navHairline: Color(0xFF373532),
     shadowColor: transparent,
-    navBg: Color(0xFF1E2C27),
-    skeleton: Color(0xFF24332E),
-    avatarFill: Color(0xFF224236),
-    avatarInk: Color(0xFFB5E2CB),
-    positiveText: Color(0xFF86DBAC),
-    negativeText: Color(0xFFF5A696),
+    navBg: Color(0xFF1D1C1A),
+    skeleton: Color(0xFF1D1C1A),
+    avatarFill: Color(0xFF272522),
+    avatarInk: _ivory,
+    positiveText: Color(0xFF5FD3A0),
+    negativeText: Color(0xFFF48777),
     neutralText: Color(0xFFE5CF9F),
-    highlight: Color(0xFFF3A354),
+    highlight: _amber,
     onHighlight: Color(0xFF2B1600),
-    highlightSoft: Color(0xFF432F1D),
-    highlightText: Color(0xFFF6B77A),
+    highlightSoft: Color(0xFF2E2518),
+    highlightText: _amber,
     mast: _darkMast,
-    mastChampagne: MastPalette._darkTab(Color(0xFF393120), Color(0xFFE5CF9F)),
+    mastChampagne: MastPalette._darkTab(Color(0xFF25382F), Color(0xFFE5CF9F)),
     mastHome: _darkMast,
     mastReports: _darkMast,
     mastLearn: _darkMast,
     mastProfile: _darkMast,
-    notch: Color(0xFFF3A354),
-    homeAvatarFill: Color(0xFFD0E5D8),
-    homeAvatarInk: Color(0xFF0F3D2E),
-    focusRing: Color(0xFFA8DCC0),
+    notch: _amber,
+    homeAvatarFill: _ivory,
+    homeAvatarInk: Color(0xFF14432F),
+    focusRing: _ivory,
     scrim: Color(0x99000000),
-    splashTrack: Color(0xFF36463F),
+    splashTrack: Color(0xFF333331),
   );
 
   // Light — ivory canvas, white cards, deep-green brand.
@@ -1250,7 +1304,7 @@ abstract final class AppTheme {
       onSecondary: t.accentInk,
       tertiary: t.highlight,
       onTertiary: t.onHighlight,
-      error: t.negativeText,
+      error: t.warningInk,
       onError: isDark ? t.background : t.surface,
       surface: t.surface,
       onSurface: t.textPrimary,
@@ -1263,21 +1317,25 @@ abstract final class AppTheme {
       surfaceDim: t.background,
       surfaceBright: t.surfaceOverlay,
       surfaceContainerLowest: t.background,
-      surfaceContainerLow: isDark ? t.surfaceSunken : t.background,
+      // Custom insets sit above the card. Material's low container sits below.
+      surfaceContainerLow: isDark
+          ? Color.lerp(t.background, t.surface, .7)
+          : t.background,
       surfaceContainer: t.surface,
       surfaceContainerHigh: t.surfaceRaised,
       surfaceContainerHighest: t.surfaceOverlay,
       inverseSurface: t.textPrimary,
       onInverseSurface: t.background,
-      inversePrimary: isDark ? _light.accentInk : _dark.accentInk,
+      // Light's inverse colour is independent of the dark link colour.
+      inversePrimary: isDark ? _light.accentInk : const Color(0xFFD2E6DB),
       primaryContainer: t.accentSoft,
       onPrimaryContainer: t.accentInk,
       secondaryContainer: t.accentSoft,
       onSecondaryContainer: t.accentInk,
       tertiaryContainer: t.highlightSoft,
       onTertiaryContainer: t.highlightText,
-      errorContainer: t.negativeSoft,
-      onErrorContainer: t.negativeText,
+      errorContainer: t.warningSoft,
+      onErrorContainer: t.warningInk,
     );
 
     final text = TextTheme(
@@ -1397,7 +1455,7 @@ abstract final class AppTheme {
         labelStyle: AppTypo.fieldLabel(t),
         floatingLabelStyle: AppTypo.fieldLabel(t, color: t.accentInk),
         helperStyle: AppTypo.meta(t),
-        errorStyle: AppTypo.meta(t, color: t.negativeText),
+        errorStyle: AppTypo.meta(t, color: t.warningInk),
         prefixIconColor: t.foregroundMuted,
         suffixIconColor: t.foregroundMuted,
         iconColor: t.foregroundMuted,
@@ -1420,11 +1478,11 @@ abstract final class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.negative),
+          borderSide: BorderSide(color: t.warningEdge),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.negative, width: 2),
+          borderSide: BorderSide(color: t.warningEdge, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -1467,7 +1525,10 @@ abstract final class AppTheme {
           minimumSize: buttonMin,
           padding: buttonPadding,
           shape: buttonShape,
-          side: BorderSide(color: t.textPrimary, width: 1.5),
+          side: BorderSide(
+            color: isDark ? t.fieldBorder : t.textPrimary,
+            width: 1.5,
+          ),
           textStyle: AppTypo.button(t),
         ),
       ),
@@ -1495,22 +1556,19 @@ abstract final class AppTheme {
         ).copyWith(side: _buttonFocusEdge(t)),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: t.surfaceRaised,
+        backgroundColor: t.optionTrack,
         selectedColor: t.accent,
         disabledColor: t.surfaceRaised,
         surfaceTintColor: transparent,
         labelStyle: AppTypo.chip(t),
         secondaryLabelStyle: AppTypo.chip(t, color: t.onAccent),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        shape: RoundedRectangleBorder(
-          borderRadius: AppShape.field,
-          side: BorderSide(color: t.fieldBorder),
-        ),
-        side: BorderSide(color: t.fieldBorder),
+        shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+        side: BorderSide.none,
         checkmarkColor: t.onAccent,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: t.accent,
+        color: t.progress,
         circularTrackColor: t.surfaceRaised,
         linearTrackColor: t.surfaceRaised,
         refreshBackgroundColor: t.surface,
@@ -1519,7 +1577,7 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: t.surfaceOverlay,
         contentTextStyle: AppTypo.bodyStrong(t),
-        actionTextColor: t.accentInk,
+        actionTextColor: t.link,
         disabledActionTextColor: t.textDisabled,
         closeIconColor: t.foregroundMuted,
         elevation: 0,
@@ -1588,22 +1646,17 @@ abstract final class AppTheme {
           (states) {
             if (states.contains(WidgetState.disabled)) return t.textDisabled;
             return states.contains(WidgetState.selected)
-                ? t.onAccent
+                ? t.switchThumb
                 : t.foregroundMuted;
           },
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) &&
                   !states.contains(WidgetState.disabled)
-              ? t.accent
-              : t.surfaceRaised,
+              ? t.switchTrack
+              : t.switchOffTrack,
         ),
-        trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) {
-            if (states.contains(WidgetState.disabled)) return t.hairline;
-            return states.contains(WidgetState.selected) ? transparent : t.fieldBorder;
-          },
-        ),
+        trackOutlineColor: const WidgetStatePropertyAll(transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(

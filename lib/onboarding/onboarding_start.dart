@@ -103,7 +103,7 @@ class _Benefit extends StatelessWidget {
             children: [
               Semantics(header: true, child: Text(title, style: AppTypo.rowLabel(t))),
               const SizedBox(height: AppSpace.xxs),
-              Text(text, style: AppTypo.body(t, color: t.foregroundMuted)),
+              AyreText(text, style: AppTypo.body(t, color: t.foregroundMuted)),
             ],
           ),
         ),
@@ -183,14 +183,14 @@ class OnboardingStart extends StatelessWidget {
         if (showTrial || unknown) ...[
           Text(
             preview ? 'Free trial preview' : offer?.offer ?? 'Looking for a free trial?',
-            style: AppTypo.rowLabel(t, color: t.accentInk),
+            style: AppTypo.rowLabel(t, color: t.isDark ? t.highlight : t.accentInk),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpace.xxs),
         ],
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: AyreText(
             detail,
             textAlign: TextAlign.center,
             style: AppTypo.meta(t),
@@ -210,7 +210,7 @@ class OnboardingStart extends StatelessWidget {
           ),
           TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: t.accentInk,
+              foregroundColor: t.link,
               minimumSize: const Size.square(AppSpace.minTarget),
             ),
             onPressed: () => onFinish(OnboardingExit.createAccount),
@@ -224,7 +224,7 @@ class OnboardingStart extends StatelessWidget {
           if (unknown)
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: t.accentInk,
+                foregroundColor: t.link,
                 minimumSize: const Size.square(AppSpace.minTarget),
               ),
               onPressed: store.loadPlans,

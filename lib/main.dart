@@ -230,7 +230,6 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
             listenable: Listenable.merge([settings, reachability]),
             builder: (context, _) {
               final media = MediaQuery.of(context);
-              final textScale = settings.textSize.scale;
               final showOffline =
                   reachability.offline && !reachability.dismissed;
               // Use the painted surfaces, including intermediate theme frames.
@@ -247,9 +246,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
                 ),
                 child: MediaQuery(
                   data: media.copyWith(
-                    textScaler: textScale == 1
-                        ? media.textScaler
-                        : _AppTextScaler(media.textScaler, textScale),
+                    textScaler: AppTextScaler(media.textScaler, settings.textSize),
                   ),
                   child: Column(
                     children: [
@@ -282,29 +279,6 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
       ),
     );
   }
-}
-
-/// Applies the in-app preference to each size the OS has already scaled.
-class _AppTextScaler extends TextScaler {
-  const _AppTextScaler(this.platform, this.multiplier);
-
-  final TextScaler platform;
-  final double multiplier;
-
-  @override
-  double scale(double fontSize) => platform.scale(fontSize) * multiplier;
-
-  @override
-  double get textScaleFactor => scale(14) / 14;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _AppTextScaler &&
-      platform == other.platform &&
-      multiplier == other.multiplier;
-
-  @override
-  int get hashCode => Object.hash(platform, multiplier);
 }
 
 class AppThemeController extends InheritedWidget {

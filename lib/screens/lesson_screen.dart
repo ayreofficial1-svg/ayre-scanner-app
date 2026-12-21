@@ -631,7 +631,7 @@ class _StepBar extends StatelessWidget {
                       child: Row(
                         children: [
                           Flexible(
-                            child: Text(
+                            child: AyreText(
                               short ? step : '$step  ·  Contents',
                               maxLines: short ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
@@ -684,7 +684,7 @@ class _StepBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Color.lerp(
                           c.raised,
-                          c.accent,
+                          c.progress,
                           (progress - i).clamp(0.0, 1.0).toDouble(),
                         ),
                         borderRadius: BorderRadius.circular(3),
@@ -727,7 +727,7 @@ class _LessonContents extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(lesson.title, style: c.sectionTitle),
+          AyreText(lesson.title, style: c.sectionTitle),
           const SizedBox(height: 14),
           for (final (i, page) in lesson.pages.indexed)
             Semantics(
@@ -750,7 +750,7 @@ class _LessonContents extends StatelessWidget {
                             color: selected == i ? c.accent : c.raised,
                             borderRadius: AppShape.field,
                           ),
-                          child: Text(
+                          child: AyreText(
                             '${i + 1}',
                             style: c.label.copyWith(
                               color: selected == i ? c.onAccent : c.muted,
@@ -758,7 +758,7 @@ class _LessonContents extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 14),
-                        Expanded(child: Text(page.label, style: c.label)),
+                        Expanded(child: AyreText(page.label, style: c.label)),
                         if (i == selected)
                           AyreIcon(AyreGlyph.node, color: c.forest, size: 18)
                         else
@@ -833,19 +833,19 @@ class _ExplanationSheet extends StatelessWidget {
                 spacing: 8,
                 children: [
                   Text('In plain words', style: c.label.copyWith(color: c.forest)),
-                  Text(plainLessonText(simple), style: c.reading),
+                  AyreText(plainLessonText(simple), style: c.reading),
                 ],
               ),
             ),
           if (page.deeper case final deeper?)
             if (page.simple == null)
-              Text(plainLessonText(deeper), style: c.reading)
+              AyreText(plainLessonText(deeper), style: c.reading)
             else
               LearnDisclosure(
                 title: page.id == 'idea'
                     ? 'Show the precise definition'
                     : 'Explain it in more depth',
-                child: Text(plainLessonText(deeper), style: c.reading),
+                child: AyreText(plainLessonText(deeper), style: c.reading),
               ),
           if (terms.isNotEmpty)
             LearnDisclosure(
@@ -995,7 +995,7 @@ class _StoryPageState extends State<_StoryPage>
           if (widget.continuous && !opening) ...[
             Divider(height: 1, color: c.line),
             const SizedBox(height: 22),
-            Text(
+            AyreText(
               'Step ${widget.index + 1} of ${lesson.pages.length}',
               style: c.meta.copyWith(color: c.forest),
             ),
@@ -1032,14 +1032,14 @@ class _StoryPageState extends State<_StoryPage>
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(page.label, style: c.sectionTitle),
+                    child: AyreText(page.label, style: c.sectionTitle),
                   ),
                 ),
               ],
             ),
           ] else ...[
             if (!widget.continuous) ...[
-              Text(lesson.title, style: c.meta),
+              AyreText(lesson.title, style: c.meta),
               const SizedBox(height: 8),
             ],
             Wrap(
@@ -1047,7 +1047,7 @@ class _StoryPageState extends State<_StoryPage>
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Semantics(header: true, child: Text(page.label, style: c.pageTitle)),
+                Semantics(header: true, child: AyreText(page.label, style: c.pageTitle)),
                 if (lab)
                   TextButton.icon(
                     icon: AyreIcon(AyreGlyph.refresh, color: c.forest, size: 17),
@@ -1062,7 +1062,7 @@ class _StoryPageState extends State<_StoryPage>
           ],
           if (activity != null && activity.key != 'levels' && !standalone) ...[
             const SizedBox(height: 12),
-            Text(
+            AyreText(
               activity.prediction,
               style: c.reading.copyWith(fontWeight: FontWeight.w600),
             ),
@@ -1287,19 +1287,19 @@ class _Title extends StatelessWidget {
                   color: c.sage,
                   borderRadius: AppShape.field,
                 ),
-                child: Text(
+                child: AyreText(
                   'Lesson $number',
                   style: c.meta.copyWith(color: c.forest),
                 ),
               ),
-            Text('${lesson.minutes} min  ·  ${lesson.subject.level}', style: c.meta),
+            AyreText('${lesson.minutes} min  ·  ${lesson.subject.level}', style: c.meta),
           ],
         ),
         const SizedBox(height: 12),
-        Semantics(header: true, child: Text(lesson.title, style: c.pageTitle)),
+        Semantics(header: true, child: AyreText(lesson.title, style: c.pageTitle)),
         if (reviewed != null || historical || india) ...[
           const SizedBox(height: 12),
-          Text(
+          AyreText(
             [
               if (india || historical) 'India',
               if (historical) 'Historical research',
@@ -1423,7 +1423,7 @@ class _BlockView extends StatelessWidget {
               color: c.sage,
               borderRadius: AppShape.field,
             ),
-            child: Text(
+            child: AyreText(
               body,
               style: c.reading.copyWith(
                 color: c.forest,
@@ -1452,7 +1452,7 @@ class _BlockView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (block.kind == BlockKind.timeline)
-                      Text('${i + 1}.  ', style: c.label)
+                      AyreText('${i + 1}.  ', style: c.label)
                     else
                       AyreIcon(AyreGlyph.swap, color: c.forest),
                     const SizedBox(width: 8),

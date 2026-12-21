@@ -17,7 +17,7 @@ import 'responsive.dart';
 /// Cards are **flat** by default. A shadow is reserved for the explicitly
 /// raised hero surfaces ([featured]; [strongShadow] for the report summary /
 /// profile identity). The saffron [notch] is opt-in. Never nested — a card
-/// inside a card is a hairline-divided row group ([RowGroup]) or a soft inset
+/// inside a card is a borderless row group ([RowGroup]) or a soft inset
 /// ([InkPanel]).
 class AyreCard extends StatelessWidget {
   static const _defaultPadding = EdgeInsets.symmetric(
@@ -97,10 +97,7 @@ class AyreCard extends StatelessWidget {
 
     Widget card = DecoratedBox(
       decoration: BoxDecoration(
-        // Light cards and overlays share a white base. The same blend in
-        // dark mode lifts featured cards just above the regular surface.
-        color: color ??
-            (emphasized ? Color.lerp(t.surface, t.surfaceOverlay, 0.3) : t.surface),
+        color: color ?? (emphasized && t.isDark ? t.surfaceRaised : t.surface),
         borderRadius: borderRadius,
         border: Border.all(
           color: accentEdge
@@ -236,7 +233,7 @@ class SectionLabel extends StatelessWidget {
 
     final heading = Semantics(
       header: true,
-      child: Text(
+      child: AyreText(
         eyebrow ? label.toUpperCase() : label,
         style: eyebrow ? AppTypo.label(t) : AppTypo.sectionTitle(t),
       ),
@@ -265,7 +262,7 @@ class SectionLabel extends StatelessWidget {
           ),
         if (subtitle != null) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(subtitle!, style: AppTypo.subtitle(t).copyWith(fontSize: 14)),
+          AyreText(subtitle!, style: AppTypo.subtitle(t).copyWith(fontSize: 14)),
         ],
       ],
     );
@@ -399,7 +396,7 @@ class _SectionInfoSheet extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(title, style: AppTypo.sectionTitle(t)),
+                    child: AyreText(title, style: AppTypo.sectionTitle(t)),
                   ),
                 ),
                 IconButton(
@@ -411,7 +408,7 @@ class _SectionInfoSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xs),
           ],
-          Text(message, style: AppTypo.reading(t)),
+          AyreText(message, style: AppTypo.reading(t)),
           SizedBox(height: linked ? AppSpace.md : AppSpace.xl),
           AyreButton(
             label: actionLabel ?? 'Got it',
@@ -474,7 +471,7 @@ enum AyreButtonKind { primary, outline, danger, destructive }
 
 /// The shared button: 55 minimum height, 13px control corners,
 /// 15/800 label. Primary is a solid brand fill with `onAccent` content;
-/// outline is a 1.5px ink edge with ink content; danger is a transparent
+/// outline uses a 1.5px edge with ink content; danger is a transparent
 /// button with `negativeText` content and a negative edge. Never saffron.
 class AyreButton extends StatelessWidget {
   const AyreButton({
@@ -498,6 +495,8 @@ class AyreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final enabled = onPressed != null && !busy;
+    final darkOutline = kind == AyreButtonKind.outline &&
+        Theme.of(context).brightness == Brightness.dark;
 
     final (Color bg, Color fg, Color edge, double edgeWidth) = !enabled
         ? (t.surfaceRaised, t.textDisabled, t.surfaceRaised, 1.0)
@@ -506,16 +505,18 @@ class AyreButton extends StatelessWidget {
       AyreButtonKind.outline => (
         AppTheme.transparent,
         t.textPrimary,
-        t.textPrimary,
+        darkOutline ? t.fieldBorder : t.textPrimary,
         1.5,
       ),
       AyreButtonKind.danger => (
         AppTheme.transparent,
-        t.negativeText,
-        t.negative.withValues(alpha: 0.6),
+        t.warningInk,
+        t.warningEdge.withValues(alpha: 0.6),
         1.5,
       ),
-      AyreButtonKind.destructive => (t.negative, t.onAccent, t.negative, 1.0),
+      AyreButtonKind.destructive => t.isDark
+          ? (t.warningSoft, t.warningInk, t.warningInk, 1.0)
+          : (t.negative, t.onAccent, t.negative, 1.0),
     };
 
     return Semantics(
@@ -528,7 +529,7 @@ class AyreButton extends StatelessWidget {
         onTap: enabled ? onPressed : null,
         shape: AppShape.button,
         scale: 0.985,
-        focusColor: enabled ? fg : null,
+        focusColor: enabled ? (darkOutline ? t.focusRing : fg) : null,
         child: Container(
           width: expand ? double.infinity : null,
           constraints: const BoxConstraints(
@@ -553,7 +554,7 @@ class AyreButton extends StatelessWidget {
                   width: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: t.accent,
+                    color: t.progress,
                   ),
                 )
               else ...[
@@ -562,7 +563,7 @@ class AyreButton extends StatelessWidget {
                   const SizedBox(width: AppSpace.sm),
                 ],
                 Flexible(
-                  child: Text(
+                  child: AyreText(
                     label,
                     style: AppTypo.button(t, color: fg),
                     textAlign: TextAlign.center,
@@ -653,21 +654,18 @@ class _AyreSwitchState extends State<AyreSwitch> {
                     // Only the position is animated. Resolve both colours
                     // from the live theme, even mid-transition.
                     final on = enabled && position >= 0.5;
-                    final track = on ? t.accent : t.surfaceRaised;
-                    final edge = !enabled ? t.hairline : (on ? t.accent : t.fieldBorder);
+                    final track = on ? t.switchTrack : t.switchOffTrack;
                     final thumb = !enabled
                         ? t.textDisabled
-                        : (on ? t.onAccent : t.foregroundMuted);
+                        : (on ? t.switchThumb : t.foregroundMuted);
                     return Container(
                       width: AppShape.switchWidth,
                       height: AppShape.switchHeight,
-                      // The one-pixel outline also contributes to the inset.
-                      padding: const EdgeInsets.all(AppShape.switchInset - 1),
+                      padding: const EdgeInsets.all(AppShape.switchInset),
                       alignment: AlignmentDirectional(position * 2 - 1, 0),
                       decoration: BoxDecoration(
                         color: track,
                         borderRadius: BorderRadius.circular(AppRadius.chip),
-                        border: Border.all(color: edge),
                       ),
                       child: Container(
                         width: AppShape.switchThumb,
@@ -690,6 +688,11 @@ class _AyreSwitchState extends State<AyreSwitch> {
 }
 
 // ─── Segmented control ─────────────────────────────────────────────────────
+
+FontWeight _choiceWeight(BuildContext context, {required bool selected}) =>
+    selected && Theme.of(context).brightness == Brightness.dark
+        ? FontWeight.w800
+        : FontWeight.w700;
 
 class AyreSegment<T> {
   const AyreSegment({required this.value, required this.label, this.glyph});
@@ -718,7 +721,9 @@ class AyreSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final labelStyle = _Segment.labelStyle();
+    // Reserve the selected weight for every option so changing the choice
+    // cannot change whether the labels fit in a row.
+    final labelStyle = _Segment.labelStyle(context, selected: true);
     final options = [
       for (final segment in segments)
         _Segment(
@@ -729,10 +734,9 @@ class AyreSegmented<T> extends StatelessWidget {
         ),
     ];
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(AppSpace.xxs),
       decoration: BoxDecoration(
-        color: t.surfaceRaised,
-        border: Border.all(color: t.fieldBorder),
+        color: t.optionTrack,
         borderRadius: AppShape.field,
       ),
       child: LayoutBuilder(
@@ -772,9 +776,13 @@ class _Segment<T> extends StatelessWidget {
   final bool compact;
   final VoidCallback onTap;
 
-  static TextStyle labelStyle({Color? color}) => AppTypo.ui(
+  static TextStyle labelStyle(
+    BuildContext context, {
+    required bool selected,
+    Color? color,
+  }) => AppTypo.ui(
     fontSize: AppTextScale.hint,
-    fontWeight: FontWeight.w700,
+    fontWeight: _choiceWeight(context, selected: selected),
     color: color,
     height: 1.2,
   );
@@ -822,9 +830,9 @@ class _Segment<T> extends StatelessWidget {
                   AyreIcon(segment.glyph!, size: 16, color: fg),
                   const SizedBox(height: AppSpace.xs),
                 ],
-                Text(
+                AyreText(
                   segment.label,
-                  style: labelStyle(color: fg),
+                  style: labelStyle(context, selected: selected, color: fg),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -889,7 +897,7 @@ class AyreChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final (Color fg, Color bg) = switch (tone) {
-      ChipTone.neutral => (t.foregroundMuted, t.surfaceRaised),
+      ChipTone.neutral => (t.foregroundMuted, t.optionTrack),
       ChipTone.attention => (t.neutralText, t.neutralSoft),
       ChipTone.brand => (t.accentInk, t.accentSoft),
       ChipTone.success => (t.positiveText, t.positiveSoft),
@@ -921,7 +929,7 @@ class AyreChip extends StatelessWidget {
           ],
           // Status words wrap, never truncate (D-1 floor: chips are 11 sp).
           Flexible(
-            child: Text(label.toUpperCase(), style: AppTypo.chip(t, color: fg)),
+            child: AyreText(label.toUpperCase(), style: AppTypo.chip(t, color: fg)),
           ),
         ],
       ),
@@ -944,6 +952,7 @@ class SettingRow extends StatelessWidget {
     this.enabled = true,
     this.toggled,
     this.status,
+    this.titleColor,
   });
 
   final AyreGlyph glyph;
@@ -955,21 +964,20 @@ class SettingRow extends StatelessWidget {
   final bool enabled;
   final bool? toggled;
   final String? status;
+  final Color? titleColor;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tone = !enabled
         ? t.textDisabled
-        : danger ? t.negativeText : t.textPrimary;
-    final titleStyle = AppTypo.rowLabel(
-      t,
-      color: tone,
-    );
+        : danger ? t.warningInk : t.textPrimary;
+    final titleStyle = AppTypo.rowLabel(t, color: titleColor ?? tone);
     final accessory = trailing;
     final accessoryWidth = switch (accessory) {
       AyreChip chip => chip.singleLineWidth(context),
-      Text(data: final text?, :final style) => singleLineTextWidth(
+      Text(data: final text?, :final style) ||
+      AyreText(data: final text, :final style) => singleLineTextWidth(
         context,
         text,
         style ?? const TextStyle(),
@@ -1005,7 +1013,7 @@ class SettingRow extends StatelessWidget {
                   height: AppShape.iconTileSize,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: danger ? t.negativeSoft : t.surfaceRaised,
+                    color: danger ? t.warningSoft : t.surfaceRaised,
                     borderRadius: AppShape.field,
                   ),
                   child: AyreIcon(glyph, size: 22, color: tone),
@@ -1017,10 +1025,10 @@ class SettingRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: titleStyle),
+                      AyreText(title, style: titleStyle),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(
+                        AyreText(
                           subtitle!,
                           style: AppTypo.body(t, color: t.foregroundMuted),
                         ),
@@ -1074,49 +1082,36 @@ class SettingRow extends StatelessWidget {
   }
 }
 
-/// A grouped card of rows with hairlines between them — Profile and Settings
-/// share this so their lists are visually identical.
+/// A borderless group of options shared by Profile and Settings.
 class RowGroup extends StatelessWidget {
   const RowGroup({
     super.key,
     required this.children,
     this.color,
-    this.indent = defaultIndent,
+    this.indent,
     this.notch = false,
   });
-
-  /// Where the hairlines start: the row padding, the 44 icon tile and the
-  /// gap after it — the Profile/Settings row grammar.
-  static const double defaultIndent =
-      AppSpace.s21 + AppShape.iconTileSize + AppSpace.s13;
 
   final List<Widget> children;
   final Color? color;
   final bool notch;
 
-  /// Left inset of the hairlines between rows. Lists whose rows lead with
-  /// something other than an 18px icon (an instrument tile)
-  /// pass their own leading width so the dividers start at the text, not
-  /// under the tile.
-  final double indent;
+  /// Long-form content such as FAQ answers can opt into inset dividers.
+  final double? indent;
 
   @override
   Widget build(BuildContext context) {
     return AyreCard(
       padding: const EdgeInsets.symmetric(vertical: 4),
       radius: AppRadius.control,
+      borderColor: AppTheme.transparent,
       notch: notch,
       clip: true,
       color: color,
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              HairlineDivider(
-                indent: indent == defaultIndent
-                    ? AppSpace.gutterOf(context) + AppShape.iconTileSize + AppSpace.s13
-                    : indent,
-              ),
+            if (i > 0 && indent != null) HairlineDivider(indent: indent!),
             children[i],
           ],
         ],
@@ -1184,9 +1179,7 @@ class SignalStrength extends StatelessWidget {
   }
 }
 
-/// A thin progress rule — Learn's lesson progress. The brand accent, because
-/// progress is a brand-carrying affirmative, not a market gain (so it never
-/// borrows [AppThemeTokens.positive]).
+/// A thin progress rule using the same colour as the progress ring.
 class ProgressRule extends StatelessWidget {
   const ProgressRule({
     super.key,
@@ -1211,7 +1204,7 @@ class ProgressRule extends StatelessWidget {
         value: value.clamp(0.0, 1.0),
         minHeight: height,
         backgroundColor: t.surfaceRaised,
-        valueColor: AlwaysStoppedAnimation(color ?? t.accent),
+        valueColor: AlwaysStoppedAnimation(color ?? t.progress),
       ),
     );
   }
@@ -1504,8 +1497,7 @@ class ContentWidth extends StatelessWidget {
 /// * This carries a **choice the user makes**, so it is the only one of the
 ///   three that is tappable, has a selected state, and needs a 44pt target.
 ///
-/// Selection is not colour-only: the selected chip also gains a filled border,
-/// a check mark and heavier text weight, so the active filter survives with colour removed.
+/// A check mark identifies the selected filter even in grayscale.
 class AyreFilterChip extends StatelessWidget {
   const AyreFilterChip({
     super.key,
@@ -1547,17 +1539,15 @@ class AyreFilterChip extends StatelessWidget {
             vertical: AppSpace.xxs,
           ),
           decoration: BoxDecoration(
-            color: selected ? t.accent : t.surface,
+            color: selected ? t.accent : t.optionTrack,
             borderRadius: AppShape.field,
-            border: Border.all(color: selected ? t.accent : t.fieldBorder),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedSize(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : AppMotion.controlChange,
+              AppMotion.resize(
+                context,
+                duration: AppMotion.controlChange,
                 alignment: AlignmentDirectional.centerStart,
                 curve: AppMotion.ease,
                 child: selected
@@ -1568,11 +1558,11 @@ class AyreFilterChip extends StatelessWidget {
                     : const SizedBox.shrink(),
               ),
               Flexible(
-                child: Text(
+                child: AyreText(
                   label,
                   style: AppTypo.ui(
                     fontSize: AppTextScale.body,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: _choiceWeight(context, selected: selected),
                     color: fg,
                   ),
                 ),
@@ -1615,10 +1605,10 @@ class TagPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: t.surfaceRaised,
+        color: t.optionTrack,
         borderRadius: AppShape.field,
       ),
-      child: Text(
+      child: AyreText(
         label.toUpperCase(),
         style: AppTypo.chip(t, color: t.foregroundMuted),
       ),

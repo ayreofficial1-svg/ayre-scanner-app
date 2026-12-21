@@ -153,7 +153,7 @@ class ProgressRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final clamped = value.clamp(0.0, 1.0);
-    final fill = t.accent;
+    final fill = t.progress;
 
     final caption =
         label ??
@@ -181,7 +181,7 @@ class ProgressRing extends StatelessWidget {
               painter: _RingPainter(
                 value: clamped * progress,
                 fill: fill,
-                track: t.fieldBorder,
+                track: t.surfaceRaised,
                 thickness: thickness,
               ),
               child: fitsInside ? Center(child: caption) : null,

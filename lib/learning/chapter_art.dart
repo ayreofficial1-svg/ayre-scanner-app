@@ -1,6 +1,6 @@
 part of 'learn_art.dart';
 
-// Warm chapters use jade details so their two inks remain distinct.
+// Warm chapters alternate inks so that the small details stay distinct.
 Color _accentFor(String subject, LearnColors colors) =>
     colors.chapterInk(subject) == colors.forest ? colors.gold : colors.forest;
 

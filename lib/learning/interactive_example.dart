@@ -42,20 +42,20 @@ class _PredictionPromptState extends State<PredictionPrompt> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(question.prompt, style: c.label),
+          AyreText(question.prompt, style: c.label),
           if (!_revealed)
             for (final (i, option) in question.options.indexed)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
+              FilledButton(
+                style: FilledButton.styleFrom(
                   foregroundColor: c.ink,
-                  side: BorderSide(color: c.ink, width: 1.5),
+                  backgroundColor: c.track,
                   minimumSize: const Size(48, 48),
                   alignment: AlignmentDirectional.centerStart,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppShape.field,
                   ),
-                ),
+                ).copyWith(side: c.optionFocus()),
                 onPressed: () => _reveal(i),
                 child: Row(
                   children: [
@@ -64,7 +64,7 @@ class _PredictionPromptState extends State<PredictionPrompt> {
                       style: c.label.copyWith(color: c.forest),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(option, style: c.reading)),
+                    Expanded(child: AyreText(option, style: c.reading)),
                   ],
                 ),
               )
@@ -77,12 +77,12 @@ class _PredictionPromptState extends State<PredictionPrompt> {
                   spacing: 8,
                   children: [
                     if (_choice case final choice?)
-                      Text('Your choice · ${question.options[choice]}', style: c.meta),
-                    Text(
+                      AyreText('Your choice · ${question.options[choice]}', style: c.meta),
+                    AyreText(
                       'Answer · ${question.options[question.answer]}',
                       style: c.label.copyWith(color: c.forest),
                     ),
-                    Text(question.explanation, style: c.reading),
+                    AyreText(question.explanation, style: c.reading),
                   ],
                 ),
               ),
@@ -334,7 +334,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
         children: [
           Semantics(
             liveRegion: true,
-            child: Text(headline, style: c.sectionTitle),
+            child: AyreText(headline, style: c.sectionTitle),
           ),
           if (g.key == 'exchange')
             _BidAndAsk(bid: n)
@@ -362,12 +362,12 @@ class _InteractiveExampleState extends State<InteractiveExample> {
               ],
             ),
           if (g.key == 'volume')
-            Text(
+            AyreText(
               'On Monday the price ranged from ₹99 to ₹101. On Tuesday it ranged from ₹94 to ₹106.',
               style: c.meta,
             ),
           if (g.key == 'results')
-            Text(
+            AyreText(
               "A year ago, ₹1,000 of sales left ₹100 after ₹900 of costs. Move this year's costs to see when profit catches up.",
               style: c.meta,
             ),
@@ -398,8 +398,8 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       spacing: 12,
       children: [
         Text('Make a prediction (optional)', style: c.meta.copyWith(color: c.forest)),
-        Text(situation, style: c.reading),
-        Text(g.prediction, style: c.label),
+        AyreText(situation, style: c.reading),
+        AyreText(g.prediction, style: c.label),
         if (!_open)
           SizedBox(
             height: 104,
@@ -435,7 +435,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
                   ),
                 Semantics(
                   liveRegion: true,
-                  child: Text(result, style: c.reading),
+                  child: AyreText(result, style: c.reading),
                 ),
               ],
             ),
@@ -463,7 +463,7 @@ class _ShareGrid extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Text(
+        AyreText(
           'You hold 2 of the $count shares. Each dot is one share.',
           style: c.label,
         ),
@@ -482,7 +482,7 @@ class _ShareGrid extends StatelessWidget {
             ),
           ),
         ),
-        Text(
+        AyreText(
           "The first two dots stay filled in. They're yours, even as the bakery issues more shares and your slice gets smaller.",
           style: c.meta,
         ),
@@ -534,7 +534,7 @@ class _BidAndAsk extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text(
+        AyreText(
           "Your bid, the most you're willing to pay, is ₹$bid. The lowest ask, the least any seller will accept, is ₹101.",
           style: c.label,
         ),
@@ -542,7 +542,7 @@ class _BidAndAsk extends StatelessWidget {
           ('Your limit', bid, c.forest),
           ('Waiting seller', 101, c.gold),
         ]) ...[
-          Text(label, style: c.meta),
+          AyreText(label, style: c.meta),
           ExcludeSemantics(
             child: Row(
               children: [
@@ -566,7 +566,7 @@ class _BidAndAsk extends StatelessWidget {
                               ? Duration.zero
                               : AppMotion.buttonPress,
                           curve: AppMotion.ease,
-                          child: Text(
+                          child: AyreText(
                             '$tick',
                             style: c.label.copyWith(
                               color: tick == price ? c.paper : c.ink,
@@ -580,7 +580,7 @@ class _BidAndAsk extends StatelessWidget {
             ),
           ),
         ],
-        Text(
+        AyreText(
           bid >= 101
               ? 'The seller was waiting at ₹101. That price works for your limit.'
               : 'Your limit is below the price the seller will accept.',
@@ -602,7 +602,7 @@ class _Delivery extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text('You ordered three shares at ₹50 each.', style: c.label),
+        AyreText('You ordered three shares at ₹50 each.', style: c.label),
         ExcludeSemantics(
           child: Row(
             spacing: 8,
@@ -635,7 +635,7 @@ class _Delivery extends StatelessWidget {
             ],
           ),
         ),
-        Text(
+        AyreText(
           '$matched of your shares ${matched == 1 ? 'has' : 'have'} been matched, '
           'and ${3 - matched} ${matched == 2 ? 'is' : 'are'} still waiting. '
           'Only matched shares can reach your demat account.',
@@ -658,7 +658,7 @@ class _Breakdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Text(
+        AyreText(
           debt
               ? 'Total assets: ₹1,000'
               : 'Total revenue (the money from sales): ₹1,000',
@@ -693,7 +693,7 @@ class _Breakdown extends StatelessWidget {
             children: [
               SizedBox.square(dimension: 12, child: ColoredBox(color: color)),
               Expanded(
-                child: Text('$label: ${labMoney(value)}', style: c.label),
+                child: AyreText('$label: ${labMoney(value)}', style: c.label),
               ),
             ],
           ),

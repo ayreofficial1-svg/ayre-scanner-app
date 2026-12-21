@@ -96,7 +96,6 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
     }
 
     return AyreTabScroll(
-      compactTitle: 'Reports',
       controller: widget.scrollController,
       onRefresh: _load,
       header: _loading

@@ -126,16 +126,19 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                       label: 'Pending approval',
                       tone: ChipTone.attention,
                     ),
-                    _ => const AyreChip(label: 'Not subscribed'),
+                    _ => AyreChip(
+                      label: 'Not subscribed',
+                      tone: t.isDark ? ChipTone.badge : ChipTone.neutral,
+                    ),
                   },
                   if (planName != null) ...[
                     const SizedBox(height: AppSpace.s13),
-                    Text(planName, style: AppTypo.sectionTitle(t)),
+                    AyreText(planName, style: AppTypo.sectionTitle(t)),
                   ],
                   // Only when the platform reports it reliably.
                   if (expiresAt != null) ...[
                     const SizedBox(height: AppSpace.xs),
-                    Text(
+                    AyreText(
                       'Current period ends ${_date(expiresAt)}',
                       style: AppTypo.hint(t),
                     ),

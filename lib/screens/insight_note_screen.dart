@@ -28,7 +28,7 @@ class InsightNoteScreen extends StatelessWidget {
         ],
         Semantics(
           header: true,
-          child: Text(
+          child: AyreText(
             note.title,
             style: note.title.length > 65
                 ? AppTypo.sectionTitle(t)
@@ -38,7 +38,7 @@ class InsightNoteScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.s21),
         const HairlineDivider(),
         const SizedBox(height: AppSpace.s21),
-        Text(
+        AyreText(
           body.isEmpty ? 'This note has no written body yet.' : body,
           style: AppTypo.reading(t),
         ),

@@ -251,6 +251,7 @@ class _Illustration extends CustomPainter {
 
     final ink = colors.chapterInk(cover);
     final gold = _accentFor(cover, colors);
+    final series = colors.dark ? colors.progress : ink;
     final pine = colors.muted;
     final faint = colors.raised;
     final grid = colors.line;
@@ -510,7 +511,7 @@ class _Illustration extends CustomPainter {
             Path()
               ..moveTo(20, 101)
               ..quadraticBezierTo(147, 85, 203, 14),
-            pen(ink, 4),
+            pen(series, 4),
           );
           dot(203, 14, 6, pine);
         } else {
@@ -525,7 +526,7 @@ class _Illustration extends CustomPainter {
       case _Plate.gap:
         guides();
         line(16, 60, 208, 60, gold);
-        trace(const [Offset(16, 35), Offset(47, 15), Offset(85, 40)], ink);
+        trace(const [Offset(16, 35), Offset(47, 15), Offset(85, 40)], series);
         trace(const [Offset(140, 98), Offset(174, 71), Offset(208, 84)], pine);
         for (var y = 40.0; y <= 100; y += 7) {
           dot(112, y, 1.6, gold);
@@ -625,7 +626,7 @@ class _Illustration extends CustomPainter {
           Offset(95, 59),
           Offset(142, 24),
           Offset(203, 36),
-        ], ink);
+        ], series);
         trace([
           const Offset(19, 89),
           const Offset(58, 64),
@@ -643,7 +644,7 @@ class _Illustration extends CustomPainter {
             path,
             pen(
               i == 0
-                  ? ink
+                  ? series
                   : i.abs() == 3
                   ? gold
                   : pine,
@@ -651,7 +652,7 @@ class _Illustration extends CustomPainter {
             ),
           );
         }
-        dot(19, 62, 6, ink);
+        dot(19, 62, 6, series);
     }
     canvas.restore();
   }

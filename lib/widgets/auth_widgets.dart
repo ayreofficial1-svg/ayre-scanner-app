@@ -70,7 +70,7 @@ class _AuthFieldState extends State<AuthField> {
     final hasError = widget.errorText != null;
     final iconColor = !widget.enabled
         ? t.textDisabled
-        : hasError ? t.negativeText : t.foregroundMuted;
+        : hasError ? t.warningInk : t.foregroundMuted;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,12 +109,12 @@ class _AuthFieldState extends State<AuthField> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.error_outline, size: 16, color: t.negativeText),
+                          Icon(Icons.error_outline, size: 16, color: t.warningInk),
                           const SizedBox(width: AppSpace.s8),
                           Expanded(
-                            child: Text(
+                            child: AyreText(
                               widget.errorText!,
-                              style: AppTypo.meta(t, color: t.negativeText),
+                              style: AppTypo.meta(t, color: t.warningInk),
                             ),
                           ),
                         ],
@@ -180,7 +180,7 @@ class AuthMessage extends StatelessWidget {
         decoration: BoxDecoration(
           color: success
               ? t.positiveSoft
-              : glyph != null || notice ? t.surfaceRaised : t.negativeSoft,
+              : glyph != null || notice ? t.surfaceRaised : t.warningSoft,
           border: Border.all(color: t.hairline),
           borderRadius: AppShape.field,
         ),
@@ -194,12 +194,12 @@ class AuthMessage extends StatelessWidget {
                   : Icon(
                       notice ? Icons.info_outline : Icons.error_outline,
                       size: 18,
-                      color: notice ? t.foregroundMuted : t.negativeText,
+                      color: notice ? t.foregroundMuted : t.warningInk,
                     ),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: Text(
+              child: AyreText(
                 message,
                 style: AppTypo.bodyStrong(t, color: t.textPrimary),
               ),
@@ -289,7 +289,7 @@ class _Row extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(text, style: style)),
+            Expanded(child: AyreText(text, style: style)),
           ],
         ),
       ),
@@ -327,12 +327,12 @@ class AuthTextLink extends StatelessWidget {
             widthFactor: 1,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-              child: Text(
+              child: AyreText(
                 label,
                 style: AppTypo.ui(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: onTap == null ? t.textDisabled : t.accentInk,
+                  color: onTap == null ? t.textDisabled : t.link,
                 ),
               ),
             ),
@@ -423,7 +423,7 @@ class AuthScaffold extends StatelessWidget {
             Semantics(header: true, child: Text(title, style: titleStyle)),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpace.xs),
-              Text(subtitle!, style: AppTypo.subtitle(t, color: p.muted)),
+              AyreText(subtitle!, style: AppTypo.subtitle(t, color: p.muted)),
             ],
           ],
         ),

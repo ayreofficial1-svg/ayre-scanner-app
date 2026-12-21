@@ -75,12 +75,12 @@ class LessonStage extends StatelessWidget {
                           color: c.sage,
                           borderRadius: AppShape.field,
                         ),
-                        child: Text(
+                        child: AyreText(
                           (i + 1).toString(),
                           style: c.meta.copyWith(color: c.forest),
                         ),
                       ),
-                    Expanded(child: Text(paragraph, style: c.reading)),
+                    Expanded(child: AyreText(paragraph, style: c.reading)),
                   ],
                 ),
             ],
@@ -122,11 +122,11 @@ class LessonStage extends StatelessWidget {
                     Expanded(
                       child: TextButton.icon(
                         style: TextButton.styleFrom(
-                          foregroundColor: c.forest,
+                          foregroundColor: c.link,
                           alignment: AlignmentDirectional.centerStart,
                           minimumSize: const Size(48, 48),
                         ),
-                        icon: AyreIcon(AyreGlyph.learn, color: c.forest, size: 18),
+                        icon: AyreIcon(AyreGlyph.learn, color: c.link, size: 18),
                         label: const Text('See how it works'),
                         onPressed: () => _showSteps(context, notes),
                       ),
@@ -415,7 +415,7 @@ class _AyreSliderState extends State<AyreSlider> {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    Text(widget.title, style: c.label),
+                    AyreText(widget.title, style: c.label),
                     bubble,
                   ],
                 ),
@@ -522,24 +522,49 @@ class _SliderTrack extends CustomPainter {
     final pen = Paint()
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
-    final tint = divisions == 0 ? colors.muted : colors.accent;
+    final tint = divisions == 0 ? colors.muted : colors.progress;
     canvas.drawLine(left, right, pen..color = colors.fieldBorder);
+    if (colors.dark) {
+      // The neutral rail separates the progress fill from its outline.
+      canvas.drawLine(
+        left,
+        right,
+        pen
+          ..strokeWidth = 4
+          ..color = colors.raised,
+      );
+      pen.strokeWidth = 6;
+    }
     canvas.drawLine(left, thumb, pen..color = tint);
     if (divisions > 0 && right.dx - left.dx >= divisions * 10) {
+      final inactiveTick = colors.dark ? colors.muted : colors.sunken;
       for (var tick = 0; tick <= divisions; tick++) {
         final part = tick / divisions;
         canvas.drawCircle(
           Offset.lerp(left, right, part)!,
           1.4,
-          pen..color = part <= fraction ? colors.onAccent : colors.sunken,
+          pen..color = part <= fraction ? colors.onAccent : inactiveTick,
         );
       }
     }
-    if (focused || scale > 1) {
+    if (focused && colors.dark) {
+      canvas.drawCircle(
+        thumb,
+        17,
+        Paint()
+          ..color = colors.focusRing
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    } else if (focused || scale > 1) {
       canvas.drawCircle(thumb, 18, pen..color = tint.withValues(alpha: .17));
     }
     canvas.drawCircle(thumb, 12 * scale, pen..color = colors.paper);
-    canvas.drawCircle(thumb, 10 * scale, pen..color = tint);
+    canvas.drawCircle(
+      thumb,
+      10 * scale,
+      pen..color = colors.dark && divisions > 0 ? colors.accent : tint,
+    );
     canvas.drawCircle(thumb, 3 * scale, pen..color = colors.onAccent);
   }
 

@@ -36,7 +36,7 @@ class FirstUseTip extends StatelessWidget {
         final message = Text(_message, style: AppTypo.body(t));
         final dismiss = TextButton(
           style: TextButton.styleFrom(
-            foregroundColor: t.accentInk,
+            foregroundColor: t.link,
             minimumSize: const Size.square(AppSpace.minTarget),
           ),
           onPressed: () => store.dismissTip(_id),
@@ -72,10 +72,9 @@ class FirstUseTip extends StatelessWidget {
         );
       },
     );
-    return AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.controlChange,
+    return AppMotion.resize(
+      context,
+      duration: AppMotion.controlChange,
       curve: AppMotion.easeInOut,
       alignment: Alignment.topCenter,
       child: tip,

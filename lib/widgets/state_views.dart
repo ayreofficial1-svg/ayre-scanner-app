@@ -530,7 +530,7 @@ class OfflineBanner extends StatelessWidget {
                 AyreIcon(AyreGlyph.offline, size: 18, color: t.neutralText),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
-                  child: Text(
+                  child: AyreText(
                     "You're offline — showing the last saved data",
                     // Body copy stays in `textPrimary`: the amber carries the
                     // state via the glyph (`neutralText`) and the wash.
@@ -599,7 +599,7 @@ class FreshnessStamp extends StatelessWidget {
         children: [
           Text('AS OF', style: AppTypo.label(t, color: t.foregroundMuted)),
           const SizedBox(width: AppSpace.xs),
-          Text(_clock(asOf!), style: AppTypo.valueSmall(t)),
+          AyreText(_clock(asOf!), style: AppTypo.valueSmall(t)),
         ],
       ),
     );

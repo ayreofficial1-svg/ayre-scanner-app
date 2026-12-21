@@ -73,7 +73,7 @@ class GrievanceScreen extends StatelessWidget {
     final t = context.tokens;
     Widget heading(String text) => Semantics(
       header: true,
-      child: Text(text, style: AppTypo.sectionTitle(t)),
+      child: AyreText(text, style: AppTypo.sectionTitle(t)),
     );
 
     return AyrePageScaffold(
@@ -88,7 +88,7 @@ class GrievanceScreen extends StatelessWidget {
 
         heading('Step 1: the Research Analyst'),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           'Write or call first. The Research Analyst will strive to resolve '
           'the complaint immediately and not later than 21 days from '
           'receiving it. Please include the e-mail address of your account, what happened and '
@@ -131,7 +131,7 @@ class GrievanceScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.xl),
         heading('Step 2: SEBI SCORES'),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           'If you are not satisfied, or have had no reply in 21 days, '
           'lodge the complaint on SEBI’s SCORES portal (SCORES 2.0). '
           'SCORES first routes a complaint about a Research Analyst to '
@@ -165,7 +165,7 @@ class GrievanceScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.xl),
         heading('Step 3: SMART ODR'),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           'If the matter is still not resolved, you can use the SMART ODR '
           '(Online Dispute Resolution) portal for online conciliation or '
           'arbitration.',
@@ -186,12 +186,12 @@ class GrievanceScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.xl),
         heading('Write to SEBI'),
         const SizedBox(height: AppSpace.sm),
-        SelectableText(_sebiAddress, style: AppTypo.reading(t)),
+        AyreText(_sebiAddress, selectable: true, style: AppTypo.reading(t)),
 
         const SizedBox(height: AppSpace.xl),
         heading('Complaints about personal data'),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           'For privacy requests and complaints about your personal data, '
           'write to $kPrivacyContactName at $kPrivacyEmail. See the '
           'Privacy Policy for your rights and for further complaint routes.',
@@ -201,7 +201,7 @@ class GrievanceScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.xl),
         heading('Complaint data: $_complaintMonth'),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           'Complaints received about this Research Analyst, as SEBI '
           'requires to be published each month.',
           style: AppTypo.caption(t),
@@ -213,7 +213,7 @@ class GrievanceScreen extends StatelessWidget {
               SettingRow(
                 glyph: AyreGlyph.about,
                 title: row.$1,
-                trailing: Text(
+                trailing: AyreText(
                   row.$2,
                   style: AppTypo.bodyStrong(t, color: t.foregroundMuted),
                 ),

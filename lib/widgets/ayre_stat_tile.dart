@@ -89,7 +89,7 @@ class AyreStatTile extends StatelessWidget {
                       fontWeight: _figureWeight,
                     )
                   else
-                    Text(
+                    AyreText(
                       value,
                       style: AppTypo.num(
                         fontSize: _figureSize,

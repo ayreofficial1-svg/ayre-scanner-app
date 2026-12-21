@@ -171,7 +171,7 @@ class _VerificationBanner extends StatelessWidget {
                           onPressed: service.canResend
                               ? () => resendVerification(context)
                               : null,
-                          child: Text(resendLabel),
+                          child: AyreText(resendLabel),
                         ),
                         TextButton(
                           onPressed: service.checking

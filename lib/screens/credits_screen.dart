@@ -46,7 +46,7 @@ class CreditsScreen extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onTap,
               style: TextButton.styleFrom(
-                foregroundColor: t.accentInk,
+                foregroundColor: t.link,
                 minimumSize: const Size.square(AppSpace.minTarget),
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
               ),

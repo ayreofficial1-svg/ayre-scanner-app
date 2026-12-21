@@ -11,9 +11,14 @@ class RecommendationHeading extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpace.sm),
     child: Semantics(
       header: true,
-      child: Text(
-        'Recommendations',
-        style: AppTypo.sectionTitle(context.tokens),
+      // At large accessibility sizes keep the final letter with the word.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          'Recommendations',
+          style: AppTypo.sectionTitle(context.tokens),
+        ),
       ),
     ),
   );

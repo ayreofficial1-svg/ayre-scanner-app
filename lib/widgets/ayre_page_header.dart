@@ -32,11 +32,25 @@ class AyrePageHeader extends StatelessWidget {
   final String backLabel;
   final bool backEnabled;
 
+  /// Width between the two 48px targets at the smallest header spacing.
+  static double compactTitleWidth(BuildContext context, double width) =>
+      width - 2 * (AppSpace.gutterOf(context) + AppSpace.minTarget + AppSpace.s8);
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
     final gutter = AppSpace.gutterOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // A bookmark with selected-state semantics still uses one icon slot.
+    final singleIcon = switch (trailing) {
+      IconButton() => true,
+      Semantics(child: IconButton()) => dark,
+      _ => false,
+    };
+    final compact = dark &&
+        singleIcon &&
+        MediaQuery.textScalerOf(context).scale(15) > 20;
     final topPad = MediaQuery.sizeOf(context).height < 480
         ? AppSpace.s8
         : (42 - top).clamp(AppSpace.s8, 42.0);
@@ -90,7 +104,7 @@ class AyrePageHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: AppSpace.s13 - 2),
+            SizedBox(width: compact ? AppSpace.s8 : AppSpace.s13 - 2),
           ],
           Expanded(
             child: Semantics(
@@ -99,8 +113,9 @@ class AyrePageHeader extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[
-            const SizedBox(width: AppSpace.s13),
-            Flexible(child: trailing!),
+            SizedBox(width: compact ? AppSpace.s8 : AppSpace.s13),
+            // A single icon needs only its tap target, even at large text sizes.
+            if (singleIcon) trailing! else Flexible(child: trailing!),
           ],
         ],
       ),

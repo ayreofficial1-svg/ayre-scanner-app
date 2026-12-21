@@ -215,7 +215,7 @@ class _SignalsSectionState extends State<SignalsSection> {
             radius: AppRadius.control,
             color: context.tokens.neutralSoft,
             padding: const EdgeInsets.all(AppSpace.s13),
-            child: Text(
+            child: AyreText(
               'Showing saved recommendations. Pull down to refresh.',
               style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
             ),
@@ -346,6 +346,7 @@ class RecommendationCard extends StatelessWidget {
     final palette = RecommendationStyle(t);
     final name = signal.name?.trim();
     final symbolStyle = AppTypo.cardTitle(t);
+    final nameScaler = AppTextScaler.figuresOf(context);
     final range = _RecommendationRange.fromSignal(signal);
     const logoSize = AppSpace.s34;
     final hasEntry = signal.entryRange != null || signal.entry?.isFinite == true;
@@ -382,11 +383,11 @@ class RecommendationCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(signal.symbol, style: symbolStyle),
+              Text(signal.symbol, style: symbolStyle, textScaler: nameScaler),
               if (name != null &&
                   name.isNotEmpty &&
                   name.toUpperCase() != signal.symbol.toUpperCase())
-                Text(name, style: AppTypo.hint(t)),
+                Text(name, style: AppTypo.hint(t), textScaler: nameScaler),
             ],
           ),
         ),
@@ -406,7 +407,12 @@ class RecommendationCard extends StatelessWidget {
               if (badge == null) return identity;
               final tickerWidth = logoSize +
                   AppSpace.s8 +
-                  singleLineTextWidth(context, signal.symbol, symbolStyle);
+                  singleLineTextWidth(
+                    context,
+                    signal.symbol,
+                    symbolStyle,
+                    textScaler: nameScaler,
+                  );
               final badgeWidth = badge.singleLineWidth(context);
               if (constraints.maxWidth < tickerWidth + AppSpace.s8 + badgeWidth) {
                 return Column(
@@ -426,7 +432,7 @@ class RecommendationCard extends StatelessWidget {
         ),
         if (!sample && (published != null || changed)) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(
+          AyreText(
             [
               if (published != null)
                 today ? 'Published today' : 'Published ${dates.formatShortDate(published)}',
@@ -528,39 +534,41 @@ class _RationaleState extends State<_Rationale> {
     final style = AppTypo.body(t, color: t.textPrimary).copyWith(
       fontSize: 15, height: 1.5,
     );
-    if (!widget.expandable) return Text(widget.text, style: style);
+    if (!widget.expandable) return AyreText(widget.text, style: style);
     return LayoutBuilder(
       builder: (context, constraints) {
         const lines = 5;
         final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+        final run = AyreText.layout(
+          widget.text,
+          MediaQuery.boldTextOf(context)
+              ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
+              : effectiveStyle,
+          MediaQuery.textScalerOf(context),
+        );
         final painter = TextPainter(
-          text: TextSpan(
-            text: widget.text,
-            style: MediaQuery.boldTextOf(context)
-                ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
-                : effectiveStyle,
-          ),
+          text: run.span,
           maxLines: lines,
           textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
+          textScaler: run.scaler,
           locale: Localizations.maybeLocaleOf(context),
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         painter.dispose();
-        final text = Text(
+        final text = AyreText(
           widget.text,
           style: style,
           maxLines: _expanded ? null : lines,
           overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
         );
         if (!overflows) return text;
-        final reduced = MediaQuery.disableAnimationsOf(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AnimatedSize(
+            AppMotion.resize(
+              context,
               alignment: AlignmentDirectional.topStart,
-              duration: reduced ? Duration.zero : AppMotion.expand,
+              duration: AppMotion.expand,
               curve: AppMotion.easeInOut,
               child: text,
             ),
@@ -568,7 +576,7 @@ class _RationaleState extends State<_Rationale> {
               expanded: _expanded,
               child: TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: t.accentInk,
+                  foregroundColor: t.link,
                   minimumSize: const Size.square(AppSpace.minTarget),
                 ),
                 onPressed: () => setState(() => _expanded = !_expanded),
@@ -600,12 +608,25 @@ class _SampleRangeBar extends StatelessWidget {
     final draw = reveal?.drive(CurveTween(
       curve: Interval(3 * _rowStagger / _revealMs, 1, curve: AppMotion.ease),
     ));
+    // Paint one pixel inside each segment to keep the split at its actual
+    // position, even when the two colours look identical in grayscale.
+    Widget segment(Color color, {required bool first}) {
+      if (!t.isDark) return ColoredBox(color: color);
+      final edge = BorderSide(color: t.surface);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          border: first ? BorderDirectional(end: edge) : BorderDirectional(start: edge),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Risk to reward · 1 : $label', style: AppTypo.bodyStrong(t)),
+          AyreText('Risk to reward · 1 : $label', style: AppTypo.bodyStrong(t)),
           const SizedBox(height: AppSpace.xs),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.control),
@@ -623,8 +644,14 @@ class _SampleRangeBar extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: riskShare, child: ColoredBox(color: t.negative)),
-                      Expanded(flex: 1000 - riskShare, child: ColoredBox(color: t.positive)),
+                      Expanded(
+                        flex: riskShare,
+                        child: segment(t.negative, first: true),
+                      ),
+                      Expanded(
+                        flex: 1000 - riskShare,
+                        child: segment(t.positive, first: false),
+                      ),
                     ],
                   ),
                 ),
@@ -749,8 +776,11 @@ class _WalkthroughLevels extends StatelessWidget {
           change: range?.exitPct,
         ),
     ];
+    // Dark previews follow the live card's neutral, target, stop sequence.
+    // The guided lesson keeps its teaching order in both themes.
     if (compact && prices.length > 1 && prices[1].field == RecommendationField.stop) {
-      prices.insert(0, prices.removeAt(1));
+      final stop = prices.removeAt(1);
+      prices.insert(t.isDark ? prices.length : 0, stop);
     }
     final labelStyle = AppTypo.hint(t).copyWith(fontWeight: FontWeight.w700);
     final priceStyle = AppTypo.value(t, fontSize: compact ? 16 : 18);
@@ -796,15 +826,19 @@ class _WalkthroughLevels extends StatelessWidget {
           });
 
           Widget row(_Level level) {
-            final label = Text(level.label, style: labelStyle);
+            final entry = t.isDark && level.field == RecommendationField.entry;
+            final label = Text(
+              level.label,
+              style: entry ? labelStyle.copyWith(color: t.textPrimary) : labelStyle,
+            );
             final value = Column(
               crossAxisAlignment: inline
                   ? CrossAxisAlignment.end
                   : CrossAxisAlignment.start,
               children: [
-                Text(level.price, style: priceStyle.copyWith(color: level.tone)),
+                AyreText(level.price, style: priceStyle.copyWith(color: level.tone)),
                 if (!compact && level.change != null)
-                  Text(
+                  AyreText(
                     formatDelta(level.change!),
                     style: AppTypo.value(t, fontSize: 12, color: level.tone),
                   ),
@@ -835,7 +869,12 @@ class _WalkthroughLevels extends StatelessWidget {
                     ? CrossAxisAlignment.center
                     : CrossAxisAlignment.start,
                 children: [
-                  AyreIcon(level.icon, size: iconSize, color: level.tone),
+                  AyreIcon(
+                    level.icon,
+                    size: iconSize,
+                    color: entry ? t.positive : level.tone,
+                    strokeWidth: entry ? 1.7 : null,
+                  ),
                   const SizedBox(width: AppSpace.xs),
                   Expanded(child: details),
                 ],
@@ -866,7 +905,9 @@ class _WalkthroughLevels extends StatelessWidget {
               for (var i = 0; i < prices.length; i++) ...[
                 if (i > 0)
                   ColoredBox(
-                    color: palette.border,
+                    color: t.isDark && prices[i].field == RecommendationField.stop
+                        ? palette.stopDivider
+                        : palette.border,
                     child: const SizedBox(height: 1),
                   ),
                 row(prices[i]),

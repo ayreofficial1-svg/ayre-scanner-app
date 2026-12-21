@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui show Gradient;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -114,6 +115,7 @@ class AyreMasthead extends StatelessWidget {
           child: CustomPaint(
             painter: _MastPainter(
               palette: p,
+              edge: t.isDark ? t.background : null,
               overlap: overlap,
               diagonal: diagonal,
             ),
@@ -155,11 +157,13 @@ class AyreMasthead extends StatelessWidget {
 class _MastPainter extends CustomPainter {
   const _MastPainter({
     required this.palette,
+    required this.edge,
     required this.overlap,
     required this.diagonal,
   });
 
   final MastPalette palette;
+  final Color? edge;
   final double overlap;
   final double diagonal;
 
@@ -194,12 +198,24 @@ class _MastPainter extends CustomPainter {
       ..lineTo(pt(0, 1).dx, pt(0, 1).dy)
       ..close();
     canvas.drawPath(motif, Paint()..color = palette.motif);
+
+    // Shade only the last few pixels, parallel to the existing diagonal.
+    if (edge case final color? when w > 0) {
+      final end = Offset(w / 2, h - diagonal / 2);
+      final start = end - Offset(diagonal / w, 1) * AppSpace.s26;
+      final shade = ui.Gradient.linear(start, end, [
+        color.withValues(alpha: 0),
+        color.withValues(alpha: 0.30),
+      ]);
+      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..shader = shade);
+    }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_MastPainter old) =>
       old.palette != palette ||
+      old.edge != edge ||
       old.overlap != overlap ||
       old.diagonal != diagonal;
 }
@@ -234,8 +250,8 @@ class AyreMastScaffold extends StatelessWidget {
     );
   }
 
-  /// The tab's mast pins independently. The diagonal behind the first card
-  /// scrolls with the card, so it never paints over the card's controls.
+  /// The diagonal behind the first card scrolls with the card, so the mast
+  /// never paints over the card's controls.
   Widget buildOverlap(BuildContext context) {
     return Stack(
       children: [
@@ -247,6 +263,7 @@ class AyreMastScaffold extends StatelessWidget {
           child: CustomPaint(
             painter: _MastPainter(
               palette: context.tokens.mast,
+              edge: context.tokens.isDark ? context.tokens.background : null,
               overlap: 0,
               diagonal: AppShape.tabMastDiagonal,
             ),

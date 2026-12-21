@@ -85,10 +85,10 @@ class PaywallPlanTile extends StatelessWidget {
           const AyreChip(label: 'Best value', tone: ChipTone.brand),
           const SizedBox(height: AppSpace.xs),
         ],
-        Text(plan.title, style: titleStyle),
+        AyreText(plan.title, style: titleStyle),
         if (detail.isNotEmpty) ...[
           const SizedBox(height: 2),
-          Text(detail, style: AppTypo.hint(t)),
+          AyreText(detail, style: AppTypo.hint(t)),
         ],
       ],
     );
@@ -101,7 +101,7 @@ class PaywallPlanTile extends StatelessWidget {
       excludeSemantics: true,
       child: AyreCard(
         onTap: enabled ? onTap : null,
-        accentEdge: selected,
+        borderColor: AppTheme.transparent,
         radius: AppRadius.control,
         color: selected ? t.accentSoft : t.surface,
         child: Row(
@@ -144,7 +144,7 @@ class PaywallPlanTile extends StatelessWidget {
                       children: [
                         description,
                         const SizedBox(height: AppSpace.xxs),
-                        Text(price, style: priceStyle),
+                        AyreText(price, style: priceStyle),
                       ],
                     );
                   }
@@ -152,7 +152,7 @@ class PaywallPlanTile extends StatelessWidget {
                     children: [
                       Expanded(child: description),
                       const SizedBox(width: AppSpace.s8),
-                      Text(price, textAlign: TextAlign.end, style: priceStyle),
+                      AyreText(price, textAlign: TextAlign.end, style: priceStyle),
                     ],
                   );
                 },
@@ -184,7 +184,7 @@ class PaywallBenefitRow extends StatelessWidget {
             child: AyreIcon(AyreGlyph.check, size: 16, color: t.accentInk),
           ),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(text, style: AppTypo.body(t))),
+          Expanded(child: AyreText(text, style: AppTypo.body(t))),
         ],
       ),
     );
@@ -233,7 +233,7 @@ class PaywallNotice extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Text(message, style: AppTypo.bodyStrong(t)),
+                    child: AyreText(message, style: AppTypo.bodyStrong(t)),
                   ),
                 ),
               ],
@@ -282,12 +282,12 @@ class PaywallTextAction extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
           child: Center(
-            child: Text(
+            child: AyreText(
               busy ? '$label…' : label,
               textAlign: TextAlign.center,
               style: AppTypo.rowLabel(
                 t,
-                color: enabled ? t.accentInk : t.textDisabled,
+                color: enabled ? t.link : t.textDisabled,
               ),
             ),
           ),
@@ -336,13 +336,13 @@ class PaywallFooter extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (selected != null) ...[
-          Text(
+          AyreText(
             '${selected.title} · ${selected.offer}',
             style: AppTypo.caption(t, color: t.textPrimary),
           ),
           const SizedBox(height: AppSpace.xs),
         ],
-        Text(
+        AyreText(
           _disclosure,
           style: AppTypo.caption(t).copyWith(height: 1.55),
         ),
@@ -395,7 +395,7 @@ class _FooterLink extends StatelessWidget {
           child: Align(
             widthFactor: 1,
             alignment: Alignment.centerLeft,
-            child: Text(label, style: AppTypo.rowLabel(t, color: t.accentInk)),
+            child: Text(label, style: AppTypo.rowLabel(t, color: t.link)),
           ),
         ),
       ),

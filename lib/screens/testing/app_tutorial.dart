@@ -419,7 +419,7 @@ class _CoachCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: AppSpace.s8,
                       children: [
-                        Text(step.toUpperCase(),
+                        AyreText(step.toUpperCase(),
                             style: AppTypo.label(t, color: t.accentInk)),
                         FittedBox(
                           fit: BoxFit.scaleDown,
@@ -468,12 +468,12 @@ class _CoachCard extends StatelessWidget {
                         'Fictional alert',
                         style: AppTypo.fieldLabel(t, color: t.accentInk),
                       ),
-                      Text(example, style: AppTypo.bodyStrong(t)),
+                      AyreText(example, style: AppTypo.bodyStrong(t)),
                     ],
                   ),
                 ),
               ),
-            Text(chapter.body, style: AppTypo.reading(t)),
+            AyreText(chapter.body, style: AppTypo.reading(t)),
             Row(
               children: [
                 if (back != null) ...[
