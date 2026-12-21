@@ -130,7 +130,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: AppSpace.s8),
           Text(
-            'Your email identifies the account and cannot be changed here.',
+            'Your email identifies the account and can’t be changed here.',
             style: AppTypo.caption(t),
           ),
         ],

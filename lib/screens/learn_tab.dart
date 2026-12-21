@@ -511,7 +511,7 @@ class _PathCardContent extends StatelessWidget {
                         const SizedBox(height: 6),
                       ],
                       AyreText(
-                        '${(index + 1).toString().padLeft(2, '0')}   /   $range',
+                        '${(index + 1).toString().padLeft(2, '0')} / $range',
                         style: c.meta.copyWith(color: accent),
                       ),
                       const SizedBox(height: 4),
@@ -530,7 +530,7 @@ class _PathCardContent extends StatelessWidget {
                                 backgroundColor: c.raised,
                                 color: c.progress,
                                 semanticsLabel:
-                                    'Path progress, $done of $total lessons complete',
+                                    'Path progress, $done of $total ${total == 1 ? 'lesson' : 'lessons'} complete',
                               ),
                             ),
                           ),

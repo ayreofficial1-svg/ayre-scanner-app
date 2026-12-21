@@ -390,7 +390,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
         ),
         AyreText(
           'The option is worth ${labMoney(result + _premium)} at expiry. '
-          "Take off the ${labMoney(_premium)} premium you paid, and you're "
+          "Take off the ${labMoney(_premium)} premium you paid, and you’re "
           'left with ${labMoney(result)} per unit, before fees and taxes.',
           style: colors.reading,
         ),
@@ -491,7 +491,7 @@ class _TimeDecayLab extends StatelessWidget {
                 ],
                 description:
                     'The curve drops more steeply as expiry gets closer. '
-                    "On the day you've picked, there is "
+                    "On the day you’ve picked, there is "
                     '${labMoney(_curve[elapsed], decimals: 2)} of time value per unit.',
                 axis: '30 days left → Expiry',
                 format: labMoney,

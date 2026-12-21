@@ -244,7 +244,7 @@ class WeeklyReportMast extends StatelessWidget {
                 final titleWidth = singleLineTextWidth(context, 'Reports', titleStyle);
                 final space = constraints.maxWidth - titleWidth - AppSpace.s8;
                 final picker = Semantics(
-                  label: '${_spokenWeekRange(week.weekStart, week.weekEnd)}. $status'
+                  label: '${date.replaceFirst('–', ' to ')}. $status'
                       '${total > 1 ? ', ${index + 1} of $total' : ''}',
                   button: onPick != null,
                   onTap: onPick,
@@ -330,9 +330,9 @@ class _ReportSummary extends StatelessWidget {
     final unknown = stocks.where((s) => !s.targetHit && !s.stopLossHit).length;
     final cells = [
       (stocks.length, 'Recommendations'),
-      (stocks.where((stock) => stock.targetHit).length, 'Exit price hit'),
+      (stocks.where((stock) => stock.targetHit).length, 'Target hit'),
       (stocks.where((stock) => stock.stopLossHit).length, 'Stop loss hit'),
-      if (unknown > 0) (unknown, 'Outcome unavailable'),
+      if (unknown > 0) (unknown, 'Result unavailable'),
     ];
     const valueSize = 21.0;
     const valueWeight = FontWeight.w800;
@@ -377,7 +377,8 @@ class _ReportSummary extends StatelessWidget {
             : Padding(
                 padding: const EdgeInsets.symmetric(horizontal: sidePadding),
                 child: Column(
-                  children: [figure, const SizedBox(height: 3), caption],
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [figure, const SizedBox(height: AppSpace.xxs), caption],
                 ),
               ),
       );
@@ -389,22 +390,18 @@ class _ReportSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final cellWidth =
-              (constraints.maxWidth - (cells.length - 1)) / cells.length -
-              2 * sidePadding;
-          final fitsInColumns = cells.every(
-            (cell) =>
-                singleLineTextWidth(context, cell.$1.toString(), valueStyle) <=
-                    cellWidth &&
-                cell.$2
-                    .split(' ')
-                    .every(
-                      (word) =>
-                          singleLineTextWidth(context, word, labelStyle) <=
-                          cellWidth,
-                    ),
-          );
-          if (!fitsInColumns) {
+          // A long caption may borrow space from its shorter neighbours
+          // before the summary needs to stack for accessibility text.
+          final available = constraints.maxWidth - (cells.length - 1);
+          final minimums = [
+            for (final (value, label) in cells)
+              2 * sidePadding + math.max(
+                singleLineTextWidth(context, value.toString(), valueStyle),
+                singleLineTextWidth(context, label, labelStyle),
+              ),
+          ];
+          final required = minimums.reduce((a, b) => a + b);
+          if (required > available) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -419,6 +416,9 @@ class _ReportSummary extends StatelessWidget {
               ],
             );
           }
+          final equalWidth = available / cells.length;
+          final equal = minimums.every((width) => width <= equalWidth);
+          final spare = (available - required) / cells.length;
           return IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -426,7 +426,10 @@ class _ReportSummary extends StatelessWidget {
                 for (final (i, (value, label)) in cells.indexed) ...[
                   if (i > 0)
                     VerticalDivider(width: 1, thickness: 1, color: t.hairline),
-                  Expanded(child: metric(value, label, stacked: false)),
+                  SizedBox(
+                    width: equal ? equalWidth : minimums[i] + spare,
+                    child: metric(value, label, stacked: false),
+                  ),
                 ],
               ],
             ),
@@ -560,9 +563,9 @@ class WeeklyResultCard extends StatelessWidget {
     final t = context.tokens;
     final loss = t.isDark ? t.negative : t.negativeText;
     final (outcome, outcomeColor) = switch (stock.outcome) {
-      'target' => ('Exit price hit', t.positiveText),
-      'stop_loss' => (sample ? 'Stop hit' : 'Stop loss hit', loss),
-      _ => ('Outcome unavailable', t.foregroundMuted),
+      'target' => ('Target hit', t.positiveText),
+      'stop_loss' => ('Stop loss hit', loss),
+      _ => ('Result unavailable', t.foregroundMuted),
     };
     final name = stock.name?.trim() ?? '';
     final hasName =
@@ -584,7 +587,7 @@ class WeeklyResultCard extends StatelessWidget {
         : null;
 
     String tradeDate(DateTime date) {
-      final label = _shortDate(date, includeYear: date.year != report.weekEnd.year);
+      final label = formatDisplayDate(date, includeYear: date.year != report.weekEnd.year);
       // Keep the day and month together in both measurement and rendering.
       return t.isDark ? label.replaceFirst(' ', '\u00A0') : label;
     }
@@ -592,7 +595,7 @@ class WeeklyResultCard extends StatelessWidget {
     final entryLabel = entryPrice == null
         ? 'Entry price'
         : stock.dateOfRecommendation == null
-        ? 'Entry price · Week start ${tradeDate(report.weekStart)}'
+        ? 'Price at week start · ${tradeDate(report.weekStart)}'
         : 'Entry price · ${tradeDate(stock.dateOfRecommendation!)}';
     final exitLabel = exitPrice == null
         ? 'Exit price'
@@ -1028,7 +1031,9 @@ class _ExpandToggle extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
               child: AyreText(
-                expanded ? 'Show less' : 'See all $count stocks',
+                expanded
+                    ? 'Show less'
+                    : count == 1 ? 'See 1 stock' : 'See all $count stocks',
                 style: AppTypo.ui(
                   fontSize: AppTextScale.body,
                   fontWeight: FontWeight.w700,
@@ -1135,83 +1140,14 @@ class WeeklyReportSkeleton extends StatelessWidget {
 
 // ─── Formatting ────────────────────────────────────────────────────────────
 
-/// The week as a compact range with the year — "1 – 8 Sep 2026",
-/// "28 Sep – 4 Oct 2026". When the week straddles New Year each end carries
-/// its own year ("29 Dec 2026 – 4 Jan 2027"). Computed from the plain ISO
-/// dates the backend sends, so the display format can change without a data
-/// migration.
+/// Print a shared month or year only once, including across New Year.
 String formatWeekRange(DateTime start, DateTime end) {
-  const dash = '\u2009–\u2009';
-  if (start.year != end.year) {
-    return '${_shortDate(start)}$dash${_shortDate(end)}';
-  }
-  if (start.month == end.month) {
-    return '${start.day}$dash${end.day} ${_monthAbbrev[end.month - 1]} '
-        '${end.year}';
-  }
-  return '${start.day} ${_monthAbbrev[start.month - 1]}$dash'
-      '${end.day} ${_monthAbbrev[end.month - 1]} ${end.year}';
+  final sameYear = start.year == end.year;
+  final first = sameYear && start.month == end.month
+      ? start.day.toString()
+      : formatDisplayDate(start, includeYear: !sameYear);
+  return '$first–${formatDisplayDate(end)}';
 }
-
-/// The long spoken form — "1st September to 8th September 2026" — used only
-/// for screen-reader labels, where "1 – 8 Sep" would be read poorly.
-String _spokenWeekRange(DateTime start, DateTime end) {
-  if (start.year == end.year) {
-    return '${_ordinalDay(start)} to ${_ordinalDay(end)} ${end.year}';
-  }
-  return '${_ordinalDay(start)} ${start.year} to '
-      '${_ordinalDay(end)} ${end.year}';
-}
-
-const List<String> _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const List<String> _monthAbbrev = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _ordinalDay(DateTime date) =>
-    '${date.day}${_ordinalSuffix(date.day)} ${_monthNames[date.month - 1]}';
-
-String _ordinalSuffix(int day) {
-  if (day >= 11 && day <= 13) return 'th';
-  switch (day % 10) {
-    case 1:
-      return 'st';
-    case 2:
-      return 'nd';
-    case 3:
-      return 'rd';
-    default:
-      return 'th';
-  }
-}
-
-String _shortDate(DateTime date, {bool includeYear = true}) =>
-    '${date.day} ${_monthAbbrev[date.month - 1]}${includeYear ? ' ${date.year}' : ''}';
 
 String _compactRupees(num value) {
   final decimals = value == value.roundToDouble() ? 0 : 2;

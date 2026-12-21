@@ -36,7 +36,7 @@ class _LevelsLab extends StatefulWidget {
 enum _Level {
   stop('Stop loss', AyreGlyph.down),
   entry('Entry', AyreGlyph.handle),
-  exit('Exit price', AyreGlyph.up);
+  exit('Target', AyreGlyph.up);
 
   const _Level(this.title, this.icon);
   final String title;
@@ -177,7 +177,7 @@ class _LevelsLabState extends State<_LevelsLab> {
               _prediction != 'skip' && stop == 85 && entry == 100 && exit == 120
                   ? 'You chose “$_prediction”. Moving the stop loss ₹5 lower makes the loss you planned for bigger. It grows from ₹10 to ₹15 per share.'
                   : 'Your entry is ${labMoney(entry)}. The stop loss sits ${labMoney(entry - stop)} '
-                        'below it, and the exit price sits ${labMoney(exit - entry)} above it.',
+                        'below it, and the target sits ${labMoney(exit - entry)} above it.',
               style: c.reading,
             ),
           ),
@@ -322,7 +322,7 @@ class _LevelsLabState extends State<_LevelsLab> {
           runSpacing: 6,
           children: [
             AyreText(
-              'Risk ${signedLabMoney(-risk)} · Reward ${signedLabMoney(reward)}',
+              'Risk ${signedLabMoney(-risk)} · Gain ${signedLabMoney(reward)}',
               style: c.label,
             ),
             DecoratedBox(
@@ -335,12 +335,9 @@ class _LevelsLabState extends State<_LevelsLab> {
                   horizontal: 12,
                   vertical: 6,
                 ),
-                child: Figure(
-                  '1 : $ratio',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: c.forest,
-                  semanticsLabel: 'Risk to reward, 1 to $ratio',
+                child: AyreText(
+                  'Risk ₹1, Gain ₹$ratio',
+                  style: c.label.copyWith(color: c.forest),
                 ),
               ),
             ),
@@ -370,7 +367,7 @@ class _LevelsLabState extends State<_LevelsLab> {
         ),
         if (!enabled)
           AyreText(
-            'Stop loss ${labMoney(stop)} · Entry ${labMoney(entry)} · Exit price ${labMoney(exit)}',
+            'Stop loss ${labMoney(stop)} · Entry ${labMoney(entry)} · Target ${labMoney(exit)}',
             style: c.meta,
           )
         else
@@ -488,7 +485,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
           },
         ),
         AyreSlider(
-          title: 'Reward for each ₹1 of risk',
+          title: 'Gain for each ₹1 of risk',
           value: _multiple,
           min: .5,
           max: 5,
@@ -673,7 +670,7 @@ class _GapStopLabState extends State<_GapStopLab> {
 
 enum _PathKind {
   stop('Stop loss', [100, 103, 98, 95, 90]),
-  exit('Exit price', [100, 96, 104, 112, 120]),
+  exit('Target', [100, 96, 104, 112, 120]),
   neither('Neither', [100, 106, 97, 110, 103]);
 
   const _PathKind(this.label, this.prices);
@@ -733,7 +730,7 @@ class _PricePathLabState extends State<_PricePathLab> {
                 ? 'Moment ${step + 1} of 5'
                 : switch (_kind) {
                     _PathKind.stop => 'Stop loss hit · ↓ −10%',
-                    _PathKind.exit => 'Exit price hit · ↑ +20%',
+                    _PathKind.exit => 'Target hit · ↑ +20%',
                     _PathKind.neither => 'Still open · Neither level was reached',
                   };
             return LabColumn(
@@ -745,7 +742,7 @@ class _PricePathLabState extends State<_PricePathLab> {
                   hit: step == 4 && _kind != _PathKind.neither,
                   description:
                       '${_kind.label} path, moment ${step + 1}. The price is ${labMoney(price)}. '
-                      'The stop loss is ₹90 and the exit price is ₹120.',
+                      'The stop loss is ₹90 and the target is ₹120.',
                 ),
               ],
             );
@@ -790,7 +787,7 @@ class _PricePlot extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!gap)
-              AyreText('Exit price ₹120', style: c.meta.copyWith(color: c.gain)),
+              AyreText('Target ₹120', style: c.meta.copyWith(color: c.gain)),
             TweenAnimationBuilder<double>(
               key: ValueKey(hit),
               tween: Tween(begin: hit && motion ? 0 : 1, end: 1),
@@ -1230,7 +1227,7 @@ class _RecommendationLab extends StatelessWidget {
           RecommendationField.target: (
             label: 'Target · ₹120',
             explanation:
-                'The target is ₹20 above your entry. The 20% shows how far apart those two prices are. It cannot tell you how likely it is that the price gets there.',
+                'The target is ₹20 above your entry. The 20% shows how far apart those two prices are. It can’t tell you how likely it is that the price gets there.',
           ),
           RecommendationField.rationale: (
             label: 'Why the analyst published the recommendation',
@@ -1238,9 +1235,9 @@ class _RecommendationLab extends StatelessWidget {
                 'The rationale explains the evidence behind the recommendation. In this example, if repeat orders fell, that would weaken the argument. When you read a report with a date on it, check whether there have been updates since it was published.',
           ),
           RecommendationField.riskReward: (
-            label: 'Risk and reward · 1 to 2',
+            label: 'Risk ₹1, Gain ₹2.00',
             explanation:
-                'The stop loss is ₹10 from your entry, and the target is ₹20 away. The needle sits one third of the way from the stop loss to the target. This gauge only compares distances. It cannot predict which level the price will reach.',
+                'The stop loss is ₹10 from your entry, and the target is ₹20 away. The needle sits one third of the way from the stop loss to the target. This gauge only compares distances. It can’t predict which level the price will reach.',
           ),
         },
         card: (mark) => RecommendationCard(
@@ -1344,9 +1341,9 @@ class _ReportExample extends StatelessWidget {
           explanation: 'The report starts on 9 Jun, at ₹100.',
         ),
         ReportField.outcome: (
-          label: target ? 'Exit price hit' : 'Stop loss hit',
+          label: target ? 'Target hit' : 'Stop loss hit',
           explanation: target
-              ? 'The report records the exit price you planned, ₹120.'
+              ? 'The report shows the target of ₹120 was hit.'
               : 'The price reached the stop loss. The report records a loss at ₹90.',
         ),
         ReportField.exit: (

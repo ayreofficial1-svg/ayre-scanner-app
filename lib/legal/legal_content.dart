@@ -27,11 +27,13 @@ class LegalDocument {
     required this.title,
     required this.sections,
     this.intro,
+    this.summary,
     this.showLastUpdated = true,
   });
 
   final String title;
   final String? intro;
+  final String? summary;
   final List<LegalSection> sections;
   final bool showLastUpdated;
 }
@@ -56,7 +58,10 @@ const String kResearchDisclosure = '$kResearchNotice $kMarketRiskStatement';
 // ════════════════════════════════════════════════════════════════════════════
 
 final LegalDocument kTermsDocument = LegalDocument(
-  title: 'Terms and Conditions',
+  title: 'Terms and conditions',
+  summary: 'You agree to these terms when you use the app. It provides '
+      'general research. You decide whether to trade and place any orders '
+      'through your own broker.',
   intro:
       'These Terms and Conditions govern your use of the $kBrandName app and '
       'the research content in it. Please read them with the Risk Disclosure, '
@@ -81,14 +86,14 @@ final LegalDocument kTermsDocument = LegalDocument(
       heading: '2. What the app provides',
       paragraphs: ['The app is a research service. It gives you:'],
       bullets: [
-        'Recommendations: research on listed Indian equities, each '
-            'with a short rationale and, where published, indicative entry, '
-            'exit price and stop loss price levels, a direction (bullish or '
+        'Recommendations: each covers a listed Indian share and explains '
+            'the analyst’s reasons. Where published, it includes indicative '
+            'entry, target and stop loss levels, a direction (bullish or '
             'bearish) and the date it was added.',
-        'Weekly Report: a record of recommendations that were closed during a '
-            'week, showing entry and exit prices, the outcome (exit price or '
+        'Weekly report: a record of recommendations that were closed during a '
+            'week, showing entry and exit prices, the outcome (target or '
             'stop loss) and the resulting return per share.',
-        'Market Insight: short written notes from the Research Analyst.',
+        'Market insight: short written notes from the Research Analyst.',
         'Learn: educational articles about markets and investing.',
         'Alerts: in-app and push notifications about new recommendations and other '
             'messages from the Research Analyst.',
@@ -117,12 +122,12 @@ final LegalDocument kTermsDocument = LegalDocument(
       bullets: [
         'You must be an adult (18 or over) and legally able to enter into a '
             'contract in India.',
-        'You create your own account in the app with your name, e-mail '
-            'address and a password, and sign in with your e-mail and '
+        'You create your own account in the app with your name, email '
+            'address and a password, and sign in with your email and '
             'password. Give accurate details. Your password is personal to '
-            'you; do not share it. You are responsible for activity under '
+            'you. Don’t share it. You’re responsible for activity under '
             'your account.',
-        'Verifying your e-mail address is requested but is not currently '
+        'Verifying your email address is requested but is not currently '
             'required to use the app. This may change, in which case the app '
             'will tell you.',
         'Tell the Research Analyst promptly if you think your account has '
@@ -140,7 +145,7 @@ final LegalDocument kTermsDocument = LegalDocument(
             'finances and risk tolerance, and where needed take advice from a '
             'qualified professional. Any investment you make is your own '
             'decision and at your own risk.',
-        'Price levels shown with a recommendation (entry, exit price, stop loss) are '
+        'Price levels shown with a recommendation (entry, target, stop loss) are '
             'indicative research levels, not orders and not promises that the '
             'price will reach them. Markets can gap, halt or hit circuit '
             'limits, so a stop loss may not be executed at the level shown.',
@@ -149,25 +154,25 @@ final LegalDocument kTermsDocument = LegalDocument(
     LegalSection(
       heading: '6. Recommendations, updates and withdrawal',
       bullets: [
-        'A recommendation is shown only while it is active. The Research Analyst may '
-            'change, close, withdraw or replace a recommendation at any time, and an '
-            'updated or withdrawn recommendation may not always be accompanied by a '
-            'notification. Check the app before you act.',
+        'A recommendation appears only while it’s active. The Research Analyst '
+            'may change, close, withdraw or replace it at any time. You may '
+            'not receive a notification when a recommendation changes or is '
+            'withdrawn. Check the app before you act.',
         'The date shown is the publication date, or the date added for older recommendations. '
             'Prices move after publication, so a level that was reasonable '
             'when published may no longer be.',
         'Notifications depend on your device, network and settings and may be '
-            'delayed or not delivered. Do not rely on a notification alone.',
+            'delayed or not delivered. Don’t rely on a notification alone.',
       ],
     ),
     LegalSection(
-      heading: '7. Weekly Report and past results',
+      heading: '7. Weekly report and past results',
       paragraphs: [
-        'The Weekly Report records recommendations that were closed in the '
+        'The weekly report records recommendations that were closed in the '
             'period shown, with entry and exit prices and outcomes as recorded '
             'by the Research Analyst. $kWeeklyReportScope',
         'Returns shown are per share, before brokerage, taxes, charges and '
-            'slippage, and do not represent what any user earned. Past results '
+            'slippage, and don’t represent what any user earned. Past results '
             'are not an indication of future performance. See the Risk '
             'Disclosure for more.',
       ],
@@ -176,7 +181,7 @@ final LegalDocument kTermsDocument = LegalDocument(
       heading: '8. Third-party content',
       paragraphs: [
         'The app does not show live or delayed market prices, index levels '
-            'or similar market data. Entry, exit and stop loss levels are '
+            'or similar market data. Entry, target and stop loss levels are '
             'typed by the Research Analyst when a recommendation is '
             'published. Company logos are bundled with the app with '
             'attribution to AllInvestView.',
@@ -233,19 +238,20 @@ final LegalDocument kTermsDocument = LegalDocument(
     LegalSection(
       heading: '13. Liability',
       paragraphs: [
-        'Investments in securities are subject to market risk, and losses can '
-            'result from following or not following any recommendation. To the '
-            'extent permitted by law, the Research Analyst is not liable for '
-            'losses that arise from market movements, from your investment '
-            'decisions, or from delays, interruptions or errors in data, '
-            'networks, devices or third-party services outside the Research '
-            'Analyst’s reasonable control.',
+        'Investments in securities involve market risk. You can lose money '
+            'whether or not you follow a recommendation. To the extent permitted '
+            'by law, the Research Analyst isn’t liable for losses caused by '
+            'market movements or your investment decisions. The same limit '
+            'applies to losses caused by delays, interruptions or errors in '
+            'data, networks, devices or third-party services outside the '
+            'Research Analyst’s reasonable control.',
         'Nothing in these Terms excludes or limits liability for fraud or '
-            'wilful misconduct, or any duty or liability the Research Analyst '
-            'has under the SEBI Act, the SEBI (Research Analysts) Regulations, '
-            '2014 or other law that cannot lawfully be excluded, and nothing '
-            'here limits your right to complain to SEBI or to seek remedies '
-            'before the appropriate forum.',
+            'wilful misconduct. These Terms also preserve all duties and '
+            'liabilities of the Research Analyst that can’t lawfully be '
+            'excluded under the SEBI Act, the SEBI (Research Analysts) '
+            'Regulations, 2014 or any other law. Nothing here limits your '
+            'right to complain to SEBI or seek remedies before the appropriate '
+            'forum.',
         'The service is provided on an “as available” basis. The Research '
             'Analyst does not guarantee that the app will be uninterrupted or '
             'error-free.',
@@ -266,7 +272,7 @@ final LegalDocument kTermsDocument = LegalDocument(
             'quickly and in any case within the period SEBI prescribes. If you '
             'are not satisfied you can escalate through SEBI’s SCORES portal '
             'and the SMART ODR (online dispute resolution) portal. The '
-            'Grievance Redressal screen under Legal gives the full steps. '
+            'Make a complaint page in Profile gives the full steps. '
             'Nothing in these Terms prevents you from using these routes.',
       ],
     ),
@@ -286,7 +292,7 @@ final LegalDocument kTermsDocument = LegalDocument(
             'requirements change or the service changes. The date of the '
             'latest version is shown at the top. Material changes will be '
             'notified in the app. If you keep using the app after a change, '
-            'you accept the updated Terms; if you do not agree, stop using the '
+            'you accept the updated Terms; if you don’t agree, stop using the '
             'app and ask for your account to be closed.',
       ],
     ),
@@ -358,7 +364,9 @@ final LegalDocument kMitcDocument = LegalDocument(
 // ════════════════════════════════════════════════════════════════════════════
 
 final LegalDocument kRiskDocument = LegalDocument(
-  title: 'Risk Disclosure',
+  title: 'Risk disclosure',
+  summary: 'You can lose money. A stop loss may execute at a different price '
+      'than planned. Past results don’t predict future returns.',
   intro: '$kMarketRiskStatement $kSebiRegistrationDisclaimer',
   sections: [
     LegalSection(
@@ -376,8 +384,8 @@ final LegalDocument kRiskDocument = LegalDocument(
         'A recommendation is the Research Analyst’s view at the time of publication. It '
             'may prove wrong. No method of analysis, however carefully '
             'applied, predicts markets reliably.',
-        'Entry, exit price and stop loss levels are indicative. The price '
-            'may never reach the entry or exit price, or may move through '
+        'Entry, target and stop loss levels are indicative. The price '
+            'may never reach the entry or target, or may move through '
             'it quickly.',
         'A stop loss limits risk only if it is executed. Gaps at the open, '
             'trading halts, circuit limits, low liquidity and fast markets '
@@ -393,7 +401,7 @@ final LegalDocument kRiskDocument = LegalDocument(
     LegalSection(
       heading: 'Derivatives (futures and options)',
       paragraphs: [
-        'Some entries in the Weekly Report may describe trades in options or '
+        'Some entries in the weekly report may describe trades in options or '
             'other derivatives. Derivatives are leveraged and complex, can '
             'lose value very quickly, and options can expire worthless. SEBI’s '
             'own studies have found that a large majority of individual '
@@ -403,15 +411,15 @@ final LegalDocument kRiskDocument = LegalDocument(
       ],
     ),
     LegalSection(
-      heading: 'Weekly Report and past results',
+      heading: 'Weekly report and past results',
       bullets: [
-        'The Weekly Report shows results of past recommendations. Past '
+        'The weekly report shows results of past recommendations. Past '
             'performance is not indicative of future results.',
         'Figures are per share and before brokerage, taxes, charges and '
             'slippage. Your own results would differ depending on when and '
             'at what price you entered and exited, and whether you acted at '
             'all.',
-        'The Weekly Report covers the period shown only and does not '
+        'The weekly report covers the period shown only and does not '
             'represent the return of any user, portfolio or strategy.',
         kWeeklyReportScope,
       ],
@@ -421,7 +429,7 @@ final LegalDocument kRiskDocument = LegalDocument(
       paragraphs: [
         'The Research Analyst may test ideas on historical data. Such tests '
             'are hypothetical: they are built with hindsight, ignore costs '
-            'and the effect of real-time trading, and do not represent actual '
+            'and the effect of real-time trading, and don’t represent actual '
             'trading. Historical or back-tested results, if ever shown, are '
             'not actual performance and are no guide to future results.',
       ],
@@ -686,7 +694,10 @@ final LegalDocument kInvestorCharterDocument = LegalDocument(
 // ════════════════════════════════════════════════════════════════════════════
 
 final LegalDocument kPrivacyDocument = LegalDocument(
-  title: 'Privacy Policy',
+  title: 'Privacy policy',
+  summary: 'We use account and device data to run the app and deliver alerts. '
+      'You can ask us to correct or delete your data. We must keep some '
+      'records by law.',
   intro:
       'This policy explains what personal data the $kBrandName app handles, '
       'why, who sees it, how long it is kept, and the choices and rights you '
@@ -708,42 +719,40 @@ final LegalDocument kPrivacyDocument = LegalDocument(
       heading: '2. What data is handled',
       paragraphs: ['The app is designed to collect as little as possible.'],
       bullets: [
-        'Account data: the name, e-mail address and password you give when '
+        'Account data: the name, email address and password you give when '
             'you register. Accounts are provided by Google Firebase '
             'Authentication. Your password is stored by Firebase in '
             'protected form; the Research Analyst and the app’s server do '
-            'not see or store it. Whether your e-mail address is verified is '
+            'not see or store it. Whether your email address is verified is '
             'also recorded. If you edit your profile name, the new name is '
             'saved on your account.',
         'Sign-in session: while you are signed in, the app keeps a sign-in '
             'on your device and sends a short-lived token with its requests '
             'so the server can confirm you are a signed-in user. The server '
             'reads the token but does not store your account details.',
-        'E-mails from the service: Firebase sends the e-mail verification '
+        'Emails from the service: Firebase sends the email verification '
             'and password-reset messages you request.',
         'Notification data: if push notifications are on, your device’s '
             'Firebase Cloud Messaging token, the platform (Android or iOS), '
             'the app version, and the times it was registered and last seen. '
             'The token is stored on the server together with an internal '
             'account identifier, so notifications can be tied to a signed-in '
-            'account, but not with your name or e-mail address.',
+            'account, but not with your name or email address.',
         'Data kept on your device: your settings (alerts, text size, theme), '
-            'a list of alerts the app has recorded, which recommendations you have '
+            'your alert history, which recommendations you have '
             'seen, and cached research content (recommendations, articles, notes and '
             'reports) so screens load quickly. Alerts, '
             'records of recommendations you’ve seen and cached articles are cleared when you '
             'sign out or a different account signs in.',
-        'Technical data: like most online services, the server and hosting '
-            'provider record technical information about requests, such as '
-            'IP address, time, device or app type and errors, for security '
-            'and fault finding.',
+        'Technical data: the server and hosting provider log request details '
+            'for security and fault finding. These include your IP address, '
+            'the time, device or app type and any errors.',
         'Messages to support: anything you send when you write to the '
-            'Research Analyst, such as your e-mail address and message.',
-        'Client records: if you become a client of the Research Analyst, '
+            'Research Analyst, such as your email address and message.',
+        'Client records: if you become a client, the Research Analyst collects '
             'onboarding, KYC, agreement, payment and communication records '
-            'are collected through the Research Analyst’s onboarding '
-            'process, outside the app, and are handled under this policy '
-            'and SEBI’s record-keeping requirements.',
+            'during onboarding outside the app. This policy and SEBI’s '
+            'record-keeping requirements apply to those records.',
       ],
     ),
     LegalSection(
@@ -759,7 +768,7 @@ final LegalDocument kPrivacyDocument = LegalDocument(
       heading: '4. Why it is used',
       bullets: [
         'To create your account, let you sign in and use the app, and send you '
-            'verification and password-reset e-mails.',
+            'verification and password-reset emails.',
         'To deliver notifications you have chosen to receive (push token).',
         'To keep the app secure, find faults and prevent misuse (technical '
             'data).',
@@ -785,7 +794,7 @@ final LegalDocument kPrivacyDocument = LegalDocument(
       heading: '6. Who else receives data',
       bullets: [
         'Google (Firebase Authentication) keeps your account and sends '
-            'verification and password-reset e-mails.',
+            'verification and password-reset emails.',
         'Google (Firebase Cloud Messaging) delivers push notifications and '
             'receives the device token and message content for that purpose.',
         'The hosting provider that runs the app’s servers processes data on '
@@ -817,10 +826,10 @@ final LegalDocument kPrivacyDocument = LegalDocument(
             'are removed as described above.',
         'Technical logs are kept only as long as needed for security and '
             'fault finding, and for any minimum period the law requires.',
-        'Records the Research Analyst must keep by SEBI regulation, '
-            'including client and recommendation records, are kept for the '
-            'period required (currently five years) even if you ask for '
-            'erasure, and are not used for other purposes.',
+        'The Research Analyst keeps the records SEBI requires, including client '
+            'and recommendation records, for the required period (currently '
+            'five years). This applies even if you request erasure, and these '
+            'records aren’t used for other purposes.',
         'Data on your device is under your control and is removed when you '
             'clear app data or uninstall.',
       ],
@@ -858,7 +867,7 @@ final LegalDocument kPrivacyDocument = LegalDocument(
             'No system is completely secure. If a personal data breach '
             'affects you, you and the Data Protection Board will be '
             'informed as the law requires. Use a strong password that you '
-            'do not use elsewhere, protect your device, and sign out on shared '
+            'don’t use elsewhere, protect your device, and sign out on shared '
             'devices.',
       ],
     ),
@@ -893,90 +902,89 @@ class LegalFaq {
 final List<LegalFaq> kLegalFaqs = [
   const LegalFaq(
     'What is $kBrandName?',
-    '$kBrandName is a research service run by an individual SEBI-registered '
-        'Research Analyst. It publishes research recommendations on listed '
-        'Indian stocks, a record of closed recommendations, market notes '
-        'and learning articles.',
+    'An individual SEBI-registered Research Analyst runs $kBrandName. '
+        'The app publishes recommendations on listed Indian shares, weekly '
+        'reports on closed recommendations, market notes and lessons.',
   ),
   LegalFaq(
     'Is the Research Analyst registered with SEBI?',
-    'Yes. The registration number, validity and related details are under '
-        'Legal > Research Analyst information. You can also verify them on '
-        'SEBI’s website. $kSebiRegistrationDisclaimer',
+    'Yes. Open Profile > Legal and disclosures > Registration and disclosures '
+        'for the registration number and validity. You can check these details '
+        'on SEBI’s website. $kSebiRegistrationDisclaimer',
   ),
   const LegalFaq(
     'Can I buy or sell stocks in the app?',
-    'No. $kBrandName only publishes research. It does not place orders or hold '
-        'your money or securities. You place any trade yourself through '
-        'your own broker.',
+    'No. $kBrandName doesn’t place orders or hold your money or securities. '
+        'You place trades through your own broker.',
   ),
   const LegalFaq(
     'Is a recommendation personal advice for me?',
-    'No. Recommendations are general research published to subscribers. They are not '
-        'based on your finances or risk appetite, so consider your own '
-        'situation before acting.',
+    'No. All subscribers get the same research. It doesn’t take account of '
+        'your finances or how much risk you’re willing to take. Consider '
+        'your own situation before acting.',
   ),
   const LegalFaq(
     'Are returns guaranteed?',
-    'No. Nobody can guarantee returns in the securities market. Any '
-        'assured-return offer is prohibited and should be reported to SEBI.',
+    'No. Nobody can guarantee returns in the securities market. Offers of '
+        'guaranteed returns are prohibited. Report them to SEBI.',
   ),
   const LegalFaq(
-    'What do entry, exit and stop loss mean?',
-    'They are indicative price levels from the research: where the recommendation '
-        'was considered, a level where profit may be booked, and a level at '
-        'which the recommendation is considered wrong. They are not orders, and the '
-        'market may not trade at them or may jump past them.',
+    'What do entry, target and stop loss mean?',
+    'Entry is the starting price. The target is where the analyst hopes the '
+        'price will go. A stop loss is a plan to exit if it falls. These levels '
+        'aren’t orders. Prices may never reach them or may jump past them. '
+        'The exit price is the price at which a trade actually closes.',
   ),
   const LegalFaq(
-    'What is the Weekly Report?',
-    'It records recommendations closed in a week, with entry and exit prices '
-        'and whether the exit price or stop loss was hit. Returns are per share '
-        'and before costs and taxes. It shows past results only and does not '
-        'indicate future performance.',
+    'What is the weekly report?',
+    'It shows recommendations closed that week, their entry and exit prices '
+        'and the result, such as “Target hit” or “Stop loss hit”. Returns are '
+        'per share before costs and taxes. Past results don’t predict '
+        'future performance.',
   ),
   const LegalFaq(
     'Does the app show live prices?',
-    'No. The app does not show market prices. The levels in a recommendation '
-        'were set by the Research Analyst when it was published and may differ '
-        'from where the stock trades now. Check your broker’s live price '
-        'before placing any order.',
+    'No. The analyst sets the price levels when publishing a recommendation. '
+        'Prices may have changed since then. Check the live price with your '
+        'broker before placing an order.',
   ),
   const LegalFaq(
     'Does $kBrandName use artificial intelligence?',
-    'See Legal > Research Analyst information for the Research Analyst’s '
-        'disclosure on the use of AI tools.',
+    'Open Profile > Legal and disclosures > Registration and disclosures '
+        'to read how the Research Analyst uses AI tools.',
   ),
   const LegalFaq(
     'What data does the app collect?',
-    'Your name, e-mail address and password (held by Google Firebase '
-        'Authentication), a notification token if you allow push, and basic '
-        'technical logs. It does not collect your location, contacts or '
-        'trading account details. Read the Privacy Policy for details and '
-        'your rights.',
+    'Google Firebase Authentication holds your name, email address and '
+        'password. The service keeps technical logs and a device token if '
+        'you allow push notifications. It doesn’t collect your location, '
+        'contacts or trading account details. The privacy policy explains '
+        'what else is stored and your rights.',
   ),
   const LegalFaq(
     'How do I stop notifications?',
-    'Open Profile > Settings and turn off push notifications or recommendation '
-        'alerts. You can also change notification permission in your phone’s '
-        'settings. Turn off the separate daily reminder on the daily lesson screen.',
+    'Open Profile > Settings. Turn off Push notifications to stop phone '
+        'alerts, or Recommendation alerts to stop new and revised recommendations. '
+        'Turn off Alert history to stop saving alerts. Manage the daily '
+        'reminder separately in Today’s concept.',
   ),
   const LegalFaq(
-    'How do I close my account or have my data erased?',
-    'Open Profile > Settings > Delete account. For other erasure requests, '
-        'write to the privacy contact in the Privacy Policy. Records that SEBI '
-        'regulations require the Research Analyst to keep will be retained '
-        'for the required period.',
+    'How do I close my account or ask you to delete my data?',
+    'Open Profile > Settings > Delete account. For other requests, write to '
+        'the privacy contact in the privacy policy. The Research Analyst must '
+        'keep some records for as long as SEBI requires.',
   ),
   const LegalFaq(
-    'Will the Research Analyst ever ask for my passwords, OTPs or money?',
-    'Never. Do not share your trading, demat or bank credentials or OTPs '
-        'with anyone, and do not hand over money for investing.',
+    'Will the Research Analyst ever ask for my passwords, OTPs or money to invest?',
+    'Never. Don’t share your trading, demat or bank sign-in details or '
+        'one-time passwords (OTPs) with anyone. Don’t give the Research '
+        'Analyst money to invest for you.',
   ),
   const LegalFaq(
     'How do I make a complaint?',
-    'Write to the Research Analyst first. If it is not resolved, escalate '
-        'to SEBI SCORES and the SMART ODR portal. Steps and contacts are '
-        'under Legal > Grievance redressal.',
+    'Open Profile > Make a complaint for steps and contact details. Write '
+        'to the Research Analyst first. If the issue remains unresolved, '
+        'you can use SEBI’s SCORES complaint portal and then SMART ODR '
+        'for eligible disputes.',
   ),
 ];

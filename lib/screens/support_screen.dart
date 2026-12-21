@@ -48,7 +48,7 @@ class SupportScreen extends StatelessWidget {
       children: [
         Text(
           'Write to the team with what you were doing and what you expected '
-          'instead. Including the version below usually saves a round trip.',
+          'instead. Including the app version below helps us fix it faster.',
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.sectionGap),

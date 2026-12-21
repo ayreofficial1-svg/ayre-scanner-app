@@ -1,31 +1,6 @@
-import 'dart:math';
-
-/// The wording for every notification the app writes itself.
-///
-/// Matches the backend copy for notices the app records itself or receives
-/// without the notification text.
-///
-/// Language rule: plain words only. A heading is two or three words, followed
-/// by the stock, then one short line.
+/// Shared wording for alerts shown or saved by the app.
 class NotificationCopy {
   const NotificationCopy._();
-
-  static final Random _random = Random();
-  static final Map<String, int> _last = {};
-
-  // ── Pools ────────────────────────────────────────────────────────────────
-
-  static const _exitProfit = <String>[
-    'Book Profit',
-    'Exit recommendation',
-    'Time to Exit',
-    'Take Profit',
-  ];
-
-  // Used when the exit is at a loss: "Book Profit" would be wrong there.
-  static const _exitLoss = <String>['Exit recommendation', 'Time to Exit'];
-
-  // ── Public ───────────────────────────────────────────────────────────────
 
   static ({String title, String body}) signal({
     required String stock,
@@ -39,20 +14,41 @@ class NotificationCopy {
     return (title: '$heading: $stock', body: body);
   }
 
-  /// An exit call, with the profit or loss in the body.
+  static String exitTitle(String stock) =>
+      stock.isEmpty ? 'Exit update' : 'Exit update: $stock';
+
+  // Older pushes may have the stock only in the notification title.
+  static String exitStock(String title, {String name = '', String symbol = ''}) {
+    final separator = title.indexOf(':');
+    final fromTitle = separator < 0 ? '' : title.substring(separator + 1).trim();
+    final stock = name.isEmpty ? fromTitle : name;
+    // Prefer the symbol when the full name would exceed the title budget.
+    if (symbol.isNotEmpty && (stock.isEmpty || exitTitle(stock).length > 40)) {
+      return symbol;
+    }
+    return stock;
+  }
+
+  static String exitBody(String body) => body
+      .replaceAll('Exit price hit', 'Target hit')
+      .replaceAll('Stop hit', 'Stop loss hit')
+      .replaceAll('Open Alerts', 'Open Alert history');
+
   static ({String title, String body}) exitSignal({
     required String stock,
     required num profit,
+    String? outcome,
   }) {
-    final loss = profit < 0;
-    final pool = loss ? _exitLoss : _exitProfit;
-    final heading = profit == 0
-        ? 'Exit recommendation'
-        : pool[_pick(loss ? 'exit-loss' : 'exit', pool.length)];
-    final label = loss ? 'Loss' : profit > 0 ? 'Profit' : 'Flat';
+    // A gain or loss alone doesn't tell us which level was hit.
+    final label = switch (outcome) {
+      'target' || 'target_hit' => 'Target hit',
+      'stop_loss' || 'stop_loss_hit' => 'Stop loss hit',
+      _ => profit < 0 ? 'Loss' : profit > 0 ? 'Gain' : 'No change',
+    };
     return (
-      title: '$heading: $stock',
-      body: '$label ${_direction(profit)}${formatRupees(profit.abs())}. Open Alerts for details.',
+      title: exitTitle(stock),
+      body: '$label ${_direction(profit)}${formatRupees(profit.abs())}. '
+          'Open Alert history for details.',
     );
   }
 
@@ -90,16 +86,5 @@ class NotificationCopy {
   static num? parseAmount(Object? raw) {
     if (raw == null) return null;
     return num.tryParse(raw.toString().replaceAll(',', '').trim());
-  }
-
-  // ── Internals ────────────────────────────────────────────────────────────
-
-  /// Random index that never repeats the previous one for the same [key].
-  static int _pick(String key, int length) {
-    if (length <= 1) return 0;
-    var index = _random.nextInt(length);
-    if (index == _last[key]) index = (index + 1 + _random.nextInt(length - 1)) % length;
-    _last[key] = index;
-    return index;
   }
 }

@@ -270,7 +270,7 @@ class _StoryActions extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ExcludeSemantics(
-                    child: Text(step, style: AppTypo.meta(t)),
+                    child: AyreText(step, style: AppTypo.meta(t)),
                   ),
                   const SizedBox(height: AppSpace.s8),
                   FittedBox(fit: BoxFit.scaleDown, child: progress),

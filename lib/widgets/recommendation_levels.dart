@@ -337,7 +337,7 @@ class RecommendationRiskReward extends StatefulWidget {
 }
 
 class _RiskRewardState extends State<RecommendationRiskReward> {
-  static const _title = 'Risk to reward';
+  static const _title = 'Risk vs gain';
   bool _expanded = false;
   bool _opened = false;
 
@@ -391,18 +391,40 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : AppMotion.expand;
     final open = _expanded || !widget.interactive;
-    final amount = formatPrice(widget.rewardRatio);
     final roundsToZero = widget.rewardRatio < 0.005;
-    final ratio = switch (amount) {
-      _ when roundsToZero => '<0.01',
-      _ when amount.contains('e') => amount,
-      _ => amount.replaceFirst(RegExp(r'\.?0{1,2}$'), ''),
-    };
-    final spokenRatio = roundsToZero ? 'less than 0.01' : ratio;
-    final gain = roundsToZero ? 'less than ₹0.01' : '₹$amount';
+    final rounded = double.parse(widget.rewardRatio.toStringAsFixed(2));
+    final gain = roundsToZero ? '<₹0.01' : '₹${formatPrice(rounded)}';
+    final spokenGain = gain.replaceFirst('<', 'less than ');
+    final explanation = [
+      'Risk vs gain compares what you could lose with what you could gain.',
+      'For every ₹1 you risk, the plan aims to gain $spokenGain.',
+      if (!roundsToZero)
+        'Example: risk ₹100. You’d lose ₹100 if the stop loss is hit, '
+            'or gain about ₹${formatPrice(rounded * 100, decimals: 0)} if the target is hit.',
+      'This doesn’t predict what will happen.',
+    ].join('\n\n');
     final lesson = widget.interactive
         ? LearningScope.maybeOf(context)?.find('levels')
         : null;
+
+    final labelStyle = AppTypo.bodyStrong(t);
+    final labelSize = MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!);
+    final amountSize = AppTextScaler.figuresOf(context).scale(17);
+
+    Widget amountLabel(String label, String value, Color ink) => Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '$label '),
+          TextSpan(
+            text: value,
+            style: AppTypo.value(t, fontSize: amountSize, color: ink),
+          ),
+        ],
+      ),
+      style: labelStyle.copyWith(fontSize: labelSize),
+      textScaler: TextScaler.noScaling,
+      textDirection: TextDirection.ltr,
+    );
 
     final heading = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 54),
@@ -422,28 +444,8 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                 spacing: AppSpace.xs,
                 runSpacing: AppSpace.xxs,
                 children: [
-                  Text(_title, style: AppTypo.bodyStrong(t)),
-                  Text.rich(
-                    TextSpan(
-                      style: AppTypo.value(t, fontSize: 17),
-                      children: [
-                        TextSpan(
-                          text: '1',
-                          style: TextStyle(color: palette.riskInk),
-                        ),
-                        TextSpan(
-                          text: ' : ',
-                          style: TextStyle(color: t.foregroundMuted),
-                        ),
-                        TextSpan(
-                          text: ratio,
-                          style: TextStyle(color: palette.rewardInk),
-                        ),
-                      ],
-                    ),
-                    textDirection: TextDirection.ltr,
-                    textScaler: AppTextScaler.figuresOf(context),
-                  ),
+                  amountLabel('Risk', '₹1', t.negativeText),
+                  amountLabel('Gain', gain, t.positiveText),
                 ],
               ),
             ),
@@ -489,16 +491,16 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
               children: [
                 SectionInfoButton(
                   title: _title,
-                  message:
-                      'For every ₹1 of planned risk, the potential gain is $gain. '
-                      'The ratio doesn’t predict the outcome.',
+                  message: explanation,
                   onLearnMore: lesson == null
                       ? null
                       : () => openLearnLesson(context, lesson, lab: true),
                 ),
                 Expanded(
                   child: Semantics(
-                    label: '$_title, 1 to $spokenRatio',
+                    label: open
+                        ? 'Risk ₹1, gain $spokenGain. Double tap to collapse.'
+                        : 'Risk ₹1, gain $spokenGain. Double tap for details.',
                     button: true,
                     expanded: open,
                     onTap: _toggle,
@@ -524,7 +526,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                 child: _opened || open
                     ? _RiskRewardDetails(
                         rewardRatio: widget.rewardRatio,
-                        gain: gain,
+                        gain: spokenGain,
                         animate: widget.animateDial && !reduced,
                       )
                     : const SizedBox.shrink(),
@@ -597,14 +599,21 @@ class _RiskRewardDetails extends StatelessWidget {
             ),
             child: Semantics(
               excludeSemantics: true,
-              label: 'For every ₹1 at risk, the potential gain is $gain.',
+              label: 'If the stop loss is hit you lose ₹1. '
+                  'If the target is hit you gain $gain. For every ₹1 you risk.',
               child: Column(
                 children: [
-                  figure('Planned risk', '↓ −₹1', palette.riskInk),
+                  figure('If stop loss is hit', '↓ −₹1', palette.riskInk),
                   figure(
-                    'Potential gain',
-                    rewardRatio < 0.005 ? '↑ less than +₹0.01' : '↑ +$gain',
+                    'If target is hit',
+                    '↑ ${gain.replaceFirst('₹', '+₹')}',
                     palette.rewardInk,
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  AyreText(
+                    'For every ₹1 you risk. Not a prediction.',
+                    style: AppTypo.meta(t, color: t.foregroundMuted),
+                    textAlign: TextAlign.center,
                   ),
                 ],
               ),

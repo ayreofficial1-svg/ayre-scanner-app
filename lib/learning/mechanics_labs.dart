@@ -782,7 +782,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         ),
         LearnDisclosure(
           title: 'Replay one possible path',
-          subtitle: 'A finished candle cannot show which came first, the high '
+          subtitle: 'A finished candle can’t show which came first, the high '
               'or the low.',
           child: LearnPlayback(
             key: ValueKey((_selected, candle)),

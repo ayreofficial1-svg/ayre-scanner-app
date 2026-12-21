@@ -145,7 +145,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 password: true,
                 autofillHints: const [AutofillHints.newPassword],
                 errorText: _submitted && !_check.valid
-                    ? 'Follow the password requirements below.'
+                    ? AuthValidators.passwordRequirements
                     : null,
                 enabled: !_loading,
                 onChanged: (_) => setState(() {}),
@@ -214,7 +214,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const TextSpan(text: ' and '),
               TextSpan(
-                text: 'Privacy Policy',
+                text: 'Privacy policy',
                 recognizer: _privacyTap,
                 style: AppTypo.meta(
                   t,

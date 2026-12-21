@@ -60,7 +60,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
       children: [
         Text(
           'The registration details for the SEBI-registered Research '
-          'Analyst behind this app.',
+          'Analyst behind this app (SEBI is India’s market regulator).',
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.xl),
@@ -91,8 +91,8 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
           )
         else if (info == null)
           StatePanel.failed(
-            headline: "Couldn't load this",
-            message: "The registration details didn't come through.",
+            headline: "Couldn’t load this",
+            message: "The registration details didn’t come through.",
             onRetry: _load,
           )
         else

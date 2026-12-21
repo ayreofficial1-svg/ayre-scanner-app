@@ -18,7 +18,7 @@ class ExploreReportsCard extends StatelessWidget {
   static const String _title = 'Explore our past recommendations';
   static const String _line =
       'See recommendations from past weeks and their reported results in the '
-      'Weekly Report.';
+      'weekly report.';
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +27,7 @@ class ExploreReportsCard extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: open != null,
-      label: '$_title. Opens the Weekly Report.',
+      label: '$_title. Opens the weekly report.',
       excludeSemantics: true,
       onTap: open,
       child: AyreCard(

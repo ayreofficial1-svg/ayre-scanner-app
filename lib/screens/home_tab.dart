@@ -9,6 +9,7 @@ import '../services/settings_store.dart';
 import '../services/subscription_service.dart';
 import '../services/market_models.dart';
 import '../widgets/first_use_tip.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import '../theme/app_theme.dart';
 import '../widgets/ayre_avatar.dart';
 import '../widgets/ayre_components.dart';
@@ -256,33 +257,6 @@ String _greetingFor(DateTime now) {
   return 'Good evening';
 }
 
-String _dateFor(DateTime now) {
-  const weekdays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
-}
-
 class _Header extends StatelessWidget {
   const _Header({required this.name, required this.onOpenProfile});
 
@@ -295,7 +269,7 @@ class _Header extends StatelessWidget {
     final mast = t.mastHome;
     final resolved = name.trim();
     final now = DateTime.now();
-    final date = _dateFor(now);
+    final date = formatDisplayDate(now);
     const brand = 'investee';
     const brandMarkWidth = 23.0;
     final brandStyle = AppTypo.display(
@@ -330,7 +304,7 @@ class _Header extends StatelessWidget {
               key: const ValueKey<String>('tutorial-home-alerts'),
               tone: AyreMastTone.home,
               filled: true,
-              semanticLabel: unread ? 'Alerts, unread' : 'Alerts',
+              semanticLabel: unread ? 'Alert history, unread' : 'Alert history',
               onTap: () {
                 Navigator.of(context).push(
                   terminalRoute(builder: (_) => const NotificationsScreen()),
@@ -410,7 +384,7 @@ class _Header extends StatelessWidget {
               ),
               if (resolved.isNotEmpty) ...[
                 const SizedBox(height: 3),
-                Text(resolved, style: AppTypo.homeName(t, color: mast.ink)),
+                AyreText(resolved, style: AppTypo.homeName(t, color: mast.ink)),
               ],
             ],
           ),
@@ -488,8 +462,8 @@ class _InsightSection extends StatelessWidget {
 
     if (r.isFailed) {
       return StatePanel.failed(
-        headline: "Market insight didn't load",
-        message: 'The rest of the page is unaffected.',
+        headline: 'Couldn’t load Market insight',
+        message: 'Pull down to try again.',
         compact: true,
         onRetry: onRetry,
       );

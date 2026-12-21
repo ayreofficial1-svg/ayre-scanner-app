@@ -34,6 +34,9 @@ enum SubscriptionFailureKind {
 class SubscriptionFailure {
   const SubscriptionFailure(this.kind, this.message);
 
+  static const unknownMessage =
+      'Something went wrong. Try again, or contact support.';
+
   /// The failure with its standard plain-words message.
   factory SubscriptionFailure.of(SubscriptionFailureKind kind) =>
       SubscriptionFailure(kind, _messageFor(kind));
@@ -46,17 +49,17 @@ class SubscriptionFailure {
 
   static String _messageFor(SubscriptionFailureKind kind) => switch (kind) {
     SubscriptionFailureKind.storeUnavailable =>
-      "Purchases aren't available on this device.",
-    SubscriptionFailureKind.noProducts => "Plans couldn't load.",
+      "Purchases aren’t available on this device.",
+    SubscriptionFailureKind.noProducts => "Plans couldn’t load.",
     SubscriptionFailureKind.offline =>
-      "You're offline. Check your connection and try again.",
+      "You’re offline. Check your connection and try again.",
     SubscriptionFailureKind.declined =>
-      "The payment didn't go through. Try again or use another payment "
+      "The payment didn’t go through. Try again or use another payment "
           'method.',
     SubscriptionFailureKind.itemUnavailable =>
-      "This plan isn't available right now. Try again later.",
-    SubscriptionFailureKind.cancelled => 'Purchase cancelled.',
-    SubscriptionFailureKind.unknown => 'Something went wrong. Try again.',
+      "This plan isn’t available right now. Try again later.",
+    SubscriptionFailureKind.cancelled => 'Purchase cancelled',
+    SubscriptionFailureKind.unknown => unknownMessage,
   };
 }
 

@@ -27,6 +27,7 @@ import '../learning/reading_illustrations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_charts.dart' show ProgressRing;
 import '../widgets/ayre_sheet.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import 'grievance_screen.dart';
 import 'learning_library.dart';
 import 'practice_screen.dart';
@@ -427,7 +428,7 @@ class _LessonScreenState extends State<LessonScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not update your library. Try again.'),
+            content: Text('Couldn’t update your library. Try again.'),
           ),
         );
       }
@@ -632,9 +633,7 @@ class _StepBar extends StatelessWidget {
                         children: [
                           Flexible(
                             child: AyreText(
-                              short ? step : '$step  ·  Contents',
-                              maxLines: short ? 2 : 1,
-                              overflow: TextOverflow.ellipsis,
+                              short ? step : '$step · Contents',
                               style: c.meta.copyWith(color: c.forest, fontSize: 14),
                             ),
                           ),
@@ -1254,7 +1253,7 @@ class _Title extends StatelessWidget {
     final c = LearnColors.of(context);
     final number = lesson.guide?.number;
     final course = lesson.course;
-    final reviewed = course.reviewedOn;
+    final reviewed = DateTime.tryParse(course.reviewedOn ?? '');
     final historical =
         lesson.key == 'sebi_derivatives' || lesson.key == 'sebi_behaviour';
     final india =
@@ -1292,7 +1291,7 @@ class _Title extends StatelessWidget {
                   style: c.meta.copyWith(color: c.forest),
                 ),
               ),
-            AyreText('${lesson.minutes} min  ·  ${lesson.subject.level}', style: c.meta),
+            AyreText('${lesson.minutes} min · ${lesson.subject.level}', style: c.meta),
           ],
         ),
         const SizedBox(height: 12),
@@ -1303,9 +1302,9 @@ class _Title extends StatelessWidget {
             [
               if (india || historical) 'India',
               if (historical) 'Historical research',
-              if (historical && lesson.usesGuide) 'SEBI · 20 August 2026',
-              if (reviewed != null) 'Last checked $reviewed',
-            ].join('  ·  '),
+              if (historical && lesson.usesGuide) 'SEBI · 20 Aug 2026',
+              if (reviewed != null) 'Last checked ${formatDisplayDate(reviewed)}',
+            ].join(' · '),
             style: c.meta,
           ),
         ],
@@ -1525,7 +1524,7 @@ class _Related extends StatelessWidget {
       children: [
         if (lesson.key == 'complaints')
           LearnRow(
-            title: 'Grievance redressal',
+            title: 'Make a complaint',
             onTap: () => showLearnPage(context, const GrievanceScreen()),
           ),
         if (lesson.subject.id == 'app')
@@ -1533,7 +1532,7 @@ class _Related extends StatelessWidget {
             title:
                 lesson.key == 'weekly_report_card' ||
                     lesson.key == 'personal_results'
-                ? 'See Weekly Reports'
+                ? 'See weekly reports'
                 : 'See recommendations',
             leading: const AyreIcon(AyreGlyph.external),
             onTap: () => library.openProduct(
@@ -1628,7 +1627,7 @@ class _NoteEditorState extends State<_NoteEditor> {
             decoration: InputDecoration(
               labelText: 'Your note',
               error: _failed
-                  ? const LearnFieldError('Could not save your note. Try again.')
+                  ? const LearnFieldError('Couldn’t save your note. Try again.')
                   : null,
             ),
           ),
@@ -1659,7 +1658,7 @@ class _ReferenceLink extends StatelessWidget {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this source.')),
+        const SnackBar(content: Text('Couldn’t open this source.')),
       );
     }
   }
@@ -1671,10 +1670,11 @@ class _ReferenceLink extends StatelessWidget {
     return LearnRow(
       title: reference.label,
       subtitle: [
-        if (reference.asOf case final date?) 'As of $date',
+        if (DateTime.tryParse(reference.asOf ?? '') case final date?)
+          'As of ${formatDisplayDate(date)}',
         ?reference.detail,
         uri.host,
-      ].join('  ·  '),
+      ].join(' · '),
       trailing: const AyreIcon(AyreGlyph.external, size: 18),
       onTap: () => _open(context, uri),
     );

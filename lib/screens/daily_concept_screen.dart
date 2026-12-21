@@ -13,6 +13,7 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/ayre_charts.dart';
 import '../widgets/ayre_icons.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import 'learning_library.dart';
 import 'practice_screen.dart';
 
@@ -61,7 +62,7 @@ class DailyConceptHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     AyreText(
-                      'Today’s concept  ·  1 min',
+                      'Today’s concept · 1 min',
                       style: c.kicker.copyWith(color: accent),
                     ),
                     const SizedBox(height: 10),
@@ -203,7 +204,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         child: Center(child: Text('This concept is currently unavailable.')),
       );
     }
-    final localDate = MaterialLocalizations.of(context).formatMediumDate(date);
+    final localDate = formatDisplayDate(date);
     final headline = concept.titleFor(lesson);
     final preview = lesson.dailyPreview;
     final example = preview.example;
@@ -236,7 +237,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         children: [
           const SizedBox(height: 10),
           AyreText(
-            '$localDate  ·  ${lesson.subject.title}',
+            '$localDate · ${lesson.subject.title}',
             style: c.kicker.copyWith(color: c.chapterInk(lesson.subject.id)),
           ),
           const SizedBox(height: 12),
@@ -411,7 +412,6 @@ class _Archive extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
-    final dates = MaterialLocalizations.of(context);
     return LearnPage(
       title: 'Past concepts',
       child: ListView.builder(
@@ -428,7 +428,7 @@ class _Archive extends StatelessWidget {
           return LearnRow(
             title: concept.titleFor(lesson),
             subtitle:
-                '${dates.formatMediumDate(day)} · ${lesson.subject.title}',
+                '${formatDisplayDate(day)} · ${lesson.subject.title}',
             leading: SizedBox(
               width: 48,
               height: 48,
@@ -501,8 +501,8 @@ class _ReminderSheetState extends State<_ReminderSheet>
       _busy = false;
       if (saved) _time = time;
       _message = saved
-          ? 'Daily reminder saved.'
-          : 'Could not save the reminder. Check notification permissions and try again.';
+          ? 'Daily reminder saved'
+          : 'Couldn’t save the reminder. Check notification permissions and try again.';
     });
   }
 
@@ -515,8 +515,8 @@ class _ReminderSheetState extends State<_ReminderSheet>
       _busy = false;
       if (cancelled) _time = null;
       _message = cancelled
-          ? 'Daily reminder turned off.'
-          : 'Could not turn off the reminder. Try again.';
+          ? 'Daily reminder turned off'
+          : 'Couldn’t turn off the reminder. Try again.';
     });
   }
 

@@ -16,7 +16,8 @@ enum AppTextSize {
 
 class AppTextScaler extends TextScaler {
   const AppTextScaler(this.platform, this.preference) : _figuresOnly = false;
-  const AppTextScaler._figures(this.platform, this.preference) : _figuresOnly = true;
+  const AppTextScaler._figures(this.platform, this.preference)
+    : _figuresOnly = true;
 
   final TextScaler platform;
   final AppTextSize preference;
@@ -63,7 +64,8 @@ class InlineSizes {
 
   // Keep signs, currency symbols and separators with their digits.
   static final _amount = RegExp(
-    r'(?:[↑↓]\s*)?[+−-]?[₹$€£]?[0-9]+(?:[.,:/–-][0-9]+)*%?',
+    r'(?:[↑↓]\s*)?[+−-]?[₹$€£]?\p{Nd}+(?:[.,:/–-]\p{Nd}+)*%?',
+    unicode: true,
   );
 
   TextSpan span(String text, {TextStyle? style}) {
@@ -113,18 +115,18 @@ class AyreText extends StatelessWidget {
   final bool? softWrap;
   final bool selectable;
 
-  static final _digits = RegExp('[0-9]');
+  static final _digits = RegExp(r'\p{Nd}', unicode: true);
 
   /// A string containing only a numeric value uses the figure scaler for
   /// the entire run, including symbols, spaces and punctuation.
-  static final _words = RegExp('[a-zA-Z]');
+  static final _words = RegExp(r'\p{L}', unicode: true);
 
   static ({TextScaler scaler, TextSpan span}) layout(
     String text,
     TextStyle style,
     TextScaler scaler,
   ) {
-    if (scaler is AppTextScaler && _digits.hasMatch(text)) {
+    if (scaler is AppTextScaler && !scaler._figuresOnly && _digits.hasMatch(text)) {
       if (!_words.hasMatch(text)) {
         return (scaler: scaler.figures, span: TextSpan(text: text, style: style));
       }
@@ -143,9 +145,26 @@ class AyreText extends StatelessWidget {
       defaults.merge(style),
       MediaQuery.textScalerOf(context),
     );
+    // Apply the base style on Text so platform bold text still takes
+    // precedence. Only the numeric children override its font size.
+    if (!selectable && run.span.children == null) {
+      return Text(
+        data,
+        style: style,
+        textScaler: run.scaler,
+        textAlign: textAlign,
+        textDirection: textDirection,
+        softWrap: softWrap,
+        maxLines: maxLines,
+        overflow: overflow,
+        semanticsLabel: semanticsLabel,
+      );
+    }
+    final content = TextSpan(text: run.span.text, children: run.span.children);
     if (selectable) {
       return SelectableText.rich(
-        run.span,
+        content,
+        style: run.span.style,
         textScaler: run.scaler,
         textAlign: textAlign,
         maxLines: maxLines,
@@ -153,7 +172,8 @@ class AyreText extends StatelessWidget {
       );
     }
     return Text.rich(
-      run.span,
+      content,
+      style: run.span.style,
       textScaler: run.scaler,
       textAlign: textAlign,
       textDirection: textDirection,

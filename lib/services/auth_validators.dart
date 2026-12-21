@@ -3,6 +3,9 @@
 class AuthValidators {
   const AuthValidators._();
 
+  static const passwordRequirements =
+      'Your password doesn’t meet all the requirements below.';
+
   static final RegExp _name = RegExp(
     r"^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$",
     unicode: true,
@@ -29,7 +32,7 @@ class AuthValidators {
 
   static String? confirm(String password, String confirm) {
     if (confirm.isEmpty) return 'Re-enter your password';
-    if (password != confirm) return 'Passwords do not match';
+    if (password != confirm) return 'Passwords don’t match';
     return null;
   }
 }

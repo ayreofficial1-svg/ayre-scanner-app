@@ -95,9 +95,9 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
         ),
         AyreText(
           _loss == 0
-              ? 'You still have ₹100, so there\'s nothing to win back.'
+              ? 'You still have ₹100, so there’s nothing to win back.'
               : 'You have ${labMoney(left)} left. To win back the '
-                    '${labMoney(_loss)} that\'s missing, that smaller amount '
+                    '${labMoney(_loss)} that’s missing, that smaller amount '
                     'has to grow by $gain.',
           style: colors.reading,
         ),
@@ -131,7 +131,7 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
               button: true,
               selected: _loss == preset,
               label:
-                  'Try a ${_percent(preset)} loss. You\'d need a gain of about '
+                  'Try a ${_percent(preset)} loss. You’d need a gain of about '
                   '${_gainLabel(_curve[preset.round()])} to get back.',
               onTap: () => _change(preset),
               excludeSemantics: true,
@@ -184,7 +184,7 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
             axis: 'Loss from 0% to $limit%',
             description:
                 'The more you lose, the faster the gain you need shoots up, '
-                'because you\'re gaining on a smaller and smaller balance.',
+                'because you’re gaining on a smaller and smaller balance.',
             format: _gainLabel,
             cursor: _loss / limit,
           ),
@@ -280,7 +280,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
         RiskResult(
           _example
               ? 'Average result per trade after ten trades'
-              : 'What you\'d expect to make or lose per trade, on average',
+              : 'What you’d expect to make or lose per trade, on average',
           signedLabMoney(expectancy),
         ),
         Wrap(
@@ -312,7 +312,8 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
                 for (final (i, outcomes) in samples.indexed)
                   Row(
                     children: [
-                      Text(i == 0 ? 'A  ' : 'B  ', style: colors.meta),
+                      Text(i == 0 ? 'A' : 'B', style: colors.meta),
+                      const SizedBox(width: AppSpace.xs),
                       Expanded(
                         child: _SampleGrid(
                           outcomes: outcomes,
@@ -357,7 +358,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
           ),
           AyreText(
             'Each win adds ${labMoney(_win)} and each loss takes away '
-            '${labMoney(_loss)}. With these odds, you\'d expect a total of '
+            '${labMoney(_loss)}. With these odds, you’d expect a total of '
             '${labMoney(100 * expectancy)} over 100 trades, before costs.',
             style: colors.reading,
           ),
@@ -508,8 +509,8 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
               ? 'Your cash only lets you buy $cashLimit shares, even though '
                     'your risk budget would allow $budgetLimit.'
               : 'Buying $shares ${shares == 1 ? 'share' : 'shares'} costs '
-                    '${labMoney(used)}. If you sold at your exit price of '
-                    '${labMoney(_exit)}, you\'d gain ${labMoney(potential)}, '
+                    '${labMoney(used)}. If you sold at your target of '
+                    '${labMoney(_exit)}, you’d gain ${labMoney(potential)}, '
                     'before costs.',
           style: colors.reading,
         ),
@@ -536,7 +537,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           },
         ),
         RiskControls(
-          label: 'Change capital, entry price and exit price',
+          label: 'Change capital, entry price and target',
           children: [
             AyreSlider(
               title: 'Capital',
@@ -557,7 +558,7 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
               onChanged: _moveEntry,
             ),
             AyreSlider(
-              title: 'Exit price',
+              title: 'Target',
               min: _entry + 1,
               max: 600,
               value: _exit,
@@ -685,13 +686,13 @@ class _CostDragLabState extends State<_CostDragLab> {
           ),
         ),
         AyreText(
-          'You bought ten shares at ₹100 each. If your exit price is '
-          '${labMoney(_expectedExit)}, you\'d gain ${labMoney(gross)} before '
+          'You bought ten shares at ₹100 each. If you sell at your target of '
+          '${labMoney(_expectedExit)}, you’d gain ${labMoney(gross)} before '
           'costs. Each slice below takes a bit of that away from what you keep.',
           style: c.reading,
         ),
         AyreSlider(
-          title: 'Expected exit price',
+          title: 'Target',
           min: 100,
           max: 110,
           value: _expectedExit,
@@ -810,7 +811,7 @@ class _CostWaterfall extends StatelessWidget {
         AyreText(
           net < 0
               ? 'The costs of ${labMoney(deducted)} are ${labMoney(-net)} '
-                    'more than the gain, so you\'d end up with a loss.'
+                    'more than the gain, so you’d end up with a loss.'
               : '${labMoney(deducted)} in costs · ${labMoney(net)} left for you',
           style: c.label,
         ),
@@ -1173,7 +1174,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
         ),
         AyreText(
           'At period $_period, the balance is ${belowPeak.toStringAsFixed(1)}% '
-          'below the highest it has reached so far, which is ${labMoney(peak)}.',
+          'below its previous high of ${labMoney(peak)}.',
           style: colors.meta,
         ),
         AyreSlider(

@@ -37,7 +37,7 @@ class GlossaryTerm {
     'Entry' => 'Entry price',
     'Exit' => 'Exit price',
     'Stop' => 'Stop loss',
-    'Target' => 'Planned exit price',
+    'Weekly Report' => 'Weekly report',
     _ => name,
   };
 }
@@ -45,9 +45,9 @@ class GlossaryTerm {
 const List<GlossaryTerm> glossaryTerms = [
   GlossaryTerm(
     'Absolute return',
-    "This is the percentage you gained or lost over the whole time you held an investment. It doesn't matter how long that took. It only compares where you ended up with where you started.",
+    "This is the percentage you gained or lost over the whole time you held an investment. It doesn’t matter how long that took. It only compares where you ended up with where you started.",
     'absolute_return',
-    "₹100 growing to ₹120 is a 20% gain. That's true whether it took a month or a year.",
+    "₹100 growing to ₹120 is a 20% gain. That’s true whether it took a month or a year.",
   ),
   GlossaryTerm(
     'Annualised return',
@@ -58,9 +58,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Ask',
-    "This is the price a seller is asking for a share. Think of it as the number on the seller's price tag.",
+    "This is the price a seller is asking for a share. Think of it as the number on the seller’s price tag.",
     'liquidity',
-    "Say one seller wants ₹100 and another wants ₹102. The best ask is ₹100, because it's the lowest price a buyer would have to pay.",
+    "Say one seller wants ₹100 and another wants ₹102. The best ask is ₹100, because it’s the lowest price a buyer would have to pay.",
     ['ask price'],
   ),
   GlossaryTerm(
@@ -86,18 +86,18 @@ const List<GlossaryTerm> glossaryTerms = [
     'Bid',
     'This is the price a buyer is offering to pay for a share.',
     'liquidity',
-    "Two buyers offer ₹98 and ₹99. The best bid is ₹99, because it's the highest price anyone is offering.",
+    "Two buyers offer ₹98 and ₹99. The best bid is ₹99, because it’s the highest price anyone is offering.",
   ),
   GlossaryTerm(
     'Bonus issue',
-    'This is when a company gives extra shares to its eligible owners, in proportion to how many shares each one already holds.',
+    'A company gives its existing shareholders extra shares, in proportion to what they already own.',
     'bonus_issue',
     'In a one-for-one bonus, your 10 shares become 20. The price of each share usually adjusts to reflect the new count.',
     ['bonus shares', 'bonus'],
   ),
   GlossaryTerm(
     'Break-even',
-    "This is the point where your result is exactly zero, once you count the amounts in the example. Below it you're losing, and above it you're gaining.",
+    "This is the point where your result is exactly zero, once you count the amounts in the example. Below it you’re losing, and above it you’re gaining.",
     'option_payoff',
     'You buy a ₹100 call option for ₹5. At expiry, it breaks even if the share is at ₹105, before any other costs.',
     ['break even', 'breakeven', 'break-even price'],
@@ -113,7 +113,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Brokerage',
     'This is a fee your broker may charge you for making a trade.',
     'cost_drag',
-    "You place two orders, and each one costs ₹2 in brokerage. That's ₹4 in total.",
+    "You place two orders, and each one costs ₹2 in brokerage. That’s ₹4 in total.",
   ),
   GlossaryTerm(
     'Call option',
@@ -133,19 +133,19 @@ const List<GlossaryTerm> glossaryTerms = [
     'Candlestick',
     'A candlestick is one mark on a chart that shows four prices for a period: the first, the highest, the lowest and the last.',
     'candlesticks',
-    "A candle opens at ₹100, reaches a high of ₹105 and a low of ₹98, and closes at ₹102. It doesn't tell you whether the high or the low came first.",
+    "A candle opens at ₹100, reaches a high of ₹105 and a low of ₹98, and closes at ₹102. It doesn’t tell you whether the high or the low came first.",
     ['candlesticks', 'candle'],
   ),
   GlossaryTerm(
     'Capital gain',
-    "This is the profit you make when you sell an investment. The tax rules for that kind of asset decide exactly how it's measured.",
+    "This is the profit you make when you sell an investment. The tax rules for that kind of asset decide exactly how it’s measured.",
     'tax_basics',
-    "You buy an investment for ₹80 and sell it for ₹95. That's a gain of ₹15, before costs or any adjustments.",
+    "You buy an investment for ₹80 and sell it for ₹95. That’s a gain of ₹15, before costs or any adjustments.",
     ['capital gains'],
   ),
   GlossaryTerm(
     'Cash flow',
-    "This is the cash that actually comes into a business or goes out of it, which isn't always the same as the sales it has booked.",
+    "This is the cash that actually comes into a business or goes out of it, which isn’t always the same as the sales it has booked.",
     'cash_flow',
     'You send a customer a ₹500 bill in March. If they pay in April, the cash comes in during April.',
   ),
@@ -178,13 +178,13 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Confirmation bias',
-    "This is the habit of giving more weight to facts that match what you already believe, and less weight to facts that don't.",
+    "This is the habit of giving more weight to facts that match what you already believe, and less weight to facts that don’t.",
     'confirmation_bias',
-    "You expect a company's sales to rise, so you only read the reports that agree with you.",
+    "You expect a company’s sales to rise, so you only read the reports that agree with you.",
   ),
   GlossaryTerm(
     'Conflict of interest',
-    "This is a personal or business interest that could influence someone's judgement, even if they don't mean it to.",
+    "This is a personal or business interest that could influence someone’s judgement, even if they don’t mean it to.",
     'disclosures',
     'A research analyst writes about a company that also paid the analyst for other work. The analyst has to disclose this.',
     ['conflicts of interest'],
@@ -250,7 +250,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Diversification',
-    "This means spreading your money across investments that face different risks, so one problem doesn't hurt everything at once.",
+    "This means spreading your money across investments that face different risks, so one problem doesn’t hurt everything at once.",
     'diversification',
     'You hold five equal investments, and one of them falls 10%. If the other four stay flat, you lose 2% overall.',
   ),
@@ -265,13 +265,13 @@ const List<GlossaryTerm> glossaryTerms = [
     'Drawdown',
     'This is how far your balance has fallen from its highest point.',
     'compounding',
-    "Your balance falls from a peak of ₹500 to ₹400. That's a 20% drawdown.",
+    "Your balance falls from a peak of ₹500 to ₹400. That’s a 20% drawdown.",
   ),
   GlossaryTerm(
     'Entry',
     'This is the price at which you get into a trade. It can also be the price from which a recommendation starts measuring the move.',
     'levels',
-    "Your entry price is ₹100, and the price rises to ₹110. That's a 10% gain, before costs.",
+    "Your entry price is ₹100, and the price rises to ₹110. That’s a 10% gain, before costs.",
     ['entry price'],
   ),
   GlossaryTerm(
@@ -311,14 +311,14 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Exit',
-    'This is the price at which you get out of a trade, or plan to get out.',
+    'The exit price is the price at which a trade actually closed.',
     'levels',
     'Your entry price is ₹100 and your exit price is ₹106. You gain ₹6 a share, before costs.',
-    ['exit price', 'target exit'],
+    ['exit price'],
   ),
   GlossaryTerm(
     'Exit call',
-    'This is an update telling you that an analyst has closed a recommendation. What you did with your own shares is a separate matter.',
+    'An exit update means the analyst has closed the recommendation. It doesn’t sell your shares.',
     'exit_updates',
     'The analyst closes the recommendation on 5 May. You can check your own sale separately with your broker.',
     ['exit update'],
@@ -352,16 +352,16 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'FOMO',
-    "FOMO is the fear that you'll miss out while other people are making gains.",
+    "FOMO is the fear that you’ll miss out while other people are making gains.",
     'behavior_scenarios',
-    "You see other people posting their gains, and you want to jump in before you've read the details.",
+    "You see other people posting their gains, and you want to jump in before you’ve read the details.",
     ['fear of missing out'],
   ),
   GlossaryTerm(
     'Fundamental analysis',
     'This means studying the business behind a share, including how it earns its money.',
     'fundamentals',
-    "You look at a company's sales and its debt over three years and compare them.",
+    "You look at a company’s sales and its debt over three years and compare them.",
   ),
   GlossaryTerm(
     'Futures',
@@ -381,7 +381,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Gross profit on a trade',
     'This is how much a trade gained before you take off the costs of trading.',
     'cost_drag',
-    "You buy at ₹100 and sell at ₹112. That's a gross profit of ₹12 per share, before fees.",
+    "You buy at ₹100 and sell at ₹112. That’s a gross profit of ₹12 per share, before fees.",
     ['gross profit', 'gross gain'],
   ),
   GlossaryTerm(
@@ -409,13 +409,13 @@ const List<GlossaryTerm> glossaryTerms = [
     'Impersonation',
     'This is when someone pretends to be a person or firm you trust.',
     'impersonation',
-    "A message uses a real firm's name, but it gives you a different phone number to call.",
+    "A message uses a real firm’s name, but it gives you a different phone number to call.",
   ),
   GlossaryTerm(
     'Implied volatility',
-    "Implied volatility shows how much price movement an option's price suggests, according to a pricing model.",
+    "Implied volatility is the price movement an option’s current price implies, based on a pricing model.",
     'implied_volatility',
-    "Before a company announces its results, an option's premium can be higher. That suggests a bigger possible move, in either direction.",
+    "Before a company announces its results, an option’s premium can be higher. That suggests a bigger possible move, in either direction.",
     ['IV'],
   ),
   GlossaryTerm(
@@ -434,7 +434,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Interest coverage',
-    "This tells you how many times a business's profit before interest and tax can cover its interest bill.",
+    "This tells you how many times a business’s profit before interest and tax can cover its interest bill.",
     'debt',
     'A business has ₹30 of profit before interest and tax, and ₹10 of interest to pay. It can cover that interest three times (₹30 divided by ₹10).',
     ['interest coverage ratio'],
@@ -447,7 +447,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Intrinsic value',
-    "This is the part of an option's value that comes only from today's price advantage.",
+    "This is the part of an option’s value that comes only from today’s price advantage.",
     'moneyness',
     'A call with a ₹100 strike has ₹10 of intrinsic value when the share is at ₹110.',
   ),
@@ -460,7 +460,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Investment checklist',
-    "This is a set of questions that helps you keep a record of what you've reviewed.",
+    "This is a set of questions that helps you keep a record of what you’ve reviewed.",
     'pretrade_checklist',
     'You tick a question about a ₹10 planned loss, and that records your review. A price gap can still make the actual loss bigger than ₹10.',
     ['checklist'],
@@ -469,18 +469,18 @@ const List<GlossaryTerm> glossaryTerms = [
     'Leverage',
     'Leverage means a small deposit can give you gains or losses based on a much larger amount.',
     'leverage_lots',
-    "₹200 supports a ₹1,000 position. That's five times the exposure.",
+    "₹200 supports a ₹1,000 position. That’s five times the exposure.",
   ),
   GlossaryTerm(
     'Liabilities',
     'Liabilities are what a business owes to other people.',
     'balance_sheet',
-    "A shop owes its supplier ₹400. That's a ₹400 liability.",
+    "A shop owes its supplier ₹400. That’s a ₹400 liability.",
     ['liability'],
   ),
   GlossaryTerm(
     'Limit order',
-    "With a limit order, you set the most you'll pay to buy, or the least you'll accept to sell.",
+    "With a limit order, you set the most you’ll pay to buy, or the least you’ll accept to sell.",
     'order_types',
     'You place a buy limit at ₹100. You can end up paying ₹99 or ₹100. If the price is ₹101, your order waits.',
     ['limit orders'],
@@ -495,14 +495,14 @@ const List<GlossaryTerm> glossaryTerms = [
     'Long',
     'Being long means you own something that gains value when its price rises.',
     'long_short',
-    "You buy a share for ₹100. If it rises to ₹110, you've gained ₹10 in value.",
+    "You buy a share for ₹100. If it rises to ₹110, you’ve gained ₹10 in value.",
     ['long position', 'long positions'],
   ),
   GlossaryTerm(
     'Losing streak',
     'A losing streak is several losses in a row.',
     'losing_streak',
-    "You lose ₹5, then ₹5, then ₹10. That's three losses in a row, adding up to ₹20.",
+    "You lose ₹5, then ₹5, then ₹10. That’s three losses in a row, adding up to ₹20.",
     ['losing run'],
   ),
   GlossaryTerm(
@@ -515,7 +515,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Loss recovery',
     'This is the gain you need on the money you have left, to get back to where you started.',
     'loss_recovery',
-    "You lose ₹20 out of ₹100, which leaves you with ₹80. To get back to ₹100, you need to gain ₹20 on ₹80, and that's a 25% rise.",
+    "You lose ₹20 out of ₹100, which leaves you with ₹80. To get back to ₹100, you need to gain ₹20 on ₹80, and that’s a 25% rise.",
     ['recovery gain'],
   ),
   GlossaryTerm(
@@ -540,9 +540,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Mark-to-market',
-    "Mark-to-market means working out the gain or loss on a position that's still open, using a fresh market price.",
+    "Mark-to-market means working out the gain or loss on a position that’s still open, using a fresh market price.",
     'mark_to_market',
-    "The futures settlement price rises by ₹2. For a buyer of 10 units, that's ₹20 (₹2 times 10).",
+    "The futures settlement price rises by ₹2. For a buyer of 10 units, that’s ₹20 (₹2 times 10).",
     ['MTM', 'mark to market'],
   ),
   GlossaryTerm(
@@ -561,7 +561,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Moneyness',
-    "Moneyness tells you whether today's price gives an option's buyer an advantage over the strike price.",
+    "Moneyness tells you whether today’s price gives an option’s buyer an advantage over the strike price.",
     'moneyness',
     'A call with a ₹100 strike is "in the money" when the share is at ₹105. It has a ₹5 advantage, before the premium.',
     ['in the money', 'out of the money', 'at the money'],
@@ -577,18 +577,18 @@ const List<GlossaryTerm> glossaryTerms = [
     'Net profit',
     'Net profit is what a company earns after it pays its expenses and its tax.',
     'revenue',
-    "A company has ₹500 of sales. After ₹400 of costs and tax, it's left with ₹100.",
+    "A company has ₹500 of sales. After ₹400 of costs and tax, it’s left with ₹100.",
   ),
   GlossaryTerm(
     'Net result',
-    "This is the gain or loss you're left with after counting your trading costs.",
+    "This is the gain or loss you’re left with after counting your trading costs.",
     'cost_drag',
-    "You make a ₹20 gain, but you pay ₹25 in charges. You're left with a ₹5 loss.",
+    "You make a ₹20 gain, but you pay ₹25 in charges. You’re left with a ₹5 loss.",
     ['net results', 'net loss', 'net gain'],
   ),
   GlossaryTerm(
     'Nifty 50',
-    "The Nifty 50 is an index of 50 large companies listed on India's NSE.",
+    "The Nifty 50 is an index of 50 large companies listed on India’s NSE.",
     'indices',
     'One heavily weighted share can move the index more than several smaller shares do.',
     ['Nifty'],
@@ -597,14 +597,14 @@ const List<GlossaryTerm> glossaryTerms = [
     'Notional exposure',
     'This is the full value of the units in a contract at a given price, even if you only put up a small part of it.',
     'leverage_lots',
-    "25 units at ₹100 each represent ₹2,500. That's true even if the margin you pay is lower.",
+    "25 units at ₹100 each represent ₹2,500. That’s true even if the margin you pay is lower.",
     ['notional value'],
   ),
   GlossaryTerm(
     'Option',
     'An option is a contract. It gives the buyer a right, and it gives the seller a matching obligation.',
     'call_put',
-    "You pay ₹4 for a call with a ₹100 strike. What it's worth at expiry depends on where the price ends up.",
+    "You pay ₹4 for a call with a ₹100 strike. What it’s worth at expiry depends on where the price ends up.",
     ['options'],
   ),
   GlossaryTerm(
@@ -629,7 +629,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'P/E',
-    "P/E (price to earnings) tells you how much you pay for each ₹1 of a company's yearly earnings per share. It only makes sense when the earnings are positive.",
+    "P/E (price to earnings) tells you how much you pay for each ₹1 of a company’s yearly earnings per share. It only makes sense when the earnings are positive.",
     'pe',
     'A share costs ₹200, and its annual earnings per share are ₹10. Its P/E is 20 (₹200 divided by ₹10).',
     [
@@ -650,7 +650,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Phishing',
     'Phishing is when a fake message or web page tries to trick you into sharing your details or sending money.',
     'impersonation',
-    "A message copies your broker's logo and links you to a login page that only looks like the real one.",
+    "A message copies your broker’s logo and links you to a login page that only looks like the real one.",
   ),
   GlossaryTerm(
     'Physical settlement',
@@ -667,22 +667,22 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Portfolio manager',
-    'A portfolio manager is a professional who manages your investments for you, under an agreement.',
+    'A portfolio manager invests money on your behalf, under a written agreement.',
     'match_roles',
-    "The manager follows the limits you've agreed, and reports your holdings to you.",
+    "The manager follows the limits you’ve agreed, and reports your holdings to you.",
   ),
   GlossaryTerm(
     'Position',
-    "Your position is how much you hold in a trade, or how much you've sold short.",
+    "Your position is how much you hold in a trade, or how much you’ve sold short.",
     'position_size',
     'You hold 30 shares. A ₹1 change per share changes their total value by ₹30.',
     ['positions', 'position size'],
   ),
   GlossaryTerm(
     'Potential return',
-    'This is the percentage move from the entry price to the planned exit price.',
+    'This is the percentage move from the entry price to the target.',
     'potential_return',
-    "A rise from ₹80 to ₹100 would be 25%. The calculation doesn't tell you how likely that rise is.",
+    "A rise from ₹80 to ₹100 would be 25%. The calculation doesn’t tell you how likely that rise is.",
   ),
   GlossaryTerm(
     'Pre-open',
@@ -733,13 +733,13 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Recency bias',
-    "This is giving more weight to recent events just because they're fresh in your mind.",
+    "This is giving more weight to recent events just because they’re fresh in your mind.",
     'confirmation_bias',
     'One strong month makes you forget about a weak year.',
   ),
   GlossaryTerm(
     'Recommendation',
-    "A recommendation is the research analyst's published view about a particular investment. It is an opinion backed by reasons, not a promise of returns.",
+    "A recommendation is the research analyst’s published view about a particular investment. It is an opinion backed by reasons, not a promise of returns.",
     'recommendation_card',
     'A report may give a reason, a date and an entry price of ₹100. Any orders you place are separate from it.',
     ['recommendations'],
@@ -754,7 +754,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Research Analyst',
     'A research analyst is a person who studies investments and publishes research about them, such as research reports and buy, sell or hold recommendations, for a fee. In India, a research analyst must be registered with SEBI to do this. Registration does not guarantee returns.',
     'match_roles',
-    "An analyst describes a company's results and risks in a report.",
+    "An analyst describes a company’s results and risks in a report.",
     ['RA'],
   ),
   GlossaryTerm(
@@ -772,10 +772,11 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Risk to reward',
-    'This compares how much you plan to risk with how much you could gain.',
+    'How much you could gain for every ₹1 you risk. The app shows it as Risk ₹1, Gain ₹0.76.',
     'levels',
-    'You could lose ₹5 or gain ₹10. The ratio is 1 to 2.',
+    'If you risk ₹100, you could gain about ₹76 if the target is hit.',
     [
+      'risk vs gain',
       'risk:reward',
       'risk/reward',
       'risk-to-reward',
@@ -785,7 +786,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'ROE',
-    "ROE (return on equity) shows how much profit a company makes for each ₹100 of its owners' money, as shown on its books.",
+    "ROE (return on equity) shows how much profit a company makes for each ₹100 of its owners’ money, as shown on its books.",
     'roe',
     'A company makes ₹10 of profit on ₹100 of average equity. Its return on equity is 10% for that period.',
     ['return on equity'],
@@ -799,15 +800,15 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'SCORES',
-    "SCORES is SEBI's online service for filing and tracking market complaints that qualify.",
+    "SCORES is SEBI’s online service for filing and tracking market complaints that qualify.",
     'complaints',
     'You can follow an unresolved complaint against a broker by using its reference number.',
   ),
   GlossaryTerm(
     'SEBI',
-    "SEBI is the Securities and Exchange Board of India. It oversees India's securities market.",
+    "SEBI is the Securities and Exchange Board of India. It oversees India’s securities market.",
     'verify_registration',
-    "You can use SEBI's official records to check whether a firm is registered.",
+    "You can use SEBI’s official records to check whether a firm is registered.",
     ['Securities and Exchange Board of India'],
   ),
   GlossaryTerm(
@@ -819,33 +820,33 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Sensex',
-    "The Sensex is an index of 30 major companies listed on India's BSE.",
+    "The Sensex is an index of 30 major companies listed on India’s BSE.",
     'indices',
     'The Sensex can rise even if some of those shares fall.',
     ['BSE Sensex'],
   ),
   GlossaryTerm(
     'Settlement',
-    "Settlement is the final handover that completes a trade. The money moves, and so do the shares, when they're needed.",
+    "Settlement is the final handover that completes a trade. The money moves, and so do the shares, when they’re needed.",
     'trading_day',
     'A buyer pays ₹500 and receives five shares at ₹100 each.',
   ),
   GlossaryTerm(
     'Settlement price',
-    "This is the price used to work out what's owed when a contract is settled.",
+    "This is the price used to work out what’s owed when a contract is settled.",
     'mark_to_market',
-    "A futures contract was at ₹100, and its settlement price is ₹102. That adds ₹2 per unit to the buyer's side.",
+    "A futures contract was at ₹100, and its settlement price is ₹102. That adds ₹2 per unit to the buyer’s side.",
   ),
   GlossaryTerm(
     'Share',
     'A share is one small piece of ownership in a company.',
     'shares',
-    "You hold 10 of a company's 1,000 equal shares. That means you own 1% of the company.",
+    "You hold 10 of a company’s 1,000 equal shares. That means you own 1% of the company.",
     ['shares', 'stock', 'stocks'],
   ),
   GlossaryTerm(
     'Short',
-    "Going short means you sell a share you don't own. If you later buy it back at a lower price, you gain, before costs.",
+    "Going short means you sell a share you don’t own. If you later buy it back at a lower price, you gain, before costs.",
     'long_short',
     'You sell at ₹100 and later buy back at ₹110. That costs you ₹10 a share, before fees.',
     ['short position', 'short selling', 'short sale', 'short positions'],
@@ -865,7 +866,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'SmartODR',
-    'SmartODR is an online service that helps settle disputes in the securities market, if they qualify.',
+    'SMART ODR is an online service that helps settle disputes in the securities market, if they qualify.',
     'complaints',
     'A neutral person helps a customer and a broker try to agree on a solution.',
     ['Smart ODR'],
@@ -915,12 +916,12 @@ const List<GlossaryTerm> glossaryTerms = [
     'Stop-market order',
     'A stop-market order waits for a price trigger. Once triggered, it sends an order to trade at the best prices available.',
     'order_types',
-    "Your sale triggers at ₹90. It could fill at ₹88 if that's the best bid available.",
+    "Your sale triggers at ₹90. It could fill at ₹88 if that’s the best bid available.",
     ['SL-M', 'stop-market', 'stop market order'],
   ),
   GlossaryTerm(
     'Strike',
-    "The strike is the price fixed in an option contract. It's used for buying or selling, or for working out a cash payment.",
+    "The strike is the price fixed in an option contract. It’s used for buying or selling, or for working out a cash payment.",
     'option_label',
     'A call labelled SEP 100 CE has a strike price of ₹100.',
     ['strike price'],
@@ -934,7 +935,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Sunk cost',
-    "A sunk cost is time or money you've already spent and can't get back.",
+    "A sunk cost is time or money you’ve already spent and can’t get back.",
     'behavior_scenarios',
     'You spent four hours reading a report. Those hours are gone, even if the business later changes its plans.',
   ),
@@ -952,9 +953,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Survivorship bias',
-    'This is drawing a conclusion from the ones that survived, while leaving out the ones that disappeared.',
+    'Drawing conclusions only from the survivors and ignoring those that disappeared.',
     'survivorship',
-    "A chart that only shows today's companies misses the firms that closed down.",
+    "A chart that only shows today’s companies misses the firms that closed down.",
   ),
   GlossaryTerm(
     'T+0',
@@ -971,16 +972,16 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Target',
-    'Your planned exit price is where you intend to sell if the trade goes well.',
+    'The target is the price the analyst hopes the share will reach.',
     'levels',
-    'A planned exit price of ₹120 means you plan to exit at ₹120. The price may never get there.',
-    ['target price'],
+    'A target of ₹120 means you plan to sell at ₹120. The price may never get there.',
+    ['target price', 'planned exit price', 'target exit'],
   ),
   GlossaryTerm(
     'Technical analysis',
     'This means studying past prices and trading activity to look for patterns.',
     'fundamentals',
-    "You compare a share's price and volume from before and after its results.",
+    "You compare a share’s price and volume from before and after its results.",
   ),
   GlossaryTerm(
     'Ticker symbol',
@@ -1005,7 +1006,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'TPIN',
     'A TPIN is a private code that can approve a transfer of shares out of your demat account.',
     'account_safety',
-    "A caller says they're fixing a problem and asks for your TPIN. Keep it private.",
+    "A caller says they’re fixing a problem and asks for your TPIN. Keep it private.",
     ['TPINs'],
   ),
   GlossaryTerm(
@@ -1067,7 +1068,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Weekly Report',
-    "The weekly report is a summary of what happened to the published recommendations, following the report's own rules.",
+    'The weekly report summarises what happened to each published recommendation. It follows the rules stated in the report.',
     'weekly_report_card',
     'A ₹10 move on five shares gives a ₹50 change in the report, before costs. Your own trade can turn out differently.',
     ['weekly reports'],
@@ -1480,7 +1481,7 @@ class _TermBookmarkState extends State<_TermBookmark> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("We couldn't save that change. Please try again."),
+            content: Text("We couldn’t save that change. Please try again."),
           ),
         );
       }
@@ -1923,7 +1924,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                     Text(
                       _savedOnly && saved.isEmpty
                           ? 'Tap the bookmark beside a word to save it here.'
-                          : "We couldn't find any matches. Try a shorter word, or look in another path.",
+                          : "We couldn’t find any matches. Try a shorter word, or look in another path.",
                       style: c.reading,
                     ),
                     TextButton(

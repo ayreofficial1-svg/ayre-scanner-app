@@ -63,7 +63,7 @@ class LessonRow extends StatelessWidget {
         'Step ${library.stepOf(lesson)} of ${lesson.pages.length}'
       else if (lesson.hasLab)
         'Interactive',
-    ].join('  ·  ');
+    ].join(' · ');
     return LearnRow(
       title: lesson.title,
       subtitle: note ?? metadata,
@@ -190,7 +190,7 @@ class SubjectScreen extends StatelessWidget {
                                 child: AyreText(subject.title, style: heading),
                               ),
                               const SizedBox(height: 6),
-                              AyreText('${subject.level}  ·  $minutes min', style: c.meta),
+                              AyreText('${subject.level} · $minutes min', style: c.meta),
                             ],
                           ),
                         ),
@@ -245,7 +245,7 @@ class SubjectScreen extends StatelessWidget {
                               if (current.number case final n?) 'Lesson $n',
                               if (library.stepOf(current) > 0)
                                 'Step ${library.stepOf(current)} of ${current.pages.length}',
-                            ].join('  ·  '),
+                            ].join(' · '),
                             style: c.kicker.copyWith(
                               color: c.dark ? c.forest : c.onAccent,
                             ),
@@ -349,7 +349,7 @@ class _TrailStop extends StatelessWidget {
         '${lesson.minutes} min',
         if (lesson.hasLab) 'Interactive',
         if (saved) 'Saved',
-      ].join('  ·  '),
+      ].join(' · '),
       trailing: done
           ? AyreIcon(AyreGlyph.check, color: c.forest)
           : null,
@@ -564,7 +564,7 @@ List<Widget> toolRows(BuildContext context, {bool Function(String)? matches}) {
         ),
     if (matches != null)
       for (final topic in LearnContext.values)
-        if (matches('${topic.title} what is this guide'))
+        if (matches('${topic.title} how to read this what is this guide'))
           LearnRow(
             title: topic.title,
             leading: AyreIcon(AyreGlyph.about, color: c.forest),
@@ -901,7 +901,7 @@ class _LearningSearchState extends State<LearningSearch> {
         }
       }
       if (lessons.isNotEmpty) {
-        results.add(LearnHeading('Lessons  ·  ${lessons.length}'));
+        results.add(LearnHeading('Lessons · ${lessons.length}'));
         for (final lesson in lessons) {
           results.add(LessonRow(lesson: lesson, showSubject: true));
         }

@@ -77,7 +77,7 @@ class PracticeScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   AyreText(focus.title, style: c.sectionTitle),
                 ] else
-                  Text('Recall one concept at a time', style: c.sectionTitle),
+                  Text('Review one concept at a time', style: c.sectionTitle),
                 const SizedBox(height: 10),
                 Text(
                   'Take one question at a time. Choose an answer or turn the card over to read the explanation. There’s no score. If a concept feels familiar, you’ll see it less often. If you’re unsure, you can review it tomorrow.',
@@ -86,7 +86,7 @@ class PracticeScreen extends StatelessWidget {
                 const SizedBox(height: 18),
                 if (session.isNotEmpty)
                   AyreButton(
-                    label: 'Start  ·  ${session.length} ${session.length == 1 ? "card" : "cards"}',
+                    label: 'Start · ${session.length} ${session.length == 1 ? "card" : "cards"}',
                     glyph: AyreGlyph.play,
                     onPressed: () => start(session),
                   )
@@ -98,7 +98,9 @@ class PracticeScreen extends StatelessWidget {
                 if (topic == null && scheduled.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   AyreText(
-                    '${scheduled.length} due for review. You’ll see these first.',
+                    scheduled.length == 1
+                        ? '1 due for review. You’ll see it first.'
+                        : '${scheduled.length} due for review. You’ll see these first.',
                     style: c.meta,
                   ),
                 ],
@@ -129,7 +131,7 @@ class PracticeScreen extends StatelessWidget {
           Text('Review reminders', style: c.label),
           const SizedBox(height: 6),
           Text(
-            'Your review schedule stays on this device. Practice uses made-up situations and clearly identified historical findings.',
+            'Your review schedule stays on this device. Practice uses made-up examples and real past events, which are labelled.',
             style: c.meta,
           ),
         ],

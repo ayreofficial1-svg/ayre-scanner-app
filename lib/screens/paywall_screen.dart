@@ -76,7 +76,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _onService() {
     if (!mounted || _openedActive || _confirmation != null) return;
     if (_service.entitlement == EntitlementState.active) {
-      _confirm(_restoreIntent ? 'Subscription restored.' : "You're subscribed.");
+      _confirm(_restoreIntent ? subscriptionRestoredMessage : 'You’re subscribed');
     }
   }
 
@@ -132,7 +132,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       setState(() {
         _failedAttempt = _Attempt.purchase;
         _message =
-            outcome.failure?.message ?? 'Something went wrong. Try again.';
+            outcome.failure?.message ?? SubscriptionFailure.unknownMessage;
       });
     }
   }
@@ -148,7 +148,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (!mounted) return;
     switch (outcome.kind) {
       case SubscriptionOutcomeKind.success:
-        _confirm('Subscription restored.');
+        _confirm(subscriptionRestoredMessage);
       case SubscriptionOutcomeKind.nothingFound:
         setState(() {
           _restoreIntent = false;
@@ -270,8 +270,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
               const PaywallNotice(
                 glyph: AyreGlyph.delayed,
                 message:
-                    'Your purchase is waiting for approval. Recommendations '
-                    'unlock when it completes.',
+                    'Your purchase is pending approval. Recommendations '
+                    'unlock once it’s approved.',
               ),
             ],
 
@@ -323,7 +323,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               )
             else
               StatePanel.failed(
-                headline: "Plans couldn't load",
+                headline: "Plans couldn’t load",
                 message: 'Check your connection and try again.',
                 onRetry: _loadPlans,
               ),

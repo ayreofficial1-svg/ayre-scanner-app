@@ -14,7 +14,7 @@ import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/verification_banner.dart'
-    show resendVerification, checkVerification;
+    show resendVerification, checkVerification, verifiedEmailLabel;
 import 'edit_profile_screen.dart';
 import 'faq_screen.dart';
 import 'grievance_screen.dart';
@@ -140,7 +140,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 ? 'Sending…'
                 : (verification.cooldown > 0
                       ? 'Resend in ${verification.cooldown}s'
-                      : 'Resend verification email');
+                      : 'Resend email');
             return Padding(
               padding: const EdgeInsets.only(top: AppSpace.s13),
               child: Column(
@@ -148,9 +148,9 @@ class _ProfileTabState extends State<ProfileTab> {
                 children: [
                   const SectionLabel(
                     label: 'Verify your email',
-                    subtitle: 'Nothing is blocked while you wait.',
+                    subtitle: 'You can keep using the app while you wait.',
                     info:
-                        'Open the verification link sent to your sign-in email, then check again here.',
+                        'Open the link we emailed you, then tap the button below.',
                   ),
                   RowGroup(
                     children: [
@@ -167,7 +167,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         glyph: AyreGlyph.check,
                         title: verification.checking
                             ? 'Checking…'
-                            : 'I’ve verified my email',
+                            : verifiedEmailLabel,
                         subtitle: 'Tap after opening the link',
                         enabled: !verification.checking,
                         onTap: verification.checking
@@ -191,7 +191,7 @@ class _ProfileTabState extends State<ProfileTab> {
               children: [
                 SettingRow(
                   glyph: AyreGlyph.bell,
-                  title: 'Alerts',
+                  title: 'Alert history',
                   subtitle: 'Recommendations and updates',
                   status: unread ? 'New' : null,
                   trailing: unread
@@ -230,8 +230,8 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
             SettingRow(
               glyph: AyreGlyph.flag,
-              title: 'Grievance redressal',
-              subtitle: 'Raise a complaint or concern',
+              title: 'Make a complaint',
+              subtitle: 'Grievance redressal and how to escalate',
               onTap: () => _push(const GrievanceScreen()),
             ),
           ],
@@ -323,10 +323,10 @@ class _IdentityCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(name, style: AppTypo.cardTitle(t)),
+                  AyreText(name, style: AppTypo.cardTitle(t)),
                   if (email != null) ...[
                     const SizedBox(height: AppSpace.xxs),
-                    Text(email!, style: AppTypo.caption(t)),
+                    AyreText(email!, style: AppTypo.caption(t)),
                   ],
                   if (verified != null) ...[
                     const SizedBox(height: AppSpace.xxs),
@@ -361,7 +361,7 @@ class _SignOutSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'You will need your email and password to sign back in on this device.',
+            'You’ll need your email and password to sign back in on this device.',
             style: AppTypo.reading(context.tokens),
           ),
           const SizedBox(height: AppSpace.s21),

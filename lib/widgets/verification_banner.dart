@@ -6,6 +6,8 @@ import '../services/email_verification.dart';
 import '../theme/app_theme.dart';
 import 'ayre_icons.dart';
 
+const verifiedEmailLabel = 'I’ve verified my email';
+
 /// Shows a dismissible "verify your email" banner above [child] while the
 /// account is unverified. Nothing is blocked.
 ///
@@ -95,7 +97,7 @@ Future<void> checkVerification(BuildContext context) async {
     VerifyCheck.notYet =>
       "Not verified yet. Open the link in the email, then try again.",
     VerifyCheck.failed =>
-      "Couldn't check right now. Check your connection and try again.",
+      "Couldn’t check right now. Check your connection and try again.",
   });
 }
 
@@ -115,6 +117,15 @@ class _VerificationBanner extends StatelessWidget {
         : (service.cooldown > 0
               ? 'Resend in ${service.cooldown}s'
               : 'Resend email');
+
+    // Reserve space for the longest label, including at larger text sizes.
+    Widget stableLabel(String current, String longest) => Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 0, child: AyreText(longest)),
+        AyreText(current),
+      ],
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -153,16 +164,16 @@ class _VerificationBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isRequired
-                          ? 'Verify your email to continue'
-                          : 'Verify your email',
+                      'Please verify your email',
                       style: AppTypo.bodyStrong(t, color: t.textPrimary),
                     ),
                     const SizedBox(height: AppSpace.xxs),
-                    Text(
+                    AyreText(
                       email.isEmpty
                           ? 'Open the link we emailed you.'
-                          : 'We sent a link to $email.',
+                          : email.length > 24
+                              ? 'Open the link we emailed to\n$email.'
+                              : 'Open the link we emailed to $email.',
                       style: AppTypo.body(t, color: t.foregroundMuted),
                     ),
                     Wrap(
@@ -171,14 +182,18 @@ class _VerificationBanner extends StatelessWidget {
                           onPressed: service.canResend
                               ? () => resendVerification(context)
                               : null,
-                          child: AyreText(resendLabel),
+                          child: stableLabel(
+                            resendLabel,
+                            'Resend in ${EmailVerificationService.cooldownSeconds}s',
+                          ),
                         ),
                         TextButton(
                           onPressed: service.checking
                               ? null
                               : () => checkVerification(context),
-                          child: Text(
-                            service.checking ? 'Checking…' : "I've verified",
+                          child: stableLabel(
+                            service.checking ? 'Checking…' : verifiedEmailLabel,
+                            verifiedEmailLabel,
                           ),
                         ),
                       ],

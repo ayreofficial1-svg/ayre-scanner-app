@@ -82,7 +82,7 @@ const subjects = [
     'Read the research',
     'Beginner',
     'Learn to read a recommendation, see how to follow its updates, and '
-    'understand what a Weekly Report is really showing you.',
+    'understand what a weekly report is really showing you.',
     ['Using Investee', 'Investee'],
     [
       'recommendation_card',
@@ -136,7 +136,7 @@ const subjects = [
     'derivatives',
     'Derivatives',
     'Advanced',
-    'Break down what a contract really says, see how a buyer\'s payoff works '
+    'Break down what a contract really says, see how a buyer’s payoff works '
     'out, and learn what can happen when the contract ends (at expiry).',
     ['Derivatives explained', 'Derivatives', 'F&O'],
     [
@@ -158,7 +158,7 @@ const subjects = [
     'safety',
     'Stay safe',
     'All levels',
-    'Learn to spot misleading claims, check who you\'re really dealing with, '
+    'Learn to spot misleading claims, check who you’re really dealing with, '
     'and know where to take a concern.',
     ['Investor protection', 'Safety', 'Protection'],
     [
@@ -282,13 +282,13 @@ const _margin = LessonReference(
 );
 
 const _sebiProfitability = LessonReference(
-  'SEBI’s profitability study, 20 August 2026',
+  'SEBI’s profitability study, 20 Aug 2026',
   'https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1787233506209.pdf',
   asOf: '2026-08-20',
 );
 
 const _sebiBehaviour = LessonReference(
-  'SEBI’s trading behaviour study, table 16, 20 August 2026',
+  'SEBI’s trading behaviour study, table 16, 20 Aug 2026',
   'https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1787233601328.pdf',
   asOf: '2026-08-20',
 );
@@ -431,7 +431,7 @@ const guides = [
       'A company is divided into 100 shares. Each share is one equal slice of '
       'ownership.',
       'You own 2 of those shares.',
-      'That\'s 2 slices out of every 100, so you own 2% of the company.',
+      'That’s 2 slices out of every 100, so you own 2% of the company.',
     ],
     prediction:
         'What happens to your slice of the bakery if it issues more shares?',
@@ -446,7 +446,7 @@ const guides = [
         'You still hold your 2 shares, but there are now 200 in total. Two '
         'out of 200 is 1%, so your slice has halved.',
     pitfall:
-        'Owning part of the bakery doesn\'t mean you can walk in and take '
+        'Owning part of the bakery doesn’t mean you can walk in and take '
         'bread from the shelves. You own a share of the business, not its '
         'stock.',
     pair: (
@@ -461,11 +461,11 @@ const guides = [
   Guide(
     'exchange',
     'Why does a share price move?',
-    'You\'d like to buy a share at ₹99, but the cheapest seller wants more '
+    'You’d like to buy a share at ₹99, but the cheapest seller wants more '
     'than that. What happens now?',
     'Buyers who want a share create demand. Sellers who offer shares create '
     'supply. A stock exchange is the place that connects them: it matches a '
-    'buyer\'s order with a seller\'s order, but only when their prices meet. '
+    'buyer’s order with a seller’s order, but only when their prices meet. '
     'If you want to pay ₹99 and the seller wants ₹101, no trade happens until '
     'one of you changes your mind.',
     'The price only changes when a real buyer and a real seller agree on a '
@@ -481,9 +481,9 @@ const guides = [
         'before anyone accepts it. So even if the last price says ₹100, there '
         'may be nobody willing to trade at ₹100 right now.',
     steps: [
-      'A buyer says they\'ll pay ₹99.',
+      'A buyer says they’ll pay ₹99.',
       'A seller says they want ₹101.',
-      'The two prices don\'t match, so both orders wait.',
+      'The two prices don’t match, so both orders wait.',
     ],
     prediction:
         'If the seller now asks for more money, has the last traded price '
@@ -493,7 +493,7 @@ const guides = [
         'At ₹99 you’re ₹2 short. At ₹101 or even ₹103, your order can match '
         'the waiting seller at ₹101. Your limit is the most you’ll pay.',
     example:
-        'You\'re willing to pay ₹99 and the cheapest seller wants ₹101. '
+        'You’re willing to pay ₹99 and the cheapest seller wants ₹101. '
         'Nobody agrees, so there is no trade. Then you decide to accept ₹101. '
         'If that seller is still there, you both trade at ₹101, and ₹101 '
         'becomes the new last traded price.',
@@ -507,7 +507,7 @@ const guides = [
     'Why do I see two prices for one share?',
     'You want to buy 30 shares, but only 10 are available at the best price '
     'on screen. What now?',
-    'Buyers say what they\'re willing to pay, and sellers say what they want '
+    'Buyers say what they’re willing to pay, and sellers say what they want '
     'to receive. The highest price a buyer offers is called the best bid. The '
     'lowest price a seller wants is called the best ask. The gap between them '
     'is the spread. How easily you can buy or sell the amount you want, close '
@@ -519,7 +519,7 @@ const guides = [
     simple: 'The price on your screen may be for only a few shares.',
     deeper:
         'A small gap between bid and ask only describes the very first offers '
-        'on each side. It doesn\'t tell you what happens if you want a large '
+        'on each side. It doesn’t tell you what happens if you want a large '
         'quantity. To know that, add up how many shares are on offer at each '
         'price level and see what the whole order would really cost.',
     steps: [
@@ -558,7 +558,7 @@ const guides = [
     'day can have lots of trading with a tiny price move, or very little '
     'trading with a big one.',
     'How much trading happens and how far the price moves are two separate '
-    'things. One doesn\'t tell you the other.',
+    'things. One doesn’t tell you the other.',
     'candlesticks',
     number: 4,
     simple:
@@ -567,7 +567,7 @@ const guides = [
     deeper:
         'One day with a wide price range gives you a small clue about that '
         'day only. To judge how much a share usually moves, you need to look '
-        'at its changes over many days. And a busy day doesn\'t tell you much '
+        'at its changes over many days. And a busy day doesn’t tell you much '
         'about what will happen next.',
     steps: [
       '100 shares are traded.',
@@ -586,7 +586,7 @@ const guides = [
         'ranges from ₹94 to ₹106, a range of ₹12. Monday was busier. Tuesday '
         'had the bigger swing.',
     pitfall:
-        'One wide range on one day doesn\'t tell you how the price usually '
+        'One wide range on one day doesn’t tell you how the price usually '
         'behaves.',
     pair: (
       first: 'Monday volume',
@@ -599,7 +599,7 @@ const guides = [
   Guide(
     'demat',
     'What happens after I tap "buy"? Where do my shares go?',
-    'Your broker\'s app says "order placed", but your holdings are still '
+    'Your broker’s app says "order placed", but your holdings are still '
     'empty. Did something go wrong?',
     'Buying a share involves two different accounts. You send your order '
     'through your trading account. Then a seller has to agree to your price. '
@@ -614,7 +614,7 @@ const guides = [
         '"Order placed" only means your broker received your request. The '
         'order may still be waiting for someone to match it. Look for the '
         'trade confirmation to see what actually traded, and check your '
-        'holdings statement later. The shares don\'t arrive instantly, and '
+        'holdings statement later. The shares don’t arrive instantly, and '
         'holidays can change the day you see them in your account.',
     steps: [
       'You place an order through your broker.',
@@ -656,7 +656,7 @@ const guides = [
     number: 6,
     simple: 'Writing a report and placing an order are two separate jobs.',
     deeper:
-        'A broker\'s job is to carry out your order. Advice that is tailored '
+        'A broker’s job is to carry out your order. Advice that is tailored '
         'to your own situation comes from an investment adviser, and managing '
         'a portfolio on your behalf is yet another service. If the same brand '
         'appears on several screens, check who is actually providing each '
@@ -682,13 +682,13 @@ const guides = [
         'how the manager looks after your investments.',
     example:
         'A research report talks about a share priced at ₹100. Reading it '
-        'doesn\'t buy anything. Only an order you place separately through '
+        'doesn’t buy anything. Only an order you place separately through '
         'your broker can do that, for example buying two shares for ₹200 '
         '(₹100 × 2), before charges.',
     pitfall:
         'A research recommendation is not personal investment advice. An '
         'investment adviser looks at your own circumstances, and a research '
-        'report doesn\'t.',
+        'report doesn’t.',
     checkedOn: '2026-12-16',
     sources: [_researchRoles, _sebiRegistration],
   ),
@@ -696,10 +696,10 @@ const guides = [
     'order_types',
     'Why did my order have to wait?',
     'Think of buying vegetables. You can pay whatever the seller asks, or you '
-    'can say, "I\'ll pay ₹40 a kilo at most."',
+    'can say, "I’ll pay ₹40 a kilo at most."',
     'When you buy a share, you have the same two choices. A market order '
     'says, "Give me the best prices available right now." A limit order says, '
-    '"I\'ll pay this much at most." With a buy limit order, if no seller '
+    '"I’ll pay this much at most." With a buy limit order, if no seller '
     'agrees to your price, your order just waits. The part of your order that '
     'actually trades is called a fill.',
     'A fill is the part of your order that really traded, and it may be less '
@@ -708,7 +708,7 @@ const guides = [
     number: 7,
     simple:
         'You can ask for the best price available now, or you can name the '
-        'most you\'re willing to pay.',
+        'most you’re willing to pay.',
     deeper:
         'There are also stop loss orders. A stop-limit order sends a limit order '
         'once the price reaches your trigger. A stop-market order sends a '
@@ -717,7 +717,7 @@ const guides = [
         'for you when a condition is met. Which order types you can use '
         'depends on your broker.',
     steps: [
-      'You place a buy limit order at ₹40, which means you won\'t pay more '
+      'You place a buy limit order at ₹40, which means you won’t pay more '
       'than ₹40.',
       'The lowest price any seller is asking is ₹42.',
       'Since ₹42 is above your ₹40, your order waits for as long as it stays '
@@ -737,7 +737,7 @@ const guides = [
     example:
         'A seller wants ₹42 for a share. A market order for one share would '
         'buy it at ₹42. Your limit order at ₹40 would not trade, because the '
-        'seller wants more than you\'re willing to pay. It waits until '
+        'seller wants more than you’re willing to pay. It waits until '
         'someone offers a share for ₹40 or less.',
     pitfall:
         'Unlike one vegetable stall, the exchange order book keeps changing '
@@ -761,7 +761,7 @@ const guides = [
         'You agree on the sale first. The money and the shares change hands '
         'later.',
     deeper:
-        'The trading day has a few stages. Before the market opens, there\'s '
+        'The trading day has a few stages. Before the market opens, there’s '
         'a pre-open session that helps find a fair opening price. During '
         'trading, circuit breakers can pause the market. After the trade, '
         'settlement happens on whichever cycle applies to that trade.',
@@ -769,7 +769,7 @@ const guides = [
       'The day starts with the opening auction, before regular trading begins.',
       'Then comes continuous trading, where buyers and sellers get matched '
       'all through the day.',
-      'At the end, clearing and settlement finish off the day\'s trades.',
+      'At the end, clearing and settlement finish off the day’s trades.',
     ],
     prediction:
         'If Monday is a settlement holiday, when could a Friday T+1 trade '
@@ -788,8 +788,8 @@ const guides = [
     example:
         'You buy five shares at ₹80 each, which costs ₹400 before fees (₹80 × '
         '5). On the usual T+1 cycle, a Friday trade settles on the next '
-        'settlement business day. Saturday and Sunday aren\'t settlement '
-        'days, so that\'s Monday.',
+        'settlement business day. Saturday and Sunday aren’t settlement '
+        'days, so that’s Monday.',
     pitfall:
         'Holidays can push the date back. Some eligible trades can use an '
         'optional same-day cycle called T+0.',
@@ -800,10 +800,10 @@ const guides = [
     'long_short',
     'Why can the same price rise help one person and hurt another?',
     'You own a book. Your friend promised to give someone a copy of that '
-    'book, but doesn\'t have one. The book suddenly costs more. Who\'s happy '
-    'and who\'s worried?',
+    'book, but doesn’t have one. The book suddenly costs more. Who’s happy '
+    'and who’s worried?',
     'When you own a share, you are "long". You gain if the price goes up. '
-    'Selling a share you don\'t own at the time of the sale is called going '
+    'Selling a share you don’t own at the time of the sale is called going '
     '"short". You have to buy it back later, so you gain if the price falls, '
     'and you lose if it rises.',
     'A price rise helps the person who is long and hurts the person who is '
@@ -822,7 +822,7 @@ const guides = [
       'The price goes up by ₹10.',
       'If you hold the share, you gain ₹10 on each share.',
       'A short seller sold first and has to buy the share back later. So they '
-      'now owe a share that\'s worth ₹10 more.',
+      'now owe a share that’s worth ₹10 more.',
     ],
     prediction: 'Who pays more when the price goes up?',
     activity:
@@ -830,7 +830,7 @@ const guides = [
         'and the short side is up ₹10. At ₹100 both are even before costs. '
         'Above ₹100 their positions reverse.',
     example:
-        'Say you buy a share at ₹100 and it rises to ₹110. You\'re ahead by '
+        'Say you buy a share at ₹100 and it rises to ₹110. You’re ahead by '
         '₹10. Now imagine someone who sold a share short at ₹100. To buy it '
         'back at ₹110, they pay ₹10 more than they received, before fees.',
     pitfall:
@@ -857,14 +857,14 @@ const guides = [
         '"Delivery" is about owning the shares and settling the trade. '
         'Holding overnight also means your position is exposed to anything '
         'that happens before the next opening. So the name of a holding style '
-        'on its own doesn\'t tell you how risky it is.',
+        'on its own doesn’t tell you how risky it is.',
     steps: [
       'You buy at noon.',
       'You keep the shares until the market closes.',
       'News that comes out overnight can change the price of the next trade.',
     ],
     prediction:
-        'Who is exposed to the next morning\'s price change, the person who '
+        'Who is exposed to the next morning’s price change, the person who '
         'sold at the close or the person who held on?',
     activity:
         'Compare three timelines. The intraday example ends within one '
@@ -874,7 +874,7 @@ const guides = [
     example:
         'Say you bought a share at ₹100 and it ends the day at ₹103. If you '
         'sell at the close, you make ₹3 before costs. If you hold on and the '
-        'share opens next morning at ₹96, you\'re now sitting on a ₹4 loss '
+        'share opens next morning at ₹96, you’re now sitting on a ₹4 loss '
         '(₹100 − ₹96).',
     pitfall:
         'The closing price can change a lot before you get your next chance '
@@ -887,7 +887,7 @@ const guides = [
     'did the price start, and where did it finish?',
     'A candlestick has a thick part, called the body, that connects the '
     'opening price to the closing price. Thin lines sticking out of it, '
-    'called wicks, reach up to the day\'s highest price and down to the '
+    'called wicks, reach up to the day’s highest price and down to the '
     'lowest price.',
     'Read the body first to see where the day started and finished. Then read '
     'the wicks to see the full range.',
@@ -896,7 +896,7 @@ const guides = [
     simple: 'The thick part shows where trading started and where it ended.',
     deeper:
         'A long wick tells you the price touched that level at some point. It '
-        'doesn\'t tell you how long the price stayed there, or whether the '
+        'doesn’t tell you how long the price stayed there, or whether the '
         'high or the low came first. The body only links the opening price '
         'and the closing price.',
     steps: [
@@ -922,7 +922,7 @@ const guides = [
         'to ₹106. The wicks reach ₹110 at the top and ₹96 at the bottom. The '
         'full range for the day is ₹110 − ₹96 = ₹14.',
     pitfall:
-        'A candle doesn\'t show the order of trades. The high could have come '
+        'A candle doesn’t show the order of trades. The high could have come '
         'first, or the low could have.',
   ),
   Guide(
@@ -939,11 +939,11 @@ const guides = [
     'to cross it.',
     'news_gaps',
     number: 12,
-    simple: 'A line on an old chart can\'t tell you where a fall will stop.',
+    simple: 'A line on an old chart can’t tell you where a fall will stop.',
     deeper:
         'A support or resistance area is usually more meaningful than one '
         'exact price. The price can also go right through a support area. And '
-        'what you see depends on the time window of the chart you\'re looking '
+        'what you see depends on the time window of the chart you’re looking '
         'at.',
     steps: [
       'Earlier, the price fell to a low near ₹90.',
@@ -976,7 +976,7 @@ const guides = [
     'can it open somewhere else?',
     'News can change what people are willing to pay while the market is '
     'closed. When trading starts again, the first trade may happen far from '
-    'yesterday\'s price. A jump between two trades like this is called a gap.',
+    'yesterday’s price. A jump between two trades like this is called a gap.',
     'When new orders meet, a price can skip over many levels without trading '
     'at any of them.',
     'gap_stop',
@@ -986,7 +986,7 @@ const guides = [
         'level.',
     deeper:
         'A headline often leaves out the details and assumptions in the '
-        'company\'s actual filing. The opening price comes from many buyers '
+        'company’s actual filing. The opening price comes from many buyers '
         'and sellers at once, so one announcement may explain only part of '
         'the move.',
     steps: [
@@ -1006,19 +1006,19 @@ const guides = [
         'trades took place anywhere between ₹94 and ₹100, so that leaves a ₹6 '
         'gap.',
     pitfall:
-        'A headline alone can\'t explain why every single buyer and seller '
+        'A headline alone can’t explain why every single buyer and seller '
         'changed their price.',
   ),
   Guide(
     'indices',
     'Why did my share fall when the index went up?',
-    'Your company\'s share fell today, but a whole basket of shares went up. '
+    'Your company’s share fell today, but a whole basket of shares went up. '
     'How is that possible?',
     'An index tracks a basket of shares using fixed rules. Each company has a '
     'weight, which decides how much its price moves count for in the index. '
     'The same percentage move has more effect if the company has a bigger '
     'weight.',
-    'The bigger a company\'s weight in the index, the more its price move '
+    'The bigger a company’s weight in the index, the more its price move '
     'matters to the index.',
     'diversification',
     number: 14,
@@ -1026,13 +1026,13 @@ const guides = [
         'When one company counts for much more, it can pull the whole group '
         'up on its own.',
     deeper:
-        'To work out how an index moved, you take each company\'s return, '
-        'multiply it by that company\'s share of the basket, and add them up. '
+        'To work out how an index moved, you take each company’s return, '
+        'multiply it by that company’s share of the basket, and add them up. '
         'Also, a price index can be different from a total return index, '
         'which includes dividends too.',
     steps: [
       'Pick a group of shares, which we can call a basket.',
-      'Decide how much each share counts for. That\'s its weight.',
+      'Decide how much each share counts for. That’s its weight.',
       'Add up the price moves of all the shares, using those weights, to get '
       'one number for the whole basket.',
     ],
@@ -1047,19 +1047,19 @@ const guides = [
         'so it loses ₹2. The gain of ₹8 is bigger than the loss of ₹2, so the '
         'basket goes up by ₹6 even though B fell.',
     pitfall:
-        'An index isn\'t like your own shopping basket. It follows set rules '
+        'An index isn’t like your own shopping basket. It follows set rules '
         'about which companies belong and when their weights change.',
   ),
   Guide(
     'market_cap',
     'Is a share with a higher price a bigger company?',
-    'You\'re comparing a ₹20 share with a ₹50 share. Is the ₹50 company '
+    'You’re comparing a ₹20 share with a ₹50 share. Is the ₹50 company '
     'bigger?',
     'Imagine adding up the price of every single share of a company. That '
     'total is its market cap, which is short for market capitalisation. It '
-    'tells you what the market values the company\'s shares at, in total.',
+    'tells you what the market values the company’s shares at, in total.',
     'To compare company sizes, multiply the price by the number of shares. '
-    'Don\'t compare share prices alone.',
+    'Don’t compare share prices alone.',
     'indices',
     number: 15,
     simple: 'Count all the shares, then multiply by the price of one.',
@@ -1080,7 +1080,7 @@ const guides = [
     example:
         'Company A has 100 shares priced at ₹20, so its market cap is ₹2,000 '
         '(100 × ₹20). Company B has 20 shares priced at ₹50, so its market '
-        'cap is ₹1,000 (20 × ₹50). Even though B\'s share price is higher, A '
+        'cap is ₹1,000 (20 × ₹50). Even though B’s share price is higher, A '
         'is the larger company by market value.',
     formula:
         'Market cap = price × shares outstanding. In words: the price of one '
@@ -1140,7 +1140,7 @@ const guides = [
     number: 17,
     simple: 'A fixed amount buys more units when each unit costs less.',
     deeper:
-        'A regular schedule cannot prevent losses. A fund can also end up a '
+        'A regular schedule can’t prevent losses. A fund can also end up a '
         'little behind its index because of its expenses and small tracking '
         'differences. Trading actively on your own adds timing, selection and '
         'trading costs on top.',
@@ -1159,7 +1159,7 @@ const guides = [
         '₹20, so you get 25 units (₹500 ÷ ₹20).',
     pitfall:
         'Costs can leave a fund a bit behind its index, and a regular '
-        'schedule can\'t stop you from making a loss.',
+        'schedule can’t stop you from making a loss.',
     pair: (
       first: 'First instalment',
       a: 20,
@@ -1185,7 +1185,7 @@ const guides = [
     deeper:
         'In a two-for-one split, the adjusted price is halved because there '
         'are now twice as many shares. If you compare the old, unadjusted '
-        'price with the new price, it can look like a loss, but it isn\'t one.',
+        'price with the new price, it can look like a loss, but it isn’t one.',
     steps: [
       'You hold one share worth ₹200.',
       'The company does a two-for-one split, so each share becomes two.',
@@ -1212,7 +1212,7 @@ const guides = [
     'A company can give its existing owners extra shares for free. This is '
     'called a bonus issue. Every eligible owner gets the same number of new '
     'shares for each share they already hold.',
-    'More shares on their own don\'t create more value.',
+    'More shares on their own don’t create more value.',
     'corporate_actions',
     number: 19,
     simple: 'Everyone gets extra shares in the same proportion.',
@@ -1241,18 +1241,18 @@ const guides = [
   Guide(
     'dividend',
     'Where does a dividend come from?',
-    'Money lands in your bank account even though you didn\'t sell any '
+    'Money lands in your bank account even though you didn’t sell any '
     'shares. Where did it come from?',
     'A company can choose to share some of its cash with the people who own '
     'its shares. That payment is called a cash dividend.',
-    'Look at both parts: the cash you receive and any change in the share\'s '
+    'Look at both parts: the cash you receive and any change in the share’s '
     'value.',
     'bonus_issue',
     number: 20,
     simple: 'The company sends some of its cash to its owners.',
     deeper:
-        'Whether you receive a dividend depends on the company\'s record date '
-        'and on the settlement schedule. A dividend paid in the past doesn\'t '
+        'Whether you receive a dividend depends on the company’s record date '
+        'and on the settlement schedule. A dividend paid in the past doesn’t '
         'promise that another one will follow.',
     steps: [
       'You hold ten shares worth ₹30 each.',
@@ -1279,26 +1279,24 @@ const guides = [
     'would you walk away if things go badly, and at what price would you be '
     'happy to sell if things go well?',
     'A trade plan has three prices. Your entry price is the price you buy at. '
-    'Your stop loss is the price where you\'ve decided to sell if the share falls, '
-    'so that a loss doesn\'t keep growing. Your planned exit price is the '
+    'Your stop loss is the price where you’ve decided to sell if the share falls, '
+    'so that a loss doesn’t keep growing. Your target is the '
     'price where you hope to sell and take your gain. Once you have all '
-    'three, you can compare how much you\'re risking with how much you could '
+    'three, you can compare how much you’re risking with how much you could '
     'gain. That comparison is called the risk-to-reward ratio.',
-    'The risk-to-reward ratio simply compares the loss you\'ve planned for '
-    'with the gain you\'re hoping for.',
+    'Risk vs gain shows how much you could gain for every ₹1 you risk.',
     'gap_stop',
     number: 21,
     simple:
         'Write down three things before you buy: what you pay, the price '
-        'where you\'d cut a loss, and the price where you hope to sell.',
+        'where you’d cut a loss, and the price where you hope to sell.',
     deeper:
-        'If the gain you\'re '
-        'hoping for is twice the loss you\'re willing to take, we write the '
-        'risk-to-reward ratio as 1 to 2.',
+        'If you could gain twice what you risk, the app shows Risk ₹1, '
+        'Gain ₹2.00. That’s a risk-to-reward ratio of 1 to 2.',
     steps: [
       'Your entry price, the price you buy at, is ₹100.',
-      'You set a stop loss at ₹90, so the loss you\'ve planned for is ₹10.',
-      'You set an exit price of ₹120, so the gain you could make is ₹20.',
+      'You set a stop loss at ₹90, so the loss you’ve planned for is ₹10.',
+      'You set a target of ₹120, so the gain you could make is ₹20.',
     ],
     prediction:
         'You keep the ₹100 entry and lower the stop loss from ₹90 to ₹85. Does the '
@@ -1306,14 +1304,14 @@ const guides = [
     activity:
         'It grows. You’ve moved the stop loss ₹5 farther away, so your planned '
         'loss rises from ₹10 to ₹15 per share. Try moving the entry instead. '
-        'As it moves closer to the exit price, there’s less to gain and more to '
+        'As it moves closer to the target, there’s less to gain and more to '
         'lose if both other prices stay fixed.',
     example:
         'You buy at ₹100 and set a stop loss at ₹90. If the stop loss is hit, you lose '
         '₹10 on each share. You also plan to sell at ₹120, which would give '
-        'you ₹20 on each share. That\'s twice the loss you planned for, so '
+        'you ₹20 on each share. That’s twice the loss you planned for, so '
         'the risk-to-reward ratio is 1 to 2.',
-    formula: 'Risk = ₹100 − ₹90 = ₹10\nReward = ₹120 − ₹100 = ₹20',
+    formula: 'Risk = ₹100 − ₹90 = ₹10\nGain = ₹120 − ₹100 = ₹20',
     pitfall:
         'A stop loss is only a plan, not a promise. If the price jumps past it, '
         'you may not get to sell at your stop loss price. The next lesson shows '
@@ -1325,7 +1323,7 @@ const guides = [
     'You set your stop loss at ₹90. But when it triggered, your shares sold at '
     '₹84. What happened?',
     'When the price touches your stop loss, that triggers an order to sell. But a '
-    'trigger doesn\'t decide the price you get. The price you actually get '
+    'trigger doesn’t decide the price you get. The price you actually get '
     'depends on what buyers are willing to pay at that moment. If the price '
     'has dropped fast, the buyers may be at ₹84, not ₹90.',
     'A stop loss only starts the order. The price you get comes from the buyers '
@@ -1358,28 +1356,28 @@ const guides = [
         'opening fill, the bigger the loss.',
     example:
         'You buy at ₹100 and plan to lose at most ₹10 per share. The price '
-        'drops suddenly, and your market order sells at ₹84. That\'s a ₹16 '
+        'drops suddenly, and your market order sells at ₹84. That’s a ₹16 '
         'loss per share (₹100 − ₹84), before fees, which is more than the ₹10 '
         'you planned for.',
     pitfall:
         'If you use a stop loss with a price limit, your order may not sell at all '
-        'when the market jumps past that limit. You\'d be left holding the '
+        'when the market jumps past that limit. You’d be left holding the '
         'share.',
   ),
   Guide(
     'price_path',
-    'What if the price touched both my stop loss and my exit price in one day?',
+    'What if the price touched both my stop loss and my target in one day?',
     'You were away all day. When you check, the price touched both your stop loss '
-    'and your planned exit price. So did you win or lose?',
+    'and your target. So did you win or lose?',
     'To find out, you need to know which happened first. If the price fell to '
     'your stop loss first and you sold there, you were out of the trade. A rise to '
-    'your exit price afterwards can\'t change that, because you no longer own '
+    'your target afterwards can’t change that, because you no longer own '
     'the share.',
     'The order in which prices happen matters just as much as the prices '
     'themselves.',
     'candlesticks',
     number: 23,
-    simple: 'Once you\'ve sold, a later rise doesn\'t change your result.',
+    simple: 'Once you’ve sold, a later rise doesn’t change your result.',
     deeper:
         'Two different days can show the same high, low, opening and closing '
         'prices, yet the prices may have moved in a different order. To know '
@@ -1391,27 +1389,27 @@ const guides = [
       'If it then closes at ₹105, that closing price hides the earlier dip.',
     ],
     prediction:
-        'With a ₹90 stop loss and a ₹120 exit price, which of these three routes ends '
+        'With a ₹90 stop loss and a ₹120 target, which of these three routes ends '
         'the trade?',
     activity:
         'Stop loss first. ₹100 → ₹103 → ₹98 → ₹95 → ₹90. The example closes down '
         '10%.\n\n'
-        'Exit price first. ₹100 → ₹96 → ₹104 → ₹112 → ₹120. It closes up 20%.\n\n'
+        'Target first. ₹100 → ₹96 → ₹104 → ₹112 → ₹120. It closes up 20%.\n\n'
         'Neither. ₹100 → ₹106 → ₹97 → ₹110 → ₹103. The trade stays open. ₹103 '
         'is the latest price, so there’s no final sale result.',
     example:
         'The price starts at ₹100. It trades at ₹90 first, then goes up to '
-        '₹120. If you sold at ₹90, the later rise to ₹120 can\'t undo your '
+        '₹120. If you sold at ₹90, the later rise to ₹120 can’t undo your '
         '₹10 loss.',
-    pitfall: 'A day\'s high and low don\'t tell you which one came first.',
+    pitfall: 'A day’s high and low don’t tell you which one came first.',
   ),
   Guide(
     'potential_return',
     'What does "potential return" really tell me?',
     'Next to a recommendation you see a percentage. Is it the chance that the '
     'recommendation will work?',
-    'No, it isn\'t. Start with your entry price. Then work out how far the '
-    'price would need to rise to reach your planned exit price. Express that '
+    'No, it isn’t. Start with your entry price. Then work out how far the '
+    'price would need to rise to reach your target. Express that '
     'rise as a percentage of your entry price, and you have the potential '
     'return.',
     'The percentage tells you how far the price would have to travel, not how '
@@ -1423,24 +1421,24 @@ const guides = [
         'is.',
     deeper:
         'The entry price is the base you divide by. If you divided by the '
-        'exit price instead, you\'d be measuring the move backwards from the '
+        'target instead, you’d be measuring the move backwards from the '
         'finish, which gives a different number. Either way, potential return '
-        'is the analyst\'s expectation of how far the price could move. It is '
+        'is the analyst’s expectation of how far the price could move. It is '
         'not a promise, and it is not an assured return.',
     steps: [
       'Your entry price is ₹100.',
-      'Your planned exit price is ₹120.',
+      'Your target is ₹120.',
       'The difference is ₹20, which is 20% of your entry price.',
     ],
     prediction: 'Does a larger percentage make the move more likely?',
     activity:
-        'Keep the entry at ₹100. An exit price of ₹110 is 10% higher. An exit price of '
-        '₹120 is 20% higher. Changing the exit price changes the calculation. It '
+        'Keep the entry at ₹100. A target of ₹110 is 10% higher. A target of '
+        '₹120 is 20% higher. Changing the target changes the calculation. It '
         'can’t make a buyer appear at either price.',
     example:
         'The price goes from ₹100 to ₹120, a gap of ₹20. Divide ₹20 by the '
         'starting ₹100 and you get 20%.',
-    formula: '(Exit price − entry price) ÷ entry price × 100',
+    formula: '(Target − entry price) ÷ entry price × 100',
     pitfall:
         'This calculation assumes you can actually trade at both prices, and '
         'it leaves out costs.',
@@ -1449,8 +1447,8 @@ const guides = [
     'risk_win_rate',
     'Can I lose more often than I win and still break even?',
     'You finish three trades, and only one of them made money. Does that mean '
-    'you\'re losing overall?',
-    'Your win rate counts how often you make a gain. But it doesn\'t tell you '
+    'you’re losing overall?',
+    'Your win rate counts how often you make a gain. But it doesn’t tell you '
     'how much you gain or lose each time. What you end up with depends on the '
     'size of your wins and losses, so you need to count rupees as well as '
     'wins.',
@@ -1471,7 +1469,7 @@ const guides = [
     activity:
         'With ₹20 per win and ₹10 per loss, 40 wins bring in ₹800 and 60 '
         'losses cost ₹600. That leaves ₹200, or ₹2 per trade. Change the '
-        'reward for each ₹1 risked. Smaller wins mean you need more of them '
+        'gain for each ₹1 risked. Smaller wins mean you need more of them '
         'to cover the losses.',
     example:
         'You lose ₹10 twice, which is ₹20 lost. Then you win ₹20 once. The '
@@ -1494,7 +1492,7 @@ const guides = [
     number: 26,
     simple: 'To turn ₹50 back into ₹100, you have to double it.',
     deeper:
-        'It\'s tempting to add a loss percentage and a gain percentage '
+        'It’s tempting to add a loss percentage and a gain percentage '
         'together, as if they started from the same amount. But the second '
         'change starts from the reduced balance. That smaller starting point '
         'is why recovery is steeper.',
@@ -1513,10 +1511,10 @@ const guides = [
         'steeper.',
     example:
         'To get back to ₹100, you must earn ₹50 on your remaining ₹50. '
-        'That\'s doubling your money, a 100% gain.',
+        'That’s doubling your money, a 100% gain.',
     formula: 'Gain needed = amount lost ÷ amount left × 100',
     pitfall:
-        'A 50% rise on ₹50 adds only ₹25, so you\'d be at ₹75, still short of '
+        'A 50% rise on ₹50 adds only ₹25, so you’d be at ₹75, still short of '
         '₹100.',
   ),
   Guide(
@@ -1539,7 +1537,7 @@ const guides = [
     steps: [
       'You invest ₹500.',
       'You gain ₹50.',
-      '₹50 divided by ₹500 is 10%. That\'s your absolute return, the plain '
+      '₹50 divided by ₹500 is 10%. That’s your absolute return, the plain '
       'gain as a percentage of what you put in.',
     ],
     prediction: 'Whose ₹50 gain is a bigger percentage?',
@@ -1563,8 +1561,8 @@ const guides = [
   ),
   Guide(
     'position_size',
-    'How does the number of shares change the loss I\'m planning for?',
-    'You\'re willing to risk ₹100 on a trade. How many shares fit that plan?',
+    'How does the number of shares change the loss I’m planning for?',
+    'You’re willing to risk ₹100 on a trade. How many shares fit that plan?',
     'The number of shares you hold is your position size. If you hold twice '
     'as many shares, the same fall in price costs you twice as much. So your '
     'planned loss depends on two things: how far the stop loss is from your entry, '
@@ -1609,7 +1607,7 @@ const guides = [
     'Where did my gain go?',
     'You sold for more than you paid, yet your account balance went down. How '
     'is that possible?',
-    'Your gross result is what you made before costs. What\'s left after you '
+    'Your gross result is what you made before costs. What’s left after you '
     'pay the costs is your net result. Costs can eat up a small gain, or turn '
     'it into a loss.',
     'Costs can turn a small gain into a loss, so always look at your net '
@@ -1619,12 +1617,12 @@ const guides = [
     simple: 'What you keep is what you made, minus what you spent.',
     deeper:
         'The price you actually get can differ from the price you expected. '
-        'That difference is called slippage. Your broker\'s contract note '
+        'That difference is called slippage. Your broker’s contract note '
         'shows the real trade price and every charge.',
     steps: [
       'The price move gives you a ₹40 gain.',
       'Costs take ₹15 of it.',
-      'You\'re left with ₹25.',
+      'You’re left with ₹25.',
     ],
     prediction:
         'You buy ten shares at ₹100 and expect to sell at ₹102. Will the ₹20 '
@@ -1647,16 +1645,16 @@ const guides = [
     'What can a short winning streak hide?',
     'A fair coin lands heads four times in a row. What do you think comes '
     'next?',
-    'A short run of results can look very different from what you\'d see '
-    'after many tries. When you\'ve only seen a few results, you\'re looking '
+    'A short run of results can look very different from what you’d see '
+    'after many tries. When you’ve only seen a few results, you’re looking '
     'at a small sample, and it can give you a misleading picture.',
-    'A few outcomes can give you a misleading picture, so don\'t read too '
+    'A few outcomes can give you a misleading picture, so don’t read too '
     'much into a short streak.',
     'expectancy',
     number: 30,
     simple: 'With only a few tries, a rare result can look normal.',
     deeper:
-        'In this simple model, earlier flips don\'t change the next one. '
+        'In this simple model, earlier flips don’t change the next one. '
         'After a streak, it feels as if the opposite result is "due", but '
         'each new flip has the same chances as before.',
     steps: [
@@ -1684,8 +1682,8 @@ const guides = [
     'What does an "average result" leave out?',
     'Two sets of trades end with the same total. But one of them had a long '
     'run of losses along the way. Are they really the same?',
-    'Imagine playing the same game many times. The average amount you\'d '
-    'expect to win or lose each time is called expectancy. It\'s a useful '
+    'Imagine playing the same game many times. The average amount you’d '
+    'expect to win or lose each time is called expectancy. It’s a useful '
     'summary, but it says little about what the next result will be, or what '
     'the ride is like along the way.',
     'An average tells you little about the next result, or about the path you '
@@ -1694,16 +1692,16 @@ const guides = [
     number: 31,
     simple:
         'Spread the total gain or loss equally across all your tries, and '
-        'that\'s the average.',
+        'that’s the average.',
     deeper:
-        'An average over many trades can\'t tell you in what order the '
+        'An average over many trades can’t tell you in what order the '
         'results came. Even with exactly the same chances, you can get very '
         'different runs. And real conditions may change between one trade and '
         'the next.',
     steps: [
       'Three trades each gain ₹10.',
       'One trade loses ₹22.',
-      'Altogether that\'s ₹8 over four trades, or ₹2 per trade, before costs.',
+      'Altogether that’s ₹8 over four trades, or ₹2 per trade, before costs.',
     ],
     prediction:
         'Can you change the longest losing streak without changing the total?',
@@ -1719,8 +1717,8 @@ const guides = [
         'differ.',
     example:
         'You make four gains of ₹20, which is ₹80 in total. You also make six '
-        'losses of ₹10, which is ₹60 in total. Over the ten tries you\'re up '
-        '₹20 (₹80 − ₹60). Spread over ten tries, that\'s an average gain of '
+        'losses of ₹10, which is ₹60 in total. Over the ten tries you’re up '
+        '₹20 (₹80 − ₹60). Spread over ten tries, that’s an average gain of '
         '₹2 per try.',
     formula: '(Total gains − total losses) ÷ number of attempts',
     pitfall:
@@ -1729,27 +1727,27 @@ const guides = [
   ),
   Guide(
     'compounding',
-    'Why don\'t equal rises and falls cancel each other out?',
+    'Why don’t equal rises and falls cancel each other out?',
     'You gain 20% one month and lose 20% the next. Are you back where you '
     'started?',
     'No. Each percentage change is applied to the balance you have now, not '
     'the balance you started with. This is called compounding. The gain and '
-    'the loss have different starting points, so they don\'t cancel out.',
+    'the loss have different starting points, so they don’t cancel out.',
     'Every percentage change starts from a new base, so ups and downs of the '
-    'same size don\'t cancel.',
+    'same size don’t cancel.',
     'annualised',
     number: 32,
     simple:
         'You earn or lose money on whatever amount you have at that moment.',
     deeper:
         'A final balance can hide a deep drop along the way. Drawdown '
-        'measures how far you\'ve fallen from the highest point you\'d '
+        'measures how far you’ve fallen from the highest point you’d '
         'reached. Look at the path and the lowest point, as well as the final '
         'balance.',
     steps: [
       'You start with ₹1,000.',
       'A 10% gain adds ₹100.',
-      'The next 10% gain adds ₹110, because it\'s worked out on the bigger '
+      'The next 10% gain adds ₹110, because it’s worked out on the bigger '
       'amount.',
     ],
     prediction:
@@ -1792,7 +1790,7 @@ const guides = [
     steps: [
       'You start with ₹1,000.',
       'Two years later, you have ₹1,210.',
-      'That\'s the same as growing 10% each year, with each year\'s gain kept '
+      'That’s the same as growing 10% each year, with each year’s gain kept '
       'invested.',
     ],
     prediction: 'Which year earns more rupees at the same rate?',
@@ -1819,7 +1817,7 @@ const guides = [
     'You own shares in five companies, but all five depend on the same big '
     'customer. Are you really spread out?',
     'Spreading your money across different sources of risk is called '
-    'diversification. Owning several companies doesn\'t always do that. If '
+    'diversification. Owning several companies doesn’t always do that. If '
     'they all depend on the same thing, one event can hurt all of them at '
     'once.',
     'Count the risks your holdings share, not just how many holdings you have.',
@@ -1865,7 +1863,7 @@ const guides = [
     simple: 'Do the two prices tend to rise and fall at the same time?',
     deeper:
         'A link you measured during calm months can change during a crisis. '
-        'Correlation describes only the period you measured. It can\'t '
+        'Correlation describes only the period you measured. It can’t '
         'promise how two holdings will behave when conditions change.',
     steps: [
       'Collect the price changes of two things over the same dates.',
@@ -1892,7 +1890,7 @@ const guides = [
     'Will the tax be the same?',
     'Not necessarily. When you sell shares you held as an investment, the '
     'profit can count as a capital gain. How long you held them helps decide '
-    'whether it\'s a short-term or a long-term gain. Other kinds of income '
+    'whether it’s a short-term or a long-term gain. Other kinds of income '
     'can be treated in different ways.',
     'Work out what type of income it is before you look up any tax rate.',
     'holding_styles',
@@ -1900,7 +1898,7 @@ const guides = [
     simple: 'How you made the money matters as much as how much you made.',
     deeper:
         'Short-term and long-term capital gains are often called STCG and '
-        'LTCG. Eligible exchange-traded F&O trading, when it\'s carried on as '
+        'LTCG. Eligible exchange-traded F&O trading, when it’s carried on as '
         'a business, generally falls under non-speculative business income. '
         'The exact legal conditions and the tax year both matter.',
     steps: [
@@ -1929,12 +1927,12 @@ const guides = [
   Guide(
     'recommendation_card',
     'How do I read a recommendation card?',
-    'You open Investee and see three prices next to a company\'s name. What '
+    'You open Investee and see three prices next to a company’s name. What '
     'do they mean?',
     'The card shows three prices set by the research analyst: an entry price, '
-    'a stop loss and a planned exit price. The note '
-    'underneath explains the analyst\'s reasoning. It\'s best to read the '
-    'prices together with the reason and the date. The card is the analyst\'s '
+    'a stop loss and a target. The note '
+    'underneath explains the analyst’s reasoning. It’s best to read the '
+    'prices together with the reason and the date. The card is the analyst’s '
     'view, not a promise of any result.',
     'Read the prices, the reason and the date together.',
     'rationale',
@@ -1942,7 +1940,7 @@ const guides = [
     simple:
         'The three prices describe a plan. Nothing has been bought for you.',
     deeper:
-        'It\'s easy to look at a big percentage and skip the reasoning. But '
+        'It’s easy to look at a big percentage and skip the reasoning. But '
         'check what evidence the card is based on, and when the analyst '
         'published it. A newer update can change how you should read the '
         'original card.',
@@ -1961,21 +1959,21 @@ const guides = [
         'Stop loss · ₹90. The analyst has identified this level as a '
         'point to exit if the price falls. It’s ₹10 below entry. The level '
         'doesn’t place a sell order or cap your loss at ₹10.\n\n'
-        'Exit price · ₹120. The analyst thinks the stock could reach this '
+        'Target · ₹120. The analyst thinks the stock could reach this '
         'price. It’s ₹20 above entry. The price could fall instead.\n\n'
         'Rationale. The analyst points to a rise in repeat orders. The sales '
         'forecast assumes customers will keep coming back. Fewer repeat '
         'orders would weaken the case for the recommendation.\n\n'
-        'Risk and reward · 1 to 2. The entry is ₹10 above the stop loss '
-        'and ₹20 below the exit price. It sits one third of the way from ₹90 to '
-        '₹120. The ratio compares those two distances. It can’t predict which '
+        'Risk ₹1, Gain ₹2.00. The entry is ₹10 above the stop loss '
+        'and ₹20 below the target. It sits one third of the way from ₹90 to '
+        '₹120. The dial compares those two distances. It can’t predict which '
         'price, if either, the stock will reach.',
     example:
         'The entry price is ₹100. A stop loss at ₹90 is ₹10 below the entry price '
-        '(₹100 − ₹90). A planned exit price of ₹120 is ₹20 above it (₹120 − '
+        '(₹100 − ₹90). A target of ₹120 is ₹20 above it (₹120 − '
         '₹100).',
     pitfall:
-        'Opening a recommendation doesn\'t place any order in your account. '
+        'Opening a recommendation doesn’t place any order in your account. '
         'And a recommendation never assures a return. Investments based on it '
         'are still subject to market risk.',
     sources: [_researchAnalysts, _researchRules],
@@ -2004,7 +2002,7 @@ const guides = [
       'It also relies on an assumption about future demand.',
     ],
     prediction:
-        'What happens to this month\'s extra sales if both cafés delay their '
+        'What happens to this month’s extra sales if both cafés delay their '
         'orders?',
     activity:
         'Forecast. “The bakery could sell more bread this quarter.” This is '
@@ -2018,19 +2016,19 @@ const guides = [
         'extra sales this month.',
     example:
         'Two cafés agree to buy ₹500 of bread from the bakery each month. If '
-        'both start ordering, that adds ₹1,000 in sales (₹500 × 2). That\'s '
+        'both start ordering, that adds ₹1,000 in sales (₹500 × 2). That’s '
         'still an "if", because it only happens once they start.',
     pitfall:
-        'A signed agreement on its own doesn\'t tell you when the orders will '
+        'A signed agreement on its own doesn’t tell you when the orders will '
         'actually begin.',
   ),
   Guide(
     'disclosures',
-    'Who wrote this report, and what\'s in it for them?',
+    'Who wrote this report, and what’s in it for them?',
     'A research analyst writes about a bakery. In the past year, that same '
     'bakery also paid the analyst for another service. Does that matter?',
     'The analyst might have a reason to speak well of the bakery. A note that '
-    'tells you about links like this is called a disclosure. SEBI\'s rules '
+    'tells you about links like this is called a disclosure. SEBI’s rules '
     'require a research analyst to disclose things like a financial interest '
     'in the company, owning 1% or more of it at the end of the previous '
     'month, any payment received from the company in the past 12 months, and '
@@ -2042,7 +2040,7 @@ const guides = [
     number: 39,
     simple: 'Who wrote it, and who pays them?',
     deeper:
-        'A registration number alone can\'t tell you whether an assumption is '
+        'A registration number alone can’t tell you whether an assumption is '
         'sound. SEBI registration shows that someone is registered as a '
         'research analyst. It does not guarantee how good their research is '
         'or give any assurance of returns. Look for where each estimate comes '
@@ -2051,21 +2049,21 @@ const guides = [
     steps: [
       'Find out who wrote it and when.',
       'Read what the author says about their own financial interests.',
-      'Compare the evidence in the note with the company\'s original filings.',
+      'Compare the evidence in the note with the company’s original filings.',
     ],
     prediction: 'Can the payment tell you whether the forecast is right?',
     activity:
         'Because of that payment, the analyst may have a conflict of '
         'interest, meaning a reason to favour the bakery. A research analyst '
-        'has to disclose a payment like this. You\'d still need evidence to '
+        'has to disclose a payment like this. You’d still need evidence to '
         'judge the sales forecast itself.',
     example:
         'The bakery paid the research analyst ₹5,000 for a separate service '
-        'in the past year. That doesn\'t prove the forecast is wrong, but '
-        'it\'s a payment you should know about when you read the analyst\'s '
+        'in the past year. That doesn’t prove the forecast is wrong, but '
+        'it’s a payment you should know about when you read the analyst’s '
         'sales forecast.',
     pitfall:
-        'A disclosed link doesn\'t tell you, on its own, whether the forecast '
+        'A disclosed link doesn’t tell you, on its own, whether the forecast '
         'is good or bad.',
     sources: [_disclosures],
   ),
@@ -2081,10 +2079,9 @@ const guides = [
     number: 40,
     simple: 'New facts can change the answer.',
     deeper:
-        'An analyst can explain a company well without knowing anything about '
-        'your personal finances. Treat the assumptions, the evidence, the '
-        'publication date and any later updates as parts of one record, and '
-        'read them together.',
+        'An analyst can explain a company well without knowing your personal '
+        'finances. Read the assumptions, evidence, publication date and any '
+        'later updates together, as one record.',
     steps: [
       'The estimate assumes costs stay steady.',
       'Then a supplier raises its prices.',
@@ -2103,9 +2100,9 @@ const guides = [
   ),
   Guide(
     'weekly_report_card',
-    'How do I read a Weekly Report?',
-    'The weekly result says a price was reached. What does that mean for you?',
-    'The Weekly Report follows the recommendations that were published, under '
+    'How do I read a weekly report?',
+    'The weekly report says a price was hit. What does that mean for you?',
+    'The weekly report follows the recommendations that were published, under '
     'its own stated rules. Each row shows the recorded result for one '
     'recommendation. To understand a row, read the dates, the prices and the '
     'quantity behind it.',
@@ -2124,18 +2121,18 @@ const guides = [
       'Compare the exit price with the entry price.',
     ],
     prediction:
-        'Both examples start at ₹100 on 9 June. What changes when the stock '
+        'Both examples start at ₹100 on 9 Jun. What changes when the stock '
         'reaches a different level?',
     activity:
         'Symbol and action. DEMO and SAMPLE stand for fictional stocks. In an '
         'illustrative option label such as “BUY SEP 3850 CE”, the parts '
         'represent the action, expiry month, strike of 3,850 and option type. '
         'CE identifies a call.\n\n'
-        'DEMO · Exit price hit. The stock goes from ₹100 on 9 June to the '
-        '₹120 exit price on 12 June, three calendar days later. The price moved '
+        'DEMO · Target hit. The stock goes from ₹100 on 9 Jun to the '
+        '₹120 target on 12 Jun, three calendar days later. The price moved '
         'up ₹20 per share, or 20% of the ₹100 entry.\n\n'
-        'SAMPLE · Stop loss hit. The stock goes from ₹100 on 9 June to the ₹90 '
-        'stop loss on 11 June, two calendar days later. The price moved '
+        'SAMPLE · Stop loss hit. The stock goes from ₹100 on 9 Jun to the ₹90 '
+        'stop loss on 11 Jun, two calendar days later. The price moved '
         'down ₹10 per share, or 10%. These two rows explain the calculation '
         'using fictional prices. They don’t represent the analyst’s past '
         'performance or any investor’s trades.',
@@ -2152,8 +2149,8 @@ const guides = [
     'Why is my result different from the report?',
     'You sold at the same price the report shows, but you earned less. Why?',
     'Your own result starts from the prices you actually got. Your quantity '
-    'and your costs matter too. The report can\'t see any of that, so your '
-    'result and the report\'s result can differ.',
+    'and your costs matter too. The report can’t see any of that, so your '
+    'result and the report’s result can differ.',
     'Use your own trade record to work out your own result.',
     'weekly_report_card',
     number: 42,
@@ -2175,10 +2172,10 @@ const guides = [
     example:
         'The report shows ₹100 to ₹110, which is a 10% gain. But you bought '
         'at ₹105 instead. Selling at ₹110 gives you ₹5 per share (₹110 − '
-        '₹105). As a percentage of what you paid, that\'s ₹5 ÷ ₹105, or about '
+        '₹105). As a percentage of what you paid, that’s ₹5 ÷ ₹105, or about '
         '4.76%, before costs.',
     pitfall:
-        'A report can\'t see the prices your broker actually filled your '
+        'A report can’t see the prices your broker actually filled your '
         'order at, or the charges you paid.',
     pair: (
       first: 'Reported gain',
@@ -2194,16 +2191,16 @@ const guides = [
     'The company delays a project, and Investee closes its recommendation. '
     'Did your shares get sold?',
     'An exit update tells you that the research analyst has closed a '
-    'recommendation. It doesn\'t touch your account. Your broker keeps track '
+    'recommendation. It doesn’t touch your account. Your broker keeps track '
     'of your own orders and holdings separately.',
-    'A closed recommendation doesn\'t change what you own.',
+    'A closed recommendation doesn’t change what you own.',
     'weekly_report_card',
     number: 43,
     simple: 'The report can close while you still own the share.',
     deeper:
         'A notice can arrive while the original card still feels fresh in '
         'your mind, so compare the dates and the company symbol. Your '
-        'broker\'s records are the place to check whether any of your own '
+        'broker’s records are the place to check whether any of your own '
         'orders were actually filled.',
     steps: [
       'A recommendation is published.',
@@ -2212,18 +2209,18 @@ const guides = [
     ],
     prediction: 'Does the update sell your shares?',
     activity:
-        '3 June · Published. In this fictional recommendation, the entry price '
+        '3 Jun · Published. In this fictional recommendation, the entry price '
         'is ₹100. The analyst expects higher sales if the company opens new '
         'shops on schedule.\n\n'
-        '10 June · New information. The company postpones the openings by six '
+        '10 Jun · New information. The company postpones the openings by six '
         'months.\n\n'
-        '10 June · Exit update. The delay weakens the case for higher sales. '
+        '10 Jun · Exit update. The delay weakens the case for higher sales. '
         'The analyst closes the recommendation at a reference price of ₹110. '
         'In this example you haven’t placed a sell order, so you still own '
         'the share.',
     example:
         'The report records an exit price of ₹110 after a ₹100 entry price. '
-        'But you haven\'t sold, so you still hold the share when its price '
+        'But you haven’t sold, so you still hold the share when its price '
         'falls to ₹98.',
     pitfall: 'A notification can reach you after the price has already moved.',
   ),
@@ -2232,7 +2229,7 @@ const guides = [
     'Why study both a business and its share chart?',
     'Your local bakery earned more this year, but its share price fell. Why '
     'would that happen?',
-    'Studying a company\'s sales and profits is called fundamental analysis. '
+    'Studying a company’s sales and profits is called fundamental analysis. '
     'Studying its past share prices and trading activity is called technical '
     'analysis. They answer different questions: one asks how the business is '
     'doing, and the other asks what the share price has been doing.',
@@ -2242,11 +2239,11 @@ const guides = [
     number: 44,
     simple: 'One looks at the company. The other looks at its share price.',
     deeper:
-        'A company\'s report can explain why its costs went up. A chart shows '
+        'A company’s report can explain why its costs went up. A chart shows '
         'what happened to the share price and how much was traded. But the '
-        'chart alone can\'t tell you why the costs rose.',
+        'chart alone can’t tell you why the costs rose.',
     steps: [
-      'A company\'s profit rises.',
+      'A company’s profit rises.',
       'But investors had expected an even bigger rise.',
       'So the share price can still fall.',
     ],
@@ -2274,14 +2271,14 @@ const guides = [
     'You run a bakery and the till is full at the end of the day. Does that '
     'mean you earned that much?',
     'Money that comes in from sales is called revenue. But you still have to '
-    'pay for flour, rent, wages and tax. What\'s left after all the expenses '
+    'pay for flour, rent, wages and tax. What’s left after all the expenses '
     'and tax is the net profit.',
     'Follow each rupee of sales through the costs to see how much is left.',
     'cash_flow',
     number: 45,
     simple: 'Start with your sales, then take away all the bills.',
     deeper:
-        'If you mix up revenue with profit, you can\'t see what it costs to '
+        'If you mix up revenue with profit, you can’t see what it costs to '
         'run the business. A discount might bring in more customers and more '
         'sales, but leave you with less profit on each loaf. So compare both '
         'the total and the margin.',
@@ -2308,7 +2305,7 @@ const guides = [
     'Your bakery sold more bread this quarter, but you earned less. How?',
     'Compare the same quarter from one year to the next. Then look at what '
     'changed in both sales and costs. If costs rise by more than sales, the '
-    'extra sales don\'t help.',
+    'extra sales don’t help.',
     'Extra costs can swallow all of the extra sales.',
     'cash_flow',
     number: 46,
@@ -2353,8 +2350,8 @@ const guides = [
     'Things the bakery owns, like the oven and cash, are called assets. The '
     'bills and loans it still has to pay are called liabilities. If you '
     'subtract what it owes from what it owns, you get equity, which is '
-    'what\'s left for the owners.',
-    'Subtract what\'s owed from what\'s owned to find equity.',
+    'what’s left for the owners.',
+    'Subtract what’s owed from what’s owned to find equity.',
     'debt',
     number: 47,
     simple:
@@ -2362,12 +2359,12 @@ const guides = [
         'it owes?',
     deeper:
         'A valuable machine counts as an asset, but it does little to pay '
-        'tomorrow\'s electricity bill. So it helps to separate things the '
+        'tomorrow’s electricity bill. So it helps to separate things the '
         'company can use quickly from things that are tied up for years.',
     steps: [
       'The business owns assets worth ₹1,000.',
       'Subtract the liabilities, the money it owes, of ₹400.',
-      'What\'s left is equity of ₹600. That\'s the owners\' part.',
+      'What’s left is equity of ₹600. That’s the owners’ part.',
     ],
     prediction: 'How much belongs to the owners on paper?',
     activity:
@@ -2381,7 +2378,7 @@ const guides = [
     formula: 'Assets = liabilities + equity',
     pitfall:
         'A balance sheet shows just one date, and the values in the books can '
-        'differ from the price you\'d get if you sold the items.',
+        'differ from the price you’d get if you sold the items.',
     pair: (first: 'Liabilities', a: 400, second: 'Equity', b: 600, unit: '₹'),
   ),
   Guide(
@@ -2395,7 +2392,7 @@ const guides = [
     'Check when the money arrives, not only when the sale is recorded.',
     'revenue',
     number: 48,
-    simple: 'A customer can owe you money that you can\'t spend yet.',
+    simple: 'A customer can owe you money that you can’t spend yet.',
     deeper:
         'Cash can also go up because the company took a loan. So find out '
         'where the money came from before you decide whether customers are '
@@ -2409,23 +2406,23 @@ const guides = [
     ],
     prediction: 'Did cash go up on the day you made the sale?',
     activity:
-        'Your cash falls by ₹60 today, even though on paper you\'ve made a '
+        'Your cash falls by ₹60 today, even though on paper you’ve made a '
         '₹40 profit. The café still owes you the money.',
     example:
         'You bill the café ₹100 and pay ₹60 for supplies now. On paper '
-        'you\'ve made a ₹40 profit. But your cash has gone down by ₹60 until '
+        'you’ve made a ₹40 profit. But your cash has gone down by ₹60 until '
         'the café pays you.',
     pitfall: 'A loan can bring in cash even when sales are weak.',
   ),
   Guide(
     'pe',
     'How much am I paying for each ₹1 of profit?',
-    'You know a share\'s price, and you want to compare it with what the '
+    'You know a share’s price, and you want to compare it with what the '
     'company earns. How do you do that?',
-    'Ask yourself how much you\'re paying for each ₹1 of the company\'s '
+    'Ask yourself how much you’re paying for each ₹1 of the company’s '
     'yearly profit. To find out, divide the share price by the yearly profit '
     'per share. The answer is the price-to-earnings ratio, or P/E.',
-    'A P/E needs two things: a price, and the period of earnings it\'s '
+    'A P/E needs two things: a price, and the period of earnings it’s '
     'compared with.',
     'roe',
     number: 49,
@@ -2433,10 +2430,10 @@ const guides = [
     deeper:
         'Suppose the yearly profit per share drops from ₹10 to ₹5, while the '
         'price stays at ₹200. Then the P/E goes from 20 up to 40. So a higher '
-        'P/E doesn\'t always come from a higher price.',
+        'P/E doesn’t always come from a higher price.',
     steps: [
       'A company earns ₹1,000.',
-      'With 100 shares, that\'s ₹10 of earnings for each share.',
+      'With 100 shares, that’s ₹10 of earnings for each share.',
       'If a share costs ₹200, the P/E, which is the price divided by earnings '
       'per share, is 20.',
     ],
@@ -2448,12 +2445,12 @@ const guides = [
         'to 10.',
     example:
         'A ₹200 share earns ₹10 of profit per share in a year. ₹200 ÷ ₹10 '
-        'gives a P/E of 20. That means you\'re paying ₹20 for each ₹1 of '
+        'gives a P/E of 20. That means you’re paying ₹20 for each ₹1 of '
         'yearly profit.',
     formula: 'P/E = share price ÷ earnings per share',
     pitfall:
         'A one-off gain can make earnings look better than usual. And if the '
-        'company made a loss, this comparison isn\'t helpful.',
+        'company made a loss, this comparison isn’t helpful.',
     pair: (
       first: 'Original P/E',
       a: 20,
@@ -2467,22 +2464,22 @@ const guides = [
     'Why does the same profit give different ROEs?',
     'Two shops earn exactly the same profit, but the owners put in different '
     'amounts of money. Did both do equally well?',
-    'Compare a shop\'s profit with the owners\' money in the business. Profit '
-    'as a percentage of the owners\' average equity is called return on '
+    'Compare a shop’s profit with the owners’ money in the business. Profit '
+    'as a percentage of the owners’ average equity is called return on '
     'equity, or ROE.',
     'Read ROE alongside how much the company owes.',
     'debt',
     number: 50,
-    simple: 'How much profit did the owners\' money earn?',
+    simple: 'How much profit did the owners’ money earn?',
     deeper:
-        'If the owners\' share of the money is small, or the company borrows '
-        'a lot, ROE can look high even if sales haven\'t improved. When '
+        'If the owners’ share of the money is small, or the company borrows '
+        'a lot, ROE can look high even if sales haven’t improved. When '
         'equity is very small or negative, the figure becomes hard to read. '
         'So look at ROE together with debt and cash flow.',
     steps: [
       'Net profit is ₹60.',
       'Average equity is ₹600.',
-      'So return on equity (ROE), the profit as a percentage of the owners\' '
+      'So return on equity (ROE), the profit as a percentage of the owners’ '
       'money in the business, is 10%.',
     ],
     prediction: 'Which shop shows the larger ROE?',
@@ -2494,7 +2491,7 @@ const guides = [
         '₹60 on only ₹300 of equity gives 20% (60 ÷ 300).',
     formula: 'ROE = profit ÷ average equity × 100',
     pitfall:
-        'Borrowing can shrink the owners\' share of the funding and push ROE '
+        'Borrowing can shrink the owners’ share of the funding and push ROE '
         'up, while also adding risk.',
     pair: (
       first: 'ROE on ₹600 equity',
@@ -2510,7 +2507,7 @@ const guides = [
     'A bakery borrows money to buy an oven. Then sales slow down, but the '
     'interest it has to pay stays the same. Can it cope?',
     'Borrowed money is called debt. Interest coverage shows how many times '
-    'the company\'s operating profit could pay its interest bill. The higher '
+    'the company’s operating profit could pay its interest bill. The higher '
     'the number, the more comfortable the company is.',
     'A fixed bill takes a bigger bite out of a smaller profit.',
     'balance_sheet',
@@ -2536,7 +2533,7 @@ const guides = [
         '÷ 10). If profit falls to ₹15, it covers the bill only 1.5 times (15 '
         '÷ 10).',
     pitfall:
-        'Interest isn\'t the whole bill. The company may also have to repay '
+        'Interest isn’t the whole bill. The company may also have to repay '
         'the loan itself.',
     pair: (
       first: 'Original coverage',
@@ -2548,12 +2545,12 @@ const guides = [
   ),
   Guide(
     'behavior_scenarios',
-    'What really changes when I move my stop loss because I\'m nervous?',
-    'Your share is creeping down towards your stop loss, and you\'re hoping it '
-    'will bounce back. It\'s tempting to nudge the stop loss a little lower. What '
+    'What really changes when I move my stop loss because I’m nervous?',
+    'Your share is creeping down towards your stop loss, and you’re hoping it '
+    'will bounce back. It’s tempting to nudge the stop loss a little lower. What '
     'actually changes when you do?',
-    'A stop loss is the price at which you\'ve decided to sell so that a loss '
-    'stays small. When you move it further away, you\'ve quietly decided to '
+    'A stop loss is the price at which you’ve decided to sell so that a loss '
+    'stays small. When you move it further away, you’ve quietly decided to '
     'accept a bigger loss than you planned. Before you move it, write down '
     'one thing: has any new evidence about the company appeared, or are you '
     'just afraid of taking the loss? Naming the extra risk first, before you '
@@ -2565,7 +2562,7 @@ const guides = [
     simple: 'The longer you wait to sell, the more money you leave at risk.',
     deeper:
         'Moving your stop loss further away raises the loss you planned for, even '
-        'if the share price hasn\'t moved at all. A short note on why you '
+        'if the share price hasn’t moved at all. A short note on why you '
         'moved it helps you tell the difference between a real new reason and '
         'plain fear of losing.',
     steps: [
@@ -2597,11 +2594,11 @@ const guides = [
         'Say you bought at ₹100 and set your stop loss at ₹95. If it gets hit, you '
         'lose ₹5 per share. Now you move the stop loss down to ₹90. If that one '
         'gets hit, you lose ₹10 per share. Your planned loss has doubled from '
-        '₹5 to ₹10, and the share price didn\'t even have to move.',
+        '₹5 to ₹10, and the share price didn’t even have to move.',
     pitfall:
-        'If the share bounces back afterwards, it\'s easy to feel you made '
+        'If the share bounces back afterwards, it’s easy to feel you made '
         'the right call. But you still took on extra risk, and the bounce '
-        'doesn\'t erase that.',
+        'doesn’t erase that.',
   ),
   Guide(
     'confirmation_bias',
@@ -2609,7 +2606,7 @@ const guides = [
     'You remember the upbeat forecast in a report, but you skipped past the '
     'warning printed on the very same page. Sound familiar?',
     'When news agrees with what you already believe, it jumps out at you. '
-    'When it doesn\'t, it\'s easy to skim over it. Giving extra weight to the '
+    'When it doesn’t, it’s easy to skim over it. Giving extra weight to the '
     'news you like and ignoring the warning signs is called confirmation '
     'bias, because you end up only "confirming" what you already thought. A '
     'simple way to push back is to ask yourself: "What fact would change my '
@@ -2617,10 +2614,10 @@ const guides = [
     'Ask yourself which fact would change your mind, then go and look for it.',
     'rationale',
     number: 53,
-    simple: 'It\'s easy to skip the news you don\'t want to hear.',
+    simple: 'It’s easy to skip the news you don’t want to hear.',
     deeper:
         'Reading five articles can feel like five separate confirmations, but '
-        'if they\'re all based on the same announcement, you\'ve really only '
+        'if they’re all based on the same announcement, you’ve really only '
         'heard one story five times. Trace each article back to where the '
         'information came from. Then compare the exciting headline with the '
         'longer record, including the stretches that go against your view.',
@@ -2631,7 +2628,7 @@ const guides = [
     ],
     prediction: 'Did higher sales improve profit here?',
     activity:
-        'Profit fell by ₹20. If you\'d read only the sales headline, it would '
+        'Profit fell by ₹20. If you’d read only the sales headline, it would '
         'have backed up the story you wanted to believe.',
     example:
         'You notice the ₹100 of extra sales and feel good about it. But you '
@@ -2647,10 +2644,10 @@ const guides = [
     'averaging_down',
     'Does buying more at a lower price make my position safer?',
     'The price of your share has fallen, so you buy one more. Your average '
-    'buying price comes down. Does that mean you\'re now in a safer spot?',
+    'buying price comes down. Does that mean you’re now in a safer spot?',
     'When you buy more of a share after its price has dropped, the average '
-    'price you\'ve paid per share goes down. That\'s called averaging down. '
-    'It can feel like you\'ve fixed the problem, but you\'ve also put more '
+    'price you’ve paid per share goes down. That’s called averaging down. '
+    'It can feel like you’ve fixed the problem, but you’ve also put more '
     'money into the same share. A lower average cost can come with more money '
     'at risk.',
     'A lower average price feels comforting, but if you own more shares, you '
@@ -2658,12 +2655,12 @@ const guides = [
     'position_size',
     number: 54,
     simple:
-        'A lower cost per share can mean you\'ve made a bigger bet overall.',
+        'A lower cost per share can mean you’ve made a bigger bet overall.',
     deeper:
         'Once you hold more shares, every future price move affects a bigger '
-        'amount of your money. Also, changing your average price doesn\'t '
+        'amount of your money. Also, changing your average price doesn’t '
         'change anything about the company itself. If the reasons you first '
-        'liked the company have weakened, buying more doesn\'t fix that.',
+        'liked the company have weakened, buying more doesn’t fix that.',
     steps: [
       'You buy one share at ₹100.',
       'You add one more at ₹80.',
@@ -2688,13 +2685,13 @@ const guides = [
   ),
   Guide(
     'losing_streak',
-    'If I\'ve lost several times in a row, is a win "due"?',
-    'You\'ve lost a few times in a row, and you feel like putting in a bigger '
+    'If I’ve lost several times in a row, is a win "due"?',
+    'You’ve lost a few times in a row, and you feel like putting in a bigger '
     'amount next time to win it all back.',
     'Think of a game where every round starts completely fresh. Even after '
     'three losses, your chance of winning the next round is exactly what it '
-    'was before. A string of losses doesn\'t "build up" a win you\'re owed.',
-    'Losing a few times in a row doesn\'t give you a claim on a win next time.',
+    'was before. A string of losses doesn’t "build up" a win you’re owed.',
+    'Losing a few times in a row doesn’t give you a claim on a win next time.',
     'small_sample',
     number: 55,
     simple: 'You can lose again, even after losing several times.',
@@ -2723,7 +2720,7 @@ const guides = [
         'loss becomes ₹30 + ₹20 = ₹50.',
     pitfall:
         'A game with fresh rounds is a simplified picture. Markets change '
-        'over time, and your trades can share the same risks, so they aren\'t '
+        'over time, and your trades can share the same risks, so they aren’t '
         'truly independent like coin flips.',
   ),
   Guide(
@@ -2731,7 +2728,7 @@ const guides = [
     'Can a poor decision still make money?',
     'You acted on a rumour, and the share went up. Does that mean it was a '
     'good decision?',
-    'If you judge a decision only by how it turned out, that\'s outcome bias. '
+    'If you judge a decision only by how it turned out, that’s outcome bias. '
     'A lucky result can come from a weak decision, and a sensible decision '
     'can still end badly. To judge fairly, go back to what you actually knew '
     'at the time you decided.',
@@ -2740,8 +2737,8 @@ const guides = [
     number: 56,
     simple: 'A lucky result can come from a bad guess.',
     deeper:
-        'Once you know how a story ended, it\'s easy to remember the clues '
-        'that point towards the ending and forget the ones that didn\'t. If '
+        'Once you know how a story ended, it’s easy to remember the clues '
+        'that point towards the ending and forget the ones that didn’t. If '
         'you wrote down your expectations and your doubts before the result, '
         'you can later tell what you really could have known from what only '
         'looks obvious afterwards.',
@@ -2756,7 +2753,7 @@ const guides = [
         'reasons, so the rumour still needs a source.',
     example:
         'A rumour makes you buy at ₹100, and you sell at ₹110. You made ₹10 '
-        'per share. But that gain doesn\'t show the rumour was true. The '
+        'per share. But that gain doesn’t show the rumour was true. The '
         'price might have gone up for completely different reasons.',
     pitfall:
         'When you know the ending, a risky choice can suddenly look like it '
@@ -2766,7 +2763,7 @@ const guides = [
     'survivorship',
     'Who is missing from this success story?',
     'You read about businesses that are still running after five years. But '
-    'what happened to the ones that aren\'t?',
+    'what happened to the ones that aren’t?',
     'If you study only the ones that made it to the end, you get survivorship '
     'bias. The ones who dropped out along the way are missing from the story, '
     'and they can change the answer completely. So it helps to ask: who was '
@@ -2777,10 +2774,9 @@ const guides = [
     number: 57,
     simple: 'Count the shops that shut down too.',
     deeper:
-        'A list of today\'s successful businesses leaves out all the firms '
-        'that vanished along the way. Even if the figures for the survivors '
-        'are perfectly accurate, they can give a very wrong picture if your '
-        'question was about everyone who started.',
+        'A list of today’s successful businesses leaves out the firms that '
+        'vanished along the way. Even if the figures are accurate, they can '
+        'mislead when your question is about everyone who started.',
     steps: [
       'You start with 100 businesses.',
       '40 of them close.',
@@ -2791,7 +2787,7 @@ const guides = [
         'The 60 open shops made ₹600 in total. The 40 closed shops lost ₹800. '
         'Together, they lost ₹200.',
     example:
-        'Out of 100 shops, 60 are still open and each earned ₹10. That\'s 60 '
+        'Out of 100 shops, 60 are still open and each earned ₹10. That’s 60 '
         '× ₹10 = ₹600 earned. The other 40 shops each lost ₹20 before '
         'closing, which is 40 × ₹20 = ₹800 lost. Put everyone together and '
         'the result is ₹600 − ₹800 = a ₹200 loss, even though every shop '
@@ -2821,20 +2817,20 @@ const guides = [
     number: 58,
     simple: 'Change a number and see if the claim still works.',
     deeper:
-        'A short stretch of good results can\'t prove that something works '
+        'A short stretch of good results can’t prove that something works '
         'reliably. Be careful with any guarantee. For example, setting an '
-        'order trigger doesn\'t guarantee that your order will actually get '
+        'order trigger doesn’t guarantee that your order will actually get '
         'filled. Look for the conditions hiding behind simple-sounding claims.',
     steps: [
       'Someone makes a confident claim.',
-      'There\'s an assumption hidden inside it.',
+      'There’s an assumption hidden inside it.',
       'A small example can bring that assumption into the open.',
     ],
     prediction: 'Which of these six statements would you trust?',
     activity:
         '1. “A 10% potential return is what I’ll earn.” Myth. In this '
-        'example, the analyst’s exit price is 10% above the stated entry price. '
-        'The stock might never reach the exit price. You could lose money.\n\n'
+        'example, the analyst’s target is 10% above the stated entry price. '
+        'The stock might never reach the target. You could lose money.\n\n'
         '2. “A stop loss guarantees my selling price.” Myth. A ₹90 trigger could '
         'release a market order that sells at ₹88. A stop-limit order could '
         'wait without selling.\n\n'
@@ -2854,24 +2850,24 @@ const guides = [
         'get back. But 50% of ₹50 is just ₹25, so it would only climb to ₹75, '
         'still short of ₹100.',
     pitfall:
-        'Words like "always" and "never" often hide a condition you\'d need '
+        'Words like "always" and "never" often hide a condition you’d need '
         'to check.',
   ),
   Guide(
     'pretrade_checklist',
     'What might I be forgetting before I place a trade?',
-    'You\'ve got a recommendation in front of you, and you want to see what '
+    'You’ve got a recommendation in front of you, and you want to see what '
     'your plan is quietly assuming.',
-    'A checklist gives you a place to mark the questions you haven\'t '
-    'answered yet. You can come back to it later and see what you\'ve checked '
-    'and what you haven\'t.',
+    'A checklist gives you a place to mark the questions you haven’t '
+    'answered yet. You can come back to it later and see what you’ve checked '
+    'and what you haven’t.',
     'Use a checklist to keep track of what you still need to check.',
     'rationale',
     number: 59,
     simple: 'Write down what you still need to find out.',
     deeper:
         'Suppose you get in at ₹100 and set your stop loss at ₹90. If the price '
-        'jumps and your order only fills at ₹84, you\'d lose ₹16 per share '
+        'jumps and your order only fills at ₹84, you’d lose ₹16 per share '
         'before costs. Writing this possibility down shows you why your '
         'planned loss might be too low.',
     steps: [
@@ -2901,12 +2897,12 @@ const guides = [
         'loss of ₹10 per share. Now ask yourself: what would change if you '
         'only got a fill at ₹84?',
     pitfall:
-        'Ticking every box on a checklist doesn\'t take the market risk away.',
+        'Ticking every box on a checklist doesn’t take the market risk away.',
   ),
   Guide(
     'trade_journal',
     'What was I thinking before I knew how it turned out?',
-    'You remember how the price moved, but you\'ve forgotten why you expected '
+    'You remember how the price moved, but you’ve forgotten why you expected '
     'it to.',
     'A journal lets you write down your reasons and your feelings next to '
     'what actually happened, so you can compare them later. Because you wrote '
@@ -2943,8 +2939,8 @@ const guides = [
         'entry removes it here. Deleting your account here clears this '
         'device’s journal, and clearing app data can erase it too.',
     example:
-        'You expected the company\'s sales to be ₹500, but it reported ₹420. '
-        'That\'s ₹500 − ₹420 = ₹80 short. If you wrote a note about that '
+        'You expected the company’s sales to be ₹500, but it reported ₹420. '
+        'That’s ₹500 − ₹420 = ₹80 short. If you wrote a note about that '
         'missing ₹80, you now have something specific to look into later.',
     pitfall:
         'Keep private account details and security codes out of your notes.',
@@ -2990,18 +2986,18 @@ const guides = [
   Guide(
     'mark_to_market',
     'Why did money leave my account before the contract ended?',
-    'You\'re still holding your futures contract, but its price is lower than '
+    'You’re still holding your futures contract, but its price is lower than '
     'it was yesterday. Why has money already gone from your account?',
     'The exchange works out your gain or loss every day. This daily reset is '
-    'called mark-to-market. Each day\'s settlement price becomes the starting '
-    'point for the next day\'s calculation.',
-    'Every day\'s settlement price becomes the starting point for the next '
+    'called mark-to-market. Each day’s settlement price becomes the starting '
+    'point for the next day’s calculation.',
+    'Every day’s settlement price becomes the starting point for the next '
     'day.',
     'leverage_lots',
     number: 62,
     simple: 'Each day, you count only the change since the last price check.',
     deeper:
-        'Say you\'re a buyer. If the price falls from ₹100 to ₹97, you lose '
+        'Say you’re a buyer. If the price falls from ₹100 to ₹97, you lose '
         '₹3 per unit. If it then rises to ₹99, you get ₹2 per unit back. Over '
         'ten units, that adds up to a net loss of ₹10 before fees.',
     steps: [
@@ -3009,19 +3005,19 @@ const guides = [
       'At the end of day one, the contract settles at ₹97.',
       'The next change is counted from ₹97, not from ₹100.',
     ],
-    prediction: 'Where does the second day\'s calculation start?',
+    prediction: 'Where does the second day’s calculation start?',
     activity:
         'Follow ten units. On day one each loses ₹3, for a ₹30 loss. Move the '
         'second settlement above ₹97 and you recover ₹10 for each ₹1 rise. At '
         '₹97 the day adds nothing. Below ₹97 you lose more.',
     example:
         'You bought ten units at ₹100. If the settlement price is ₹97, '
-        'you\'ve lost ₹3 × 10 = ₹30. The next day the price rises from ₹97 to '
+        'you’ve lost ₹3 × 10 = ₹30. The next day the price rises from ₹97 to '
         '₹99, which adds back ₹2 × 10 = ₹20. Notice that day two starts from '
         '₹97, not from ₹100.',
     formula:
-        'Buyer\'s daily result = (new price − prior price) × units. In plain '
-        'words: take today\'s price minus the last price, then multiply by '
+        'Buyer’s daily result = (new price − prior price) × units. In plain '
+        'words: take today’s price minus the last price, then multiply by '
         'how many units you hold.',
     pitfall:
         'While your position is open, you may need to put in more money '
@@ -3044,7 +3040,7 @@ const guides = [
     deeper:
         'Suppose you hold a put with a ₹100 price. If the underlying ends at '
         '₹90 at expiry, the put is worth ₹10. If you paid a ₹4 premium, '
-        'you\'re left with ₹6, before other costs. The seller of an option '
+        'you’re left with ₹6, before other costs. The seller of an option '
         'can lose much more than the premium they collected.',
     steps: [
       'The strike price is ₹100.',
@@ -3063,7 +3059,7 @@ const guides = [
     example:
         'You pay ₹4 per unit for a call that lets you buy at ₹100. At expiry '
         'the price is ₹110, so that right is worth ₹110 − ₹100 = ₹10. After '
-        'subtracting the ₹4 you paid, you\'re left with ₹6.',
+        'subtracting the ₹4 you paid, you’re left with ₹6.',
     pitfall:
         'Unlike a simple booking, an option puts a duty on the seller. If the '
         'buyer uses the right, the seller may owe cash or shares.',
@@ -3084,8 +3080,8 @@ const guides = [
     number: 64,
     simple: 'Read the name, the end date, the fixed price and the type.',
     deeper:
-        'On an option contract, PE means a put. The strike is the contract\'s '
-        'price that\'s used to work out its payoff. Check the full details of '
+        'On an option contract, PE means a put. The strike is the contract’s '
+        'price that’s used to work out its payoff. Check the full details of '
         'the contract, because short labels can leave out the exact date and '
         'the number of units.',
     steps: [
@@ -3106,7 +3102,7 @@ const guides = [
         'The separate ₹6 per unit is the premium. Check the lot size to find '
         'how many units the contract covers.',
     example:
-        'Take a ticket that says ₹100 CE. CE means it\'s a call, and the '
+        'Take a ticket that says ₹100 CE. CE means it’s a call, and the '
         'strike is ₹100. If the same ticket said PE instead, it would be a '
         'put.',
     pitfall:
@@ -3118,7 +3114,7 @@ const guides = [
   Guide(
     'moneyness',
     'How much is my option worth right now, and how much is just extra?',
-    'Your call lets you buy at a price that\'s lower than where the share '
+    'Your call lets you buy at a price that’s lower than where the share '
     'trades today. What is that right worth?',
     'The value you get purely from that price advantage is called intrinsic '
     'value. In this example, the rest of the premium is time value. To work '
@@ -3128,13 +3124,13 @@ const guides = [
     'premium compares.',
     'option_payoff',
     number: 65,
-    simple: 'If you used the right at today\'s price, what would it be worth?',
+    simple: 'If you used the right at today’s price, what would it be worth?',
     deeper:
         'A call can end up above its strike and still lose money for its '
         'buyer. Always compare the value you receive with the premium you '
         'originally paid. The words "in the money" only describe how the '
-        'current price compares with the strike. They don\'t say whether '
-        'you\'ve made a profit.',
+        'current price compares with the strike. They don’t say whether '
+        'you’ve made a profit.',
     steps: [
       'A call option has a strike price of ₹100.',
       'The underlying share is at ₹108.',
@@ -3150,7 +3146,7 @@ const guides = [
         'advantage is ₹108 − ₹100 = ₹8, so the intrinsic value is ₹8. If the '
         'premium is ₹12, then the extra ₹12 − ₹8 = ₹4 is time value.',
     pitfall:
-        'Even when there\'s a price advantage, it can still be smaller than '
+        'Even when there’s a price advantage, it can still be smaller than '
         'the premium you paid.',
     pair: (
       first: 'Intrinsic value',
@@ -3163,16 +3159,16 @@ const guides = [
   Guide(
     'option_payoff',
     'Why can my call be worth something and still leave me with a loss?',
-    'The share has ended above your call\'s strike. Does that mean you\'ve '
+    'The share has ended above your call’s strike. Does that mean you’ve '
     'earned your fee back?',
     'What the option is worth at expiry is called the payoff. To find out '
     'what the buyer really made, subtract the premium from the payoff (before '
-    'other costs). That\'s why your break-even price has to include the '
+    'other costs). That’s why your break-even price has to include the '
     'premium you paid.',
     'Your break-even price includes the premium.',
     'time_decay',
     number: 66,
-    simple: 'What\'s left after you take away the fee you paid?',
+    simple: 'What’s left after you take away the fee you paid?',
     deeper:
         'A call can be worth something above its strike and still not cover '
         'its premium. The payoff measures only the value the contract '
@@ -3194,13 +3190,13 @@ const guides = [
         'buyer’s result per unit.',
     example:
         'A call has a strike of ₹100 and costs ₹6. If the share ends at ₹104, '
-        'the payoff is ₹4. After the ₹6 premium, you\'re at a ₹2 loss. You '
+        'the payoff is ₹4. After the ₹6 premium, you’re at a ₹2 loss. You '
         'only break even when the share reaches ₹106, because ₹106 − ₹100 = '
         '₹6, which exactly covers the premium.',
     formula:
-        'Call payoff = greater of ₹0 and (final price − strike)\nBuyer\'s '
+        'Call payoff = greater of ₹0 and (final price − strike)\nBuyer’s '
         'result = payoff − premium\nIn plain words: the payoff is whatever '
-        'the share is above the strike, or zero if it isn\'t above. Then take '
+        'the share is above the strike, or zero if it isn’t above. Then take '
         'away what you paid.',
     pitfall:
         'A buyer can lose the whole premium. Delivery duties and costs can '
@@ -3214,19 +3210,19 @@ const guides = [
     'A month gives the price much more time to move than a single day does.',
     'The fewer days an option has left, the less time there is for the price '
     'to make a big move. The part of the premium you paid for "time" can '
-    'slowly melt away. That\'s called time decay. By expiry, there\'s no time '
+    'slowly melt away. That’s called time decay. By expiry, there’s no time '
     'value left at all.',
-    'When expiry arrives, there\'s no time value left.',
+    'When expiry arrives, there’s no time value left.',
     'moneyness',
     number: 67,
     simple: 'Less time means fewer chances for the price to move.',
     deeper:
         'To see what time does by itself, we imagine everything else staying '
         'the same. In a real market, the price of the underlying and the '
-        'expected volatility can change too. So an option\'s premium can even '
+        'expected volatility can change too. So an option’s premium can even '
         'rise while time to expiry shrinks.',
     steps: [
-      'The option\'s premium is ₹10.',
+      'The option’s premium is ₹10.',
       '₹4 of that is intrinsic value.',
       'The other ₹6 is time value.',
     ],
@@ -3241,7 +3237,7 @@ const guides = [
         'shows the time value left on the chosen day. At expiry the curves '
         'meet everywhere. Above ₹100 the call still has intrinsic value.',
     example:
-        'Suppose an option\'s premium of ₹10 includes ₹6 for time. If that '
+        'Suppose an option’s premium of ₹10 includes ₹6 for time. If that '
         'time part shrinks to ₹2, and the other ₹4 stays the same, the price '
         'falls to ₹4 + ₹2 = ₹6.',
     pitfall:
@@ -3252,10 +3248,10 @@ const guides = [
   Guide(
     'implied_volatility',
     'Why might an option get cheaper after big news, even if the share '
-    'hasn\'t moved?',
-    'You paid more for a call before the company\'s results came out. Now the '
+    'hasn’t moved?',
+    'You paid more for a call before the company’s results came out. Now the '
     'results are out and the uncertainty has eased.',
-    'Imagine starting from the option\'s price and working backwards. A model '
+    'Imagine starting from the option’s price and working backwards. A model '
     'can estimate how big a price movement would explain that price. That '
     'estimate is called implied volatility. It tells you how much movement is '
     'expected, but not in which direction.',
@@ -3265,25 +3261,25 @@ const guides = [
     simple: 'People may pay more when they expect a bigger move.',
     deeper:
         'Some people read a high number as a sign the price will fall. '
-        'That\'s not what it means. It describes how large a swing the model '
+        'That’s not what it means. It describes how large a swing the model '
         'thinks the price implies. The number also depends on the model, the '
         'expiry and the premium that was used.',
     steps: [
-      'Look at the option\'s current price.',
+      'Look at the option’s current price.',
       'Put that price into an option pricing model.',
       'Find the volatility, meaning how big the price swings are expected to '
       'be, that matches that price.',
     ],
     prediction: 'Can the option price fall while the share stays still?',
     activity:
-        'The option\'s price dropped by ₹3, even though the share didn\'t '
+        'The option’s price dropped by ₹3, even though the share didn’t '
         'move. Buyers may now expect smaller price swings.',
     example:
         'The share stays at ₹100, but the option premium drops from ₹8 to ₹5. '
         'That ₹3 drop could be because people now expect less movement.',
     pitfall:
         'Time passing and other things also move option prices. A change in '
-        'premium alone can\'t tell you the reason.',
+        'premium alone can’t tell you the reason.',
     pair: (
       first: 'Before announcement',
       a: 8,
@@ -3307,7 +3303,7 @@ const guides = [
     deeper:
         'Margin is a kind of security deposit. Losses on some contracts can '
         'be bigger than the margin. If the lot size changes, the amount '
-        'you\'re exposed to for each contract changes too, so always check '
+        'you’re exposed to for each contract changes too, so always check '
         'the current contract details before making sense of a quoted figure.',
     steps: [
       'One lot has 50 units.',
@@ -3325,8 +3321,8 @@ const guides = [
         'Change only the margin percentage and the deposit changes. The same '
         'units still gain or lose the same ₹50 for a ₹1 move.',
     example:
-        'Say the price is ₹100 and the lot has 50 units. That\'s 50 × ₹100 = '
-        '₹5,000 of exposure. Even if you\'ve only put in ₹1,000 as margin, a '
+        'Say the price is ₹100 and the lot has 50 units. That’s 50 × ₹100 = '
+        '₹5,000 of exposure. Even if you’ve only put in ₹1,000 as margin, a '
         '₹1 move changes your result by ₹1 × 50 = ₹50.',
     pitfall:
         'Losses can be bigger than your margin. Lot sizes and margin rules '
@@ -3348,7 +3344,7 @@ const guides = [
     simple: 'You might have to pay for all the shares.',
     deeper:
         'A small premium or margin deposit can hide a much bigger delivery '
-        'duty. The contract\'s settlement method, its deadlines, the funds '
+        'duty. The contract’s settlement method, its deadlines, the funds '
         'you need and the delivery rules all matter. This example leaves out '
         'fees and any extra requirements from the exchange or your broker.',
     steps: [
@@ -3367,15 +3363,15 @@ const guides = [
         '₹5 = ₹100.',
     pitfall:
         'A small premium can sit next to a large payment or delivery duty. '
-        'Check the contract and your broker\'s deadlines.',
+        'Check the contract and your broker’s deadlines.',
     checkedOn: '2026-12-16',
     sources: [_terms, _mtm],
   ),
   Guide(
     'sebi_derivatives',
-    'How many people lost money in SEBI\'s study of equity derivatives '
+    'How many people lost money in SEBI’s study of equity derivatives '
     'traders?',
-    'You see a screenshot of someone\'s winning trades. But how common were '
+    'You see a screenshot of someone’s winning trades. But how common were '
     'losses across the whole group?',
     'In August 2026, SEBI looked at people who traded equity derivatives. '
     'After costs, 90.9% of those who traded in FY25 lost money. In FY26, that '
@@ -3386,11 +3382,11 @@ const guides = [
     number: 71,
     simple: 'Most people in this study lost money after costs.',
     deeper:
-        'SEBI\'s profitability study, dated 20 August 2026, measures results '
+        'SEBI’s profitability study, dated 20 Aug 2026, measures results '
         'after transaction costs. The gap between the two yearly loss shares '
         'is 3.2 percentage points (90.9% − 87.7%).',
     steps: [
-      'This comes from SEBI\'s profitability study, dated 20 August 2026.',
+      'This comes from SEBI’s profitability study, dated 20 Aug 2026.',
       'The figures are for FY26, after costs.',
       '87.7% of the group made a loss.',
     ],
@@ -3404,7 +3400,7 @@ const guides = [
         'Suppose you make ₹100 of trading gains but pay ₹120 in costs. You '
         'end up with a ₹20 net loss. This shows how costs are counted.',
     pitfall:
-        'The study covers particular traders and particular years. It can\'t '
+        'The study covers particular traders and particular years. It can’t '
         'tell you your personal odds.',
     checkedOn: '2026-12-16',
     sources: [_sebiProfitability],
@@ -3414,7 +3410,7 @@ const guides = [
     'Who actually kept making money across five years?',
     'You come across a five-year statistic. But who exactly was still in the '
     'group for all five years?',
-    'SEBI\'s August 2026 study followed people who traded equity derivatives '
+    'SEBI’s August 2026 study followed people who traded equity derivatives '
     'in every year from FY22 to FY26. Among those people, 65.6% lost money in '
     'all five years, and only 0.5% made money in all five. Making a profit '
     'overall is a different thing from making a profit every single year.',
@@ -3422,15 +3418,15 @@ const guides = [
     'survivorship',
     number: 72,
     simple:
-        'Making money over five years doesn\'t mean you made money in each '
+        'Making money over five years doesn’t mean you made money in each '
         'year.',
     deeper:
-        'Table 16 in SEBI\'s behaviour study (dated 20 August 2026) looks at '
+        'Table 16 in SEBI’s behaviour study (dated 20 Aug 2026) looks at '
         'traders who were present in all five years. The rest of the traders '
-        'had a mix of outcomes, so the two percentages don\'t have to add up '
+        'had a mix of outcomes, so the two percentages don’t have to add up '
         'to 100%.',
     steps: [
-      'This comes from SEBI\'s trading behaviour study, dated 20 August 2026.',
+      'This comes from SEBI’s trading behaviour study, dated 20 Aug 2026.',
       'It looks at people who were active in every year from FY22 to FY26.',
       '65.6% of this group lost money in every one of those years.',
     ],
@@ -3442,8 +3438,8 @@ const guides = [
         'to make the percentages easier to picture. The actual group was '
         'larger.',
     example:
-        'Imagine a ₹100 gain in year one and a ₹10 loss in year two. You\'d '
-        'have ₹90 left over in total, but you didn\'t make a gain in every '
+        'Imagine a ₹100 gain in year one and a ₹10 loss in year two. You’d '
+        'have ₹90 left over in total, but you didn’t make a gain in every '
         'year.',
     pitfall:
         'This group leaves out people who stopped trading or skipped a year.',
@@ -3452,7 +3448,7 @@ const guides = [
   ),
   Guide(
     'scams',
-    'What\'s wrong with this "money-making" message?',
+    'What’s wrong with this "money-making" message?',
     'A stranger messages you, promising daily gains if you pay within minutes.',
     'Two big warning signs are a promise of guaranteed returns from the '
     'market and pressure to hurry. Before you trust the sender, take a close '
@@ -3461,15 +3457,15 @@ const guides = [
     'Pause, and check any offer through an independent, official source.',
     'impersonation',
     number: 73,
-    simple: 'A stranger can\'t promise you a sure profit.',
+    simple: 'A stranger can’t promise you a sure profit.',
     deeper:
-        'A screenshot can\'t prove that the figures are accurate, who the '
+        'A screenshot can’t prove that the figures are accurate, who the '
         'person is, or that they have a real track record. Check the person '
         'through a source you find yourself. Be especially careful with any '
         'claim of guaranteed returns, because market risk is always there.',
     steps: [
-      'You\'re promised fixed profits.',
-      'You\'re pressured to act quickly.',
+      'You’re promised fixed profits.',
+      'You’re pressured to act quickly.',
       'Pause, and check the claim yourself through a separate source.',
     ],
     prediction: 'Which part of the promise deserves a closer look?',
@@ -3496,7 +3492,7 @@ const guides = [
     'Does a real registration number prove that this message is genuine?',
     'Someone sends you a real-looking registration number along with a '
     'request for money.',
-    'Use SEBI\'s register to check that the legal name, the current status '
+    'Use SEBI’s register to check that the legal name, the current status '
     'and the type of service all match. Compare the contact details too. Then '
     'contact the firm through a channel you found on your own, not the one '
     'the sender gave you.',
@@ -3528,16 +3524,15 @@ const guides = [
         'ends in 84. Use the independently listed contact to ask about the '
         'fee.',
     example:
-        'A sender asks for ₹2,000, using a registered firm\'s name. The firm '
-        'listed in the register says it never asked for any fee. If you\'d '
+        'A sender asks for ₹2,000, using a registered firm’s name. The firm '
+        'listed in the register says it never asked for any fee. If you’d '
         'paid, you could have lost ₹2,000.',
     pitfall:
-        'A copied number can belong to someone else. And being registered '
-        'doesn\'t guarantee any returns. SEBI registration (together with any '
-        'exchange enlistment and NISM certification) does not guarantee how '
-        'well a research analyst performs, and it gives no assurance of '
-        'returns. It also doesn\'t mean SEBI has approved or endorsed the '
-        'analyst\'s recommendations.',
+        'A copied number can belong to someone else. Being registered does '
+        'not guarantee returns either: SEBI registration, exchange enlistment '
+        'and NISM certification say nothing about how well an analyst performs. '
+        'Registration doesn’t mean SEBI has approved or endorsed the analyst’s '
+        'recommendations.',
     checkedOn: '2026-12-16',
     sources: [_analystRegister, _sebiRegistration, _scamCheck],
   ),
@@ -3547,17 +3542,16 @@ const guides = [
     'Someone uses a familiar logo and asks you to pay through a new link.',
     'A scammer can copy real contact details. A message made to trick you '
     'into giving up money or private information is called phishing. Always '
-    'find the provider\'s official contact details on your own.',
-    'Find the provider\'s official contact yourself, rather than using the '
+    'find the provider’s official contact details on your own.',
+    'Find the provider’s official contact yourself, rather than using the '
     'one in the message.',
     'verify_registration',
     number: 75,
     simple: 'Anyone can copy a logo.',
     deeper:
-        'If you follow a link in a suspicious message, you can end up on '
-        'another page controlled by the sender. Use an independent official '
-        'directory or a contact you already know, especially when the message '
-        'asks for a payment or an approval.',
+        'A link in a suspicious message can lead to a page the sender controls. '
+        'Use an official directory or a contact you already know, especially '
+        'if the message asks for a payment or an approval.',
     steps: [
       'A message arrives with a logo you recognise.',
       'Look up the official contact details separately.',
@@ -3566,11 +3560,11 @@ const guides = [
     prediction: 'Would a familiar logo prove who sent the request?',
     activity:
         'The provider confirms that nothing is due. Anyone can copy a logo. '
-        'Use contact details that you\'ve found on your own, not the ones in '
+        'Use contact details that you’ve found on your own, not the ones in '
         'the message.',
     example:
         'A message asks for ₹500 to "renew a service". When you check the '
-        'provider\'s published contact, it confirms that no payment is due. '
+        'provider’s published contact, it confirms that no payment is due. '
         'Paying would have cost you ₹500 for nothing.',
     pitfall:
         'A link in the message can lead to another page run by the same '
@@ -3580,7 +3574,7 @@ const guides = [
   ),
   Guide(
     'performance_claims',
-    'What\'s missing from a screenshot full of winning trades?',
+    'What’s missing from a screenshot full of winning trades?',
     'You see three winning trades and not a single loss.',
     'A list of winners can leave out losing trades or fees. So ask which '
     'dates and which results went into it.',
@@ -3592,7 +3586,7 @@ const guides = [
         'An impressive winning percentage can hide how large the losses were. '
         'Look for a complete set of results, an explanation of the fees, and '
         'the same start and end dates for everything. A screenshot alone '
-        'can\'t prove a track record.',
+        'can’t prove a track record.',
     steps: [
       'Three gains of ₹20 each are shown.',
       'One loss of ₹80 has been left out.',
@@ -3606,7 +3600,7 @@ const guides = [
         'Three gains of ₹20 add up to ₹60. But if one missing loss of ₹80 is '
         'added, the total becomes ₹60 − ₹80 = a ₹20 loss, before costs.',
     pitfall:
-        'Even a full record of past results can\'t guarantee future gains.',
+        'Even a full record of past results can’t guarantee future gains.',
     pair: (
       first: 'Combined gains',
       a: 60,
@@ -3618,25 +3612,25 @@ const guides = [
   ),
   Guide(
     'complaints',
-    'Where can I take a complaint that hasn\'t been solved?',
-    'A charge has appeared twice on your statement. You\'ve already asked the '
+    'Where can I take a complaint that hasn’t been solved?',
+    'A charge has appeared twice on your statement. You’ve already asked the '
     'provider for help, but nothing has changed.',
-    'Keep your records and the provider\'s reply. Eligible securities '
-    'complaints can go to SEBI\'s SCORES portal, where you can track them.',
+    'Keep your records and the provider’s reply. Eligible securities '
+    'complaints can go to SEBI’s SCORES portal, where you can track them.',
     'Keep the dates, messages and reference number together in one place.',
     'verify_registration',
     number: 77,
     simple: 'Keep a copy of the bill, your complaint and the reply.',
     deeper:
         'First, give the service provider a chance to respond, and keep the '
-        'records. SCORES handles eligible complaints. SmartODR supports '
+        'records. SCORES handles eligible complaints. SMART ODR supports '
         'dispute resolution through its own published process. Check the '
         'current eligibility and steps on the official sites.',
     steps: [
       'Keep your documents and dates.',
       'Raise the issue with the provider.',
-      'If it\'s still not resolved, check whether you\'re eligible to use '
-      'SCORES, SEBI\'s complaint portal.',
+      'If it’s still not resolved, check whether you’re eligible to use '
+      'SCORES, SEBI’s complaint portal.',
     ],
     prediction: 'What amount can you point to in the records?',
     activity:
@@ -3652,9 +3646,9 @@ const guides = [
         'before choosing this route.',
     example:
         'Two debits of ₹250 appear for a single ₹250 service. Your statement '
-        'and receipt show the extra ₹250 you\'re asking about.',
+        'and receipt show the extra ₹250 you’re asking about.',
     pitfall:
-        'The SmartODR dispute process has its own eligibility rules and fees. '
+        'The SMART ODR dispute process has its own eligibility rules and fees. '
         'Check the current steps before you start.',
     sources: [_scores, _smartOdr],
   ),
@@ -3665,7 +3659,7 @@ const guides = [
     'Read what your own payment screen says is happening. A caller can say '
     '"refund" while the screen is really asking you to approve a payment. '
     'Trust what the official screen says over what a caller tells you.',
-    'Trust the action on the official screen over a caller\'s description.',
+    'Trust the action on the official screen over a caller’s description.',
     'impersonation',
     number: 78,
     simple: 'Read the screen to see who pays whom.',
@@ -3675,9 +3669,9 @@ const guides = [
         'securities. Keep all your codes private, and check what is actually '
         'being requested in the official service.',
     steps: [
-      'An approval request arrives that you weren\'t expecting.',
+      'An approval request arrives that you weren’t expecting.',
       'Read the amount and who would receive it.',
-      'If you don\'t recognise the request, decline it and contact the '
+      'If you don’t recognise the request, decline it and contact the '
       'provider.',
     ],
     prediction: 'Which way would the money move?',

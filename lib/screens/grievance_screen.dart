@@ -73,7 +73,7 @@ class GrievanceScreen extends StatelessWidget {
     final t = context.tokens;
     Widget heading(String text) => Semantics(
       header: true,
-      child: AyreText(text, style: AppTypo.sectionTitle(t)),
+      child: AyreText(text, style: AppTypo.bodyStrong(t)),
     );
 
     return AyrePageScaffold(
@@ -81,17 +81,17 @@ class GrievanceScreen extends StatelessWidget {
       children: [
         Text(
           'If you have a complaint about the research service, follow these '
-          'steps in order. You do not have to pay to complain.',
+          'steps in order. You don’t have to pay to complain.',
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.xl),
 
-        heading('Step 1: the Research Analyst'),
-        const SizedBox(height: AppSpace.sm),
+        heading('Step 1: Contact the analyst'),
+        const SizedBox(height: AppSpace.s13),
         AyreText(
           'Write or call first. The Research Analyst will strive to resolve '
           'the complaint immediately and not later than 21 days from '
-          'receiving it. Please include the e-mail address of your account, what happened and '
+          'receiving it. Please include the email address of your account, what happened and '
           'what you would like done.',
           style: AppTypo.reading(t),
         ),
@@ -101,7 +101,7 @@ class GrievanceScreen extends StatelessWidget {
             SettingRow(
               glyph: AyreGlyph.mail,
               title: kGrievanceEmail,
-              subtitle: 'Complaints e-mail. Tap to copy.',
+              subtitle: 'Complaints email. Tap to copy.',
               trailing: AyreIcon(
                 AyreGlyph.copy,
                 size: 16,
@@ -130,13 +130,13 @@ class GrievanceScreen extends StatelessWidget {
 
         const SizedBox(height: AppSpace.xl),
         heading('Step 2: SEBI SCORES'),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.s13),
         AyreText(
-          'If you are not satisfied, or have had no reply in 21 days, '
-          'lodge the complaint on SEBI’s SCORES portal (SCORES 2.0). '
-          'SCORES first routes a complaint about a Research Analyst to '
-          'RAASB for review, and then to SEBI if still unresolved. You can '
-          'also write to RAASB at $kRaasbComplaintEmail.',
+          'If you’re not satisfied or haven’t had a reply in 21 days, file '
+          'your complaint on SEBI’s SCORES complaint portal. SCORES sends it '
+          'to RAASB (the Research Analyst Administration and Supervisory Body) '
+          'for review, then to SEBI if it’s still unresolved. You can also '
+          'write to RAASB at $kRaasbComplaintEmail.',
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.md),
@@ -164,11 +164,11 @@ class GrievanceScreen extends StatelessWidget {
 
         const SizedBox(height: AppSpace.xl),
         heading('Step 3: SMART ODR'),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.s13),
         AyreText(
           'If the matter is still not resolved, you can use the SMART ODR '
           '(Online Dispute Resolution) portal for online conciliation or '
-          'arbitration.',
+          'arbitration (a way to settle the dispute without going to court).',
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.md),

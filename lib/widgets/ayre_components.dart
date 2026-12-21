@@ -355,6 +355,7 @@ Future<void> showSectionInfo({
   required BuildContext context,
   required String title,
   required String message,
+  List<String> strongTerms = const [],
   VoidCallback? onLearnMore,
   String actionLabel = 'Learn more',
 }) async {
@@ -363,6 +364,7 @@ Future<void> showSectionInfo({
     builder: (_) => _SectionInfoSheet(
       title: title,
       message: message,
+      strongTerms: strongTerms,
       actionLabel: onLearnMore == null ? null : actionLabel,
     ),
   );
@@ -373,17 +375,39 @@ class _SectionInfoSheet extends StatelessWidget {
   const _SectionInfoSheet({
     required this.title,
     required this.message,
+    required this.strongTerms,
     this.actionLabel,
   });
 
   final String title;
   final String message;
+  final List<String> strongTerms;
   final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final linked = actionLabel != null;
+    final paragraphs = message.split('\n\n');
+
+    Widget paragraph(int index, String text) {
+      final term = index < strongTerms.length ? strongTerms[index] : '';
+      final start = text.indexOf(term);
+      if (term.isEmpty || start < 0) {
+        return AyreText(text, style: AppTypo.body(t));
+      }
+      return Text.rich(
+        TextSpan(
+          style: AppTypo.body(t),
+          children: [
+            TextSpan(text: text.substring(0, start)),
+            TextSpan(text: term, style: AppTypo.bodyStrong(t)),
+            TextSpan(text: text.substring(start + term.length)),
+          ],
+        ),
+      );
+    }
+
     return AyreSheet(
       title: linked ? null : title,
       child: Column(
@@ -408,7 +432,13 @@ class _SectionInfoSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xs),
           ],
-          AyreText(message, style: AppTypo.reading(t)),
+          if (paragraphs.length == 1)
+            AyreText(message, style: AppTypo.reading(t))
+          else
+            for (final (index, text) in paragraphs.indexed) ...[
+              if (index > 0) const SizedBox(height: AppSpace.sm),
+              paragraph(index, text),
+            ],
           SizedBox(height: linked ? AppSpace.md : AppSpace.xl),
           AyreButton(
             label: actionLabel ?? 'Got it',
@@ -995,11 +1025,15 @@ class SettingRow extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final tight = constraints.maxWidth < 320 &&
+                MediaQuery.textScalerOf(context).scale(15) > 22;
+            final iconGap = tight ? AppSpace.s8 : AppSpace.s13;
+            final chevronGap = tight ? AppSpace.xxs : AppSpace.s8;
             final available =
                 constraints.maxWidth -
                 AppShape.iconTileSize -
-                AppSpace.s13 -
-                (showChevron ? AppSpace.s8 + 18 : 0);
+                iconGap -
+                (showChevron ? chevronGap + 18 : 0);
             final stackAccessory =
                 accessoryWidth != null &&
                 singleLineTextWidth(context, title, titleStyle) +
@@ -1018,7 +1052,7 @@ class SettingRow extends StatelessWidget {
                   ),
                   child: AyreIcon(glyph, size: 22, color: tone),
                 ),
-                const SizedBox(width: AppSpace.s13),
+                SizedBox(width: iconGap),
                 Expanded(
                   flex: 2,
                   child: Column(
@@ -1050,7 +1084,7 @@ class SettingRow extends StatelessWidget {
                     Flexible(child: accessory),
                 ],
                 if (showChevron) ...[
-                  const SizedBox(width: AppSpace.s8),
+                  SizedBox(width: chevronGap),
                   AyreIcon(
                     AyreGlyph.forward,
                     size: 18,

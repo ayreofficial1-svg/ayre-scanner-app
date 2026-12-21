@@ -86,7 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Older host builds may not register the channel.
     }
     if (mounted) {
-      _toast('Open Info or Settings for Investee to allow notifications.');
+      _toast('Turn on notifications in your phone’s Settings.');
     }
   }
 
@@ -173,10 +173,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   curve: AppMotion.ease,
                   alignment: AlignmentDirectional.topStart,
                   child: Text(switch (theme.themeMode) {
-                    ThemeMode.system =>
-                      'Follows your device’s light or dark setting.',
-                    ThemeMode.light => 'Investee always uses the light theme.',
-                    ThemeMode.dark => 'Investee always uses the dark theme.',
+                    ThemeMode.system => 'Matches your phone’s setting.',
+                    ThemeMode.light => 'Always light.',
+                    ThemeMode.dark => 'Always dark.',
                   }, style: AppTypo.caption(t)),
                 ),
                 const SizedBox(height: AppSpace.s21),
@@ -195,7 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: AppSpace.sm),
                 Text(
-                  'Applies everywhere in the app straight away.',
+                  'Changes apply immediately.',
                   style: AppTypo.caption(t),
                 ),
               ],
@@ -242,7 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (push.available && push.canRetry)
                         SettingRow(
                           glyph: AyreGlyph.bell,
-                          title: 'Retry notification setup',
+                          title: 'Try again',
                           onTap: push.retry,
                         ),
                       if (push.available && (pushBlocked || push.quiet))
@@ -250,7 +249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           glyph: AyreGlyph.sliders,
                           title: 'Open device settings',
                           subtitle:
-                              'Reopen Investee after changing notification access.',
+                              'Come back to the app after changing this.',
                           onTap: _openNotificationSettings,
                         ),
                       if (kDebugMode && push.debugToken != null)
@@ -262,7 +261,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       _SwitchRow(
                         glyph: AyreGlyph.alerts,
-                        title: 'In-app alerts',
+                        title: 'Alert history',
                         subtitle: 'Keep a list of alerts in the app.',
                         value: settings.inAppAlerts,
                         onChanged: settings.setInAppAlerts,
@@ -292,10 +291,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const _GroupNote(
-                    'Exit updates and messages from the team are not '
-                    'affected by Recommendation alerts.',
-                  ),
+                  if (push.registered && settings.pushEnabled &&
+                      RecommendationAccess.instance.isUnlocked)
+                    const _GroupNote(
+                      'You’ll still get exit updates and messages from our team.',
+                    ),
                 ],
               );
             },
@@ -380,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingRow(
                 glyph: AyreGlyph.equity,
                 title: 'Credits',
-                subtitle: 'App logo and ticker logos',
+                subtitle: 'App and company logos',
                 onTap: () => Navigator.of(context).push(
                   terminalRoute(builder: (_) => const CreditsScreen()),
                 ),
@@ -408,18 +408,22 @@ class PlanStatusRow extends StatelessWidget {
       builder: (context, _) {
         final status = switch (service.entitlement) {
           EntitlementState.active => 'Active',
-          EntitlementState.pending => 'Pending approval',
+          EntitlementState.pending => 'Purchase pending',
           EntitlementState.unknown => 'Checking…',
           EntitlementState.inactive => 'Free',
         };
         final t = context.tokens;
         final free = t.isDark && service.entitlement == EntitlementState.inactive;
+        final pending = service.entitlement == EntitlementState.pending;
         return SettingRow(
           glyph: AyreGlyph.lock,
-          title: _profile ? 'Plan: $status' : 'Subscription',
+          title: pending ? status : _profile ? 'Plan: $status' : 'Subscription',
+          subtitle: pending
+              ? 'Your store is still approving this purchase.'
+              : null,
           titleColor: free && _profile ? t.highlight : null,
-          status: _profile ? null : status,
-          trailing: _profile
+          status: _profile || pending ? null : status,
+          trailing: _profile || pending
               ? null
               : AyreText(
                   status,

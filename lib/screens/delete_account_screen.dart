@@ -80,7 +80,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           style: AppTypo.sectionTitle(t, color: t.warningInk),
         ),
         const SizedBox(height: AppSpace.sm),
-        Text(
+        AyreText(
           email.isEmpty
               ? 'This permanently deletes your Investee account.'
               : 'This permanently deletes the account for $email.',

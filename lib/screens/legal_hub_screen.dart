@@ -36,19 +36,19 @@ class LegalHubScreen extends StatelessWidget {
           children: [
             SettingRow(
               glyph: AyreGlyph.document,
-              title: 'Terms and Conditions',
+              title: 'Terms and conditions',
               subtitle: 'The terms for using this app',
               onTap: () => _open(context, const TermsScreen()),
             ),
             SettingRow(
               glyph: AyreGlyph.shield,
-              title: 'Privacy Policy',
+              title: 'Privacy policy',
               subtitle: 'How your information is handled',
               onTap: () => _open(context, const PrivacyPolicyScreen()),
             ),
             SettingRow(
               glyph: AyreGlyph.alerts,
-              title: 'Risk Disclosure',
+              title: 'Risk disclosure',
               subtitle: 'The risks of investing in securities',
               onTap: () => _open(context, const RiskDisclosureScreen()),
             ),
@@ -68,7 +68,7 @@ class LegalHubScreen extends StatelessWidget {
             SettingRow(
               glyph: AyreGlyph.document,
               title: 'Most Important Terms and Conditions',
-              subtitle: 'The MITC for research services',
+              subtitle: 'Key terms for research services (MITC)',
               onTap: () => _open(context, const MitcScreen()),
             ),
             SettingRow(

@@ -398,6 +398,15 @@ String formatVolume(num? value) {
   return '${scaled.toStringAsFixed(scaled >= 100 ? 0 : 2)}$suffix';
 }
 
+String formatDisplayDate(DateTime date, {bool includeYear = true}) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final day = '${date.day} ${months[date.month - 1]}';
+  return includeYear ? '$day ${date.year}' : day;
+}
+
 String formatClock(DateTime at) {
   final local = at.toLocal();
   final h = local.hour.toString().padLeft(2, '0');

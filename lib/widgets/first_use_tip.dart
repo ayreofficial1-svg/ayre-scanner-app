@@ -9,8 +9,7 @@ import 'ayre_components.dart';
 class FirstUseTip extends StatelessWidget {
   const FirstUseTip.home({super.key})
     : _id = 'home',
-      _message = 'New recommendations and updates appear here. '
-          'Alerts are under the bell.';
+      _message = 'Entry is the start. Target and stop loss are planned exits.';
 
   const FirstUseTip.reports({super.key})
     : _id = 'reports',

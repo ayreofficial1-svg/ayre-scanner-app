@@ -21,8 +21,8 @@ Widget? buildBehaviorLab(String key) => switch (key) {
 const _myths = [
   (
     'Potential return',
-    '“That percentage is how much I\'ll earn.”',
-    'A 10% gap between your entry price and your planned exit price tells you how big a move you\'re hoping for. It isn\'t a promise. The price could also stay flat or fall.',
+    '“That percentage is how much I’ll earn.”',
+    'A 10% gap between your entry price and your target tells you how big a move you’re hoping for. It isn’t a promise. The price could also stay flat or fall.',
     false,
   ),
   (
@@ -51,7 +51,7 @@ const _myths = [
   ),
   (
     'Guaranteed claims',
-    '“The message says guaranteed, so there\'s no risk.”',
+    '“The message says guaranteed, so there’s no risk.”',
     'Anyone can promise something in a group chat. Even a real registration number can be copied into a fake message.',
     false,
   ),
@@ -60,31 +60,31 @@ const _myths = [
 const _stories = [
   (
     'The stop loss is getting close',
-    'Asha\'s example starts with a price of ₹100 and a stop loss at ₹95. The price is now ₹97, so the stop loss is only ₹2 away.\n\n'
-        'Asha doesn\'t want to admit she\'s losing.',
+    'Asha’s example starts with a price of ₹100 and a stop loss at ₹95. The price is now ₹97, so the stop loss is only ₹2 away.\n\n'
+        'Asha doesn’t want to admit she’s losing.',
     ['Original plan', 'Move to ₹90', 'Remove stop loss'],
   ),
   (
     'A chat fills with tips',
     'Dev sees a claim that a company has won a big order. More and more messages arrive, and each one just forwards the same post.\n\n'
-        'Dev worries he\'ll be left behind.',
+        'Dev worries he’ll be left behind.',
     ['1 message', '6 messages', '18 messages'],
   ),
   (
     'The last two went well',
-    'Noor looks at the last two entries in a journal of ten entries. Both are wins.\n\nNoor\'s recent wins make the next one feel certain.',
+    'Noor looks at the last two entries in a journal of ten entries. Both are wins.\n\nNoor’s recent wins make the next one feel certain.',
     ['Last two', 'Last five', 'All ten'],
   ),
   (
     'Time already spent',
-    'Maya\'s plan depended on a new store opening this month. The company has just announced a delay.\n\n'
+    'Maya’s plan depended on a new store opening this month. The company has just announced a delay.\n\n'
         'Maya wants those hours to count for something.',
     ['1 hour', '4 hours', '8 hours'],
   ),
   (
     'Trying to get back to even',
-    'Ravi has just lost ₹100. He\'s thinking about taking a bigger position to win it back. Compare what happens if the price falls another ₹4 per share, before costs.\n\n'
-        'Ravi wants to undo yesterday\'s loss in one go.',
+    'Ravi has just lost ₹100. He’s thinking about taking a bigger position to win it back. Compare what happens if the price falls another ₹4 per share, before costs.\n\n'
+        'Ravi wants to undo yesterday’s loss in one go.',
     ['10 shares', '20 shares', '40 shares'],
   ),
 ];
@@ -349,10 +349,10 @@ class _Consequences extends StatelessWidget {
           1 =>
             'With the stop loss at ₹90, the loss you planned for doubles to ₹10. '
                 'The price is still ₹97. '
-                'Moving the stop loss doesn\'t change the price, only the plan.',
+                'Moving the stop loss doesn’t change the price, only the plan.',
           _ =>
-            'A stop loss that has been cancelled can\'t trigger. '
-                'If the price fell to ₹80, you\'d have lost ₹20 per share from your entry price, and it could fall even further.',
+            'A stop loss that has been cancelled can’t trigger. '
+                'If the price fell to ₹80, you’d have lost ₹20 per share from your entry price, and it could fall even further.',
         };
       case 1:
         final messages = [1, 6, 18][variant];
@@ -415,8 +415,8 @@ class _Consequences extends StatelessWidget {
         );
         result = 'The store is still delayed';
         explanation =
-            'The ${hours == 1 ? 'hour' : '$hours hours'} you\'ve already spent can\'t be got back. '
-            'That\'s called a sunk cost. '
+            'The ${hours == 1 ? 'hour' : '$hours hours'} you’ve already spent can’t be got back. '
+            'That’s called a sunk cost. '
             'What matters now is that the evidence for the store opening this month has changed.';
       default:
         final loss = [40, 80, 160][variant];
@@ -529,19 +529,19 @@ class _MarketRolesState extends State<_MarketRoles> {
       AyreGlyph.mail,
       'Investment adviser',
       'Personal advice',
-      'An adviser looks at a client\'s goals, finances and comfort with risk before giving advice tailored to that person.',
+      'An adviser looks at a client’s goals, finances and comfort with risk before giving advice tailored to that person.',
     ),
     (
       AyreGlyph.swap,
       'Stockbroker',
       'Orders on an exchange',
-      'A broker sends a client\'s order to an exchange. The broker may report that it filled completely, filled only partly, or didn\'t fill at all.',
+      'A broker sends a client’s order to an exchange. The broker may report that it filled completely, filled only partly, or didn’t fill at all.',
     ),
     (
       AyreGlyph.instrument,
       'Portfolio manager',
       'Portfolio services',
-      'The agreement sets out how the client\'s investments will be managed and who makes the decisions.',
+      'The agreement sets out how the client’s investments will be managed and who makes the decisions.',
     ),
   ];
 
@@ -589,7 +589,7 @@ class _MarketRolesState extends State<_MarketRoles> {
                   'Readers of the report',
                   'The individual client',
                   'The exchange, with fills reported back to the client',
-                  'The client\'s portfolio',
+                  'The client’s portfolio',
                 ][_selected],
                 style: colors.label,
                 textAlign: TextAlign.center,

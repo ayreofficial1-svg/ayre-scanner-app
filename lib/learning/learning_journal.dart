@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_repository.dart';
@@ -68,7 +69,7 @@ Future<void> saveLessonTakeaway(
       if (context.mounted && !MediaQuery.disableAnimationsOf(context)) {
         HapticFeedback.lightImpact();
       }
-      notice('Saved in your journal on this device.');
+      notice('Saved in your journal on this device');
     }
   } catch (_) {
     if (_JournalStore.isActiveAccount(uid)) {
@@ -144,7 +145,7 @@ class _AccountJournalState extends State<_AccountJournal> {
       }
     } catch (_) {
       if (_isCurrent) {
-        setState(() => _error = 'The journal could not be loaded.');
+        setState(() => _error = 'The journal couldn’t be loaded.');
       }
     }
   }
@@ -192,7 +193,7 @@ class _AccountJournalState extends State<_AccountJournal> {
       }
     } catch (_) {
       if (_isCurrent) {
-        setState(() => _error = 'The journal entry could not be saved.');
+        setState(() => _error = 'The journal entry couldn’t be saved.');
       }
     } finally {
       if (_isCurrent) setState(() => _editing = false);
@@ -237,7 +238,7 @@ class _AccountJournalState extends State<_AccountJournal> {
       if (_isCurrent) setState(() => _entries = entries);
     } catch (_) {
       if (_isCurrent) {
-        setState(() => _error = 'The journal entry could not be deleted.');
+        setState(() => _error = 'The journal entry couldn’t be deleted.');
       }
     } finally {
       if (_isCurrent) setState(() => _editing = false);
@@ -258,7 +259,6 @@ class _AccountJournalState extends State<_AccountJournal> {
       );
     }
 
-    final localizations = MaterialLocalizations.of(context);
     final query = _search.text.trim().toLowerCase();
     final matches = (entries ?? const <_JournalEntry>[]).where(
       (entry) =>
@@ -278,7 +278,7 @@ class _AccountJournalState extends State<_AccountJournal> {
           title: 'Where notes are kept',
           subtitle: 'Saved on this device for this account',
           child: Text(
-            "Investee keeps your notes in the app's own stored preferences, and it doesn't add any extra encryption of its own. If you sign out, your entries are kept so they're still here when you come back. They don't sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app's data can also wipe out your notes.",
+            "Investee keeps your notes in the app’s own stored preferences, and it doesn’t add any extra encryption of its own. If you sign out, your entries are kept so they’re still here when you come back. They don’t sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app’s data can also wipe out your notes.",
             style: AppTypo.reading(t),
           ),
         ),
@@ -348,9 +348,9 @@ class _AccountJournalState extends State<_AccountJournal> {
                   child: LearnDisclosure(
                     title: entry.title,
                     subtitle: [
-                      localizations.formatMediumDate(entry.at.toLocal()),
+                      formatDisplayDate(entry.at.toLocal()),
                       if (entry.emotion case final emotion?) _emotionLabel(emotion),
-                    ].join('  ·  '),
+                    ].join(' · '),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -413,7 +413,7 @@ class _EmotionLesson extends StatelessWidget {
     if (lesson == null) return const SizedBox.shrink();
     return LearnRow(
       title: lesson.title,
-      subtitle: 'Related reading  ·  ${lesson.minutes} min',
+      subtitle: 'Related reading · ${lesson.minutes} min',
       onTap: () => openLesson(context, lesson),
     );
   }
@@ -865,7 +865,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
         _message = null;
       });
     } catch (_) {
-      if (mounted) setState(() => _message = 'Could not load your checklist.');
+      if (mounted) setState(() => _message = 'Couldn’t load your checklist.');
     }
   }
 
@@ -884,7 +884,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
         _message = null;
       });
     } catch (_) {
-      if (mounted) setState(() => _message = 'Could not save your changes.');
+      if (mounted) setState(() => _message = 'Couldn’t save your changes.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -908,10 +908,10 @@ class _AccountChecklistState extends State<_AccountChecklist> {
         widget.uid,
         (entries) => _JournalStore.prepend(entries, draft),
       );
-      if (mounted) setState(() => _message = 'Saved a copy in your journal.');
+      if (mounted) setState(() => _message = 'Copy saved in your journal');
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'Could not add this to your journal.');
+        setState(() => _message = 'Couldn’t add this to your journal.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -942,7 +942,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
           ),
         ),
         Text(
-          "Choose “Considered” when you've thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
+          "Choose “Considered” when you’ve thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
           style: c.reading,
         ),
         Align(

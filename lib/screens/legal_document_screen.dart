@@ -42,6 +42,28 @@ class LegalDocumentBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (document.summary case final summary?) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpace.md),
+            decoration: BoxDecoration(
+              color: t.accentSoft,
+              borderRadius: AppShape.card,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('In short', style: AppTypo.bodyStrong(t)),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                AyreText(summary, selectable: true, style: AppTypo.body(t)),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s21),
+        ],
         if (document.showLastUpdated)
           AyreText('Last updated: $kLegalLastUpdated', style: AppTypo.caption(t)),
         if (document.intro != null) ...[

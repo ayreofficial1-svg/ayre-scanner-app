@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../learning/contextual_learning.dart';
+import '../services/notification_copy.dart';
 import '../services/settings_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
@@ -50,7 +51,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }
 
         return AyrePageScaffold(
-          title: 'Alerts',
+          title: 'Alert history',
           trailing: entries.isEmpty
               ? null
               : TextButton(
@@ -69,10 +70,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const ContextualLearning(LearnContext.updates),
             if (entries.isEmpty)
               StatePanel.empty(
-                headline: 'Nothing recorded yet',
+                headline: 'No alerts yet',
                 message: SettingsStore.instance.inAppAlerts
-                    ? 'New recommendations and alerts you open or receive while using the app appear here.'
-                    : 'In-app alerts are switched off in Settings, so nothing is being recorded.',
+                    ? 'Alerts you receive will appear here.'
+                    : 'Alert history is off. Turn it on in Settings to save alerts here.',
                 glyph: AyreGlyph.bell,
                 pullToRefreshHint: false,
               ),
@@ -80,13 +81,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               _NoticeGroup(
                 label: 'Today',
                 notices: today,
-                today: date,
                 isToday: true,
               ),
             if (today.isNotEmpty && earlier.isNotEmpty)
               const SizedBox(height: AppSpace.sectionGap),
             if (earlier.isNotEmpty)
-              _NoticeGroup(label: 'Earlier', notices: earlier, today: date),
+              _NoticeGroup(label: 'Earlier', notices: earlier),
           ],
         );
       },
@@ -98,30 +98,18 @@ class _NoticeGroup extends StatelessWidget {
   const _NoticeGroup({
     required this.label,
     required this.notices,
-    required this.today,
     this.isToday = false,
   });
 
   final String label;
   final List<Notice> notices;
-  final DateTime today;
   final bool isToday;
 
   @override
   Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-    final day = DateTime.utc(today.year, today.month, today.day);
-
-    String timeLabel(DateTime timestamp) {
-      if (isToday) return formatClockShort(timestamp);
-      final local = timestamp.toLocal();
-      final elapsed = day
-          .difference(DateTime.utc(local.year, local.month, local.day))
-          .inDays;
-      return elapsed < 7
-          ? localizations.formatMediumDate(local)
-          : localizations.formatShortDate(local);
-    }
+    String timeLabel(DateTime timestamp) => isToday
+        ? formatClockShort(timestamp)
+        : formatDisplayDate(timestamp.toLocal());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -152,6 +140,11 @@ class _NoticeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final isExit = notice.kind == NoticeKind.exit;
+    final title = isExit
+        ? NotificationCopy.exitTitle(NotificationCopy.exitStock(notice.title))
+        : notice.title;
+    final body = isExit ? NotificationCopy.exitBody(notice.body) : notice.body;
     final glyph = switch (notice.kind) {
       NoticeKind.signal || NoticeKind.general => AyreGlyph.bell,
       NoticeKind.revised => AyreGlyph.refresh,
@@ -187,7 +180,7 @@ class _NoticeRow extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    AyreText(notice.title, style: AppTypo.rowLabel(t)),
+                    AyreText(title, style: AppTypo.rowLabel(t)),
                     AyreText(
                       time,
                       style: AppTypo.num(
@@ -199,10 +192,10 @@ class _NoticeRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (notice.body.isNotEmpty) ...[
+                if (body.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xxs),
                   AyreText(
-                    notice.body,
+                    body,
                     style: AppTypo.body(t, color: t.foregroundMuted),
                   ),
                 ],

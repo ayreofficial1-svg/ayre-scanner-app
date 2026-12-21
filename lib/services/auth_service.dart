@@ -68,6 +68,9 @@ class AuthFailure implements Exception {
 /// The only contract the rest of the app depends on. Screens and `ApiService`
 /// never import Firebase; another provider can implement this later.
 abstract class AuthService {
+  static const signedOutMessage =
+      'You’ve been signed out. Sign in again to continue.';
+
   static AuthService instance = FirebaseAuthService();
 
   ValueListenable<AuthPhase> get phase;
@@ -229,7 +232,7 @@ class FirebaseAuthService implements AuthService {
     final wasSignedIn = _phase.value == AuthPhase.signedIn;
     if (wasSignedIn && !_explicitSignOut && !first) {
       // Disabled, deleted, or password changed elsewhere.
-      _notice.value = 'Your session ended. Please sign in again.';
+      _notice.value = AuthService.signedOutMessage;
     }
     _explicitSignOut = false;
     _phase.value = AuthPhase.signedOut;
@@ -507,7 +510,7 @@ class FirebaseAuthService implements AuthService {
         debugPrint('Auth error: ${e.code}');
         return const AuthFailure(
           AuthFailureKind.unknown,
-          'Something went wrong. Please try again.',
+          'Something went wrong. Try again, or contact support.',
         );
     }
   }

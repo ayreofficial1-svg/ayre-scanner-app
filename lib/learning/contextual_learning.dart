@@ -10,7 +10,9 @@ import 'learning_repository.dart';
 enum LearnContext {
   recommendations(
     'Understanding recommendations',
-    'The analyst gives an entry price, target and stop loss. Reading the card won’t place an order.',
+    'Entry is the starting price.\n\n'
+    'The target is where the analyst hopes the price will go.\n\n'
+    'A stop loss is a plan to exit if it falls. The actual sale price can differ.',
     'recommendation_card',
     related: {
       'levels': 'Compare planned loss and gain',
@@ -20,7 +22,8 @@ enum LearnContext {
   ),
   reports(
     'How to read this report',
-    "The outcome tells you which level the report records as reached. The returns and rupee amounts are worked out using the report's own assumptions.",
+    'The outcome shows which price was hit: the target or the stop loss. '
+    'Returns are calculated using the assumptions shown in the report.',
     'weekly_report_card',
     related: {
       'personal_results': "Compare prices, sizes and costs",
@@ -29,15 +32,17 @@ enum LearnContext {
   ),
   registration(
     'How to verify a registration',
-    "Check the name, registration number, category and contact details against SEBI's official register, and see whether they match.",
+    'Compare the name, registration number, category and contact details '
+    'with SEBI’s official register.',
     'verify_registration',
   ),
   updates(
     'Understanding recommendation alerts',
-    'An update records a change made to a recommendation. An exit update closes the recommendation in the research record.',
+    'An exit update means the analyst has closed the recommendation. '
+    'If you own the shares, you decide whether to exit (sell).',
     'exit_updates',
     related: {
-      'potential_return': 'From entry to exit price',
+      'potential_return': 'From entry to target',
     },
   );
 
@@ -77,7 +82,7 @@ class CardLessonLink extends StatelessWidget {
           shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
         ),
         icon: AyreIcon(AyreGlyph.about, size: 18, color: ink),
-        label: const Text('What is this?'),
+        label: const Text('How to read this'),
         onPressed: () => showLearnGuide(context, topic),
       ),
     );
@@ -132,6 +137,9 @@ void showLearnGuide(BuildContext context, LearnContext topic) {
     context: context,
     title: topic.title,
     message: topic.summary,
+    strongTerms: topic == LearnContext.recommendations
+        ? const ['Entry', 'target', 'stop loss']
+        : const [],
     onLearnMore: lesson == null
         ? null
         : () => openLearnLesson(context, lesson, lab: lesson.hasLab),

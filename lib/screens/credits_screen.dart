@@ -72,7 +72,7 @@ class CreditsScreen extends StatelessWidget {
               ),
               Divider(color: t.hairline, height: AppSpace.s21),
               credit(
-                'Ticker logos by AllInvestView',
+                'Company logos by AllInvestView',
                 'AllInvestView',
                 () => _open(context, _tickerLogos),
               ),

@@ -114,7 +114,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
           )
         else if (result?.isFailed == true)
           StatePanel.failed(
-            headline: "Weekly report didn't load",
+            headline: 'Weekly report didn’t load',
             message: 'Pull down or try again in a moment.',
             onRetry: _load,
           )

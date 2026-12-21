@@ -93,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       showBack: true,
       title: 'Forgot password',
       subtitle:
-          "Enter your email and we'll send you a link to set a new password.",
+          "Enter your email and we’ll send you a link to set a new password.",
       tone: AyreMastTone.standard,
       mastHeight: AppShape.mastRegister,
       bodyTop: AppSpace.s21,
@@ -115,7 +115,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const AuthMessage(
             glyph: AyreGlyph.check,
             message:
-                "If an account exists for this email, we've sent a reset link. "
+                "If an account exists for this email, we’ve sent a reset link. "
                 'Check your inbox and spam folder.',
           ),
         ],

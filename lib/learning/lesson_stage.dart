@@ -44,7 +44,7 @@ class LessonStage extends StatelessWidget {
     showSectionInfo(
       context: context,
       title: 'Good to know',
-      message: "These illustrations leave out many real-world details, so they're "
+      message: "These illustrations leave out many real-world details, so they’re "
           'meant as general education only. For study results that carry a date, '
           'check the sources listed in the lesson.',
       onLearnMore: onLearnMore,

@@ -165,7 +165,7 @@ class Lesson {
     '$minutes min',
     subject.level,
     if (interactive) 'Interactive',
-  ].join('  ·  ');
+  ].join(' · ');
 
   late final int minutes = course.minutes ?? _readingTime();
 

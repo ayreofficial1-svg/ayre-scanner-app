@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import '../widgets/paywall_widgets.dart';
 
 /// What a subscriber sees: the status, the plan, a link to manage it in the
@@ -23,21 +24,6 @@ class SubscriptionStatusScreen extends StatefulWidget {
 }
 
 class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
   final SubscriptionService _service = SubscriptionService.instance;
 
   @override
@@ -59,8 +45,6 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
     }
     return null;
   }
-
-  String _date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -123,7 +107,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                       dot: true,
                     ),
                     EntitlementState.pending => const AyreChip(
-                      label: 'Pending approval',
+                      label: 'Purchase pending',
                       tone: ChipTone.attention,
                     ),
                     _ => AyreChip(
@@ -131,6 +115,13 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                       tone: t.isDark ? ChipTone.badge : ChipTone.neutral,
                     ),
                   },
+                  if (entitlement == EntitlementState.pending) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      'Your store is still approving this purchase.',
+                      style: AppTypo.body(t, color: t.foregroundMuted),
+                    ),
+                  ],
                   if (planName != null) ...[
                     const SizedBox(height: AppSpace.s13),
                     AyreText(planName, style: AppTypo.sectionTitle(t)),
@@ -139,7 +130,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                   if (expiresAt != null) ...[
                     const SizedBox(height: AppSpace.xs),
                     AyreText(
-                      'Current period ends ${_date(expiresAt)}',
+                      'Current period ends ${formatDisplayDate(expiresAt)}',
                       style: AppTypo.hint(t),
                     ),
                   ],

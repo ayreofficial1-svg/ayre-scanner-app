@@ -199,7 +199,7 @@ class OnboardingStart extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         if (showTrial) ...[
           AyreButton(
-            label: 'Start a Free Trial',
+            label: preview ? 'Start a Free Trial' : offer!.purchaseLabel,
             onPressed: () {
               if (!preview &&
                   eligibleTrial(store, selectionId: offer!.selectionId) == null) {

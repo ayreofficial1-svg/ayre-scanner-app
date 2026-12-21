@@ -49,7 +49,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (_password.text.isNotEmpty && _password.text == _current.text) {
       return 'Choose a password different from your current one';
     }
-    if (!_check.valid) return 'Follow the password requirements below.';
+    if (!_check.valid) return AuthValidators.passwordRequirements;
     return null;
   }
 

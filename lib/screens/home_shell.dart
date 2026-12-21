@@ -210,7 +210,7 @@ class _HomeShellState extends State<HomeShell> {
         SnackBar(
           content: Text(
             unavailable
-                ? 'Couldn’t confirm the free trial. Try View plans again later.'
+                ? 'Couldn’t check the free trial. Try again later from View plans.'
                 : 'This free trial is no longer available. You can continue for free.',
           ),
         ),
@@ -404,7 +404,7 @@ class _HomeShellState extends State<HomeShell> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              "We'll tell you when a new recommendation is published. "
+              "We’ll tell you when a new recommendation is published. "
               'Allow notifications on the next screen.',
               style: AppTypo.reading(context.tokens),
             ),

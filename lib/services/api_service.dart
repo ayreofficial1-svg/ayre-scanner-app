@@ -187,7 +187,7 @@ class ApiService {
         if (response.statusCode == 401) {
           requireSameSession();
           await auth.signOut(
-            notice: 'Your session ended. Please sign in again.',
+            notice: AuthService.signedOutMessage,
           );
         }
       }

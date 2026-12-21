@@ -132,7 +132,7 @@ class InteractiveExample extends StatefulWidget {
         'Compare gains before costs',
       ),
       'annualised' => (
-        "You start with ₹1,000. It grows 10% each year, and you leave the first year's gain invested.",
+        "You start with ₹1,000. It grows 10% each year, and you leave the first year’s gain invested.",
         'Move ahead two years',
       ),
       'correlation' => (
@@ -220,7 +220,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       'shares' => ('Total shares in the company', 100, 500, 50, false),
       'exchange' => ('Your bid', 97, 103, 1, true),
       'demat' => ('Shares filled', 0, 3, 1, false),
-      'volume' => ("Monday's volume", 100, 1000, 100, false),
+      'volume' => ("Monday’s volume", 100, 1000, 100, false),
       'results' => ('Costs this quarter', 900, 1200, 20, true),
       'revenue' => ('Costs and tax', 500, 1000, 50, true),
       'balance_sheet' => ('What the bakery owes', 0, 1000, 50, true),
@@ -244,7 +244,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
         ),
         'exchange' => (
           n < 101
-              ? "Your bid is ₹${101 - n} short of the seller's price, so your order waits."
+              ? "Your bid is ₹${101 - n} short of the seller’s price, so your order waits."
               : 'Your order is matched at ₹101 with the seller who was waiting.',
           'Your bid',
           n,
@@ -320,7 +320,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           50,
         ),
         _ => (
-          "If you're long, meaning you bought the share, your result is ${signedLabMoney(n - 100)}. If you're short, meaning you sold it first, your result is ${signedLabMoney(100 - n)}.",
+          "If you’re long, meaning you bought the share, your result is ${signedLabMoney(n - 100)}. If you’re short, meaning you sold it first, your result is ${signedLabMoney(100 - n)}.",
           'Opening price',
           100,
           'Current price',
@@ -368,7 +368,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
             ),
           if (g.key == 'results')
             AyreText(
-              "A year ago, ₹1,000 of sales left ₹100 after ₹900 of costs. Move this year's costs to see when profit catches up.",
+              "A year ago, ₹1,000 of sales left ₹100 after ₹900 of costs. Move this year’s costs to see when profit catches up.",
               style: c.meta,
             ),
           AyreSlider(
@@ -483,7 +483,7 @@ class _ShareGrid extends StatelessWidget {
           ),
         ),
         AyreText(
-          "The first two dots stay filled in. They're yours, even as the bakery issues more shares and your slice gets smaller.",
+          "The first two dots stay filled in. They’re yours, even as the bakery issues more shares and your slice gets smaller.",
           style: c.meta,
         ),
       ],
@@ -535,7 +535,7 @@ class _BidAndAsk extends StatelessWidget {
       spacing: 10,
       children: [
         AyreText(
-          "Your bid, the most you're willing to pay, is ₹$bid. The lowest ask, the least any seller will accept, is ₹101.",
+          "Your bid, the most you’re willing to pay, is ₹$bid. The lowest ask, the least any seller will accept, is ₹101.",
           style: c.label,
         ),
         for (final (label, price, color) in [

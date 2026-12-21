@@ -172,8 +172,8 @@ class StatePanel extends StatelessWidget {
   /// feed — the data exists, the query is too narrow.
   const StatePanel.noResults({
     super.key,
-    this.headline = 'Nothing matches those filters',
-    this.message = 'Widen the filters to see more of the feed.',
+    this.headline = 'Nothing matches these filters',
+    this.message = 'Try removing a filter.',
     this.glyph,
     this.compact = false,
     this.onRetry,
@@ -198,10 +198,8 @@ class StatePanel extends StatelessWidget {
   /// The device has no connection. "Retry" the connection, not the request.
   const StatePanel.offline({
     super.key,
-    this.headline = "You're offline",
-    this.message =
-        'Showing the last saved data. New readings arrive once '
-        "you're back on a connection.",
+    this.headline = 'You’re offline',
+    this.message = 'Showing what was last saved.',
     this.glyph,
     this.compact = false,
     this.onRetry,
@@ -214,8 +212,8 @@ class StatePanel extends StatelessWidget {
   /// crash, one clear action.
   const StatePanel.sessionExpired({
     super.key,
-    this.headline = 'Session expired',
-    this.message = 'Your session ended. Sign in again to continue.',
+    this.headline = 'You’ve been signed out',
+    this.message = 'Sign in again to continue.',
     this.glyph,
     this.compact = false,
     this.onRetry,
@@ -228,7 +226,7 @@ class StatePanel extends StatelessWidget {
   const StatePanel.stale({
     super.key,
     this.headline = 'Showing earlier data',
-    this.message = 'These readings are behind. Refresh to fetch the latest.',
+    this.message = 'This may be out of date. Pull down to refresh.',
     this.glyph,
     this.compact = true,
     this.onRetry,
@@ -531,7 +529,7 @@ class OfflineBanner extends StatelessWidget {
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: AyreText(
-                    "You're offline — showing the last saved data",
+                    'You’re offline. Showing what was last saved.',
                     // Body copy stays in `textPrimary`: the amber carries the
                     // state via the glyph (`neutralText`) and the wash.
                     style: AppTypo.bodyStrong(t),
@@ -597,7 +595,7 @@ class FreshnessStamp extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('AS OF', style: AppTypo.label(t, color: t.foregroundMuted)),
+          Text('As of', style: AppTypo.label(t, color: t.foregroundMuted)),
           const SizedBox(width: AppSpace.xs),
           AyreText(_clock(asOf!), style: AppTypo.valueSmall(t)),
         ],

@@ -16,17 +16,17 @@ Widget? readingIllustration(String key) => switch (key) {
     steps: [
       (
         AyreGlyph.document,
-        '3 June · Recommendation is live',
+        '3 Jun · Recommendation is live',
         'The recommendation gives an entry price of ₹100. It says sales could rise if new stores open on time.',
       ),
       (
         AyreGlyph.history,
-        '10 June · New information',
+        '10 Jun · New information',
         'The company delays the store openings by six months.',
       ),
       (
         AyreGlyph.document,
-        '10 June · Exit update',
+        '10 Jun · Exit update',
         'The analyst closes the recommendation at ₹110. Your broker has no sell order from you, so you still own the share.',
       ),
     ],
@@ -43,7 +43,7 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“Last month it signed two new cafés as customers.”',
         'Evidence',
-        "The signings are a fact you can check against the company's own announcement.",
+        "The signings are a fact you can check against the company’s own announcement.",
       ),
       (
         '“Both cafés expect to begin ordering this month.”',
@@ -53,7 +53,7 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“If both openings slip to next quarter, the extra sales will have to wait.”',
         'What could weaken the claim',
-        "If the cafés start later, there's no longer a reason to expect those sales this quarter.",
+        "If the cafés start later, there’s no longer a reason to expect those sales this quarter.",
       ),
     ],
   ),
@@ -104,7 +104,7 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“Deposit ₹2,000. Your ₹500 daily profit is guaranteed.”',
         'A promise of certainty',
-        "No one can control what the market returns, so a sender can't truly guarantee profits.",
+        "No one can control what the market returns, so a sender can’t truly guarantee profits.",
       ),
       (
         '“Only five minutes left to join.”',
@@ -114,19 +114,19 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“Send the fee to my personal account.”',
         'Payment details',
-        "The name of a genuine firm can be copied. Check who you're paying using contact details from the official register.",
+        "The name of a genuine firm can be copied. Check who you’re paying using contact details from the official register.",
       ),
     ],
   ),
   'verify_registration' => const _AnnotatedText(
     title: 'Message from “Lotus Research”',
     instruction:
-        "Spot what doesn't match. In this made-up register, the entry reads: Lotus Research, research analyst, reference 001, with a contact number ending in 84.",
+        "Spot what doesn’t match. In this made-up register, the entry reads: Lotus Research, research analyst, reference 001, with a contact number ending in 84.",
     lines: [
       (
         '“Lotus Research · 001”',
         'A matching name can be copied',
-        "Look up the legal name and number in the official directory. The message alone can't prove who sent it.",
+        "Look up the legal name and number in the official directory. The message alone can’t prove who sent it.",
       ),
       (
         '“I’ll create a plan just for you.”',
@@ -136,7 +136,7 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“Call the number ending 98 to pay ₹2,000.”',
         'The phone number is different',
-        "The register shows a number ending in 84. Check the request using contact details that you've found independently.",
+        "The register shows a number ending in 84. Check the request using contact details that you’ve found independently.",
       ),
     ],
   ),
@@ -151,12 +151,12 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         AyreGlyph.report,
         'SCORES · Complaints',
-        "If a complaint about securities is eligible and still isn't resolved, you can submit it on SEBI's complaint portal and follow the replies there.",
+        'If your complaint is eligible and still unresolved, you can file it on SEBI’s complaint portal and track the replies there.',
       ),
       (
         AyreGlyph.mail,
-        'SmartODR · Disputes',
-        'For an eligible dispute, read up on the online resolution process first, including its conditions and any fees that may apply.',
+        'SMART ODR · Disputes',
+        'Before using online dispute resolution, check who can use it and whether any fees apply.',
       ),
     ],
   ),
@@ -167,17 +167,17 @@ Widget? readingIllustration(String key) => switch (key) {
       (
         '“Read me the code that just arrived.”',
         'One-time password',
-        "That code may be what approves a login or a payment. Read the message that came with it to see what it's for, and keep the code to yourself.",
+        "That code may be what approves a login or a payment. Read the message that came with it to see what it’s for, and keep the code to yourself.",
       ),
       (
         '“Share your TPIN to update your profile.”',
         'Depository authorisation',
-        "A TPIN can authorise a transfer of securities. Keep it private, and use the depository's official process for actions you start yourself.",
+        "A TPIN can authorise a transfer of securities. Keep it private, and use the depository’s official process for actions you start yourself.",
       ),
       (
         '“Enter your UPI PIN to receive a refund.”',
         'Payment approval',
-        "You don't need your UPI PIN to receive money. A request to approve a payment could send money out of your account.",
+        "You don’t need your UPI PIN to receive money. A request to approve a payment could send money out of your account.",
       ),
     ],
   ),
@@ -470,7 +470,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
               color: c.muted,
             ),
             (
-              label: 'Planned exit price',
+              label: 'Target',
               value: _exit,
               display: labMoney(_exit),
               color: c.forest,
@@ -481,7 +481,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
         AyreText('₹$distance ÷ ₹100 = $distance%', style: c.label),
         const SizedBox(height: 14),
         AyreSlider(
-          title: 'Move the exit price',
+          title: 'Move the target',
           min: 100,
           max: 150,
           value: _exit,
@@ -493,7 +493,7 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
         Text('How likely?', style: c.sectionTitle),
         const SizedBox(height: 8),
         AyreText(
-          "The gap between the two prices changes as you move the exit price. But these two prices alone can't tell you how likely it is that the price will actually get there.",
+          "The gap between the two prices changes as you move the target. But these two prices alone can’t tell you how likely it is that the price will actually get there.",
           style: c.reading,
         ),
       ],
@@ -520,7 +520,7 @@ class _ShareChangesState extends State<_ShareChanges> {
         '1 × ₹200 = ₹200',
         '2 × ₹100 = ₹200',
         'You hold one share worth ₹200.',
-        "Your share splits in two. It's like cutting the same pizza into smaller pieces: the total stays the same.",
+        "Your share splits in two. It’s like cutting the same pizza into smaller pieces: the total stays the same.",
       ),
       (
         'Bonus issue',
@@ -826,7 +826,7 @@ class _BasketState extends State<_Basket> {
           ),
         ),
         AyreSlider(
-          title: "A's weight",
+          title: "A’s weight",
           value: _weight.toDouble(),
           min: 10,
           max: 90,
@@ -867,7 +867,7 @@ class _MarketCapState extends State<_MarketCap> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        RiskResult("B's market cap at ₹50 a share", labMoney(_count * 50)),
+        RiskResult("B’s market cap at ₹50 a share", labMoney(_count * 50)),
         LearnBars(
           items: [
             (
@@ -901,7 +901,7 @@ class _MarketCapState extends State<_MarketCap> {
           child: AyreText(
             _count == 40
                 ? 'The market caps match because 40 × ₹50 = ₹2,000.'
-                : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A's market cap?",
+                : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A’s market cap?",
             style: c.reading,
           ),
         ),
@@ -1169,7 +1169,7 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         AyreText(
           continuous
               ? 'SEBI followed individuals who traded equity derivatives in every year from FY22 through FY26.'
-              : "Compare two years of SEBI's study of individual traders in equity derivatives.",
+              : "Compare two years of SEBI’s study of individual traders in equity derivatives.",
           style: c.reading,
         ),
         Wrap(
@@ -1226,8 +1226,8 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         ),
         AyreText(
           continuous
-              ? 'SEBI · Trading behaviour study · 20 August 2026. The bars use a scale of 0 to 100%.'
-              : 'SEBI · Profitability study · 20 August 2026. The bars use a scale of 0 to 100%.',
+              ? 'SEBI · Trading behaviour study · 20 Aug 2026. The bars use a scale of 0 to 100%.'
+              : 'SEBI · Profitability study · 20 Aug 2026. The bars use a scale of 0 to 100%.',
           style: c.meta,
         ),
       ],
@@ -1300,7 +1300,7 @@ class _AverageCostState extends State<_AverageCost> {
         Semantics(
           liveRegion: true,
           child: AyreText(
-            "You've spent ₹$spent for $units, and they're now worth ₹$value. "
+            "You’ve spent ₹$spent for $units, and they’re now worth ₹$value. "
             'The original ₹20 loss is still there. If the price fell another ₹10, '
             'the value would drop by ₹${quantity * 10}.',
             style: c.reading,
@@ -1362,7 +1362,7 @@ class _SameSequenceState extends State<_SameSequence> {
   static const _views = [
     (
       'Chance',
-      "Imagine a model where every trade's result is independent of the others. Even then, several losses can bunch together, although each trade has the same odds.",
+      "Imagine a model where every trade’s result is independent of the others. Even then, several losses can bunch together, although each trade has the same odds.",
     ),
     (
       'Conditions',
@@ -1420,7 +1420,7 @@ class _SameSequenceState extends State<_SameSequence> {
         ),
         const SizedBox(height: 10),
         AyreText(
-          "The sequence on its own can't tell you which explanation is right.",
+          "The sequence on its own can’t tell you which explanation is right.",
           style: c.meta,
         ),
       ],

@@ -194,8 +194,8 @@ class _SignalsSectionState extends State<SignalsSection> {
     if (result.isFailed || (signals.isEmpty && !current)) {
       return [
         StatePanel.failed(
-          headline: "The scanner couldn't refresh",
-          message: 'Try again to load the latest published recommendations.',
+          headline: 'Couldn’t load recommendations',
+          message: 'Check your connection and pull down to try again.',
           onRetry: _load,
         ),
       ];
@@ -358,7 +358,6 @@ class RecommendationCard extends StatelessWidget {
     // timestamps. The API only sends a revision for a real content change.
     final changed = revised != null;
     final today = DateUtils.isSameDay(published, DateTime.now());
-    final dates = MaterialLocalizations.of(context);
     final animation = MediaQuery.disableAnimationsOf(context) ? null : reveal;
     final AyreChip? badge;
     if (marker != null) {
@@ -435,8 +434,8 @@ class RecommendationCard extends StatelessWidget {
           AyreText(
             [
               if (published != null)
-                today ? 'Published today' : 'Published ${dates.formatShortDate(published)}',
-              if (revised != null) 'Revised ${dates.formatShortDate(revised)}',
+                'Published ${formatDisplayDate(published)}',
+              if (revised != null) 'Revised ${formatDisplayDate(revised)}',
             ].join(' · '),
             style: AppTypo.meta(t, color: t.foregroundSubtle),
           ),

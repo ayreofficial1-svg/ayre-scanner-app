@@ -14,8 +14,8 @@ class PlanCompareCard extends StatelessWidget {
     'Glossary and practice',
   ];
   static const subscriptionBenefits = [
-    'Current recommendations with entry, exit and stop loss',
-    "The analyst's reasoning",
+    'Current recommendations with entry, target and stop loss',
+    "The analyst’s reasoning",
     'Alerts for new and revised recommendations',
   ];
 

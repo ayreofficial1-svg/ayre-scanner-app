@@ -35,18 +35,20 @@ class PaywallSample extends StatelessWidget {
   );
 }
 
+const subscriptionRestoredMessage = 'Subscription restored';
+
 /// What to tell the person after a restore, or null when nothing should be
 /// said (cancelled, or another operation was already running).
 String? restoreOutcomeMessage(SubscriptionOutcome outcome) {
   return switch (outcome.kind) {
-    SubscriptionOutcomeKind.success => 'Subscription restored.',
+    SubscriptionOutcomeKind.success => subscriptionRestoredMessage,
     SubscriptionOutcomeKind.nothingFound =>
       'No active subscription was found for this store account.',
-    SubscriptionOutcomeKind.pending => 'Your purchase is waiting for approval.',
+    SubscriptionOutcomeKind.pending => 'Your purchase is pending approval.',
     SubscriptionOutcomeKind.failed =>
       outcome.failure?.silent == true
           ? null
-          : (outcome.failure?.message ?? 'Something went wrong. Try again.'),
+          : (outcome.failure?.message ?? SubscriptionFailure.unknownMessage),
     SubscriptionOutcomeKind.cancelled ||
     SubscriptionOutcomeKind.ignored => null,
   };
@@ -317,8 +319,8 @@ class PaywallFooter extends StatelessWidget {
       'Payment is charged to your Google Play account. This plan is prepaid '
           'and does not renew automatically.',
     TargetPlatform.android when plan?.billingCycles != null =>
-      'Google Play charges your account for ${plan!.billingCycles} billing '
-          'periods. The plan ends after the final period.',
+      'You’ll be charged ${plan!.billingCycles} times, once per billing period. '
+          'Then the plan ends.',
     TargetPlatform.android =>
       'Payment is charged to your Google Play account. The subscription '
           'renews automatically until you cancel it. You can manage or cancel '
@@ -342,6 +344,18 @@ class PaywallFooter extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.xs),
         ],
+        if (selected != null && selected.billingCycles == null) ...[
+          Text(
+            defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.macOS
+                ? 'Renews automatically. Cancel in your store settings at least '
+                    '24 hours before renewal.'
+                : 'Renews automatically. Cancel anytime in your store settings '
+                    'before renewal.',
+            style: AppTypo.body(t),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         AyreText(
           _disclosure,
           style: AppTypo.caption(t).copyWith(height: 1.55),
@@ -355,7 +369,7 @@ class PaywallFooter extends StatelessWidget {
               onTap: () => _open(context, (_) => const TermsScreen()),
             ),
             _FooterLink(
-              label: 'Privacy Policy',
+              label: 'Privacy policy',
               onTap: () => _open(context, (_) => const PrivacyPolicyScreen()),
             ),
           ],

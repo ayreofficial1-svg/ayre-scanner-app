@@ -98,6 +98,7 @@ class PushService extends ChangeNotifier {
   bool get available => FirebaseBootstrap.platformSupported;
   String get status => _status;
   bool get canRetry => _canRetry;
+  bool get registered => _lastSynced != null && !_denied && !_canRetry;
   bool get quiet => _quiet;
 
   /// For an explicit single-device Firebase console send during development.
@@ -278,7 +279,7 @@ class PushService extends ChangeNotifier {
       _token = token;
       _queue();
     }, onError: (Object _) {
-      if (_signedIn) _retryLater('Firebase couldn’t refresh this device.');
+      if (_signedIn) _retryLater('Couldn’t refresh notifications.');
     });
     unawaited(_readInitialMessage(messaging, session));
   }
@@ -382,7 +383,7 @@ class PushService extends ChangeNotifier {
         await _sync(session);
       } catch (_) {
         if (_active(session)) {
-          _retryLater('Couldn’t check notification access on this device.');
+          _retryLater('Couldn’t check notification access.');
         }
       }
     }
@@ -396,7 +397,7 @@ class PushService extends ChangeNotifier {
     final explicit = _requestPermission;
     _requestPermission = false;
     if (!await FirebaseBootstrap.ensureInitialised().timeout(_nativeTimeout)) {
-      if (_active(session)) _retryLater('Firebase is unavailable.');
+      if (_active(session)) _retryLater('Notifications are unavailable.');
       return;
     }
     if (!_active(session)) return;
@@ -406,7 +407,7 @@ class PushService extends ChangeNotifier {
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
 
     if (!settings.pushEnabled) {
-      await _removeDevice(session, 'Off on this device.');
+      await _removeDevice(session, 'Off. Turn on to get recommendation alerts.');
       return;
     }
 
@@ -435,9 +436,7 @@ class PushService extends ChangeNotifier {
           (!ios && permission.authorizationStatus == AuthorizationStatus.denied);
       await _removeDevice(
         session,
-        channelEnabled
-            ? 'Blocked by your device. Allow notifications for Investee.'
-            : 'Turn on Recommendations and alerts in device settings.',
+        'Turn on notifications in your phone’s Settings.',
         blocked: true,
         canAsk: canAsk,
       );
@@ -464,7 +463,7 @@ class PushService extends ChangeNotifier {
           }
           if (!_active(session)) return;
         }
-        _retryLater('Waiting for Apple push registration (APNs).');
+        _retryLater('Waiting for Apple to allow alerts.');
         return;
       }
     }
@@ -477,7 +476,7 @@ class PushService extends ChangeNotifier {
     }
     if (!_active(session) || !settings.pushEnabled) return;
     if (token == null || token.isEmpty) {
-      _retryLater('Firebase couldn’t get a messaging token.');
+      _retryLater('Couldn’t set up notifications.');
       return;
     }
     _token = token;
@@ -487,13 +486,13 @@ class PushService extends ChangeNotifier {
       return;
     }
     if (!ApiService.configured) {
-      _report('This build has an invalid server address.', retry: true);
+      _report('Setup failed. Please contact support.', retry: true);
       return;
     }
     final signals = settings.newSignalAlerts && access.isUnlocked;
     final signature = '$token|$signals';
     if (signature != _lastSynced) {
-      _report('Registering this device with Investee…');
+      _report('Setting up notifications…');
       // Remember a potential server write across process death, including a
       // lost response. Firebase itself retains the token.
       await _setRegistrationPending(true);
@@ -510,17 +509,17 @@ class PushService extends ChangeNotifier {
       if (!_active(session)) return;
       if (code != 200) {
         if (code == -1) {
-          _report('Unexpected reply from the registration server.', retry: true);
+          _report('Couldn’t confirm notification setup.', retry: true);
         } else if (code == 403 && ApiService.verificationRequired.value) {
           _report('Verify your email to register this device.', retry: true);
         } else if (code == 400) {
-          _report('Device rejected. Check the token or device limit.', retry: true);
+          _report('Couldn’t add this device. Contact support.', retry: true);
         } else if (code >= 400 && code < 500 && code != 429) {
-          _report('Server refused registration (HTTP $code).', retry: true);
+          _report('Couldn’t enable alerts on this device.', retry: true);
         } else {
           _retryLater(code == 0
-              ? 'Couldn’t reach the registration server.'
-              : 'Registration failed (HTTP $code).');
+              ? 'Couldn’t connect. Check your internet.'
+              : 'Couldn’t set up notifications.');
         }
         return;
       }
@@ -530,10 +529,10 @@ class PushService extends ChangeNotifier {
         (provisional || permission.alert == AppleNotificationSetting.disabled);
     _report(
       quiet
-          ? 'Registered. Turn on banners in device settings for visible alerts.'
+          ? 'On. Allow banners in your phone’s Settings.'
           : signals
-              ? 'Registered for messages and recommendation alerts.'
-              : 'Registered for messages. Recommendation alerts are off.',
+              ? 'On. You’ll get alerts for new recommendations.'
+              : 'On. Recommendation alerts are off.',
       quiet: quiet,
     );
   }
@@ -572,7 +571,7 @@ class PushService extends ChangeNotifier {
       }
       if (!_active(session)) return;
       if (_token == null) {
-        _retryLater('Server removal is pending.', blocked: blocked);
+        _retryLater('Still turning notifications off.', blocked: blocked);
         return;
       }
     }
@@ -584,7 +583,7 @@ class PushService extends ChangeNotifier {
       _lastSynced = 'off|$token';
       await _setRegistrationPending(false);
     } else {
-      _retryLater('Server removal is pending.', blocked: blocked);
+      _retryLater('Still turning notifications off.', blocked: blocked);
     }
   }
 
@@ -652,9 +651,7 @@ class PushService extends ChangeNotifier {
               DateTime.now())
           .toLocal();
 
-  /// Turns a push into an Alerts entry. The wording the backend put in the
-  /// notification is used as-is, so the list matches what the phone showed;
-  /// the app's own copy only fills in if that text is missing.
+  /// Use the same exit wording for incoming pushes and saved alerts.
   Notice? _noticeFrom(RemoteMessage message) {
     final data = message.data;
     final type = data['type']?.toString();
@@ -696,24 +693,26 @@ class PushService extends ChangeNotifier {
         return null;
 
       case _typeExit:
-        if (title.isNotEmpty && body.isNotEmpty) {
-          return Notice(
-            kind: NoticeKind.exit,
-            title: title,
-            body: body,
-            at: _sentAt(message),
-          );
-        }
-        final profit = NotificationCopy.parseAmount(data['profit']);
-        if (symbol.isEmpty || profit == null || !profit.isFinite) return null;
-        final copy = NotificationCopy.exitSignal(
-          stock: symbol,
-          profit: profit,
+        final stockName = data['stock_name']?.toString().trim() ?? '';
+        final stock = NotificationCopy.exitStock(
+          title,
+          name: stockName,
+          symbol: symbol,
         );
+        final profit = NotificationCopy.parseAmount(data['profit']);
+        if (stock.isEmpty && title.isEmpty) return null;
+        final copy = profit != null && profit.isFinite
+            ? NotificationCopy.exitSignal(
+                stock: stock,
+                profit: profit,
+                outcome: data['outcome']?.toString().trim().toLowerCase(),
+              )
+            : null;
+        if (copy == null && body.isEmpty) return null;
         return Notice(
           kind: NoticeKind.exit,
-          title: copy.title,
-          body: copy.body,
+          title: copy?.title ?? NotificationCopy.exitTitle(stock),
+          body: copy?.body ?? NotificationCopy.exitBody(body),
           at: _sentAt(message),
         );
     }
@@ -793,8 +792,6 @@ class PushService extends ChangeNotifier {
     final messenger = messengerKey.currentState;
     if (messenger == null) return;
     final context = navigatorKey.currentContext;
-    final isPick =
-        notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised;
 
     final VoidCallback? onView = onOpen ?? switch (notice.kind) {
       NoticeKind.signal || NoticeKind.revised => _requestOpenSignals,
@@ -811,16 +808,10 @@ class PushService extends ChangeNotifier {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AyreText(
-                notice.title,
-                maxLines: isPick ? null : 1,
-                overflow: isPick ? null : TextOverflow.ellipsis,
-              ),
+              AyreText(notice.title),
               if (notice.body.isNotEmpty)
                 AyreText(
                   notice.body,
-                  maxLines: isPick ? null : 2,
-                  overflow: isPick ? null : TextOverflow.ellipsis,
                   // Inherit the live snackbar foreground while themes change.
                   style: AppTypo.ui(fontSize: AppTextScale.body, height: 1.4),
                 ),

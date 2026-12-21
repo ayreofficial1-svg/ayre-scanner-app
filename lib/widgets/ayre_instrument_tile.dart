@@ -213,6 +213,7 @@ class _Monogram extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           AyreInstrumentTile.monogram(symbol),
+          textScaler: AppTextScaler.figuresOf(context),
           style: AppTypo.ui(
             fontSize: 13,
             fontWeight: FontWeight.w800,
