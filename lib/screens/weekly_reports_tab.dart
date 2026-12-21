@@ -74,7 +74,16 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
 
   Future<void> _load() async {
     final request = ++_request;
-    final incoming = await widget.marketData.getWeeklyReports();
+    final source = _result != null
+        ? widget.marketData
+        : widget.marketData.withPreview<List<WeeklyReport>>((saved) {
+            if (!mounted || request != _request || !_loading) return;
+            setState(() {
+              _result = saved;
+              _loading = false;
+            });
+          });
+    final incoming = await source.getWeeklyReports();
     if (!mounted || request != _request) return;
     setState(() {
       _result = incoming.keepingLastGood(_result);

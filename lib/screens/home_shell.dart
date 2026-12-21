@@ -93,6 +93,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _homeObserver = _StackObserver(_onStackChanged);
   // Each root subscribes to _ShellScope. Reuse the navigators themselves
   // through selection, keyboard and theme changes.
+  final _tabsKey = GlobalKey(debugLabel: 'visited-tabs');
   late final _tabs = List<Widget>.generate(
     kNavDestinations.length,
     _tabNavigator,
@@ -520,6 +521,7 @@ class _HomeShellState extends State<HomeShell> {
       });
     }
     final tabContent = VerificationBannerHost(
+      key: _tabsKey,
       child: _TabFade(index: _index, tabs: _tabs),
     );
 

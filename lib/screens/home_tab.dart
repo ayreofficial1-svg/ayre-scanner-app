@@ -158,7 +158,16 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _load() async {
     final request = ++_notesRequest;
-    final notes = await widget.marketData.getInsightNotes();
+    final source = _notes != null
+        ? widget.marketData
+        : widget.marketData.withPreview<List<InsightNote>>((saved) {
+            if (!mounted || request != _notesRequest || !_loading) return;
+            setState(() {
+              _notes = saved;
+              _loading = false;
+            });
+          });
+    final notes = await source.getInsightNotes();
     if (!mounted || request != _notesRequest) return;
 
     final name = AuthService.instance.currentUser?.shownName ?? '';
@@ -183,7 +192,6 @@ class _HomeTabState extends State<HomeTab> {
 
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
-      eager: true,
       header: AyreMasthead.tab(
         tone: AyreMastTone.home,
         height: AppShape.mastHome,
@@ -197,22 +205,28 @@ class _HomeTabState extends State<HomeTab> {
         _signalsController.reload(silent: true),
         SubscriptionService.instance.refresh().catchError((Object _) {}),
       ]),
-      children: [
-        const SizedBox(height: AppSpace.s13),
-        const FirstUseTip.home(),
-        KeyedSubtree(
-          key: _signalsKey,
-          child: Entrance(
-            index: 1,
-            child: RecommendationsGate(
-              marketData: widget.marketData,
-              active: widget.active,
-              controller: _signalsController,
-              forceColumns: 1,
-              onOpenReports: widget.onOpenReports,
-            ),
-          ),
+      leadingSlivers: (wrap) => [
+        SliverToBoxAdapter(
+          child: wrap(Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: AppSpace.s13),
+              const FirstUseTip.home(),
+              // Keep this destination mounted even far down the lazy list.
+              SizedBox(key: _signalsKey, height: 0),
+            ],
+          )),
         ),
+        RecommendationsGate(
+          marketData: widget.marketData,
+          active: widget.active,
+          controller: _signalsController,
+          forceColumns: 1,
+          sliverWrap: wrap,
+          onOpenReports: widget.onOpenReports,
+        ),
+      ],
+      children: [
         // An empty desk omits the card *and* its gap, so Home doesn't end
         // in a hole; loading and failed still show their own states.
         if (_showsInsights) ...[

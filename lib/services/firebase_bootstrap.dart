@@ -1,6 +1,7 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, debugPrint, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, debugPrint, kIsWeb, kReleaseMode;
 
 /// One idempotent place that initialises Firebase, shared by authentication and
 /// push so neither depends on the other having run first.
@@ -8,6 +9,37 @@ class FirebaseBootstrap {
   const FirebaseBootstrap._();
 
   static Future<bool>? _pending;
+  static Future<void>? _activation;
+  static Future<String?>? _attestation;
+
+  // Release builds ask for real Play Integrity / DeviceCheck credentials.
+  // Server enforcement is rolled out separately after app registration.
+  static const _enabled = bool.fromEnvironment(
+    'INVESTEE_APP_CHECK', defaultValue: kReleaseMode,
+  );
+
+  static Future<String?> appCheckToken() {
+    if (!_enabled || !platformSupported) {
+      return Future.value(null);
+    }
+    return _attestation ??= _token().whenComplete(() => _attestation = null);
+  }
+
+  static Future<String?> _token() async {
+    try {
+      if (!isInitialised) return null;
+      final check = FirebaseAppCheck.instance;
+      await (_activation ??= check.activate().catchError((Object error) {
+        _activation = null;
+        throw error;
+      }));
+      return await check.getToken();
+    } catch (_) {
+      // A local provider failure must never sign the account out. The server
+      // decides whether missing attestation is acceptable for this request.
+      return null;
+    }
+  }
 
   /// True on the two mobile platforms with native Firebase configuration.
   static bool get platformSupported =>

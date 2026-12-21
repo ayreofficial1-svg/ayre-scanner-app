@@ -11,10 +11,20 @@ import 'recommendation_purge.dart';
 ///
 /// Sits **outside** `PersistentMarketDataService`, so while locked nothing is
 /// requested, read from the saved copy, or written to it.
-class GatedMarketDataService implements MarketDataService {
+class GatedMarketDataService implements MarketDataService, PreviewSource {
   const GatedMarketDataService(this._inner);
 
   final MarketDataService _inner;
+
+  @override
+  MarketDataService previewing(void Function(Object) receive) {
+    final source = _inner;
+    if (source is! PreviewSource) return this;
+    return GatedMarketDataService((source as PreviewSource).previewing((value) {
+      if (value is List<Signal> && !_allowed) return;
+      receive(value);
+    }));
+  }
 
   bool get _allowed => RecommendationAccess.instance.isUnlocked;
 

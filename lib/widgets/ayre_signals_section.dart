@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../learning/contextual_learning.dart';
+import '../services/api_service.dart';
 import '../services/app_lifecycle.dart';
+import '../services/auth_service.dart';
 import '../services/market_data_service.dart';
 import '../services/market_models.dart';
 import '../services/notification_copy.dart';
@@ -36,9 +38,8 @@ class SignalsSectionController {
 /// price ranges, stop loss and rationale, in the order the API returns.
 ///
 /// This widget **owns** the signals fetch, `keepingLastGood`, the
-/// [SeenSignalsStore] diff and the [NotificationLog] write. It draws a plain
-/// Column — no scrolling, refresh indicator or page title; the host supplies
-/// those.
+/// [SeenSignalsStore] diff and the [NotificationLog] write. Home supplies
+/// the sliver gutters. Box hosts continue to use the single or multi-column grid.
 class SignalsSection extends StatefulWidget {
   const SignalsSection({
     super.key,
@@ -46,6 +47,7 @@ class SignalsSection extends StatefulWidget {
     this.active = true,
     this.controller,
     this.forceColumns,
+    this.sliverWrap,
   });
 
   final MarketDataService marketData;
@@ -62,6 +64,7 @@ class SignalsSection extends StatefulWidget {
   /// multi-column grid there would only cramp the cards. The multi-column
   /// branch itself is kept for hosts that are wide enough.
   final int? forceColumns;
+  final Widget Function(Widget)? sliverWrap;
 
   @override
   State<SignalsSection> createState() => _SignalsSectionState();
@@ -81,6 +84,15 @@ class _SignalsSectionState extends State<SignalsSection> {
     widget.controller?._state = this;
     if (widget.active) _load(initial: true);
     AppLifecycleService.instance.addListener(_onAppResumed);
+    ApiService.verificationRequired.addListener(_onVerification);
+  }
+
+  void _onVerification() {
+    if (!ApiService.verificationRequired.value &&
+        AuthService.instance.currentUser?.emailVerified == true &&
+        _result?.failure?.statusCode == 403) {
+      _load(initial: true);
+    }
   }
 
   /// Fired once, shortly after the app returns to the foreground. Reloads
@@ -97,6 +109,7 @@ class _SignalsSectionState extends State<SignalsSection> {
   void dispose() {
     if (widget.controller?._state == this) widget.controller!._state = null;
     AppLifecycleService.instance.removeListener(_onAppResumed);
+    ApiService.verificationRequired.removeListener(_onVerification);
     super.dispose();
   }
 
@@ -116,7 +129,17 @@ class _SignalsSectionState extends State<SignalsSection> {
 
   Future<void> _load({bool initial = false}) async {
     final request = ++_request;
-    final incoming = await widget.marketData.getSignals();
+    final source = _result != null
+        ? widget.marketData
+        : widget.marketData.withPreview<List<Signal>>((saved) {
+            if (!mounted || request != _request || !_loading) return;
+            setState(() {
+              _result = saved;
+              _hasShownRecommendations = true;
+              _loading = false;
+            });
+          });
+    final incoming = await source.getSignals();
     if (!mounted || request != _request) return;
     final result = incoming.keepingLastGood(_result);
     setState(() {
@@ -168,13 +191,33 @@ class _SignalsSectionState extends State<SignalsSection> {
   Widget build(BuildContext context) {
     final columns = widget.forceColumns ?? AppBreakpoints.columns(context);
 
-    return Column(
+    final wrap = widget.sliverWrap;
+    final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const RecommendationHeading(),
         ..._board(columns),
       ],
     );
+    if (wrap == null) return heading;
+
+    final signals = _result?.value ?? const <Signal>[];
+    return SliverMainAxisGroup(slivers: [
+      SliverToBoxAdapter(child: wrap(heading)),
+      if (!_loading && signals.isNotEmpty)
+        SliverList.builder(
+          itemCount: signals.length,
+          itemBuilder: (_, index) => wrap(Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : AppSpace.cardGap),
+            child: _SignalList.card(
+              signals[index],
+              index,
+              current: !_result!.stale && !_lastLoadFailed,
+              animate: _animateFirstList,
+            ),
+          )),
+        ),
+    ]);
   }
 
   List<Widget> _board(int columns) {
@@ -183,7 +226,7 @@ class _SignalsSectionState extends State<SignalsSection> {
         Semantics(
           label: 'Loading recommendations',
           liveRegion: true,
-          child: const _SignalsSkeleton(),
+          child: const SkeletonGroup(child: _SignalsSkeleton()),
         ),
       ];
     }
@@ -191,6 +234,18 @@ class _SignalsSectionState extends State<SignalsSection> {
     final result = _result!;
     final signals = result.value ?? const <Signal>[];
     final current = !result.stale && !_lastLoadFailed;
+    if (result.failure?.statusCode == 403) {
+      final email = ApiService.verificationRequired.value;
+      return [
+        StatePanel.failed(
+          headline: email ? 'Verify your email' : 'Couldn’t verify access',
+          message: email
+              ? 'Open the link in your email to see recommendations.'
+              : 'Use the latest version of Investee and try again.',
+          onRetry: _load,
+        ),
+      ];
+    }
     if (result.isFailed || (signals.isEmpty && !current)) {
       return [
         StatePanel.failed(
@@ -225,13 +280,14 @@ class _SignalsSectionState extends State<SignalsSection> {
       ],
       const CardLessonLink.recommendation(),
       const SizedBox(height: AppSpace.s8),
-      _SignalList(
-        key: const ValueKey('recommendation-list'),
-        columns: columns,
-        signals: signals,
-        current: current,
-        animate: _animateFirstList,
-      ),
+      if (widget.sliverWrap == null)
+        _SignalList(
+          key: const ValueKey('recommendation-list'),
+          columns: columns,
+          signals: signals,
+          current: current,
+          animate: _animateFirstList,
+        ),
     ];
   }
 }
@@ -253,8 +309,13 @@ class _SignalList extends StatelessWidget {
   final bool current;
   final bool animate;
 
-  Widget _card(int index) {
-    final signal = signals[index];
+  Widget _card(int index) =>
+      card(signals[index], index, current: current, animate: animate);
+
+  static Widget card(Signal signal, int index, {
+    required bool current,
+    required bool animate,
+  }) {
     return Entrance(
       key: ValueKey((signal.seenKey, signal.addedOn)),
       index: index,
@@ -362,9 +423,11 @@ class RecommendationCard extends StatelessWidget {
     final AyreChip? badge;
     if (marker != null) {
       badge = const AyreChip(label: 'Sample', tone: ChipTone.neutral);
+    } else if (!current) {
+      badge = const AyreChip(label: 'Saved', tone: ChipTone.neutral);
     } else if (changed) {
       badge = const AyreChip(label: 'Revised', tone: ChipTone.brand);
-    } else if (current && today) {
+    } else if (today) {
       badge = const AyreChip(label: 'New', tone: ChipTone.badge);
     } else {
       badge = null;

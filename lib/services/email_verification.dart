@@ -8,8 +8,8 @@ import 'auth_service.dart';
 
 enum VerifyCheck { verified, notYet, failed }
 
-/// Tracks the account's email-verification status. Nothing is blocked by it:
-/// this only drives the banner and the Profile row, and keeps them current.
+/// Keeps the email banner and Profile row current. The backend enforces
+/// access to protected content and device registration.
 ///
 /// The status is re-checked when someone signs in unverified and each time the
 /// app returns to the foreground (the usual moment after tapping the link in

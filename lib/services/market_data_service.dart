@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'api_service.dart';
 import 'auth_service.dart';
 import 'fault_injection.dart';
@@ -76,6 +78,26 @@ abstract interface class MarketDataService {
   /// the Research Analyst information screen (`GET /api/compliance`).
   Future<DataResult<ComplianceInfo>> getComplianceInfo();
 }
+
+/// Optional, scoped to one read. A saved preview never completes the
+/// network request or establishes a notification baseline.
+abstract interface class PreviewSource {
+  MarketDataService previewing(void Function(Object) receive);
+}
+
+extension SavedPreview on MarketDataService {
+  MarketDataService withPreview<T extends Object>(
+    void Function(DataResult<T>) receive,
+  ) {
+    final source = this;
+    if (source is! PreviewSource) return source;
+    return (source as PreviewSource).previewing((value) {
+      if (value is T) receive(DataResult<T>.ready(value, stale: true));
+    });
+  }
+}
+
+dynamic _decodeBody(String raw) => jsonDecode(raw);
 
 /// Reads every surface from the Ayre backend. All of it is analyst-published
 /// content: recommendations, Learn lessons, desk notes, weekly reports and the
@@ -158,16 +180,24 @@ class RemoteMarketDataService implements MarketDataService {
       }
     }
 
+    const budget = Duration(seconds: 18);
+    final clock = Stopwatch()..start();
     DataFailure? lastFailure;
     for (var attempt = 0; attempt < _maxAttempts; attempt++) {
-      if (attempt > 0) await Future<void>.delayed(_retryDelays[attempt - 1]);
+      if (attempt > 0) {
+        final delay = _retryDelays[attempt - 1];
+        if (clock.elapsed + delay >= budget) break;
+        await Future<void>.delayed(delay);
+      }
       // Each retry creates a new authenticated request. Never let one
       // continue under a different account after the backoff.
       checkAccount();
+      final remaining = budget - clock.elapsed;
+      if (remaining <= Duration.zero) throw const DataFailure.timeout();
       try {
         final response = await ApiService.authedGet(
           Uri.parse('$baseUrl$path'),
-          timeout: timeout,
+          timeout: remaining < timeout ? remaining : timeout,
         );
         checkAccount();
         // ApiService has already refreshed the token once and, if the server
@@ -237,7 +267,10 @@ class RemoteMarketDataService implements MarketDataService {
     required T? Function(Map<String, dynamic> json) parse,
   }) {
     return _run(surface, () async {
-      final decoded = jsonDecode(await _get(path));
+      final raw = await _get(path);
+      final decoded = raw.length >= 64 * 1024
+          ? await compute(_decodeBody, raw)
+          : jsonDecode(raw);
       List<dynamic>? list;
       if (decoded is List) {
         list = decoded;

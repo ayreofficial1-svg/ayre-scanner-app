@@ -1,15 +1,22 @@
 import 'dart:async';
 
+import 'auth_service.dart';
 import 'market_data_cache.dart';
 import 'market_data_service.dart';
 import 'market_models.dart';
 
 /// Saves published content for use during outages. An authoritative empty
 /// response or denial of access retires the saved copy immediately.
-class PersistentMarketDataService implements MarketDataService {
+class PersistentMarketDataService implements MarketDataService, PreviewSource {
   /// Cached payloads hold analyst-published content only (see
   /// `LegacyCachePurge` for the one-time removal of older market caches).
-  const PersistentMarketDataService(this.inner);
+  const PersistentMarketDataService(this.inner, {this.onSaved});
+
+  final void Function(Object)? onSaved;
+
+  @override
+  MarketDataService previewing(void Function(Object) receive) =>
+      PersistentMarketDataService(inner, onSaved: receive);
 
   final MarketDataService inner;
 
@@ -29,7 +36,28 @@ class PersistentMarketDataService implements MarketDataService {
     T? Function(dynamic json) decode,
   ) async {
     final request = MarketDataCache.beginRequest(key);
-    final result = await fetch();
+    final user = AuthService.instance.currentUser;
+    final uid = user?.uid;
+    final live = fetch();
+    final receive = onSaved;
+    var pending = true;
+    Future<T?>? preview;
+    if (receive != null && user != null &&
+        (key != _kSignals || user.emailVerified)) {
+      preview = MarketDataCache.load<T>(key, decode, ownerUid: uid);
+      unawaited(preview.then((value) {
+        if (pending && value != null && MarketDataCache.isCurrent(key, request) &&
+            AuthService.instance.currentUser?.uid == uid) {
+          receive(value);
+        }
+      }));
+    }
+    final result = await live.whenComplete(() {
+      pending = false;
+    });
+    if (AuthService.instance.currentUser?.uid != uid) {
+      return DataResult<T>.empty(stale: true);
+    }
     // A superseded reply cannot establish an empty notification baseline.
     if (!MarketDataCache.isCurrent(key, request)) {
       return DataResult<T>.empty(stale: true);
@@ -44,14 +72,18 @@ class PersistentMarketDataService implements MarketDataService {
     if (result.isReady) {
       if (!result.stale) {
         unawaited(
-          MarketDataCache.save(key, encode(result.value as T), request: request),
+          MarketDataCache.save(key, encode(result.value as T),
+              request: request, ownerUid: uid),
         );
       }
       return result;
     }
 
-    final cached = await MarketDataCache.load<T>(key, decode);
-    if (!MarketDataCache.isCurrent(key, request)) {
+    if (key == _kSignals && user != null && !user.emailVerified) return result;
+    final cached = await (preview ??
+        MarketDataCache.load<T>(key, decode, ownerUid: uid));
+    if (!MarketDataCache.isCurrent(key, request) ||
+        AuthService.instance.currentUser?.uid != uid) {
       return DataResult<T>.empty(stale: true);
     }
     if (cached != null) return DataResult<T>.ready(cached, stale: true);

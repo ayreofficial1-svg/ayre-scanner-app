@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:shared_preferences/shared_preferences.dart';
+
+dynamic _decodeEnvelope(String raw) => jsonDecode(raw);
 
 /// On-device persistence for the last-known-good payload behind every content
 /// surface (signals, Learn, desk notes, weekly reports, compliance info).
@@ -26,7 +29,12 @@ class MarketDataCache {
   /// whatever was previously saved under that key, so the cache always holds
   /// the most recently seen good reading, never a stale one layered under an
   /// older one.
-  static Future<void> save(String key, Object? data, {Object? request}) async {
+  static Future<void> save(
+    String key,
+    Object? data, {
+    Object? request,
+    String? ownerUid,
+  }) async {
     if (data == null) return;
     final owner = request ?? beginRequest(key);
     try {
@@ -35,6 +43,7 @@ class MarketDataCache {
       final saved = await prefs.setString(
         '$_prefix$key',
         jsonEncode({
+          'ownerUid': ownerUid,
           'cachedAt': DateTime.now().toIso8601String(),
           'data': data,
         }),
@@ -51,15 +60,20 @@ class MarketDataCache {
   /// every case collapses to "no fallback available" for the caller.
   static Future<T?> load<T>(
     String key,
-    T? Function(dynamic data) decode,
-  ) async {
+    T? Function(dynamic data) decode, {
+    String? ownerUid,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (_invalidated.contains(key)) return null;
       final raw = prefs.getString('$_prefix$key');
       if (raw == null) return null;
-      final envelope = jsonDecode(raw);
+      final envelope = raw.length >= 64 * 1024
+          ? await compute(_decodeEnvelope, raw)
+          : jsonDecode(raw);
+      if (_invalidated.contains(key)) return null;
       if (envelope is! Map<String, dynamic>) return null;
+      if (envelope['ownerUid'] != ownerUid) return null;
       return decode(envelope['data']);
     } catch (_) {
       return null;

@@ -598,9 +598,8 @@ abstract final class AppMotion {
   /// The selected-destination marker glides between item centres.
   static const Duration navMarker = Duration(milliseconds: 230);
 
-  /// Move quickly through the midpoint where ink and paper trade brightness.
-  static const Duration themeSwitch = Duration(milliseconds: 240);
-  static const Curve themeCurve = Cubic(0.65, 0, 0.35, 1);
+  /// Switch all theme-dependent surfaces together without interpolating frames.
+  static const Duration themeSwitch = Duration.zero;
 
   /// Recommendation range reveal, once per new valid content.
   static const Duration rangeDraw = Duration(milliseconds: 430);

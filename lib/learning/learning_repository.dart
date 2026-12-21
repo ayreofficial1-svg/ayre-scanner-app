@@ -537,9 +537,18 @@ class LearningRepository extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    final initial = !_requested;
     _requested = true;
     final request = ++_request;
-    final result = await _market.getCourses();
+    final source = !initial
+        ? _market
+        : _market.withPreview<List<Course>>((saved) {
+            if (_disposed || request != _request) return;
+            _setCatalogue(saved.value!);
+            delayed = true;
+            notifyListeners();
+          });
+    final result = await source.getCourses();
     if (_disposed || request != _request) return;
     if (result.invalidatesCache) {
       _byId.clear();

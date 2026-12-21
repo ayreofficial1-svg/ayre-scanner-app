@@ -23,6 +23,7 @@ class AyreTabScroll extends StatelessWidget {
     this.controller,
     this.maxWidth,
     this.eager = false,
+    this.leadingSlivers,
     this.header,
   });
 
@@ -38,6 +39,9 @@ class AyreTabScroll extends StatelessWidget {
 
   /// Keeps off-screen notification targets mounted for ensureVisible.
   final bool eager;
+
+  /// Full slivers before the trailing box children, using the same gutters.
+  final List<Widget> Function(Widget Function(Widget) wrap)? leadingSlivers;
 
   /// Bottom padding of the list: never less than the real system inset or the
   /// dock clearance, plus one medium step of air.
@@ -94,6 +98,7 @@ class AyreTabScroll extends StatelessWidget {
         if (mast != null) _ScrollingMast(mast: mast),
         if (frame?.overlapChild != null)
           SliverToBoxAdapter(child: frame!.buildOverlap(context)),
+        if (leadingSlivers != null) ...leadingSlivers!(gutterWrap),
         SliverPadding(
           padding: padding,
           sliver: eager
@@ -165,7 +170,13 @@ class _ScrollingMast extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (visible > 0) Opacity(opacity: opacity, child: content),
+                if (visible > 0) content,
+                if (opacity < 1 && visible > 0)
+                  IgnorePointer(
+                    child: ColoredBox(
+                      color: t.background.withValues(alpha: 1 - opacity),
+                    ),
+                  ),
                 if (top > 0)
                   Positioned(
                     left: 0,

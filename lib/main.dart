@@ -87,6 +87,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     AuthService.instance.phase.removeListener(_onAuthPhase);
     _accountState.dispose();
     ApiService.onReachabilityChanged = null;
+    ApiService.close();
     super.dispose();
   }
 
@@ -224,7 +225,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
         highContrastTheme: highContrast ? AppTheme.highContrastLight : null,
         highContrastDarkTheme: highContrast ? AppTheme.highContrastDark : null,
         themeMode: _themeMode,
-        themeAnimationDuration: Duration.zero,
+        themeAnimationDuration: AppMotion.themeSwitch,
         builder: (context, child) {
           // Two pieces of app-wide chrome, applied once here rather than
           // re-implemented per screen: the offline notice, and the user's chosen

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_service.dart';
+import 'firebase_bootstrap.dart';
 
 /// A missing credential or a different account must invalidate private data.
 class ApiSessionChanged implements Exception {
@@ -49,7 +50,16 @@ class ApiService {
         !uri.hasFragment;
   }
 
-  static const Duration _contentCacheTtl = Duration(minutes: 10);
+  static http.Client? _client;
+  static final _validated = <Uri, ({String uid, String etag, http.Response body})>{};
+  static int _generation = 0;
+
+  static void close() {
+    _client?.close();
+    _client = null;
+    _validated.clear();
+    _generation++;
+  }
 
   static const List<String> _contentCacheKeys = [
     'content_learn_articles',
@@ -72,6 +82,7 @@ class ApiService {
 
   /// Clears per-account cached content (called when the user signs out).
   static Future<void> clearContentCaches() async {
+    close();
     final prefs = await SharedPreferences.getInstance();
     for (final key in _contentCacheKeys) {
       await prefs.remove(key);
@@ -79,9 +90,8 @@ class ApiService {
     }
   }
 
-  /// True when the server has said a verified email is required
-  /// (`403 email_not_verified`). Off by default: enforcement is a backend
-  /// switch that is not enabled yet. A 403 never signs the user out.
+  /// Other 403 responses (including a failed App Check) must not trigger
+  /// the email prompt or sign the user out.
   static final ValueNotifier<bool> verificationRequired = ValueNotifier(false);
 
   static void _noteForbidden(http.Response response) {
@@ -131,6 +141,11 @@ class ApiService {
     if (json) headers['Content-Type'] = 'application/json';
     // Throws AuthFailure(network) when the token cannot be renewed offline;
     // callers already treat any thrown error as "could not reach the server".
+    // Start attestation and ID-token refresh together.
+    final attestation = FirebaseBootstrap.appCheckToken().timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => null,
+    );
     final token = await AuthService.instance.getIdToken(
       forceRefresh: forceRefresh,
     );
@@ -138,6 +153,8 @@ class ApiService {
       throw const ApiSessionChanged();
     }
     headers['Authorization'] = 'Bearer $token';
+    final check = await attestation;
+    if (check != null && check.isNotEmpty) headers['X-Firebase-AppCheck'] = check;
     return headers;
   }
 
@@ -145,9 +162,8 @@ class ApiService {
   /// retries once; if the server still says 401 the session is over and the
   /// user is returned to Sign in. A 403 never signs the user out.
   static Future<http.Response> _send(
-    Uri uri,
-    Future<http.Response> Function(Map<String, String> headers) call, {
-    bool json = false,
+    Uri uri, {
+    Object? body,
     Duration? timeout,
   }) async {
     if (!configured ||
@@ -159,11 +175,24 @@ class ApiService {
     final auth = AuthService.instance;
     final uid = auth.currentUser?.uid;
     final limit = timeout ?? _timeout;
+    final clock = Stopwatch()..start();
+    final generation = _generation;
+    Duration remaining() {
+      final left = limit - clock.elapsed;
+      if (left <= Duration.zero) throw TimeoutException('Request deadline');
+      return left;
+    }
+
+    // Never retain recommendation bodies, identity responses or POSTs here.
+    final conditional = body == null && !uri.hasQuery && const {
+      '/api/learn', '/api/insights', '/api/weekly-report', '/api/compliance',
+    }.contains(uri.path);
+    final saved = conditional ? _validated[uri] : null;
 
     // A retry must never pick up a different user's token, particularly on
     // destructive requests. Discard late responses from the old session too.
     void requireSameSession() {
-      if (uid == null || auth.currentUser?.uid != uid) {
+      if (generation != _generation || uid == null || auth.currentUser?.uid != uid) {
         throw const ApiSessionChanged();
       }
     }
@@ -171,24 +200,63 @@ class ApiService {
     Future<http.Response> attempt({bool refresh = false}) async {
       requireSameSession();
       final headers = await _headers(
-        json: json,
+        json: body != null,
         forceRefresh: refresh,
-      ).timeout(limit);
+      ).timeout(remaining());
       requireSameSession();
-      final response = await call(headers).timeout(limit);
+      if (saved != null && saved.uid == uid) headers['If-None-Match'] = saved.etag;
+      final cancel = Completer<void>();
+      final request = http.AbortableRequest(
+        body == null ? 'GET' : 'POST', uri, abortTrigger: cancel.future,
+      )
+        ..followRedirects = false
+        ..headers.addAll(headers);
+      if (body != null) request.bodyBytes = utf8.encode(jsonEncode(body));
+      final left = remaining();
+      final client = _client ??= http.Client();
+      final response = await client.send(request)
+          .then(http.Response.fromStream)
+          .timeout(left, onTimeout: () {
+            cancel.complete();
+            throw TimeoutException('Request deadline');
+          });
       requireSameSession();
+      if (response.statusCode == 304 && saved != null && saved.uid == uid) {
+        return saved.body;
+      }
+      if (conditional) {
+        final tag = response.headers['etag'];
+        if (response.statusCode == 200 && tag != null &&
+            response.bodyBytes.length <= 1024 * 1024) {
+          // A raw Response also references request headers and credentials.
+          final snapshot = http.Response.bytes(
+            response.bodyBytes,
+            200,
+            headers: {
+              'content-type': response.headers['content-type'] ?? 'application/json',
+            },
+          );
+          _validated[uri] = (uid: uid!, etag: tag, body: snapshot);
+        } else {
+          _validated.remove(uri);
+        }
+      }
       return response;
     }
 
     try {
       var response = await attempt();
       if (response.statusCode == 401) {
-        response = await attempt(refresh: true);
+        // A failed renewal after an explicit denial must not revive a
+        // previously saved recommendation as an offline fallback.
+        try {
+          response = await attempt(refresh: true);
+        } catch (_) {
+          throw const ApiSessionChanged();
+        }
         if (response.statusCode == 401) {
           requireSameSession();
-          await auth.signOut(
-            notice: AuthService.signedOutMessage,
-          );
+          unawaited(auth.signOut(notice: AuthService.signedOutMessage));
         }
       }
       if (response.statusCode == 403) _noteForbidden(response);
@@ -200,7 +268,7 @@ class ApiService {
 
   /// Authenticated GET used by every service that talks to the backend.
   static Future<http.Response> authedGet(Uri uri, {Duration? timeout}) =>
-      _send(uri, (h) => http.get(uri, headers: h), timeout: timeout);
+      _send(uri, timeout: timeout);
 
   /// Authenticated JSON POST.
   static Future<http.Response> authedPost(
@@ -209,8 +277,7 @@ class ApiService {
     Duration? timeout,
   }) => _send(
     uri,
-    (h) => http.post(uri, headers: h, body: jsonEncode(body)),
-    json: true,
+    body: body,
     timeout: timeout,
   );
 
@@ -294,77 +361,5 @@ class ApiService {
       notifyReachable(false);
       return 'No connection. Check your internet and try again.';
     }
-  }
-
-  static Future<List<Map<String, dynamic>>> getLearnArticles() async {
-    return _getCachedList(
-      endpoint: '/api/learn',
-      rootKey: 'articles',
-      cacheKey: 'content_learn_articles',
-    );
-  }
-
-  static Future<List<Map<String, dynamic>>> getInsights() async {
-    return _getCachedList(
-      endpoint: '/api/insights',
-      rootKey: 'insights',
-      cacheKey: 'content_insights',
-    );
-  }
-
-  static Future<List<Map<String, dynamic>>> _getCachedList({
-    required String endpoint,
-    required String rootKey,
-    required String cacheKey,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final uid = AuthService.instance.currentUser?.uid;
-    if (uid == null) return [];
-    final cacheBody = prefs.getString(cacheKey);
-    List<Map<String, dynamic>>? cached;
-    if (cacheBody != null) {
-      try {
-        cached = (jsonDecode(cacheBody) as List)
-            .whereType<Map<String, dynamic>>()
-            .toList();
-      } catch (_) {
-        // Ignore corrupt cached content and try the server.
-      }
-    }
-    final cacheTime = prefs.getInt('${cacheKey}_saved_at') ?? 0;
-    final isFresh =
-        DateTime.now().millisecondsSinceEpoch - cacheTime <
-        _contentCacheTtl.inMilliseconds;
-
-    if (isFresh && cached != null) return cached;
-
-    try {
-      final response = await authedGet(Uri.parse('$baseUrl$endpoint'));
-      if (uid != AuthService.instance.currentUser?.uid) return [];
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        await prefs.remove(cacheKey);
-        return [];
-      }
-      if (response.statusCode == 200) {
-        notifyReachable(true);
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final list = data[rootKey] as List<dynamic>? ?? [];
-        await prefs.setString(cacheKey, jsonEncode(list));
-        await prefs.setInt(
-          '${cacheKey}_saved_at',
-          DateTime.now().millisecondsSinceEpoch,
-        );
-        return list.cast<Map<String, dynamic>>();
-      }
-    } on ApiSessionChanged {
-      return [];
-    } catch (_) {
-      notifyReachable(false);
-      // Falls through to the stale-cache-or-empty return below, same as a
-      // non-200 response.
-    }
-
-    if (uid != AuthService.instance.currentUser?.uid) return [];
-    return cached ?? [];
   }
 }

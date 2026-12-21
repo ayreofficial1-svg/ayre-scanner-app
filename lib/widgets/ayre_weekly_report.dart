@@ -1082,7 +1082,7 @@ class WeeklyReportSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return SkeletonGroup(child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < 2; i++) ...[
@@ -1134,7 +1134,7 @@ class WeeklyReportSkeleton extends StatelessWidget {
           ),
         ],
       ],
-    );
+    ));
   }
 }
 

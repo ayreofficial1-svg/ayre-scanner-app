@@ -27,6 +27,7 @@ class RecommendationsGate extends StatelessWidget {
     this.active = true,
     this.controller,
     this.forceColumns,
+    this.sliverWrap,
     this.onOpenReports,
   });
 
@@ -34,6 +35,7 @@ class RecommendationsGate extends StatelessWidget {
   final bool active;
   final SignalsSectionController? controller;
   final int? forceColumns;
+  final Widget Function(Widget)? sliverWrap;
 
   /// Switches the shell to the Reports tab. Used by the "Explore our past
   /// recommendations" card, which appears only while locked.
@@ -41,6 +43,9 @@ class RecommendationsGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wrap = sliverWrap;
+    Widget box(Widget child) =>
+        wrap == null ? child : SliverToBoxAdapter(child: wrap(child));
     return ListenableBuilder(
       listenable: RecommendationAccess.instance,
       builder: (context, _) => switch (RecommendationAccess.instance.access) {
@@ -50,11 +55,12 @@ class RecommendationsGate extends StatelessWidget {
           active: active,
           controller: controller,
           forceColumns: forceColumns,
+          sliverWrap: wrap,
         ),
-        RecommendationAccessState.resolving => const _ResolvingSkeleton(
+        RecommendationAccessState.resolving => box(const _ResolvingSkeleton(
           key: ValueKey('recommendations-resolving'),
-        ),
-        RecommendationAccessState.locked => Column(
+        )),
+        RecommendationAccessState.locked => box(Column(
           key: const ValueKey('recommendations-locked'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -63,7 +69,7 @@ class RecommendationsGate extends StatelessWidget {
             ExploreReportsCard(onOpen: onOpenReports),
             const CardLessonLink.report(),
           ],
-        ),
+        )),
       },
     );
   }
@@ -99,7 +105,7 @@ class _ResolvingSkeleton extends StatelessWidget {
         Semantics(
           label: 'Loading recommendations',
           liveRegion: true,
-          child: const Column(
+          child: const SkeletonGroup(child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _card,
@@ -108,7 +114,7 @@ class _ResolvingSkeleton extends StatelessWidget {
               SizedBox(height: AppSpace.cardGap),
               _card,
             ],
-          ),
+          )),
         ),
       ],
     );

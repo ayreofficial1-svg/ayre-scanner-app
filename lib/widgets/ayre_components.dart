@@ -1246,8 +1246,55 @@ class ProgressRule extends StatelessWidget {
 
 // ─── Skeletons ─────────────────────────────────────────────────────────────
 
-/// A low-contrast highlight moves across the loading placeholder.
-class SkeletonBlock extends StatefulWidget {
+/// One ticker per loading group, disposed as soon as the group leaves.
+class SkeletonGroup extends StatefulWidget {
+  const SkeletonGroup({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<SkeletonGroup> createState() => _SkeletonGroupState();
+}
+
+class _SkeletonGroupState extends State<SkeletonGroup>
+    with SingleTickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _motion.stop();
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SkeletonMotion(
+    motion: _motion.isAnimating ? _motion : null,
+    child: widget.child,
+  );
+}
+
+class _SkeletonMotion extends InheritedWidget {
+  const _SkeletonMotion({required this.motion, required super.child});
+  final Animation<double>? motion;
+
+  @override
+  bool updateShouldNotify(_SkeletonMotion oldWidget) => motion != oldWidget.motion;
+}
+
+/// Standalone placeholders stay still. Grouped bars share one shimmer.
+class SkeletonBlock extends StatelessWidget {
   const SkeletonBlock({
     super.key,
     this.width,
@@ -1260,46 +1307,19 @@ class SkeletonBlock extends StatefulWidget {
   final double radius;
 
   @override
-  State<SkeletonBlock> createState() => _SkeletonBlockState();
-}
-
-class _SkeletonBlockState extends State<SkeletonBlock>
-    with SingleTickerProviderStateMixin {
-  late final _shimmer = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _shimmer.stop();
-    } else if (!_shimmer.isAnimating) {
-      _shimmer.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _shimmer.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return RepaintBoundary(
       child: CustomPaint(
         painter: _SkeletonPainter(
-          motion: _shimmer.isAnimating ? _shimmer : null,
+          motion: context.dependOnInheritedWidgetOfExactType<_SkeletonMotion>()?.motion,
           base: t.skeleton,
           highlight: t.surfaceOverlay,
-          radius: widget.radius,
+          radius: radius,
         ),
         child: SizedBox(
-          width: widget.width ?? double.infinity,
-          height: widget.height,
+          width: width ?? double.infinity,
+          height: height,
         ),
       ),
     );

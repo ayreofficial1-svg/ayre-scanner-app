@@ -212,6 +212,7 @@ class PushService extends ChangeNotifier {
     SettingsStore.instance.addListener(_queue);
     RecommendationAccess.instance.addListener(_queue);
     AuthService.instance.user.addListener(_queue);
+    ApiService.verificationRequired.addListener(_onVerification);
     AppLifecycleService.instance.addListener(_onResumed);
   }
 
@@ -293,6 +294,13 @@ class PushService extends ChangeNotifier {
     } catch (_) {
       // A failed lookup must not prevent token acquisition.
       debugPrint('Could not read the launch notification.');
+    }
+  }
+
+  void _onVerification() {
+    if (!ApiService.verificationRequired.value &&
+        AuthService.instance.currentUser?.emailVerified == true) {
+      _queue();
     }
   }
 

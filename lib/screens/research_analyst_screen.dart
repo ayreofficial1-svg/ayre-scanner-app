@@ -32,6 +32,7 @@ class ResearchAnalystScreen extends StatefulWidget {
 class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
   DataResult<ComplianceInfo>? _result;
   bool _loading = true;
+  int _request = 0;
 
   @override
   void initState() {
@@ -42,8 +43,15 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
   Future<void> _load() async {
     if (!mounted) return;
     setState(() => _loading = true);
-    final result = await widget.marketData.getComplianceInfo();
-    if (!mounted) return;
+    final request = ++_request;
+    final source = _result != null
+        ? widget.marketData
+        : widget.marketData.withPreview<ComplianceInfo>((saved) {
+            if (!mounted || request != _request) return;
+            setState(() => _result = saved);
+          });
+    final result = await source.getComplianceInfo();
+    if (!mounted || request != _request) return;
     setState(() {
       _result = result;
       _loading = false;
@@ -100,6 +108,10 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_result?.stale == true) ...[
+                  Text('Showing saved registration details.', style: AppTypo.hint(t)),
+                  const SizedBox(height: AppSpace.s8),
+                ],
                 Text('Registration number', style: AppTypo.meta(t)),
                 const SizedBox(height: AppSpace.s8),
                 AyreText(

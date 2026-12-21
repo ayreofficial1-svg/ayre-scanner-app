@@ -11,13 +11,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.0
+  http: ^1.5.0
   shared_preferences: ^2.2.2
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
   flutter_svg: ^2.0.10+1
   # Push notifications (FCM). See lib/services/push_service.dart.
   firebase_core: ^4.13.0
+  firebase_app_check: ^0.4.9
   firebase_messaging: ^16.7.0
   # Account sign-in (email + password). Only lib/services/auth_service.dart
   # talks to this package.

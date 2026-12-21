@@ -9,7 +9,7 @@ import 'ayre_icons.dart';
 const verifiedEmailLabel = 'I’ve verified my email';
 
 /// Shows a dismissible "verify your email" banner above [child] while the
-/// account is unverified. Nothing is blocked.
+/// account is unverified. A server-required prompt stays until verified.
 ///
 /// The tree shape never changes whether or not the banner is showing, so the
 /// tabs below keep their state when it appears or goes away.
