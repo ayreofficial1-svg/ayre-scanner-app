@@ -11,14 +11,17 @@ typedef PlanChoice = ({
 });
 
 enum PlanTerm {
-  monthly(1, '1 Month', 'Monthly'),
-  quarterly(3, '3 Months', 'Quarterly'),
-  yearly(12, 'Yearly', 'Annual');
+  monthly(1, '1 Month', 'Monthly', 999),
+  quarterly(3, '3 Months', 'Quarterly', 2499),
+  yearly(12, 'Yearly', 'Annual', 8999);
 
-  const PlanTerm(this.months, this.title, this.frequency);
+  const PlanTerm(this.months, this.title, this.frequency, this.inrListPrice);
   final int months;
   final String title;
   final String frequency;
+
+  /// Full Indian list price for comparison only. Purchases use store offers.
+  final int inrListPrice;
 
   SubscriptionPlan? from(List<SubscriptionPlan> plans, {SubscriptionPlan? preferred}) {
     // Never infer a calendar term from a product name or a number of days.
@@ -59,14 +62,19 @@ SubscriptionPlan? matchChoice(List<SubscriptionPlan> plans, PlanChoice choice) {
   return null;
 }
 
-/// Compare ordinary recurring totals only. Round down so the advertised
-/// percentage never exceeds the real saving, even by a fraction.
+/// The stores can express the same introductory week as P1W or P7D.
+bool hasFreeWeek(SubscriptionPlan plan) =>
+    plan.trial == '7-day free trial' || plan.trial == '1-week free trial';
+
+/// Compare regular recurring prices after identical trial periods only.
+/// Round down so the advertised saving never exceeds the real saving.
 int? savingsVsMonthly(SubscriptionPlan plan, SubscriptionPlan? monthly) {
   if (monthly == null ||
       monthly.billingMonths != 1 ||
       (plan.billingMonths ?? 0) <= 1 ||
       plan.currencyCode?.isNotEmpty != true ||
-      plan.currencyCode != monthly.currencyCode) {
+      plan.currencyCode != monthly.currencyCode ||
+      hasFreeWeek(plan) != hasFreeWeek(monthly)) {
     return null;
   }
   for (final p in [plan, monthly]) {
@@ -74,7 +82,7 @@ int? savingsVsMonthly(SubscriptionPlan plan, SubscriptionPlan? monthly) {
     if (price == null ||
         !price.isFinite ||
         price <= 0 ||
-        p.trial != null ||
+        (p.trial != null && !hasFreeWeek(p)) ||
         p.introductoryPrice != null ||
         p.billingCycles != null) {
       return null;

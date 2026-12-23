@@ -111,6 +111,16 @@ class SubscriptionPlan {
   final String? trial;
   final String? introductoryPrice;
 
+  /// A store response can include a product without its billing period.
+  /// Only complete offers can be advertised or purchased.
+  bool get hasBillingTerms =>
+      productId.trim().isNotEmpty &&
+      price.trim().isNotEmpty &&
+      period?.trim().isNotEmpty == true &&
+      (billingCycles ?? 1) > 0 &&
+      trial?.trim().isEmpty != true &&
+      introductoryPrice?.trim().isEmpty != true;
+
   String get renewalPrice => period == null ? price : '$price/$period';
   String get offer =>
       [?trial, ?introductoryPrice, renewalPrice].join(', then ');

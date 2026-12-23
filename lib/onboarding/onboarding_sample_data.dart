@@ -1,41 +1,8 @@
 import '../services/market_models.dart';
-import '../services/subscription_models.dart';
 
 /// Fictional examples shared by the introduction, Learn and plan previews.
 /// These never enter the market data cache or the alerts history.
 abstract final class OnboardingSamples {
-  /// Only the explicitly labelled, non-transactional Support preview uses
-  /// these examples. A missing production price never falls back to them.
-  static const plans = [
-    SubscriptionPlan(
-      productId: 'example-month',
-      title: '1 Month',
-      price: '₹299',
-      rawPrice: 299,
-      currencyCode: 'INR',
-      billingMonths: 1,
-      period: 'month',
-    ),
-    SubscriptionPlan(
-      productId: 'example-quarter',
-      title: '3 Months',
-      price: '₹749',
-      rawPrice: 749,
-      currencyCode: 'INR',
-      billingMonths: 3,
-      period: '3 months',
-    ),
-    SubscriptionPlan(
-      productId: 'example-year',
-      title: 'Yearly',
-      price: '₹2,399',
-      rawPrice: 2399,
-      currencyCode: 'INR',
-      billingMonths: 12,
-      period: 'year',
-    ),
-  ];
-
   static const recommendation = Signal(
     symbol: 'DEMO',
     name: 'Fablegrove',

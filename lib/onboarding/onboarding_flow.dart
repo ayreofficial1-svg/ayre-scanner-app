@@ -178,11 +178,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Widget _actions(int page) {
     final done = _replay && page == 2;
-    final label = switch (page) {
-      0 => 'See an example',
-      1 => 'See the weekly report',
-      _ => done ? 'Finish introduction' : 'Compare plans',
-    };
+    final label = done
+        ? 'Done'
+        : page == 2
+        ? 'Compare plans'
+        : 'Next';
     return SafeArea(
       top: false,
       child: ContentWidth(
@@ -194,11 +194,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             AppSpace.gutterOf(context),
             AppSpace.md,
           ),
-          child: AyreButton(
-            label: label,
-            glyph: done ? AyreGlyph.check : AyreGlyph.forward,
-            onPressed: done ? _close : () => _go(page + 1),
-          ),
+          child: AyreButton(label: label, onPressed: done ? _close : () => _go(page + 1)),
         ),
       ),
     );

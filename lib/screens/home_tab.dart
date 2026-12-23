@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/app_lifecycle.dart';
 import '../services/market_data_service.dart';
+import '../services/recommendation_access.dart';
 import '../services/settings_store.dart';
+import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../services/market_models.dart';
 import '../widgets/first_use_tip.dart';
@@ -195,21 +197,35 @@ class _HomeTabState extends State<HomeTab> {
         height: AppShape.mastHome,
         child: _Header(name: displayName, onOpenProfile: widget.onOpenProfile),
       ),
-      // One network pass per surface; the signals reload is silent.
-      // While locked the signals controller is detached, so its reload is a
-      // no-op; the entitlement is re-checked instead.
-      onRefresh: () => Future.wait([
-        _load(),
-        _signalsController.reload(silent: true),
-        SubscriptionService.instance.refresh().catchError((Object _) {}),
-      ]),
+      onRefresh: () {
+        final store = SubscriptionService.instance;
+        // Retry missing prices without making public content wait for billing.
+        if (RecommendationAccess.instance.isLocked &&
+            store.entitlement == EntitlementState.inactive &&
+            store.hasUser &&
+            store.plans.isEmpty &&
+            !store.busy) {
+          unawaited(store.loadPlans());
+        }
+        return Future.wait([
+          _load(),
+          _signalsController.reload(silent: true),
+          store.refresh().catchError((Object _) {}),
+        ]);
+      },
       leadingSlivers: (wrap) => [
         SliverToBoxAdapter(
           child: wrap(Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: AppSpace.s13),
-              const FirstUseTip.home(),
+              // Keep the first-use tip for when real picks are available.
+              ListenableBuilder(
+                listenable: RecommendationAccess.instance,
+                builder: (context, _) => RecommendationAccess.instance.isUnlocked
+                    ? const FirstUseTip.home()
+                    : const SizedBox.shrink(),
+              ),
               // Keep this destination mounted even far down the lazy list.
               SizedBox(key: _signalsKey, height: 0),
             ],

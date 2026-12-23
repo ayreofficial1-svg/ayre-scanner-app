@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../learning/contextual_learning.dart';
 import '../services/market_data_service.dart';
 import '../services/recommendation_access.dart';
 import '../theme/app_theme.dart';
+import 'ayre_components.dart';
 import 'ayre_signals_section.dart';
-import 'explore_reports_card.dart';
+import 'free_research_links.dart';
 import 'locked_recommendations.dart';
 import 'recommendation_heading.dart';
 
@@ -36,8 +36,7 @@ class RecommendationsGate extends StatelessWidget {
   final int? forceColumns;
   final Widget Function(Widget)? sliverWrap;
 
-  /// Switches the shell to the Reports tab. Used by the "Explore our past
-  /// recommendations" card, which appears only while locked.
+  /// Opens the free weekly reports from the locked section.
   final VoidCallback? onOpenReports;
 
   @override
@@ -56,22 +55,58 @@ class RecommendationsGate extends StatelessWidget {
           forceColumns: forceColumns,
           sliverWrap: wrap,
         ),
-        RecommendationAccessState.resolving => box(const Column(
-          key: ValueKey('recommendations-resolving'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [RecommendationHeading(), RecommendationsSkeleton()],
-        )),
-        RecommendationAccessState.locked => box(Column(
-          key: const ValueKey('recommendations-locked'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const LockedRecommendationsSection(),
-            const SizedBox(height: AppSpace.cardGap),
-            ExploreReportsCard(onOpen: onOpenReports),
-            const CardLessonLink.report(),
-          ],
-        )),
+        RecommendationAccessState.resolving => box(
+          Column(
+            key: const ValueKey('recommendations-resolving'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RecommendationHeading(),
+              const _AccessPlaceholder(),
+              FreeResearchLinks(onOpenReports: onOpenReports),
+            ],
+          ),
+        ),
+        RecommendationAccessState.locked => box(
+          LockedRecommendationsSection(
+            key: const ValueKey('recommendations-locked'),
+            onOpenReports: onOpenReports,
+          ),
+        ),
       },
     );
   }
+}
+
+/// Reserve one panel during the store check. No purchase prompt or live data
+/// until access resolves, and the public links are already useful.
+class _AccessPlaceholder extends StatelessWidget {
+  const _AccessPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Checking access to recommendations',
+    liveRegion: true,
+    child: const SkeletonGroup(
+      child: AyreCard(
+        padding: EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SkeletonBlock(width: 162, height: 20),
+            SizedBox(height: AppSpace.xs),
+            SkeletonBlock(),
+            SizedBox(height: AppSpace.xs),
+            SkeletonBlock(width: 188),
+            SizedBox(height: AppSpace.s13),
+            SkeletonBlock(height: 102, radius: AppRadius.control),
+            SizedBox(height: AppSpace.s13),
+            SkeletonBlock(
+              height: AppShape.controlHeight,
+              radius: AppRadius.control,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

@@ -1099,8 +1099,8 @@ class _EmptyRecommendations extends StatelessWidget {
   }
 }
 
-/// Both the access check and the first read reserve the same space for the
-/// lesson link, company, price bands, rationale and collapsed risk summary.
+/// Reserve the first unlocked read's lesson link, company, price bands,
+/// rationale and collapsed risk summary.
 class RecommendationsSkeleton extends StatelessWidget {
   const RecommendationsSkeleton({super.key});
 

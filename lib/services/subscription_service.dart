@@ -155,7 +155,11 @@ class SubscriptionService extends ChangeNotifier {
     notifyListeners();
     PlanLoadResult result;
     try {
-      result = await _gateway.loadPlans(kSubscriptionProductIds);
+      // A stalled catalogue would otherwise block both retry and restore.
+      // Limit product lookup only, never an in-progress payment or restore.
+      result = await _gateway
+          .loadPlans(kSubscriptionProductIds)
+          .timeout(const Duration(seconds: 12));
     } catch (_) {
       result = PlanLoadResult.failed(SubscriptionFailureKind.unknown);
     }

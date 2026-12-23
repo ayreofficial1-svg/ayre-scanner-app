@@ -7,7 +7,6 @@ import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import 'onboarding_plans.dart';
-import 'onboarding_sample_data.dart';
 import 'plan_choice.dart';
 
 enum OnboardingExit { createAccount, signIn }
@@ -54,7 +53,7 @@ class _OnboardingStartState extends State<OnboardingStart>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (widget.preview) return _content(context, OnboardingSamples.plans);
+    if (widget.preview) return _content(context, OnboardingPlans.previewPlans);
     final store = SubscriptionService.instance;
     return ListenableBuilder(
       listenable: store,
@@ -101,13 +100,13 @@ class _OnboardingStartState extends State<OnboardingStart>
         if (widget.accountOpen || _visitedAccount)
           ExcludeFocus(
             excluding: !widget.accountOpen,
-            child: _account(context, canProceed),
+            child: _account(context, canProceed, selected),
           ),
       ],
     );
   }
 
-  Widget _account(BuildContext context, bool canProceed) {
+  Widget _account(BuildContext context, bool canProceed, SubscriptionPlan? selected) {
     final t = context.tokens;
     final choice = _choice;
     return SafeArea(
@@ -143,7 +142,10 @@ class _OnboardingStartState extends State<OnboardingStart>
                   const SizedBox(height: AppSpace.xxs),
                   Text(
                     widget.preview
-                        ? 'Preview only. These are sample prices. No account or purchase will be made.'
+                        ? 'Preview only. No account or purchase will be made.'
+                        : selected?.trial != null
+                        ? 'Your trial starts when you confirm in the store. '
+                              'Billing starts after the trial.'
                         : 'You’ll review the plan and confirm separately in the store.',
                     style: AppTypo.hint(t),
                   ),

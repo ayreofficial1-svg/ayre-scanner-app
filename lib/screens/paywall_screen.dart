@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../onboarding/plan_choice.dart';
+import '../services/subscription_config.dart' show kEntitlementResolveTimeout;
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
@@ -9,11 +10,7 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
 import '../widgets/paywall_widgets.dart';
-import '../widgets/plan_compare_card.dart';
-import '../widgets/state_views.dart';
 import 'subscription_status_screen.dart';
-
-enum _Attempt { purchase, restore }
 
 /// The paywall: benefits, the plans the store returns, Subscribe, Restore
 /// purchases and the renewal disclosure. Opened full-screen on the root
@@ -21,17 +18,31 @@ enum _Attempt { purchase, restore }
 ///
 /// Someone who is already subscribed sees the status screen instead.
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key, this.onboardingChoice});
+  const PaywallScreen({
+    super.key,
+    this.onboardingChoice,
+    this.showSample = true,
+  });
+
+  /// Home already displays the example alongside its View plans button.
+  final bool showSample;
 
   /// Home has just refreshed and matched these terms after registration.
   final PlanChoice? onboardingChoice;
 
   /// Opens the paywall above everything, including the dock.
-  static Future<void> open(BuildContext context, {PlanChoice? onboardingChoice}) {
+  static Future<void> open(
+    BuildContext context, {
+    PlanChoice? onboardingChoice,
+    bool showSample = true,
+  }) {
     return Navigator.of(context, rootNavigator: true).push<void>(
       terminalRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => PaywallScreen(onboardingChoice: onboardingChoice),
+        builder: (_) => PaywallScreen(
+          onboardingChoice: onboardingChoice,
+          showSample: showSample,
+        ),
       ),
     );
   }
@@ -43,25 +54,30 @@ class PaywallScreen extends StatefulWidget {
 class _PaywallScreenState extends State<PaywallScreen> {
   final SubscriptionService _service = SubscriptionService.instance;
 
-  String? _selectedId;
+  SubscriptionPlan? _choice;
   bool _openedActive = false;
   bool _loadedOnce = false;
   bool _restoreIntent = false;
   String? _confirmation;
-  _Attempt? _failedAttempt;
+  bool _checking = false;
   String? _message;
 
   @override
   void initState() {
     super.initState();
-    _selectedId = widget.onboardingChoice?.id;
+    if (widget.onboardingChoice == null) {
+      final shown = _service.suggestedPlan;
+      if (shown != null && shown.hasBillingTerms) _choice = shown;
+    }
     _loadedOnce = widget.onboardingChoice != null;
     _openedActive = _service.entitlement == EntitlementState.active;
     _service.addListener(_onService);
     if (!_openedActive && !_loadedOnce) {
       // After the first frame so listeners elsewhere are not notified while
       // the tree is building.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _loadPlans());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadPlans();
+      });
     }
   }
 
@@ -76,7 +92,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _onService() {
     if (!mounted || _openedActive || _confirmation != null) return;
     if (_service.entitlement == EntitlementState.active) {
-      _confirm(_restoreIntent ? subscriptionRestoredMessage : 'You’re subscribed');
+      _confirm(
+        _restoreIntent ? subscriptionRestoredMessage : 'You’re subscribed',
+      );
     }
   }
 
@@ -85,37 +103,52 @@ class _PaywallScreenState extends State<PaywallScreen> {
     HapticFeedback.mediumImpact();
     setState(() => _confirmation = text);
     Future<void>.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted) Navigator.of(context).maybePop();
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).maybePop();
+      }
     });
   }
 
   Future<void> _loadPlans() async {
+    if (_message != null) setState(() => _message = null);
     await _service.loadPlans();
     if (mounted) setState(() => _loadedOnce = true);
   }
 
-  SubscriptionPlan? get _selectedPlan {
-    final plans = _service.plans;
+  SubscriptionPlan? _selectedPlan(List<SubscriptionPlan> plans) {
     if (plans.isEmpty) return null;
+    final choice = _choice;
+    if (choice != null) {
+      // Always purchase the fresh store object. A changed price, trial or
+      // payment schedule must be explicitly accepted by selecting again.
+      return plans
+          .where(
+            (p) =>
+                p.selectionId == choice.selectionId &&
+                p.offer == choice.offer &&
+                p.currencyCode == choice.currencyCode &&
+                p.billingCycles == choice.billingCycles,
+          )
+          .firstOrNull;
+    }
     final requested = widget.onboardingChoice;
-    if (requested != null && _selectedId == requested.id) {
-      return matchChoice(plans, requested);
-    }
-    for (final plan in plans) {
-      if (plan.selectionId == _selectedId) return plan;
-    }
-    return requested == null ? _service.suggestedPlan : null;
+    if (requested != null) return matchChoice(plans, requested);
+    final suggested = _service.suggestedPlan;
+    return suggested != null && suggested.hasBillingTerms
+        ? suggested
+        : plans.first;
   }
 
-  Future<void> _purchase() async {
-    final plan = _selectedPlan;
-    if (plan == null || _service.busy) return;
-    if (widget.onboardingChoice != null &&
+  Future<void> _purchase(SubscriptionPlan plan) async {
+    // A tap on an old frame must never buy a replacement offer.
+    if (!_service.plans.contains(plan) ||
+        !plan.hasBillingTerms ||
+        !_loadedOnce ||
+        _service.busy ||
         _service.entitlement != EntitlementState.inactive) {
       return;
     }
     setState(() {
-      _failedAttempt = null;
       _message = null;
       _restoreIntent = false;
     });
@@ -125,7 +158,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         outcome.failure?.silent != true) {
       HapticFeedback.heavyImpact();
       setState(() {
-        _failedAttempt = _Attempt.purchase;
         _message =
             outcome.failure?.message ?? SubscriptionFailure.unknownMessage;
       });
@@ -135,7 +167,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Future<void> _restore() async {
     if (_service.busy) return;
     setState(() {
-      _failedAttempt = null;
       _message = null;
       _restoreIntent = true;
     });
@@ -154,7 +185,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         setState(() {
           _restoreIntent = false;
           if (outcome.failure?.silent != true) {
-            _failedAttempt = _Attempt.restore;
             _message = restoreOutcomeMessage(outcome);
           }
         });
@@ -165,14 +195,26 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
-  void _tryAgain() {
-    switch (_failedAttempt) {
-      case _Attempt.purchase:
-        _purchase();
-      case _Attempt.restore:
-        _restore();
-      case null:
-        break;
+  Future<void> _checkAccess() async {
+    if (_checking) return;
+    setState(() {
+      _checking = true;
+      _message = null;
+    });
+    try {
+      await _service.refresh().timeout(
+        kEntitlementResolveTimeout,
+        onTimeout: () {},
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          if (_service.entitlement == EntitlementState.unknown) {
+            _message = 'The store hasn’t confirmed your status yet. Please try again later.';
+          }
+        });
+      }
     }
   }
 
@@ -223,149 +265,137 @@ class _PaywallScreenState extends State<PaywallScreen> {
           );
         }
 
-        final plans = _service.plans;
-        final failure = _service.lastFailure;
-        final operation = _service.operation;
+        final plans = _service.plans.where((p) => p.hasBillingTerms).toList()
+          ..sort((a, b) {
+            // Keep calendar and fixed-day periods in separate groups.
+            final months = a.billingMonths;
+            final otherMonths = b.billingMonths;
+            if (months != null && otherMonths != null) {
+              return months.compareTo(otherMonths);
+            }
+            if (months != null) return -1;
+            if (otherMonths != null) return 1;
+            return (a.billingDays ?? 0).compareTo(b.billingDays ?? 0);
+          });
         final pending = _service.entitlement == EntitlementState.pending;
-        final selected = _selectedPlan;
-        final best = SubscriptionPlan.bestValue(plans);
-        final busy = _service.busy;
-        final storeUnavailable =
+        final unknown = _service.entitlement == EntitlementState.unknown;
+        final operation = _service.operation;
+        final busy = !_loadedOnce || _service.busy || _checking;
+        final loading =
+            !_loadedOnce || operation == SubscriptionOperation.loadingPlans;
+        final selected = _selectedPlan(plans);
+        final failure = _service.lastFailure?.kind;
+        final currency =
+            _choice?.currencyCode ?? widget.onboardingChoice?.currency;
+        final unavailable =
             plans.isEmpty &&
-            failure?.kind == SubscriptionFailureKind.storeUnavailable;
-        final loadingPlans =
-            plans.isEmpty &&
-            (operation == SubscriptionOperation.loadingPlans ||
-                (!_loadedOnce && failure == null));
+            failure == SubscriptionFailureKind.storeUnavailable;
+        final canChoose =
+            _service.entitlement == EntitlementState.inactive &&
+            plans.isNotEmpty;
+        final message = _message;
 
         return AyrePageScaffold(
           title: 'Plans',
           children: [
-            const PaywallSample(),
-            const SizedBox(height: AppSpace.sectionGap),
-            const SectionLabel(
-              label: 'Unlock recommendations',
-              padding: EdgeInsets.only(bottom: AppSpace.s8),
-            ),
-            AyreCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final benefit in PlanCompareCard.subscriptionBenefits)
-                    PaywallBenefitRow(benefit),
-                  const SizedBox(height: AppSpace.s8),
-                  Text('Weekly reports and Learn are free.', style: AppTypo.body(t)),
-                ],
-              ),
-            ),
-
-            // Pending approval
-            if (pending) ...[
-              const SizedBox(height: AppSpace.sectionGap),
+            const PlanBenefits(),
+            const SizedBox(height: AppSpace.lg),
+            if (pending)
               const PaywallNotice(
                 glyph: AyreGlyph.delayed,
                 message:
-                    'Your purchase is pending approval. Recommendations '
-                    'unlock once it’s approved.',
-              ),
-            ],
-
-            // Plans
-            const SizedBox(height: AppSpace.sectionGap),
-            const SectionLabel(
-              label: 'Choose a plan',
-              eyebrow: true,
-              padding: EdgeInsets.only(bottom: AppSpace.s8),
-            ),
-            if (loadingPlans)
-              Semantics(
-                label: 'Loading plans',
-                liveRegion: true,
-                child: const Column(
-                  children: [
-                    _PlanSkeleton(),
-                    SizedBox(height: AppSpace.cardGap),
-                    _PlanSkeleton(),
-                  ],
-                ),
+                    'Your purchase is awaiting approval. Your picks will '
+                    'appear on Home once the store confirms it.',
               )
-            else if (plans.isNotEmpty)
-              Column(
-                children: [
-                  for (var i = 0; i < plans.length; i++) ...[
-                    if (i > 0) const SizedBox(height: AppSpace.cardGap),
-                    PaywallPlanTile(
-                      plan: plans[i],
-                      selected: plans[i].selectionId == selected?.selectionId,
-                      bestValue: plans[i] == best,
-                      enabled: !busy && !pending,
-                      onTap: () {
-                        setState(() => _selectedId = plans[i].selectionId);
-                      },
-                    ),
-                  ],
-                ],
+            else if (unknown)
+              PaywallNotice(
+                glyph: AyreGlyph.delayed,
+                message: _checking
+                    ? 'Checking your subscription…'
+                    : message ??
+                          'We couldn’t confirm your subscription. Check '
+                              'again or restore your purchase before subscribing.',
+                actionLabel: 'Check again',
+                onAction: busy ? null : _checkAccess,
               )
-            else if (storeUnavailable)
-              StatePanel.permanent(
-                headline: 'Purchases unavailable',
-                message: failure!.message,
+            else if (plans.isEmpty && loading)
+              const _PlanSkeleton()
+            else if (plans.isEmpty && currency != null && currency != 'INR')
+              PaywallNotice(
+                message: 'We couldn’t load prices for your store.',
+                actionLabel: 'Check again',
+                onAction: busy ? null : _loadPlans,
               )
-            else if (failure?.kind == SubscriptionFailureKind.offline)
-              StatePanel.offline(
-                message: 'Connect to the internet to see the plans.',
-                onRetry: _loadPlans,
+            else if (plans.isEmpty)
+              PlanPriceReference(
+                message: switch (failure) {
+                  SubscriptionFailureKind.storeUnavailable =>
+                    'Purchases aren’t available on this device.',
+                  SubscriptionFailureKind.offline =>
+                    'Connect to the internet to check store prices.',
+                  SubscriptionFailureKind.noProducts =>
+                    'The store has no plans available right now.',
+                  _ => 'We couldn’t confirm store prices.',
+                },
+                onRetry: busy ? null : _loadPlans,
               )
             else
-              StatePanel.failed(
-                headline: "Plans couldn’t load",
-                message: 'Check your connection and try again.',
-                onRetry: _loadPlans,
-              ),
-
-            // Failure or "nothing found" from the last action
-            if (_message != null) ...[
-              const SizedBox(height: AppSpace.cardGap),
-              PaywallNotice(
-                message: _message!,
-                actionLabel: _failedAttempt == null ? null : 'Try again',
-                onAction: _failedAttempt == null ? null : _tryAgain,
-              ),
-            ],
-
-            // Actions
-            if (widget.onboardingChoice != null &&
-                selected == null && !busy && !pending && plans.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.cardGap),
-              const PaywallNotice(
-                message: 'That offer has changed. You can continue for free.',
-              ),
-            ],
-            if (selected != null) ...[
-              const SizedBox(height: AppSpace.s21),
-              AyreButton(
-                // Keep the price and its billing period on the same line.
-                label: Theme.of(context).brightness == Brightness.dark
-                    ? selected.purchaseLabel.replaceFirst('/', '/\u2060')
-                    : selected.purchaseLabel,
-                busy: operation == SubscriptionOperation.purchasing,
-                onPressed: (busy || pending)
+              PlanOptions(
+                plans: plans,
+                selected: selected,
+                onSelect: busy
                     ? null
-                    : _purchase,
+                    : (plan) => setState(() {
+                        _choice = plan;
+                        _message = null;
+                      }),
+              ),
+
+            if (message != null && !unknown && !pending) ...[
+              const SizedBox(height: AppSpace.sm),
+              PaywallNotice(message: message),
+            ],
+            if (canChoose && selected == null && !busy) ...[
+              const SizedBox(height: AppSpace.sm),
+              const PaywallNotice(
+                message: 'Your offer changed. Review the current prices and choose a plan again.',
               ),
             ],
-            if (!storeUnavailable) ...[
-              const SizedBox(height: AppSpace.xs),
+            if (canChoose && selected != null) ...[
+              const SizedBox(height: AppSpace.md),
+              BillingSummary(plan: selected),
+              const SizedBox(height: AppSpace.s13),
+              AyreButton(
+                label: selected.purchaseLabel.replaceFirst('/', '/\u2060'),
+                busy: operation == SubscriptionOperation.purchasing,
+                onPressed: busy ? null : () => _purchase(selected),
+              ),
+            ],
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'Weekly reports and Learn stay free.',
+              style: AppTypo.hint(t),
+              textAlign: TextAlign.center,
+            ),
+            if (!canChoose && !loading) ...[
+              const SizedBox(height: AppSpace.sm),
+              AyreButton(
+                label: pending || unknown ? 'Done' : 'Continue for free',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+            if (!pending && !unavailable)
               PaywallTextAction(
                 label: 'Restore purchases',
                 busy: operation == SubscriptionOperation.restoring,
                 onTap: busy ? null : _restore,
               ),
+            const SizedBox(height: AppSpace.xs),
+            const PaywallFooter(),
+            if (widget.showSample) ...[
+              const SizedBox(height: AppSpace.sectionGap),
+              const PaywallSample(),
             ],
-
-            // Footer
-            const SizedBox(height: AppSpace.md),
-            PaywallFooter(plan: selected),
           ],
         );
       },
@@ -377,17 +407,33 @@ class _PlanSkeleton extends StatelessWidget {
   const _PlanSkeleton();
 
   @override
-  Widget build(BuildContext context) {
-    return const AyreCard(
-      child: Row(
+  Widget build(BuildContext context) => Semantics(
+    label: 'Checking store prices',
+    liveRegion: true,
+    child: SkeletonGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SkeletonBlock(width: 24, height: 24),
-          SizedBox(width: AppSpace.s13),
-          Expanded(child: SkeletonBlock(height: 14)),
-          SizedBox(width: AppSpace.s13),
-          SkeletonBlock(width: 56, height: 14),
+          const SkeletonBlock(width: 142, height: 20),
+          const SizedBox(height: AppSpace.sm),
+          for (final term in PlanTerm.values) ...[
+            if (term != PlanTerm.values.first)
+              const SizedBox(height: AppSpace.s8),
+            const AyreCard(
+              radius: AppRadius.control,
+              child: Row(
+                children: [
+                  SkeletonBlock(width: 22, height: 22),
+                  SizedBox(width: AppSpace.sm),
+                  Expanded(child: SkeletonBlock(height: 14)),
+                  SizedBox(width: AppSpace.s13),
+                  SkeletonBlock(width: 56, height: 14),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
-    );
-  }
+    ),
+  );
 }

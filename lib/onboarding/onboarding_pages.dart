@@ -192,7 +192,7 @@ class _Introduction extends StatelessWidget {
                   baseline: TextBaseline.alphabetic,
                   child: CustomPaint(
                     painter: _BrushStroke(t.notch),
-                    child: Text('pick?', style: title.copyWith(color: t.highlightText)),
+                    child: Text('pick?', style: title.copyWith(color: t.notch)),
                   ),
                 ),
               ],
