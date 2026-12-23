@@ -80,6 +80,9 @@ class _SwipeStackState extends State<SwipeStack>
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
+    // A paged lesson owns horizontal swipes. Its nested cards already have
+    // their own labelled arrows, so leave the page gesture uninterrupted.
+    final paged = Scrollable.maybeOf(context, axis: Axis.horizontal) != null;
     return LayoutBuilder(
       builder: (_, constraints) {
         final width = constraints.maxWidth;
@@ -88,20 +91,21 @@ class _SwipeStackState extends State<SwipeStack>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onHorizontalDragStart: (_) {
+            onHorizontalDragStart: paged ? null : (_) {
               _offset.stop();
               _delta = _offset.value * width;
             },
-            onHorizontalDragUpdate: (details) {
+            onHorizontalDragUpdate: paged ? null : (details) {
               _delta += details.delta.dx;
               if (!reduced && width > 0) {
                 final next = (_delta / width).clamp(-1.15, 1.15);
                 if (_offset.value != next) _offset.value = next;
               }
             },
-            onHorizontalDragCancel: _reset,
-            onHorizontalDragEnd: (details) =>
-                _release(details.primaryVelocity ?? 0, width),
+            onHorizontalDragCancel: paged ? null : _reset,
+            onHorizontalDragEnd: paged
+                ? null
+                : (details) => _release(details.primaryVelocity ?? 0, width),
             child: ClipRect(
               child: Stack(
                 children: [

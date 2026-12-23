@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../screens/register_screen.dart';
+import '../services/onboarding_store.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
-import '../widgets/onboarding_progress.dart';
-import '../widgets/responsive.dart';
+import '../widgets/ayre_logo.dart';
 import 'onboarding_pages.dart';
 import 'onboarding_start.dart';
 
@@ -22,8 +23,7 @@ class OnboardingFlow extends StatefulWidget {
 
   const OnboardingFlow.replay({super.key}) : onFinished = null, preview = false;
 
-  /// The Help preview shows the full design even on a device without a store.
-  /// It cannot load plans, start authentication or change first-run settings.
+  /// Full design without loading plans, authenticating or changing settings.
   const OnboardingFlow.preview({super.key}) : onFinished = null, preview = true;
 
   final void Function(OnboardingExit exit, bool notificationsIntent)? onFinished;
@@ -41,6 +41,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool _notifications = false;
   bool _moving = false;
   bool _finished = false;
+  bool _registering = false;
+  bool _requestedOffer = false;
+  bool _checkingOffer = true;
   double _drag = 0;
 
   @override
@@ -50,18 +53,30 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   void _changePage(int page) {
+    if (_index == 3) FocusScope.of(context).unfocus();
     setState(() => _index = page);
-    if (page == 3 && widget.onFinished != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _index != 3) return;
-        final store = SubscriptionService.instance;
-        if (!store.busy && store.plans.isEmpty) unawaited(store.loadPlans());
-      });
+    if (page != 3 || widget.onFinished == null || _requestedOffer) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _index != 3 || _finished || _requestedOffer) return;
+      unawaited(_prepareOffer());
+    });
+  }
+
+  // A page can be visible during a swipe before onPageChanged fires.
+  // Until the first response, an empty catalogue is not a failed lookup.
+  Future<void> _prepareOffer() async {
+    _requestedOffer = true;
+    final store = SubscriptionService.instance;
+    try {
+      if (!store.busy && store.plans.isEmpty) await store.loadPlans();
+    } finally {
+      if (mounted) setState(() => _checkingOffer = false);
     }
   }
 
   Future<void> _go(int page) async {
     if (_moving ||
+        _registering ||
         !_pages.hasClients ||
         _finished ||
         page < 0 ||
@@ -70,7 +85,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       return;
     }
     if (MediaQuery.disableAnimationsOf(context) || (_index - page).abs() > 1) {
-      // Skip goes straight to the comparison without announcing extra pages.
+      // Skip goes straight to the account without announcing extra pages.
       _pages.jumpToPage(page);
       return;
     }
@@ -86,38 +101,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
   }
 
-  void _finish(OnboardingExit exit) {
-    if (_finished || _moving || _index != 3 ||
-        (_pages.hasClients && _pages.position.isScrollingNotifier.value)) {
-      return;
-    }
-    _finished = true;
-    final finish = widget.onFinished;
-    if (finish == null) {
-      Navigator.of(context).pop();
-    } else {
-      finish(exit, _notifications);
-    }
-  }
-
-  void _skip() {
-    if (_moving || _finished) return;
-    if (_replay) {
-      _finished = true;
-      Navigator.of(context).pop();
-    } else {
-      _go(3);
-    }
-  }
-
-  void _next() {
-    if (_replay && _index == 2) {
-      _skip();
-    } else {
-      _go(_index + 1);
-    }
-  }
-
   void _reducedMotionSwipe(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
     if (_drag.abs() < 40 && velocity.abs() < 400) return;
@@ -126,16 +109,73 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _go(_index + (forward ? 1 : -1));
   }
 
-  Widget _actions(int page) => page == 3
-      ? OnboardingStart(
-          preview: widget.preview,
-          onFinish: _finish,
-        )
-      : _StoryActions(
-          page: page,
-          total: _total,
-          onNext: _next,
-        );
+  void _close() {
+    if (_finished || widget.onFinished != null) return;
+    _finished = true;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _finish(OnboardingExit exit, [SubmitRegistration? submit]) async {
+    if (_finished ||
+        _registering ||
+        _moving ||
+        _index != 3 ||
+        (_pages.hasClients && _pages.position.isScrollingNotifier.value)) {
+      return;
+    }
+    final finish = widget.onFinished;
+    if (finish == null) {
+      _close();
+      return;
+    }
+    if (exit == OnboardingExit.signIn) {
+      _finished = true;
+      finish(exit, _notifications);
+      return;
+    }
+    if (submit == null) return;
+    try {
+      await submit(() {
+        setState(() => _registering = true);
+        finish(exit, _notifications);
+      });
+    } finally {
+      if (_registering) {
+        // Successful sign-in has consumed the selection. A failed request
+        // must leave no trial intent behind for the next attempt.
+        OnboardingStore.instance.endRegistration();
+        if (mounted) setState(() => _registering = false);
+      }
+    }
+  }
+
+  Widget _actions(int page) {
+    final done = _replay && page == 2;
+    final label = switch (page) {
+      0 => 'See how it works',
+      1 => 'Explore weekly reports',
+      _ => done ? 'Finish introduction' : 'Get started',
+    };
+    return SafeArea(
+      top: false,
+      child: ContentWidth(
+        maxWidth: 512,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.gutterOf(context),
+            AppSpace.sm,
+            AppSpace.gutterOf(context),
+            AppSpace.md,
+          ),
+          child: AyreButton(
+            label: label,
+            glyph: done ? AyreGlyph.check : AyreGlyph.forward,
+            onPressed: done ? _close : () => _go(page + 1),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,78 +185,76 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _index > 0) _go(_index - 1);
+        if (!didPop) _go(_index - 1);
       },
-      child: Scaffold(
-        backgroundColor: t.background,
-        body: CallbackShortcuts(
-          bindings: {
-            SingleActivator(rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight):
-                () => _go(_index + 1),
-            SingleActivator(rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft):
-                () => _go(_index - 1),
-            if (widget.onFinished == null)
-              const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
-          },
-          child: FocusScope(
-            autofocus: true,
-            child: LayoutBuilder(
-              builder: (context, viewport) {
-                // Keep a single reading order and scroll area when a fixed
-                // footer would leave too little room for the introduction.
-                final inline = viewport.maxHeight < 620 ||
-                    MediaQuery.textScalerOf(context).scale(15) > 21;
-                return Column(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onHorizontalDragStart: reduced ? (_) => _drag = 0 : null,
-                        onHorizontalDragUpdate: reduced
-                            ? (event) => _drag += event.delta.dx
-                            : null,
-                        onHorizontalDragEnd: reduced ? _reducedMotionSwipe : null,
-                        child: PageView.builder(
-                          controller: _pages,
-                          physics: reduced
-                              ? const NeverScrollableScrollPhysics()
-                              : const ClampingScrollPhysics(),
-                          itemCount: _total,
-                          onPageChanged: _changePage,
-                          itemBuilder: (context, page) => OnboardingPage(
-                            index: page,
-                            total: _total,
-                            active: page == _index,
-                            notifications: _notifications,
-                            onNotificationsChanged: (value) {
-                              setState(() => _notifications = value);
-                            },
-                            onBack: () => _go(page - 1),
-                            onSkip: _skip,
-                            onSignIn: () => _finish(OnboardingExit.signIn),
-                            footer: inline ? _actions(page) : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!inline)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: viewport.maxHeight * .48),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: reduced
-                              ? _actions(_index)
-                              : AnimatedSize(
-                                  duration: AppMotion.expand,
-                                  curve: AppMotion.easeInOut,
-                                  alignment: Alignment.bottomCenter,
-                                  child: _actions(_index),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.overlayStyleOver(t.mast.fill, Theme.of(context).brightness),
+        child: Scaffold(
+          backgroundColor: t.background,
+          body: CallbackShortcuts(
+            bindings: {
+              // Leave arrow keys to the text fields on the account page.
+              if (_index != 3) ...{
+                SingleActivator(rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight):
+                    () => _go(_index + 1),
+                SingleActivator(rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft):
+                    () => _go(_index - 1),
+              },
+              if (widget.onFinished == null)
+                const SingleActivator(LogicalKeyboardKey.escape): _close,
+            },
+            child: FocusScope(
+              autofocus: true,
+              child: Column(
+                children: [
+                  _Navigation(
+                    page: _index,
+                    total: _total,
+                    onBack: () => _go(_index - 1),
+                    onAction: _index == 3
+                        ? () => _finish(OnboardingExit.signIn)
+                        : _replay
+                        ? _close
+                        : () => _go(3),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: reduced ? (_) => _drag = 0 : null,
+                      onHorizontalDragUpdate: reduced
+                          ? (event) => _drag += event.delta.dx
+                          : null,
+                      onHorizontalDragEnd: reduced ? _reducedMotionSwipe : null,
+                      child: PageView.builder(
+                        controller: _pages,
+                        physics: reduced || _registering
+                            ? const NeverScrollableScrollPhysics()
+                            : const ClampingScrollPhysics(),
+                        itemCount: _total,
+                        onPageChanged: _changePage,
+                        itemBuilder: (context, page) => ExcludeFocus(
+                          excluding: page != _index,
+                          child: page == 3
+                              ? OnboardingStart(
+                                  preview: widget.preview,
+                                  checkingOffer: !widget.preview && _checkingOffer,
+                                  onFinish: _finish,
+                                )
+                              : OnboardingPage(
+                                  index: page,
+                                  active: page == _index,
+                                  notifications: _notifications,
+                                  onNotificationsChanged: (value) {
+                                    setState(() => _notifications = value);
+                                  },
+                                  footer: _actions(page),
                                 ),
                         ),
                       ),
-                  ],
-                );
-              },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -225,71 +263,109 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 }
 
-class _StoryActions extends StatelessWidget {
-  const _StoryActions({
+/// The brand and escape controls stay still while the story moves underneath.
+class _Navigation extends StatelessWidget {
+  const _Navigation({
     required this.page,
     required this.total,
-    required this.onNext,
+    required this.onBack,
+    required this.onAction,
   });
 
   final int page;
   final int total;
-  final VoidCallback onNext;
+  final VoidCallback onBack;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final done = page == total - 1;
-    final label = done ? 'Done' : page == 2 ? 'Get started' : 'Next';
-    final progress = OnboardingProgress(page: page, total: total);
-    return SafeArea(
-      top: false,
-      child: ContentWidth(
-        maxWidth: 512,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpace.gutterOf(context),
-            vertical: AppSpace.md,
-          ),
-          child: LayoutBuilder(
-            builder: (context, bounds) {
-              final step = '${page + 1} of $total';
-              final stepWidth = singleLineTextWidth(context, step, AppTypo.meta(t));
-              final indicatorWidth = stepWidth > progress.width ? stepWidth : progress.width;
-              final labelWidth = singleLineTextWidth(context, label, AppTypo.button(t));
-              // Account for the button's padding, outline and leading glyph.
-              final buttonWidth = 2 * AppSpace.s21 + 2 + labelWidth + AppSpace.sm + 18;
-              final stack = bounds.maxWidth < indicatorWidth + AppSpace.s26 + buttonWidth;
-              final button = AyreButton(
-                label: label,
-                glyph: done ? AyreGlyph.check : AyreGlyph.forward,
-                onPressed: onNext,
-              );
-              final indicator = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ExcludeSemantics(
-                    child: AyreText(step, style: AppTypo.meta(t)),
+    final ink = t.mast.ink;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.controlChange;
+    final action = page == 3 ? 'Sign in' : total == 3 ? 'Close' : 'Skip';
+    return Material(
+      color: t.mast.fill,
+      child: SafeArea(
+        bottom: false,
+        child: ContentWidth(
+          maxWidth: 920,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.gutterOf(context),
+              AppSpace.xs,
+              AppSpace.gutterOf(context),
+              0,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  label: 'Step ${page + 1} of $total',
+                  child: Row(
+                    spacing: AppSpace.xxs,
+                    children: [
+                      for (var i = 0; i < total; i++)
+                        Expanded(
+                          child: AnimatedContainer(
+                            curve: AppMotion.ease,
+                            duration: duration,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: i == page
+                                  ? t.notch
+                                  : ink.withValues(alpha: i < page ? .88 : .24),
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpace.s8),
-                  FittedBox(fit: BoxFit.scaleDown, child: progress),
-                ],
-              );
-              if (stack) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [indicator, const SizedBox(height: AppSpace.md), button],
-                );
-              }
-              return Row(
-                children: [
-                  indicator,
-                  const SizedBox(width: AppSpace.s26),
-                  Expanded(child: button),
-                ],
-              );
-            },
+                ),
+                const SizedBox(height: AppSpace.xxs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: page == 0
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                tooltip: 'Back',
+                                onPressed: onBack,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: t.mast.glass,
+                                  minimumSize: const Size.square(AppSpace.minTarget),
+                                ),
+                                icon: AyreIcon(AyreGlyph.back, color: ink, size: 20),
+                              ),
+                      ),
+                    ),
+                    LogoMark(placement: LogoPlacement.header, color: ink),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: ink,
+                            overlayColor: ink,
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                            minimumSize: const Size.square(AppSpace.minTarget),
+                          ),
+                          onPressed: onAction,
+                          child: Text(
+                            action,
+                            textAlign: TextAlign.center,
+                            style: AppTypo.rowLabel(t, color: ink),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

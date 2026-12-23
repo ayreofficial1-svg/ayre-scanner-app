@@ -25,7 +25,7 @@ class IdeaSteps extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Step by step', style: c.meta.copyWith(color: c.forest)),
+            child: Text('How it works', style: c.meta.copyWith(color: c.forest)),
           ),
           const SizedBox(height: 14),
           for (final (index, step) in steps.indexed)
@@ -61,7 +61,7 @@ class _IdeaStep extends StatelessWidget {
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: 'Step $position of $count. $text',
+      label: 'Part $position of $count. $text',
       child: Stack(
         children: [
           if (!last)

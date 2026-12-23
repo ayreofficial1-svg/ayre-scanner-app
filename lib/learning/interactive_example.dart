@@ -9,94 +9,46 @@ import 'learn_design.dart';
 import 'learning_catalog.dart';
 import 'learning_repository.dart';
 import 'lesson_stage.dart';
+import 'question_panel.dart';
 
-/// The first card doubles as an optional check. A guess is private to this
-/// view. Only the reveal state persists when the reader changes layouts.
-class PredictionPrompt extends StatefulWidget {
-  const PredictionPrompt({super.key, required this.lesson});
+/// Keep a quick check available across reading modes in this lesson visit.
+/// A fresh visit starts unanswered, even after the reader revealed it before.
+class LessonQuickCheck extends StatefulWidget {
+  const LessonQuickCheck({super.key, required this.lesson});
   final Lesson lesson;
 
+  static QuestionResponse? responseOf(BuildContext context, Lesson lesson) =>
+      PageStorage.maybeOf(context)?.readState(
+        context,
+        identifier: (LessonQuickCheck, lesson),
+      ) as QuestionResponse?;
+
   @override
-  State<PredictionPrompt> createState() => _PredictionPromptState();
+  State<LessonQuickCheck> createState() => _LessonQuickCheckState();
 }
 
-class _PredictionPromptState extends State<PredictionPrompt> {
-  late bool _revealed = LabMemory.read(context, 'revealed', false);
-  int? _choice;
+class _LessonQuickCheckState extends State<LessonQuickCheck> {
+  late QuestionResponse? _response =
+      LessonQuickCheck.responseOf(context, widget.lesson);
 
-  void _reveal([int? choice]) {
-    setState(() {
-      _choice = choice;
-      _revealed = !_revealed;
-    });
-    LabMemory.save(context, 'revealed', _revealed);
+  void _respond(QuestionResponse? answer) {
+    setState(() => _response = answer);
+    PageStorage.maybeOf(context)?.writeState(
+      context,
+      answer,
+      identifier: (LessonQuickCheck, widget.lesson),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final question = widget.lesson.questions.firstOrNull;
     if (question == null) return const SizedBox.shrink();
-    final c = LearnColors.of(context);
-    return LearnCanvas(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          AyreText(question.prompt, style: c.label),
-          if (!_revealed)
-            for (final (i, option) in question.options.indexed)
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  foregroundColor: c.ink,
-                  backgroundColor: c.track,
-                  minimumSize: const Size(48, 48),
-                  alignment: AlignmentDirectional.centerStart,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppShape.field,
-                  ),
-                ).copyWith(side: c.optionFocus()),
-                onPressed: () => _reveal(i),
-                child: Row(
-                  children: [
-                    Text(
-                      String.fromCharCode(65 + i),
-                      style: c.label.copyWith(color: c.forest),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: AyreText(option, style: c.reading)),
-                  ],
-                ),
-              )
-          else
-            Entrance(
-              child: Semantics(
-                liveRegion: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    if (_choice case final choice?)
-                      AyreText('Your choice · ${question.options[choice]}', style: c.meta),
-                    AyreText(
-                      'Answer · ${question.options[question.answer]}',
-                      style: c.label.copyWith(color: c.forest),
-                    ),
-                    AyreText(question.explanation, style: c.reading),
-                  ],
-                ),
-              ),
-            ),
-          TextButton.icon(
-            icon: AyreIcon(
-              _revealed ? AyreGlyph.refresh : AyreGlyph.insights,
-              color: c.forest,
-            ),
-            onPressed: () => _reveal(),
-            label: Text(_revealed ? 'Try again' : 'Reveal the answer'),
-          ),
-        ],
-      ),
+    return QuestionPanel(
+      question: question,
+      response: _response,
+      onAnswer: _respond,
+      onRetry: () => _respond(null),
     );
   }
 }
@@ -135,10 +87,6 @@ class InteractiveExample extends StatefulWidget {
         "You start with ₹1,000. It grows 10% each year, and you leave the first year’s gain invested.",
         'Move ahead two years',
       ),
-      'correlation' => (
-        'Two shares each start at ₹100. One gains ₹5 and the other loses ₹5.',
-        'Combine the two prices',
-      ),
       'fundamentals' => (
         'Profit rose from ₹100 to ₹120. The share price started at ₹100 and ended at ₹90.',
         'Compare the changes',
@@ -164,8 +112,8 @@ class InteractiveExample extends StatefulWidget {
         'Split the premium',
       ),
       'implied_volatility' => (
-        'A share stays at ₹100 through an announcement. As the announcement passes, the uncertainty about the news fades.',
-        'See the new premium',
+        'A call costs ₹8 before the company announces its results. The share stays at ₹100 as the news comes out and uncertainty eases.',
+        'Compare premiums',
       ),
       'contract_settlement' => (
         'Compare two ways a contract can end. You can take 20 shares at ₹100 each, or you can be paid a cash difference of ₹5 per unit.',
@@ -292,21 +240,23 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           n,
         ),
         'pe' => (
-          'The P/E is ${(200 / n).toStringAsFixed(1)}×. That means the share costs ${(200 / n).toStringAsFixed(1)} times its yearly profit per share.',
+          'The share costs ${(200 / n).toStringAsFixed(1)} times its annual earnings per share.',
           'Share price',
           200,
           'Profit per share',
           n,
         ),
         'roe' => (
-          'ROE is ${(6000 / n).toStringAsFixed(1)}%.',
+          'ROE is ${(6000 / n).toStringAsFixed(1)}% (₹60 ÷ ₹$n × 100).',
           'Profit',
           60,
           'Average equity',
           n,
         ),
         'debt' => (
-          'Interest coverage is ${(n / 10).toStringAsFixed(1)}×. That means the profit covers the interest that many times.',
+          n < 10
+              ? 'Interest coverage is ${(n / 10).toStringAsFixed(1)}×. Earnings fall ₹${10 - n} short of interest.'
+              : 'Interest coverage is ${(n / 10).toStringAsFixed(1)}× (₹$n ÷ ₹10).',
           'Profit before interest and tax',
           n,
           'Interest',
@@ -388,8 +338,8 @@ class _InteractiveExampleState extends State<InteractiveExample> {
     }
 
     final pair = g.pair;
-    final (situation, action, result) =
-        InteractiveExample.sceneFor(g.key) ?? (g.hook, 'Show me why', g.simple);
+    final scene = InteractiveExample.sceneFor(g.key);
+    final (situation, action, result) = scene ?? (g.hook, 'Show result', g.activity);
     String amount(double value, String unit) => unit == '₹'
         ? labMoney(value)
         : '${value.toStringAsFixed(value % 1 == 0 ? 0 : 2)}$unit';
@@ -397,9 +347,9 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text('Make a prediction (optional)', style: c.meta.copyWith(color: c.forest)),
         AyreText(situation, style: c.reading),
-        AyreText(g.prediction, style: c.label),
+        if (scene != null)
+          AyreText(g.prediction, style: c.label),
         if (!_open)
           SizedBox(
             height: 104,
@@ -445,7 +395,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
             setState(() => _open = !_open);
             LabMemory.save(context, 'open', _open);
           },
-          child: Text(_open ? 'Back to the situation' : action),
+          child: Text(_open ? 'Hide result' : action),
         ),
       ],
     );

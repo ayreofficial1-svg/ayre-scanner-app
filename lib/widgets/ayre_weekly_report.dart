@@ -74,22 +74,16 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     });
   }
 
-  void _openPicker() {
+  Future<void> _openPicker() async {
     final reports = widget.reports;
     final selectedIndex = _index;
-    showAyreSheet<void>(
+    final id = await showAyreSheet<String>(
       context: context,
-      builder: (_) => _WeekPickerSheet(
-        reports: reports,
-        selectedIndex: selectedIndex,
-        onSelected: (i) {
-          if (!mounted) return;
-          _select(
-            widget.reports.indexWhere((report) => report.id == reports[i].id),
-          );
-        },
-      ),
+      builder: (_) => _WeekPickerSheet(reports: reports, selectedIndex: selectedIndex),
     );
+    // A refresh can change the list behind the sheet.
+    if (!mounted || id == null) return;
+    _select(widget.reports.indexWhere((report) => report.id == id));
   }
 
   @override
@@ -131,13 +125,13 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           hasSummary: true,
           onOlder: index < reports.length - 1 ? () => _select(index + 1) : null,
           onNewer: index > 0 ? () => _select(index - 1) : null,
-          onPick: _openPicker,
+          onPick: reports.length > 1 ? _openPicker : null,
         ),
         overlapChild: _ReportSummary(stocks: stocks, animate: animate),
       ),
       children: [
         const SizedBox(height: AppSpace.s13),
-        const FirstUseTip.reports(),
+        if (reports.length > 1) const FirstUseTip.reports(),
         const CardLessonLink.report(),
         const SizedBox(height: AppSpace.s8),
         if (widget.stale) ...[
@@ -219,102 +213,251 @@ class WeeklyReportMast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    const tone = AyreMastTone.reports;
-    final p = tone.paletteOf(t);
+    final p = t.mastReports;
     final week = report;
-    final status = index == 0 ? 'Latest week' : 'Earlier week';
-
     final titleStyle = AppTypo.pageTitle(t, color: p.ink);
-    final title = Semantics(
-      header: true,
-      child: Text('Reports', style: titleStyle),
-    );
+    final title = Text('Reports', style: titleStyle);
 
     return AyreMasthead.tab(
-      tone: tone,
+      tone: AyreMastTone.reports,
       overlap: hasSummary ? AppShape.mastOverlap : 0,
+      contentBottomClearance: hasSummary ? AppSpace.s13 : null,
       child: week == null
-          ? title
+          ? Semantics(header: true, child: title)
           : LayoutBuilder(
-              builder: (context, constraints) {
-                final date = formatWeekRange(week.weekStart, week.weekEnd);
-                final dateStyle = AppTypo.bodyStrong(t, color: p.ink);
-                final pickerWidth = singleLineTextWidth(context, date, dateStyle) +
-                    (onPick == null ? 0 : AppSpace.xs + 16);
+              builder: (context, bounds) {
+                // The week buttons stay put when the date changes length.
                 final titleWidth = singleLineTextWidth(context, 'Reports', titleStyle);
-                final space = constraints.maxWidth - titleWidth - AppSpace.s8;
-                final picker = Semantics(
-                  label: '${date.replaceFirst('–', ' to ')}. $status'
-                      '${total > 1 ? ', ${index + 1} of $total' : ''}',
-                  button: onPick != null,
-                  onTap: onPick,
-                  hint: onPick == null ? null : 'Choose a week',
-                  excludeSemantics: true,
-                  child: PressableScale(
-                    onTap: onPick,
-                    shape: AppShape.field,
-                    focusColor: p.ink,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(child: AyreText(date, style: dateStyle)),
-                          if (onPick != null) ...[
-                            const SizedBox(width: AppSpace.xs),
-                            FinanceIcon(
-                              FinanceGlyph.chevron,
-                              quarterTurns: 1,
-                              size: 16,
-                              color: p.ink,
-                            ),
-                          ],
-                        ],
+                final shortcuts = total > 1 &&
+                    bounds.maxWidth >= titleWidth + AppSpace.sm + _WeekStepper.width;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _WeekSelector(
+                          title: title,
+                          week: week,
+                          index: index,
+                          total: total,
+                          onPick: onPick,
+                        ),
                       ),
                     ),
-                  ),
-                );
-                // The week picker reaches every report even when both
-                // adjacent-week shortcuts would crowd the date.
-                if (space < pickerWidth) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [title, picker],
-                  );
-                }
-                final shortcuts = total > 1 &&
-                    space >= pickerWidth + 2 * AppSpace.minTarget;
-                return Row(
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: AppSpace.s8),
-                    if (shortcuts)
-                      MastIconButton(
-                        palette: p,
-                        semanticLabel: 'Older week',
-                        onTap: onOlder,
-                        child: const FinanceIcon(
-                          FinanceGlyph.chevron,
-                          quarterTurns: 2,
-                          size: 20,
-                        ),
+                    if (shortcuts) ...[
+                      const SizedBox(width: AppSpace.sm),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: _WeekStepper(onOlder: onOlder, onNewer: onNewer),
                       ),
-                    picker,
-                    if (shortcuts)
-                      MastIconButton(
-                        palette: p,
-                        semanticLabel: 'Newer week',
-                        onTap: onNewer,
-                        child: const FinanceIcon(
-                          FinanceGlyph.chevron,
-                          size: 20,
-                        ),
-                      ),
+                    ],
                   ],
                 );
               },
             ),
     );
+  }
+}
+
+/// One visual control with two independent, full-size touch targets.
+class _WeekStepper extends StatelessWidget {
+  const _WeekStepper({required this.onOlder, required this.onNewer});
+
+  static const width = 2 * AppSpace.minTarget;
+  final VoidCallback? onOlder;
+  final VoidCallback? onNewer;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.tokens.mastReports;
+    final edge = p.ink.withValues(alpha: .16);
+
+    Widget arrow({required bool older, required VoidCallback? action}) {
+      final label = older ? 'Older week' : 'Newer week';
+      return IconButton(
+        tooltip: label,
+        onPressed: action,
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(AppSpace.minTarget),
+          padding: EdgeInsets.zero,
+          foregroundColor: p.ink,
+          disabledForegroundColor: p.ink.withValues(alpha: .34),
+          shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+        ),
+        icon: FinanceIcon(
+          FinanceGlyph.chevron,
+          quarterTurns: older ? 2 : 0,
+          size: 20,
+        ),
+      );
+    }
+
+    return Container(
+      width: width,
+      decoration: BoxDecoration(color: p.glass, borderRadius: AppShape.field),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: AppShape.field,
+        border: Border.all(color: edge),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              arrow(older: true, action: onOlder),
+              arrow(older: false, action: onNewer),
+            ],
+          ),
+          IgnorePointer(
+            child: SizedBox(
+              height: AppSpace.lg,
+              child: VerticalDivider(width: 1, thickness: 1, color: edge),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The heading and its subtitle share a tap target. Only the dates change
+/// during navigation, leaving the calendar and surrounding controls steady.
+class _WeekSelector extends StatelessWidget {
+  const _WeekSelector({
+    required this.title,
+    required this.week,
+    required this.index,
+    required this.total,
+    required this.onPick,
+  });
+
+  final Widget title;
+  final WeeklyReport week;
+  final int index;
+  final int total;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final p = t.mastReports;
+    final spokenRange = formatWeekRange(week.weekStart, week.weekEnd, separator: ' to ');
+    final subtitle = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.date_range_rounded, size: 18, color: t.highlight),
+        const SizedBox(width: 6),
+        Flexible(
+          child: _WeekDates(
+            week: week,
+            style: AppTypo.ticker(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+              color: p.ink,
+            ),
+          ),
+        ),
+        if (onPick != null) ...[
+          const SizedBox(width: 6),
+          AyreIcon(AyreGlyph.down, size: 16, color: p.muted),
+        ],
+      ],
+    );
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [title, const SizedBox(height: 6), subtitle],
+    );
+
+    return Semantics(
+      header: true,
+      button: onPick != null,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: 'Reports',
+      value: total > 1
+          ? '$spokenRange. ${index == 0 ? 'Latest week. ' : ''}Report ${index + 1} of $total'
+          : spokenRange,
+      hint: onPick == null ? null : 'Choose a week',
+      onTap: onPick,
+      child: onPick == null
+          ? heading
+          : Tooltip(
+              message: 'Choose a week',
+              child: PressableScale(
+                onTap: onPick,
+                focusColor: p.ink,
+                borderRadius: AppRadius.small,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                  child: heading,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _WeekDates extends StatelessWidget {
+  const _WeekDates({required this.week, required this.style, this.inPicker = false});
+
+  final WeeklyReport week;
+  final TextStyle style;
+  final bool inPicker;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final (label, dateStyle) = _fit(context, bounds.maxWidth);
+        final date = AyreText(label, key: ValueKey(label), style: dateStyle);
+        if (inPicker || MediaQuery.disableAnimationsOf(context)) return date;
+        return AnimatedSwitcher(
+          duration: AppMotion.buttonPress,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.centerStart,
+            children: [...previous, ?current],
+          ),
+          child: date,
+        );
+      },
+    );
+  }
+
+  // Prefer full months in the mast and weekdays in the month picker.
+  // Keep both years visible across New Year, even on a narrow screen.
+  (String, TextStyle) _fit(BuildContext context, double width) {
+    final start = week.weekStart;
+    final end = week.weekEnd;
+    final monthKnown = inPicker && start.year == end.year;
+    final preferred = monthKnown
+        ? _weekdayRange(start, end)
+        : formatWeekRange(start, end);
+    if (singleLineTextWidth(context, preferred, style) <= width) {
+      return (preferred, style);
+    }
+
+    final short = formatWeekRange(
+      start,
+      end,
+      abbreviated: true,
+      showYear: !monthKnown,
+    );
+    if (singleLineTextWidth(context, short, style) <= width) return (short, style);
+    final compact = style.copyWith(fontSize: 14);
+    if (singleLineTextWidth(context, short, compact) <= width) return (short, compact);
+
+    final split = formatWeekRange(
+      start,
+      end,
+      abbreviated: true,
+      showYear: !monthKnown,
+      multiline: true,
+    );
+    return (split, style);
   }
 }
 
@@ -442,92 +585,233 @@ class _ReportSummary extends StatelessWidget {
 
 // ─── Week picker ───────────────────────────────────────────────────────────
 
-class _WeekPickerSheet extends StatelessWidget {
-  const _WeekPickerSheet({
-    required this.reports,
-    required this.selectedIndex,
-    required this.onSelected,
-  });
+class _WeekPickerSheet extends StatefulWidget {
+  const _WeekPickerSheet({required this.reports, required this.selectedIndex});
 
   final List<WeeklyReport> reports;
   final int selectedIndex;
-  final ValueChanged<int> onSelected;
+
+  @override
+  State<_WeekPickerSheet> createState() => _WeekPickerSheetState();
+}
+
+class _WeekPickerSheetState extends State<_WeekPickerSheet> {
+  // Only offer months with published reports. A week belongs to its start month.
+  final _months = <DateTime, List<WeeklyReport>>{};
+  late DateTime _month;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final (i, report) in widget.reports.indexed) {
+      final start = report.weekStart;
+      final month = DateTime(start.year, start.month);
+      (_months[month] ??= []).add(report);
+      if (i == widget.selectedIndex) _month = month;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final inset = t.isDark ? AppSpace.gutterOf(context) : AppSpace.lg;
+    final dates = MaterialLocalizations.of(context);
+    final selected = widget.reports[widget.selectedIndex];
+    final months = _months.keys.toList();
+    final index = months.indexOf(_month);
+    final weeks = _months[_month]!;
+    final monthStyle = AppTypo.rowLabel(t, color: t.accentInk);
+
+    Widget monthButton(int offset) {
+      final next = index + offset;
+      return IconButton(
+        tooltip: offset > 0 ? 'Earlier month' : 'Later month',
+        onPressed: next < 0 || next >= months.length
+            ? null
+            : () => setState(() => _month = months[next]),
+        icon: FinanceIcon(FinanceGlyph.chevron, quarterTurns: offset > 0 ? 2 : 0, size: 18),
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(AppSpace.minTarget),
+          foregroundColor: t.accentInk,
+          disabledForegroundColor: t.textDisabled.withValues(alpha: .45),
+        ),
+      );
+    }
+
     return AyreSheet(
-      title: 'Choose a week',
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < reports.length; i++)
-            Builder(
-              builder: (context) {
-                final r = reports[i];
-                final selected = i == selectedIndex;
-                final count = r.stocks.length;
-                return Semantics(
-                  button: true,
-                  selected: selected,
-                  child: PressableScaleRow(
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onSelected(i);
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: AppSpace.minTarget,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: inset,
-                          vertical: AppSpace.md,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AyreText(
-                                    formatWeekRange(r.weekStart, r.weekEnd),
-                                    style: selected
-                                        ? AppTypo.rowLabel(
-                                            t,
-                                            color: t.accentInk,
-                                          ).copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          )
-                                        : AppTypo.rowLabel(t),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  AyreText(
-                                    '$count ${count == 1 ? 'stock' : 'stocks'}'
-                                    '${i == 0 ? ' · Latest' : ''}',
-                                    style: AppTypo.meta(t),
-                                  ),
-                                ],
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Choose a week', style: AppTypo.sectionTitle(t)),
+                ),
+              ),
+              IconButton(
+                tooltip: dates.closeButtonTooltip,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: AyreIcon(AyreGlyph.close, color: t.foregroundMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.xs),
+          if (months.length > 1)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: t.sheetOption,
+                borderRadius: AppShape.field,
+              ),
+              child: Row(
+                children: [
+                  monthButton(1),
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<DateTime>(
+                        value: _month,
+                        isExpanded: true,
+                        alignment: Alignment.center,
+                        borderRadius: AppShape.field,
+                        itemHeight: null,
+                        menuMaxHeight: MediaQuery.sizeOf(context).height * .5,
+                        dropdownColor: t.surface,
+                        icon: AyreIcon(AyreGlyph.down, size: 16, color: t.accentInk),
+                        items: [
+                          for (final month in months)
+                            DropdownMenuItem(
+                              value: month,
+                              alignment: Alignment.center,
+                              child: AyreText(
+                                dates.formatMonthYear(month),
+                                style: monthStyle,
+                                textAlign: TextAlign.center,
                               ),
                             ),
-                            if (selected)
-                              AyreIcon(
-                                AyreGlyph.check,
-                                size: 20,
-                                color: t.accentInk,
-                              ),
-                          ],
-                        ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => _month = value);
+                        },
                       ),
                     ),
                   ),
-                );
-              },
+                  monthButton(-1),
+                ],
+              ),
+            )
+          else
+            AyreText(dates.formatMonthYear(_month), style: monthStyle),
+          const SizedBox(height: AppSpace.s13),
+          for (final (i, week) in weeks.indexed) ...[
+            if (i > 0 && week.id != selected.id && weeks[i - 1].id != selected.id)
+              const HairlineDivider(indent: AppSpace.md, endIndent: AppSpace.md),
+            _WeekOption(
+              week: week,
+              selected: week.id == selected.id,
+              latest: week.id == widget.reports.first.id,
             ),
+          ],
+          if (index > 0 || widget.selectedIndex > 0) ...[
+            const SizedBox(height: AppSpace.xs),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(widget.reports.first.id),
+              child: const Text('Go to latest week'),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _WeekOption extends StatelessWidget {
+  const _WeekOption({required this.week, required this.selected, required this.latest});
+
+  final WeeklyReport week;
+  final bool selected;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final count = week.stocks.length;
+    final range = formatWeekRange(week.weekStart, week.weekEnd, separator: ' to ');
+    final detail = '$count ${count == 1 ? 'stock' : 'stocks'}';
+    final ink = selected ? t.accentInk : t.textPrimary;
+    void choose() => Navigator.of(context).pop(week.id);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      excludeSemantics: true,
+      label: '$range, $detail${latest ? ', latest week' : ''}',
+      onTap: choose,
+      child: PressableScale(
+        onTap: choose,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          decoration: BoxDecoration(
+            color: selected ? t.accentSoft : Colors.transparent,
+            borderRadius: AppShape.field,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _WeekDates(
+                      week: week,
+                      inPicker: true,
+                      style: AppTypo.ticker(fontSize: 15, height: 1.35, color: ink),
+                    ),
+                    const SizedBox(height: AppSpace.xxs),
+                    Wrap(
+                      spacing: AppSpace.xs,
+                      runSpacing: AppSpace.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AyreText(detail, style: AppTypo.meta(t)),
+                        if (latest)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: t.highlight,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const SizedBox.square(dimension: 5),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'Latest week',
+                                  style: AppTypo.fieldLabel(t, color: t.accentInk),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              if (selected)
+                Container(
+                  width: AppSpace.xl,
+                  height: AppSpace.xl,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: t.accent),
+                  child: AyreIcon(AyreGlyph.check, size: 16, color: t.onAccent),
+                )
+              else
+                AyreIcon(AyreGlyph.forward, size: 20, color: t.foregroundMuted),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -586,55 +870,59 @@ class WeeklyResultCard extends StatelessWidget {
         ? '${_compactRupees(entryPrice)} → ${_compactRupees(exitPrice)}'
         : null;
 
-    String tradeDate(DateTime date) {
-      final label = formatDisplayDate(date, includeYear: date.year != report.weekEnd.year);
-      // Keep the day and month together in both measurement and rendering.
-      return t.isDark ? label.replaceFirst(' ', '\u00A0') : label;
-    }
+    String tradeDate(DateTime date) =>
+        formatDisplayDate(date, includeYear: date.year != report.weekEnd.year);
 
-    final entryLabel = entryPrice == null
-        ? 'Entry price'
-        : stock.dateOfRecommendation == null
-        ? 'Price at week start · ${tradeDate(report.weekStart)}'
-        : 'Entry price · ${tradeDate(stock.dateOfRecommendation!)}';
-    final exitLabel = exitPrice == null
-        ? 'Exit price'
-        : 'Exit price · ${tradeDate(stock.exitDate ?? report.weekEnd)}';
+    final entryLabel = entryPrice != null && stock.dateOfRecommendation == null
+        ? 'Price at week start'
+        : 'Entry price';
+    final entryDate = entryPrice == null
+        ? null
+        : tradeDate(stock.dateOfRecommendation ?? report.weekStart);
+    final exitDate = exitPrice == null
+        ? null
+        : tradeDate(stock.exitDate ?? report.weekEnd);
 
     final gain = t.isDark ? t.positive : t.positiveText;
     Color signedTone(num value) => !value.isFinite || value == 0
         ? t.textPrimary
         : (value > 0 ? gain : loss);
 
-    final symbolStyle = AppTypo.rowLabel(
-      t,
-    ).copyWith(fontSize: 17, fontWeight: FontWeight.w800);
+    final symbolStyle = AppTypo.display(
+      fontSize: 17,
+      height: 1.3,
+      color: t.textPrimary,
+    );
     final returnStyle = AppTypo.ticker(
       fontSize: 18,
+      fontWeight: FontWeight.w800,
+      height: 1.3,
       color: pct == null ? t.foregroundMuted : signedTone(pct),
     );
-    final profitStyle = AppTypo.value(
-      t,
-      color: pnl == null ? null : signedTone(pnl),
-      fontSize: 13,
+    final secondaryStyle = AppTypo.meta(t);
+    final profitStyle = AppTypo.ticker(
+      fontSize: 12,
+      height: 1.4,
+      color: pnl == null ? t.foregroundMuted : signedTone(pnl),
     );
-    final profitPerShare = profitText == null ? null : '$profitText /share';
+    final profitPerShare = profitText == null ? null : '$profitText per share';
     final identity = Row(
       children: [
         AyreInstrumentTile(
           symbol: stock.symbol,
-          size: 44,
           name: hasName ? name : null,
         ),
-        const SizedBox(width: AppSpace.s13),
+        const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AyreText(stock.symbol, style: symbolStyle),
               if (movement != null || hasName) const SizedBox(height: 2),
-              if (movement != null) AyreText(movement, style: AppTypo.meta(t)),
-              if (hasName) AyreText(name, style: AppTypo.meta(t)),
+              if (hasName)
+                AyreText(name, style: secondaryStyle)
+              else if (movement != null)
+                AyreText(movement, style: secondaryStyle),
             ],
           ),
         ),
@@ -711,26 +999,23 @@ class WeeklyResultCard extends StatelessWidget {
         if (entryPrice == null)
           'Entry price unavailable'
         else
-          '$entryLabel, $entryValue',
+          '$entryLabel, $entryValue, $entryDate',
         outcome,
         if (exitPrice == null)
           'Exit price unavailable'
         else
-          '$exitLabel, $exitValue',
+          'Exit price, $exitValue, $exitDate',
       ].join(', '),
       outcomeColor: outcomeColor,
       header: LayoutBuilder(
         builder: (context, constraints) {
-          // A narrow identity column can split the entry/exit pair at the
-          // arrow or even mid-price. Give the existing stacked header first
-          // refusal when the pair and return cannot share a row.
           final identityWidth = AyreInstrumentTile.defaultSize +
-              AppSpace.s13 +
+              AppSpace.sm +
               math.max(
                 singleLineTextWidth(context, stock.symbol, symbolStyle),
-                movement == null
-                    ? 0.0
-                    : singleLineTextWidth(context, movement, AppTypo.meta(t)),
+                !hasName && movement != null
+                    ? singleLineTextWidth(context, movement, secondaryStyle)
+                    : 0.0,
               );
           final returnWidth = math.max(
             singleLineTextWidth(context, returnText, returnStyle),
@@ -752,8 +1037,20 @@ class WeeklyResultCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
-              const SizedBox(height: AppSpace.s8),
-              result,
+              const SizedBox(height: AppSpace.xs),
+              if (marker != null)
+                result
+              else
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.xs,
+                  children: [
+                    AyreText(returnText, style: returnStyle),
+                    if (profitPerShare != null)
+                      AyreText(profitPerShare, style: profitStyle),
+                  ],
+                ),
             ],
           );
         },
@@ -761,9 +1058,9 @@ class WeeklyResultCard extends StatelessWidget {
       details: _StockDetails(
         marker: marker,
         fields: [
-          (label: entryLabel, value: entryValue, color: t.textPrimary),
-          (label: 'Outcome', value: outcome, color: outcomeColor),
-          (label: exitLabel, value: exitValue, color: t.textPrimary),
+          (label: entryLabel, value: entryValue, date: entryDate, color: t.textPrimary),
+          (label: 'Outcome', value: outcome, date: null, color: outcomeColor),
+          (label: 'Exit price', value: exitValue, date: exitDate, color: t.textPrimary),
         ],
       ),
     );
@@ -790,7 +1087,7 @@ class _ReportStockFrame extends StatelessWidget {
   final String? summary;
 
   static const double _stripeWidth = 3;
-  static const double _contentStart = AppSpace.md + _stripeWidth + AppSpace.sm;
+  static const double _contentStart = AppSpace.md + _stripeWidth + AppSpace.xs;
   static const _padding = EdgeInsetsDirectional.fromSTEB(
     _contentStart,
     AppSpace.s13,
@@ -838,9 +1135,12 @@ class _ReportStockFrame extends StatelessWidget {
           if (details case final body?) ...[
             const HairlineDivider(),
             ColoredBox(
-              color: t.isDark ? t.surfaceRaised : t.surfaceSunken,
+              color: t.isDark ? t.surfaceRaised : t.positiveSoft,
               child: Padding(
-                padding: _padding,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.s13,
+                ),
                 child: summary == null ? body : ExcludeSemantics(child: body),
               ),
             ),
@@ -856,145 +1156,99 @@ class _StockDetails extends StatelessWidget {
 
   final ReportMarker? marker;
   static const _parts = [ReportField.entry, ReportField.outcome, ReportField.exit];
-
-  final List<({String label, String value, Color color})> fields;
+  final List<({String label, String value, String? date, Color color})> fields;
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = AppTypo.meta(context.tokens);
-    final valueStyle = AppTypo.ticker(fontSize: 16);
+    final t = context.tokens;
+    final labelStyle = AppTypo.fieldLabel(t, color: t.foregroundMuted);
+    final valueStyle = AppTypo.ticker(fontSize: 16, height: 1.3);
+    final dateStyle = AppTypo.valueSmall(t).copyWith(height: 1.4);
+    const gap = AppSpace.xs;
+
+    // Measure each complete line with the same scaling used by AyreText.
+    final captionWidths = [
+      for (final field in fields)
+        math.max(
+          singleLineTextWidth(context, field.label, labelStyle),
+          field.date == null
+              ? 0.0
+              : singleLineTextWidth(context, field.date!, dateStyle),
+        ),
+    ];
+    final valueWidths = [
+      for (final field in fields)
+        singleLineTextWidth(context, field.value, valueStyle),
+    ];
+    double width(int i) => math.max(captionWidths[i], valueWidths[i]);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = AppSpace.s8;
-        final available = constraints.maxWidth - gap * (fields.length - 1);
-        final valueWidths = [
-          for (final field in fields)
-            singleLineTextWidth(context, field.value, valueStyle),
-        ];
-        final minimums = [
-          for (final (i, field) in fields.indexed)
-            field.label
-                .split(' ')
-                .fold<double>(
-                  valueWidths[i],
-                  (width, word) => math.max(
-                    width,
-                    singleLineTextWidth(context, word, labelStyle),
-                  ),
-                ),
-        ];
-        final required = minimums.reduce((a, b) => a + b);
+        final side = (constraints.maxWidth - width(1) - 2 * gap) / 2;
+        final columns = math.max(width(0), width(2)) <= side;
+        final inline = !columns && fields.indexed.every((item) {
+          final (i, _) = item;
+          return captionWidths[i] + gap + valueWidths[i] <= constraints.maxWidth;
+        });
 
-        if (required > available) {
-          final fitsInRows = fields.indexed.every((item) {
-            final (i, field) = item;
-            final labelWidth = singleLineTextWidth(context, field.label, labelStyle);
-            return labelWidth + gap + valueWidths[i] <= constraints.maxWidth;
-          });
-
-          Widget detail(({String label, String value, Color color}) field) {
-            final label = AyreText(field.label, style: labelStyle);
-            final value = AyreText(
-              field.value,
-              style: valueStyle.copyWith(color: field.color),
-            );
-            if (fitsInRows) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(child: label),
-                  const SizedBox(width: gap),
-                  value,
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                label,
-                const SizedBox(height: AppSpace.xxs),
-                value,
-              ],
-            );
-          }
-
-          return Column(
+        Widget detail(int i) {
+          final field = fields[i];
+          final align = switch (i) {
+            _ when !columns => TextAlign.start,
+            _ when marker != null => TextAlign.center,
+            0 => TextAlign.start,
+            1 => TextAlign.center,
+            _ => TextAlign.end,
+          };
+          final label = AyreText(field.label, style: labelStyle, textAlign: align);
+          final value = AyreText(
+            field.value,
+            style: valueStyle.copyWith(color: field.color),
+            textAlign: align,
+          );
+          final caption = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, field) in fields.indexed) ...[
-                if (i > 0) const SizedBox(height: AppSpace.s8),
-                marker?.call(_parts[i], detail(field)) ?? detail(field),
+              label,
+              if (!inline) ...[const SizedBox(height: AppSpace.xxs), value],
+              if (field.date case final date?) ...[
+                const SizedBox(height: 2),
+                AyreText(date, style: dateStyle, textAlign: align),
               ],
             ],
           );
+          final body = inline
+              ? Row(
+                  children: [
+                    Expanded(child: caption),
+                    const SizedBox(width: gap),
+                    value,
+                  ],
+                )
+              : caption;
+          return marker?.call(_parts[i], body) ?? body;
         }
 
-        // Equal side columns keep the outcome centered whenever they fit.
-        // Unequal amounts can borrow space before the layout has to stack.
-        final sideMin = math.max(minimums.first, minimums.last);
-        final sideMax = (available - minimums[1]) / 2;
-        final side = math.max(sideMin, math.min(available * 5 / 16, sideMax));
-        final widths = sideMin <= sideMax
-            ? [side, available - side * 2, side]
-            : [
-                for (final minimum in minimums)
-                  minimum + (available - required) / minimums.length,
-              ];
-
-        // Pair a label with its value in one tap target for the walkthrough.
-        final mark = marker;
-        if (mark != null) {
+        // The middle stays on the card's centerline even for unequal prices.
+        if (columns) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (i, field) in fields.indexed) ...[
-                if (i > 0) const SizedBox(width: gap),
-                SizedBox(
-                  width: widths[i],
-                  child: mark(_parts[i], Column(
-                    children: [
-                      AyreText(field.label, style: labelStyle, textAlign: TextAlign.center),
-                      const SizedBox(height: 3),
-                      AyreText(field.value, style: valueStyle.copyWith(color: field.color),
-                          textAlign: TextAlign.center),
-                    ],
-                  )),
-                ),
-              ],
+              Expanded(child: detail(0)),
+              const SizedBox(width: gap),
+              SizedBox(width: width(1), child: detail(1)),
+              const SizedBox(width: gap),
+              Expanded(child: detail(2)),
             ],
           );
         }
-
-        Widget row({required bool labels}) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, field) in fields.indexed) ...[
-              if (i > 0) const SizedBox(width: gap),
-              SizedBox(
-                width: widths[i],
-                child: AyreText(
-                  labels ? field.label : field.value,
-                  style: labels
-                      ? labelStyle
-                      : valueStyle.copyWith(color: field.color),
-                  textAlign: switch (i) {
-                    0 => TextAlign.start,
-                    1 => TextAlign.center,
-                    _ => TextAlign.end,
-                  },
-                ),
-              ),
-            ],
-          ],
-        );
-
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row(labels: true),
-            const SizedBox(height: 3),
-            row(labels: false),
+            for (var i = 0; i < fields.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.sm),
+              detail(i),
+            ],
           ],
         );
       },
@@ -1095,7 +1349,7 @@ class WeeklyReportSkeleton extends StatelessWidget {
                   height: 44,
                   radius: AppRadius.iconTile,
                 ),
-                SizedBox(width: AppSpace.s13),
+                SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1111,22 +1365,25 @@ class WeeklyReportSkeleton extends StatelessWidget {
               ],
             ),
             details: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final alignment in [
-                  AlignmentDirectional.centerStart,
-                  AlignmentDirectional.center,
-                  AlignmentDirectional.centerEnd,
+                  CrossAxisAlignment.start,
+                  CrossAxisAlignment.center,
+                  CrossAxisAlignment.end,
                 ])
                   Expanded(
-                    child: Align(
-                      alignment: alignment,
-                      child: const Column(
-                        children: [
-                          SkeletonBlock(width: 45, height: 12),
-                          SizedBox(height: AppSpace.xxs),
-                          SkeletonBlock(width: 60, height: 16),
+                    child: Column(
+                      crossAxisAlignment: alignment,
+                      children: [
+                        const SkeletonBlock(width: 54, height: 12),
+                        const SizedBox(height: AppSpace.xxs),
+                        const SkeletonBlock(width: 68, height: 16),
+                        if (alignment != CrossAxisAlignment.center) ...[
+                          const SizedBox(height: AppSpace.xxs),
+                          const SkeletonBlock(width: 36, height: 12),
                         ],
-                      ),
+                      ],
                     ),
                   ),
               ],
@@ -1140,13 +1397,43 @@ class WeeklyReportSkeleton extends StatelessWidget {
 
 // ─── Formatting ────────────────────────────────────────────────────────────
 
-/// Print a shared month or year only once, including across New Year.
-String formatWeekRange(DateTime start, DateTime end) {
-  final sameYear = start.year == end.year;
-  final first = sameYear && start.month == end.month
-      ? start.day.toString()
-      : formatDisplayDate(start, includeYear: !sameYear);
-  return '$first–${formatDisplayDate(end)}';
+/// One day, one month, and cross-year weeks share the same day-first style.
+String formatWeekRange(
+  DateTime start,
+  DateTime end, {
+  bool abbreviated = false,
+  bool showYear = true,
+  bool multiline = false,
+  String separator = ' – ',
+}) {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  String date(DateTime value, {required bool year}) {
+    if (abbreviated) return formatDisplayDate(value, includeYear: year);
+    final day = '${value.day} ${months[value.month - 1]}';
+    return year ? '$day ${value.year}' : day;
+  }
+
+  final crossYear = start.year != end.year;
+  final last = date(end, year: showYear || crossYear);
+  if (DateUtils.isSameDay(start, end)) return last;
+  if (DateUtils.isSameMonth(start, end)) {
+    // On two lines, keep the day span together above the month and year.
+    final endLabel = multiline ? last.replaceFirst(' ', '\n') : last;
+    return '${start.day}$separator$endLabel';
+  }
+  final first = date(start, year: crossYear);
+  return multiline ? '$first\nto $last' : '$first$separator$last';
+}
+
+String _weekdayRange(DateTime start, DateTime end) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  String date(DateTime value) =>
+      '${days[value.weekday - 1]}, ${formatDisplayDate(value, includeYear: false)}';
+  if (DateUtils.isSameDay(start, end)) return date(start);
+  return '${date(start)} – ${date(end)}';
 }
 
 String _compactRupees(num value) {
@@ -1158,6 +1445,6 @@ String _compactRupees(num value) {
 /// without decimals; anything with a fractional part keeps two, same
 /// rounding [formatPrice] itself uses everywhere else.
 String _formatSignedRupees(num value) {
-  final sign = value > 0 ? '↑ +' : (value < 0 ? '↓ −' : '');
+  final sign = value > 0 ? '+' : (value < 0 ? '−' : '');
   return '$sign${_compactRupees(value.abs())}';
 }

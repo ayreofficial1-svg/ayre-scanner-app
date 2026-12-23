@@ -17,7 +17,7 @@ class FirstUseTip extends StatelessWidget {
 
   const FirstUseTip.learn({super.key})
     : _id = 'learn',
-      _message = 'Start with the daily concept, or pick a path.';
+      _message = 'Pick a path to browse its lessons in any order.';
 
   final String _id;
   final String _message;

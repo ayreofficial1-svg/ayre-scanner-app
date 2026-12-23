@@ -456,8 +456,8 @@ class _StartupGate extends StatelessWidget {
   }
 }
 
-/// Both account screens are roots when entered from the introduction. Signing
-/// in disposes this state, so a later sign-out always defaults to Login.
+/// New users register inside the introduction. Existing users can switch to
+/// Login, which still offers a way back to ordinary registration.
 class _SignedOutFlow extends StatefulWidget {
   const _SignedOutFlow({required this.introduce});
 
@@ -481,16 +481,23 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
         snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
       );
     }
-    setState(() => _entry = wantsTrial ? OnboardingExit.createAccount : exit);
     // A first install stays opted out until the explanation is accepted on
     // Home. Existing installations never pass this branch.
     unawaited(SettingsStore.instance.setPushEnabled(false).catchError(
       (Object _) => debugPrint('Could not save the notification preference.'),
     ));
-    unawaited(OnboardingStore.instance.markCompleted(
-      notificationsIntent: notificationsIntent,
-      trialSelectionId: trial?.selectionId,
-    ));
+    final store = OnboardingStore.instance;
+    if (exit == OnboardingExit.signIn) {
+      setState(() => _entry = exit);
+      unawaited(store.markCompleted(notificationsIntent: notificationsIntent));
+    } else {
+      // Only a successful registration should complete the introduction.
+      // _onAuthPhase consumes these choices when the account is signed in.
+      store.beginRegistration(
+        notificationsIntent: notificationsIntent,
+        trialSelectionId: trial?.selectionId,
+      );
+    }
   }
 
   @override

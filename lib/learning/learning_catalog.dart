@@ -24,9 +24,7 @@ const subjects = [
     'market',
     'Foundations',
     'Beginner',
-    'Start with what a share is, then follow an order step by step: from the '
-    'price you see on screen, to the trade, to the shares reaching your '
-    'account.',
+    'Follow a share purchase from order to ownership.',
     ['Start here', 'Market foundations', 'Market basics', 'Basics', 'Markets'],
     [
       'shares',
@@ -55,8 +53,7 @@ const subjects = [
     'risk',
     'Risk and money',
     'Beginner to intermediate',
-    'Take the same amount of money and see what happens when the price, the '
-    'timing or the costs change.',
+    'Calculate potential gains, planned losses and the effect of costs.',
     ['Risk and returns', 'Risk', 'Risk & returns'],
     [
       'levels',
@@ -81,8 +78,7 @@ const subjects = [
     'app',
     'Read the research',
     'Beginner',
-    'Learn to read a recommendation, see how to follow its updates, and '
-    'understand what a weekly report is really showing you.',
+    'Read recommendations, track updates and interpret weekly reports.',
     ['Using Investee', 'Investee'],
     [
       'recommendation_card',
@@ -98,8 +94,7 @@ const subjects = [
     'analysis',
     'Financial analysis',
     'Intermediate',
-    'Follow a made-up business from its first sale to the numbers you see in '
-    'a research report.',
+    'Connect sales, profits and cash flow to a company’s value.',
     ['Financial analysis', 'Fundamental', 'Fundamentals', 'Analysis'],
     [
       'fundamentals',
@@ -116,9 +111,7 @@ const subjects = [
     'psychology',
     'Mind and habits',
     'All levels',
-    'See how your feelings, your memory and half-told stories can quietly '
-    'steer your money decisions, and learn simple habits that keep you honest '
-    'with yourself.',
+    'Spot biases and review the reasoning behind your decisions.',
     ['Trading psychology', 'Trading behaviour', 'Behavior', 'Psychology'],
     [
       'behavior_scenarios',
@@ -136,8 +129,7 @@ const subjects = [
     'derivatives',
     'Derivatives',
     'Advanced',
-    'Break down what a contract really says, see how a buyer’s payoff works '
-    'out, and learn what can happen when the contract ends (at expiry).',
+    'Compare futures and options, from contract terms to settlement.',
     ['Derivatives explained', 'Derivatives', 'F&O'],
     [
       'futures_options',
@@ -158,8 +150,7 @@ const subjects = [
     'safety',
     'Stay safe',
     'All levels',
-    'Learn to spot misleading claims, check who you’re really dealing with, '
-    'and know where to take a concern.',
+    'Check investment claims, protect your account and report problems.',
     ['Investor protection', 'Safety', 'Protection'],
     [
       'scams',
@@ -174,7 +165,7 @@ const subjects = [
     'library',
     'More from Investee',
     'All levels',
-    'More reading from the research analyst.',
+    'Explore additional lessons published by the research analyst.',
     [],
     [],
   ),
@@ -360,6 +351,7 @@ class Guide {
     this.takeaway,
     this.related, {
     required this.number,
+    required this.activityTitle,
     required this.steps,
     required this.prediction,
     required this.activity,
@@ -382,6 +374,7 @@ class Guide {
   final String related;
   // Numbers are for display. Progress and exercises are keyed by key.
   final int number;
+  final String activityTitle;
   final List<String> steps;
   final String prediction;
   final String activity;
@@ -411,22 +404,21 @@ const guides = [
     'What do I actually own when I buy a share?',
     'Imagine you buy two shares in a bakery. How much of the bakery is now '
     'yours?',
-    'A share is a small slice of a company. How big your slice is depends on '
-    'two numbers: how many shares you hold, and how many shares exist in '
-    'total. Owning 2 shares sounds like a lot or a little depending on '
-    'whether the company has 100 shares or 100,000.',
-    'Your number of shares only means something when you compare it with the '
-    'total number of shares.',
+    'A share is a unit of ownership in a company. If all its shares are equal, '
+    'divide the number you own by the total held by all owners. Multiply '
+    'by 100 to get your percentage of the business.',
+    'If you keep the same shares while the company issues more to others, your '
+    'percentage falls.',
     'corporate_actions',
     number: 1,
+    activityTitle: 'Change the share count',
     simple:
-        'Two slices out of 100 is a bigger piece than two slices out of 200.',
+        'Holding two of 100 shares gives you twice the stake of holding two of '
+        '200.',
     deeper:
-        'Sometimes a company splits its shares, which cuts each share into '
-        'smaller pieces but leaves every owner with the same overall stake. '
-        'Sometimes it creates new shares and sells them to someone else. In '
-        'that case you still hold the same number of shares, but there are '
-        'now more shares in total, so your percentage shrinks.',
+        'When you buy an existing share, the seller receives your payment and '
+        'the total share count stays the same. When the company sells newly '
+        'issued shares, it receives the money and the total grows.',
     steps: [
       'A company is divided into 100 shares. Each share is one equal slice of '
       'ownership.',
@@ -434,21 +426,19 @@ const guides = [
       'That’s 2 slices out of every 100, so you own 2% of the company.',
     ],
     prediction:
-        'What happens to your slice of the bakery if it issues more shares?',
+        'What happens to your percentage if the bakery sells new shares to '
+        'other people?',
     activity:
         'Count each dot as one share. Keep your two dots and increase the '
         'total from 100 to 200, then 500. Your stake falls from 2% to 1% to '
         '0.4%. Your two shares are still there.',
     example:
-        'Two shares at ₹50 each cost you ₹100. If the bakery has 100 equal '
-        'shares in total, you own 2 out of 100, which is 2%. Now say the '
-        'bakery creates another 100 shares and sells them to other people. '
-        'You still hold your 2 shares, but there are now 200 in total. Two '
-        'out of 200 is 1%, so your slice has halved.',
+        'Two shares at ₹50 each cost ₹100. With 100 equal shares in all, you '
+        'own 2%. The bakery then sells another 100 shares to other people. You '
+        'still hold two, but 2 ÷ 200 × 100 gives you just 1% of the business.',
     pitfall:
-        'Owning part of the bakery doesn’t mean you can walk in and take '
-        'bread from the shelves. You own a share of the business, not its '
-        'stock.',
+        'A smaller ownership percentage alone can’t tell you what your stake '
+        'is worth. You also need the current price per share.',
     pair: (
       first: '2 of 100 shares',
       a: 2,
@@ -456,30 +446,29 @@ const guides = [
       b: 1,
       unit: '%',
     ),
-    sources: [_securities],
+    sources: [_securities, _orders],
   ),
   Guide(
     'exchange',
-    'Why does a share price move?',
+    'What changes the last traded price?',
     'You’d like to buy a share at ₹99, but the cheapest seller wants more '
     'than that. What happens now?',
-    'Buyers who want a share create demand. Sellers who offer shares create '
-    'supply. A stock exchange is the place that connects them: it matches a '
-    'buyer’s order with a seller’s order, but only when their prices meet. '
-    'If you want to pay ₹99 and the seller wants ₹101, no trade happens until '
-    'one of you changes your mind.',
-    'The price only changes when a real buyer and a real seller agree on a '
-    'new price.',
+    'A broker sends orders to a stock exchange. The exchange matches a buy '
+    'order with a sell order when their prices allow a trade. The last traded '
+    'price is the price of the most recent match. A new offer can change the '
+    'prices available without changing that record.',
+    'A quote shows a price someone offers. A trade records a price someone '
+    'accepted.',
     'order_types',
     number: 2,
+    activityTitle: 'Match a bid to an offer',
     simple:
-        'The price changes when a buyer and a seller finally agree on a new '
-        'amount.',
+        'An offer is a possibility. The last traded price records what '
+        'actually happened.',
     deeper:
-        'The price you see on screen is the price of the most recent trade, '
-        'and that trade may already be old. A seller can cancel their offer '
-        'before anyone accepts it. So even if the last price says ₹100, there '
-        'may be nobody willing to trade at ₹100 right now.',
+        'A seller can withdraw an offer before anyone accepts it. If a ₹101 '
+        'offer disappears while the last trade stays at ₹100, look at the next '
+        'available offer to see what a buyer could pay now.',
     steps: [
       'A buyer says they’ll pay ₹99.',
       'A seller says they want ₹101.',
@@ -493,13 +482,12 @@ const guides = [
         'At ₹99 you’re ₹2 short. At ₹101 or even ₹103, your order can match '
         'the waiting seller at ₹101. Your limit is the most you’ll pay.',
     example:
-        'You’re willing to pay ₹99 and the cheapest seller wants ₹101. '
-        'Nobody agrees, so there is no trade. Then you decide to accept ₹101. '
-        'If that seller is still there, you both trade at ₹101, and ₹101 '
-        'becomes the new last traded price.',
+        'The last trade was at ₹100. Your ₹99 bid and a seller’s ₹101 offer '
+        'can’t match. A new buyer accepts the ₹101 offer. The last traded '
+        'price rises to ₹101 even though you never changed your bid.',
     pitfall:
-        'The last traded price can stay on your screen long after the seller '
-        'who made it has left.',
+        'The midpoint between ₹99 and ₹101 is ₹100. The exchange can’t use '
+        'that midpoint to match these orders because it’s outside both limits.',
     sources: [_securities],
   ),
   Guide(
@@ -507,21 +495,21 @@ const guides = [
     'Why do I see two prices for one share?',
     'You want to buy 30 shares, but only 10 are available at the best price '
     'on screen. What now?',
-    'Buyers say what they’re willing to pay, and sellers say what they want '
-    'to receive. The highest price a buyer offers is called the best bid. The '
-    'lowest price a seller wants is called the best ask. The gap between them '
-    'is the spread. How easily you can buy or sell the amount you want, close '
-    'to the price you see, is called liquidity.',
+    'The best bid is the most a buyer offers. The best ask is the least a '
+    'seller accepts. Subtract the bid from the ask to get the spread. '
+    'Liquidity also depends on how many shares you can trade at prices close '
+    'to those quotes.',
     'Liquidity means how easily you can trade the quantity you want without '
     'moving far from the price you see.',
     'order_types',
     number: 3,
+    activityTitle: 'Buy across two prices',
     simple: 'The price on your screen may be for only a few shares.',
     deeper:
-        'A small gap between bid and ask only describes the very first offers '
-        'on each side. It doesn’t tell you what happens if you want a large '
-        'quantity. To know that, add up how many shares are on offer at each '
-        'price level and see what the whole order would really cost.',
+        'If the best bid is ₹98 and the ask is ₹101, the spread is ₹3. Two '
+        'shares can have that same spread with very different quantities for '
+        'sale. Look at the quantities beside each price to estimate the cost '
+        'of a larger order.',
     steps: [
       'Sellers have 10 shares available at ₹100 each.',
       'Another 20 shares are available at ₹102 each.',
@@ -532,10 +520,10 @@ const guides = [
         'Only the first 10 shares cost ₹100 each. The other 20 cost more, so '
         'the average price rises to about ₹101.33 per share.',
     example:
-        'Ten shares are offered at ₹100 and twenty at ₹102. To buy 30, you '
-        'buy 10 at ₹100 (₹1,000) and 20 at ₹102 (₹2,040). The total is '
-        '₹3,040. Divide by 30 shares and you paid about ₹101.33 per share on '
-        'average, not ₹100.',
+        'A purchase of 30 shares uses two offers. The first 10 cost ₹100 each, '
+        'or ₹1,000. The next 20 cost ₹102 each, or ₹2,040. Divide the total '
+        '₹3,040 by 30 to get an average of about ₹101.33 per share before '
+        'fees.',
     pitfall:
         'Even a tiny gap between bid and ask can hide the fact that very few '
         'shares are available at those prices.',
@@ -553,29 +541,30 @@ const guides = [
     'Does a busy day mean big price swings?',
     'More shares are changing hands today than usual, yet the price has '
     'barely moved. Is that strange?',
-    'Volume is simply how many shares were traded. Volatility is something '
-    'different: it tells you how much the price tends to move up and down. A '
-    'day can have lots of trading with a tiny price move, or very little '
-    'trading with a big one.',
-    'How much trading happens and how far the price moves are two separate '
-    'things. One doesn’t tell you the other.',
+    'Volume counts shares traded in a period. A buyer and seller exchanging 20 '
+    'shares add 20 to volume, because each share changes hands once. The day’s '
+    'range measures the distance from low to high. Volatility describes how '
+    'much returns vary over a series of periods.',
+    'Volume counts shares. The range measures the gap between the high and '
+    'low. Volatility describes variation over time.',
     'candlesticks',
     number: 4,
+    activityTitle: 'Compare volume and price range',
     simple:
         'A thousand shares can be traded and the price can stay exactly where '
         'it was.',
     deeper:
-        'One day with a wide price range gives you a small clue about that '
-        'day only. To judge how much a share usually moves, you need to look '
-        'at its changes over many days. And a busy day doesn’t tell you much '
-        'about what will happen next.',
+        'Compare three daily returns of +1%, 0% and −1% with +6%, 0% and −6%. '
+        'Both average zero, but the second set varies more. That’s the idea '
+        'behind volatility.',
     steps: [
       '100 shares are traded.',
       'Another 40 shares change hands.',
       'The total volume, meaning the number of shares traded, is 140 shares.',
     ],
     prediction:
-        'Which day has the wider price range, the busy one or the quiet one?',
+        'Monday trades 800 shares and Tuesday trades 200. Can volume alone '
+        'tell you which day has the wider price range?',
     activity:
         'Keep Tuesday at 200 shares and change Monday’s volume. Above 200, '
         'Monday is busier. Below 200, Tuesday is busier. At 200 they tie. '
@@ -598,42 +587,43 @@ const guides = [
   ),
   Guide(
     'demat',
-    'What happens after I tap "buy"? Where do my shares go?',
+    'Where do my shares go after I buy?',
     'Your broker’s app says "order placed", but your holdings are still '
     'empty. Did something go wrong?',
-    'Buying a share involves two different accounts. You send your order '
-    'through your trading account. Then a seller has to agree to your price. '
-    'Once the trade happens and the shares arrive, your demat account is '
-    'where they are kept for you, a bit like a locker for your shares.',
+    'Your trading account lets you send an order through a broker. When the '
+    'exchange matches some or all of it, a trade takes place. At settlement, '
+    'payment and shares change hands. Your demat account records the shares '
+    'you hold electronically.',
     'Your trading account sends the order. Your demat account holds the '
     'shares.',
     'trading_day',
     number: 5,
-    simple: 'One account sends the request. The other keeps what you bought.',
+    activityTitle: 'Follow a partial fill',
+    simple:
+        'An order for three shares can leave you holding only two if the third '
+        'never trades.',
     deeper:
-        '"Order placed" only means your broker received your request. The '
-        'order may still be waiting for someone to match it. Look for the '
-        'trade confirmation to see what actually traded, and check your '
-        'holdings statement later. The shares don’t arrive instantly, and '
-        'holidays can change the day you see them in your account.',
+        'An open order can be completely unfilled or partly filled. Read the '
+        'traded quantity and pending quantity separately. After settlement, '
+        'compare the traded quantity with the change in your holdings.',
     steps: [
       'You place an order through your broker.',
       'The trade is matched and confirmed.',
       'Once settlement is done, the shares are credited to your demat account.',
     ],
     prediction:
-        'If only two of your shares trade, how many shares arrive in your '
-        'account?',
+        'You order three shares and two trade. How many should arrive at '
+        'settlement?',
     activity:
         'Change the number matched from zero to three. At ₹50 each, the '
         'possible purchases are ₹0, ₹50, ₹100 and ₹150 before fees. Subtract '
         'the number matched from three to see how many are still waiting '
         'while the order is open.',
     example:
-        'You place an order for three shares at ₹50 each. Only two of them '
-        'find a seller. So you pay ₹100 for two shares (₹50 × 2), before '
-        'fees, and those two shares reach your account after settlement. The '
-        'third share is simply not bought.',
+        'You order three shares at ₹50 each. Only two match, so the purchase '
+        'costs ₹100 before fees. After settlement your demat balance increases '
+        'by two shares. If the order expires without another match, you never '
+        'pay for the third share.',
     pitfall:
         'An order receipt only tells you that your broker got your request. '
         'The trade confirmation tells you what actually matched.',
@@ -645,22 +635,21 @@ const guides = [
     'Who writes the research and who sends my order?',
     'You see the same brand name on a research screen and on a trading '
     'screen. Is it all the same service?',
-    'Different jobs are done by different kinds of providers. A research '
-    'analyst writes and publishes research, and needs to be registered with '
-    'SEBI to do so for clients. A broker is the one who sends your order to '
-    'the exchange. Even if one app shows both, they are separate roles, so it '
-    'helps to match each thing you see to the job it does.',
-    'Always ask which provider is doing which job: research, order placing, '
-    'or advice.',
+    'A research analyst studies a company and explains a recommendation. An '
+    'investment adviser considers your finances and goals before giving '
+    'personal advice. A broker sends your order to the exchange. One app can '
+    'show all three services, so check who provides each one.',
+    'Identify who wrote the research, who gave personal advice and who placed '
+    'the order.',
     'verify_registration',
     number: 6,
+    activityTitle: 'Match each role to its job',
     simple: 'Writing a report and placing an order are two separate jobs.',
     deeper:
-        'A broker’s job is to carry out your order. Advice that is tailored '
-        'to your own situation comes from an investment adviser, and managing '
-        'a portfolio on your behalf is yet another service. If the same brand '
-        'appears on several screens, check who is actually providing each '
-        'service.',
+        'A portfolio manager looks after investments under an agreement. The '
+        'agreement specifies which decisions the manager can make for you. A '
+        'research subscription alone gives an analyst no authority to trade on '
+        'your behalf.',
     steps: [
       'An analyst publishes research.',
       'A reader makes a decision.',
@@ -681,41 +670,38 @@ const guides = [
         'Portfolio manager. Your agreement sets out who makes decisions and '
         'how the manager looks after your investments.',
     example:
-        'A research report talks about a share priced at ₹100. Reading it '
-        'doesn’t buy anything. Only an order you place separately through '
-        'your broker can do that, for example buying two shares for ₹200 '
-        '(₹100 × 2), before charges.',
+        'A report describes a share at ₹100. Reading it leaves your holdings '
+        'unchanged. If you later order two shares through a broker and both '
+        'trade at ₹101, the purchase costs ₹202 before charges.',
     pitfall:
-        'A research recommendation is not personal investment advice. An '
-        'investment adviser looks at your own circumstances, and a research '
-        'report doesn’t.',
+        'The analyst’s price may be hours old. Check the trade confirmation to '
+        'see the price your broker actually obtained.',
     checkedOn: '2026-12-16',
     sources: [_researchRoles, _sebiRegistration],
   ),
   Guide(
     'order_types',
     'Why did my order have to wait?',
-    'Think of buying vegetables. You can pay whatever the seller asks, or you '
-    'can say, "I’ll pay ₹40 a kilo at most."',
-    'When you buy a share, you have the same two choices. A market order '
-    'says, "Give me the best prices available right now." A limit order says, '
-    '"I’ll pay this much at most." With a buy limit order, if no seller '
-    'agrees to your price, your order just waits. The part of your order that '
-    'actually trades is called a fill.',
-    'A fill is the part of your order that really traded, and it may be less '
-    'than the full amount you wanted.',
+    'You offer ₹40 for a share. The lowest seller asks ₹42. Which order would '
+    'let you wait for a lower price?',
+    'A market order tries to trade at the best available prices. A buy limit '
+    'sets the most you will pay per share. A sell limit sets the least you '
+    'will accept. A fill is the quantity that actually trades. One order can '
+    'have several fills.',
+    'A limit sets the price you’ll accept. Check the filled quantity to find '
+    'out how much actually traded.',
     'liquidity',
     number: 7,
+    activityTitle: 'Compare order types',
     simple:
         'You can ask for the best price available now, or you can name the '
         'most you’re willing to pay.',
     deeper:
-        'There are also stop loss orders. A stop-limit order sends a limit order '
-        'once the price reaches your trigger. A stop-market order sends a '
-        'market order at the trigger, so it takes whatever price is '
-        'available. Some brokers also offer GTT orders, which send an order '
-        'for you when a condition is met. Which order types you can use '
-        'depends on your broker.',
+        'A stop loss order activates when the market reaches or crosses its '
+        'trigger. A stop-limit sends a limit order. A stop-market seeks the '
+        'best available prices. With good till triggered (GTT), the broker '
+        'watches for your condition and then submits the specified order. '
+        'Availability varies by broker and security.',
     steps: [
       'You place a buy limit order at ₹40, which means you won’t pay more '
       'than ₹40.',
@@ -735,28 +721,27 @@ const guides = [
         'GTT send a sell limit of ₹94. A bid of ₹95 or ₹94 works. At ₹92 they '
         'wait. SL-M can take the available ₹92 bid.',
     example:
-        'A seller wants ₹42 for a share. A market order for one share would '
-        'buy it at ₹42. Your limit order at ₹40 would not trade, because the '
-        'seller wants more than you’re willing to pay. It waits until '
-        'someone offers a share for ₹40 or less.',
+        'You place a limit order for five shares at ₹40. While the lowest '
+        'offer is ₹42, the order waits. A seller then accepts your ₹40 bid for '
+        'two shares. That fill costs ₹80 before fees. Three shares are still '
+        'unfilled.',
     pitfall:
-        'Unlike one vegetable stall, the exchange order book keeps changing '
-        'while your order is on its way. You may get only part of what you '
-        'asked for.',
+        'A trigger activates an order. A sell limit of ₹94 can still wait '
+        'after a ₹95 trigger if the best buyer offers only ₹92.',
     sources: [_orders],
   ),
   Guide(
     'trading_day',
     'When do the shares actually arrive?',
     'You buy a share on Friday. Do the shares reach you on Saturday?',
-    'When you trade, you only agree on the price. The actual handing over of '
-    'money and shares happens a bit later. That handover is called '
-    'settlement. "T" means the day you traded, and "+1" means one settlement '
-    'business day after that.',
+    'A trade confirms the price and quantity. Clearing works out who owes cash '
+    'and who owes shares. Settlement transfers them. In T+1, T is the trading '
+    'day and +1 means one settlement business day later.',
     'T is the day you trade, and T+1 is the next business day on which '
     'settlement happens.',
     'demat',
     number: 8,
+    activityTitle: 'Trace a trade to settlement',
     simple:
         'You agree on the sale first. The money and the shares change hands '
         'later.',
@@ -766,10 +751,10 @@ const guides = [
         'trading, circuit breakers can pause the market. After the trade, '
         'settlement happens on whichever cycle applies to that trade.',
     steps: [
-      'The day starts with the opening auction, before regular trading begins.',
-      'Then comes continuous trading, where buyers and sellers get matched '
-      'all through the day.',
-      'At the end, clearing and settlement finish off the day’s trades.',
+      'On Friday, you buy five shares at ₹80 each.',
+      'The buyer owes ₹400 before fees. The seller owes five shares.',
+      'On the settlement day, the buyer receives the shares and the seller '
+      'receives payment.',
     ],
     prediction:
         'If Monday is a settlement holiday, when could a Friday T+1 trade '
@@ -786,10 +771,10 @@ const guides = [
         'before costs. If Monday is a holiday, Tuesday could be the next '
         'settlement day.',
     example:
-        'You buy five shares at ₹80 each, which costs ₹400 before fees (₹80 × '
-        '5). On the usual T+1 cycle, a Friday trade settles on the next '
-        'settlement business day. Saturday and Sunday aren’t settlement '
-        'days, so that’s Monday.',
+        'A Friday trade for five shares at ₹80 creates a ₹400 purchase before '
+        'fees. On T+1, skip the weekend. If Monday is open for settlement, the '
+        'transfer happens then. If Monday is a holiday and Tuesday is open, it '
+        'moves to Tuesday.',
     pitfall:
         'Holidays can push the date back. Some eligible trades can use an '
         'optional same-day cycle called T+0.',
@@ -799,32 +784,34 @@ const guides = [
   Guide(
     'long_short',
     'Why can the same price rise help one person and hurt another?',
-    'You own a book. Your friend promised to give someone a copy of that '
-    'book, but doesn’t have one. The book suddenly costs more. Who’s happy '
-    'and who’s worried?',
-    'When you own a share, you are "long". You gain if the price goes up. '
-    'Selling a share you don’t own at the time of the sale is called going '
-    '"short". You have to buy it back later, so you gain if the price falls, '
-    'and you lose if it rises.',
+    'One person buys a share at ₹100. Another sells a borrowed share at ₹100. '
+    'Why would a rise to ₹110 affect them differently?',
+    'Buying and holding a share gives you a long position. A higher price '
+    'increases its value. Selling a share you don’t own creates a short '
+    'position. In this example, the seller borrows a share and later buys one '
+    'to return it. A higher price makes that purchase more expensive.',
     'A price rise helps the person who is long and hurts the person who is '
     'short.',
     'holding_styles',
     number: 9,
+    activityTitle: 'Compare long and short positions',
     simple:
         'A higher price helps you if you own a share and hurts you if you owe '
         'one.',
     deeper:
-        'A short seller has borrowed a share and has to give it back as '
-        'agreed. The price can rise far above where you sold it, so an '
-        'uncovered short position can lose more than the money you got from '
-        'the sale. There are also costs and market rules to follow.',
+        'A long position bought entirely with cash can lose the amount paid if '
+        'the price falls to zero. A short seller could face a buyback price '
+        'many times the original sale price. Borrowing charges can add to that '
+        'cost.',
     steps: [
       'The price goes up by ₹10.',
       'If you hold the share, you gain ₹10 on each share.',
       'A short seller sold first and has to buy the share back later. So they '
       'now owe a share that’s worth ₹10 more.',
     ],
-    prediction: 'Who pays more when the price goes up?',
+    prediction:
+        'The share rises from ₹100 to ₹110. Which position gains ₹10 before '
+        'costs?',
     activity:
         'Move the price either side of ₹100. At ₹90 the long side is down ₹10 '
         'and the short side is up ₹10. At ₹100 both are even before costs. '
@@ -834,30 +821,30 @@ const guides = [
         '₹10. Now imagine someone who sold a share short at ₹100. To buy it '
         'back at ₹110, they pay ₹10 more than they received, before fees.',
     pitfall:
-        'Unlike borrowing a book from a friend, short selling comes with '
-        'market rules and delivery duties. The cost of buying the share back '
-        'can end up far above where you sold it.',
+        'Selling short carries delivery obligations. A seller must arrange to '
+        'deliver the shares on time, even if buying them back has become '
+        'costly.',
     sources: [_shortSelling],
   ),
   Guide(
     'holding_styles',
-    'How long does a trade last: a day, or longer?',
+    'What changes when I hold a share overnight?',
     'You buy a share in the morning. What changes if you still own it tonight?',
-    'An intraday trade is opened and closed within the same trading day. A '
-    'delivery purchase means you keep the shares beyond that day. If you hold '
-    'them overnight, you accept one more risk: the price might open somewhere '
-    'different the next morning. That jump is called a gap.',
+    'An intraday trade opens and closes within one trading day. In a delivery '
+    'purchase, you take ownership of the shares at settlement. Holding them '
+    'overnight exposes you to a gap between the closing price and the next '
+    'opening price.',
     'Holding a share overnight means you take on the risk of a gap.',
     'trading_day',
     number: 10,
+    activityTitle: 'Compare holding periods',
     simple:
-        'If you keep a share overnight, you have to accept whatever opening '
-        'price tomorrow brings.',
+        'You can keep holding after the market opens. Your shares may already '
+        'be worth more or less than at yesterday’s close.',
     deeper:
-        '"Delivery" is about owning the shares and settling the trade. '
-        'Holding overnight also means your position is exposed to anything '
-        'that happens before the next opening. So the name of a holding style '
-        'on its own doesn’t tell you how risky it is.',
+        'A swing trade may last a few sessions. A positional trade may last '
+        'weeks or longer. Both can span nights when new information changes '
+        'what buyers and sellers are willing to pay.',
     steps: [
       'You buy at noon.',
       'You keep the shares until the market closes.',
@@ -872,27 +859,27 @@ const guides = [
         'example spans thirty. The longer two cross several nights. Actual '
         'holding times vary.',
     example:
-        'Say you bought a share at ₹100 and it ends the day at ₹103. If you '
-        'sell at the close, you make ₹3 before costs. If you hold on and the '
-        'share opens next morning at ₹96, you’re now sitting on a ₹4 loss '
-        '(₹100 − ₹96).',
+        'You buy at ₹100 and the share closes at ₹103. A sale at ₹103 earns ₹3 '
+        'before costs. If you hold and the next open is ₹96, the overnight gap '
+        'is ₹7 down. Your holding is now worth ₹4 less than you paid.',
     pitfall:
-        'The closing price can change a lot before you get your next chance '
-        'to trade.',
+        'The overnight gap uses yesterday’s close as its starting point. Your '
+        'own gain or loss uses your purchase price.',
   ),
   Guide(
     'candlesticks',
     'What can one candle on a chart tell me?',
     'One small shape on a chart can show you a whole day of trading. Where '
     'did the price start, and where did it finish?',
-    'A candlestick has a thick part, called the body, that connects the '
-    'opening price to the closing price. Thin lines sticking out of it, '
-    'called wicks, reach up to the day’s highest price and down to the '
-    'lowest price.',
+    'A candlestick summarises one period, such as a day. Its body connects the '
+    'opening and closing prices. Thin lines called wicks extend to the high '
+    'and low. If the open or close is already at an extreme, that end needs no '
+    'wick.',
     'Read the body first to see where the day started and finished. Then read '
     'the wicks to see the full range.',
     'price_path',
     number: 11,
+    activityTitle: 'Build a candle',
     simple: 'The thick part shows where trading started and where it ended.',
     deeper:
         'A long wick tells you the price touched that level at some point. It '
@@ -900,9 +887,9 @@ const guides = [
         'high or the low came first. The body only links the opening price '
         'and the closing price.',
     steps: [
-      'The price opens at ₹100.',
-      'During the period, it trades anywhere between ₹96 and ₹110.',
-      'It closes at ₹106.',
+      'The share opens at ₹100 and closes at ₹106.',
+      'The high is ₹110, so the upper wick extends ₹4 above the body.',
+      'The low is ₹96, so the lower wick extends ₹4 below the body.',
     ],
     prediction:
         'If a share finishes higher, must it have reached the low before the '
@@ -918,33 +905,32 @@ const guides = [
         'the bottom. Replay the prices to see one possible route between the '
         'open and close.',
     example:
-        'A share opens at ₹100 and closes at ₹106, so the body runs from ₹100 '
-        'to ₹106. The wicks reach ₹110 at the top and ₹96 at the bottom. The '
-        'full range for the day is ₹110 − ₹96 = ₹14.',
+        'Compare two paths. One goes ₹100 → ₹110 → ₹96 → ₹106. The other goes '
+        '₹100 → ₹96 → ₹110 → ₹106. Both make the same candle with a ₹6 body '
+        'and a ₹14 range. Only the order of the moves changed.',
     pitfall:
-        'A candle doesn’t show the order of trades. The high could have come '
-        'first, or the low could have.',
+        'A wick can record a single brief trade. Its length tells you nothing '
+        'about how long the price stayed there.',
   ),
   Guide(
     'support_trend',
     'Why do two people draw different lines on the same chart?',
     'You see the price bounce twice from around the same level. Will it '
     'bounce there again?',
-    'You might mark the area where price falls have paused before as '
-    '"support". Someone else might draw their line at a different bounce. An '
-    'area where price rises have stalled is called "resistance". These lines '
-    'are drawn by people looking at the past, so two people can draw them '
-    'differently.',
-    'A line only describes what has already happened, and the price is free '
-    'to cross it.',
+    'An area where earlier declines paused is called support. An area where '
+    'earlier rises stalled is called resistance. A trend is the overall '
+    'direction across a chosen period. Two readers can mark different areas or '
+    'trends if they choose different dates.',
+    'Check which dates and turning points support a line before drawing '
+    'conclusions from it.',
     'news_gaps',
     number: 12,
+    activityTitle: 'Compare two chart ranges',
     simple: 'A line on an old chart can’t tell you where a fall will stop.',
     deeper:
-        'A support or resistance area is usually more meaningful than one '
-        'exact price. The price can also go right through a support area. And '
-        'what you see depends on the time window of the chart you’re looking '
-        'at.',
+        'Four closes of ₹100, ₹104, ₹102 and ₹108 show a rise of ₹8 overall. '
+        'Looking only at the second and third closes shows a ₹2 fall. Check '
+        'the dates before comparing trend lines.',
     steps: [
       'Earlier, the price fell to a low near ₹90.',
       'Now the price has come back down to ₹90 again.',
@@ -954,13 +940,10 @@ const guides = [
         'Would you draw the same lines using just the recent turns and the '
         'wider range?',
     activity:
-        'The visible series starts at ₹94 and ends at ₹105. For recent turns, '
-        'compare ₹98 support and ₹110 resistance with a trend from ₹87 to '
-        '₹114. A wider view puts the guides at ₹92 and ₹111, with the trend '
-        'ending at ₹106.\n\n'
-        'Reveal ₹113 and ₹88. The first rises through any resistance you '
-        'marked below ₹113. The second falls through any support you marked '
-        'above ₹88. Both stay inside if your guides cover that whole range.',
+        'Compare the recent turns with the wider view. The recent lows suggest '
+        'support near ₹98. Including older lows moves it towards ₹92. The two '
+        'views also put resistance at different prices.\n\nReveal ₹113 and '
+        '₹88. Which of your lines did the new prices cross?',
     example:
         'The price bounced at ₹99 and again at ₹101. A line at ₹100 roughly '
         'marks that area. But the next price could still fall to ₹96, '
@@ -981,6 +964,7 @@ const guides = [
     'at any of them.',
     'gap_stop',
     number: 13,
+    activityTitle: 'Follow an overnight gap',
     simple:
         'If nobody trades in between, the price can skip straight to a new '
         'level.',
@@ -994,34 +978,35 @@ const guides = [
       'The company releases its results overnight.',
       'The next trade happens at ₹94.',
     ],
-    prediction: 'Did a trade have to happen at ₹97?',
+    prediction:
+        'If the last trade was ₹100 and the next trade is ₹94, did anyone have '
+        'to trade at ₹97?',
     activity:
         'At the close, the last trade in this example is ₹100. After hours, '
         'the bakery reports an unexpected rise in costs. Some buyers lower '
         'their offers. At the next open, a buyer and seller agree at ₹94. No '
         'trade took place at ₹97.',
     example:
-        'A bakery shares its news after the market closes at ₹100: its costs '
-        'have gone up. The next morning, the first trade happens at ₹94. No '
-        'trades took place anywhere between ₹94 and ₹100, so that leaves a ₹6 '
-        'gap.',
+        'The first trade at ₹94 is ₹6 below yesterday’s ₹100 close. Divide ₹6 '
+        'by ₹100 to get a 6% gap down. A buyer waiting for the first trade at '
+        '₹97 may never see one.',
     pitfall:
-        'A headline alone can’t explain why every single buyer and seller '
-        'changed their price.',
+        'Check the company’s filing to see what it actually reported. Even an '
+        'accurate headline can leave out details that affected orders.',
   ),
   Guide(
     'indices',
     'Why did my share fall when the index went up?',
     'Your company’s share fell today, but a whole basket of shares went up. '
     'How is that possible?',
-    'An index tracks a basket of shares using fixed rules. Each company has a '
-    'weight, which decides how much its price moves count for in the index. '
-    'The same percentage move has more effect if the company has a bigger '
-    'weight.',
+    'An index such as the Nifty 50 tracks a basket of shares using set rules. '
+    'Each company’s weight tells you how much its return counts. A 1% move in '
+    'a company with twice the weight has twice the effect.',
     'The bigger a company’s weight in the index, the more its price move '
     'matters to the index.',
     'diversification',
     number: 14,
+    activityTitle: 'Change the index weights',
     simple:
         'When one company counts for much more, it can pull the whole group '
         'up on its own.',
@@ -1036,7 +1021,9 @@ const guides = [
       'Add up the price moves of all the shares, using those weights, to get '
       'one number for the whole basket.',
     ],
-    prediction: 'Which side moves the basket more?',
+    prediction:
+        'A rises 10% and B falls 10%. What happens to the basket if A has the '
+        'larger weight?',
     activity:
         'Start with ₹100. At 50% in each company, the ₹5 gain and ₹5 loss '
         'cancel out. Give A more than half and the group rises. Give B more '
@@ -1047,32 +1034,35 @@ const guides = [
         'so it loses ₹2. The gain of ₹8 is bigger than the loss of ₹2, so the '
         'basket goes up by ₹6 even though B fell.',
     pitfall:
-        'An index isn’t like your own shopping basket. It follows set rules '
-        'about which companies belong and when their weights change.',
+        'An index can rise even when most of its shares fall. A few large '
+        'gains in heavily weighted companies can outweigh many small losses.',
   ),
   Guide(
     'market_cap',
     'Is a share with a higher price a bigger company?',
     'You’re comparing a ₹20 share with a ₹50 share. Is the ₹50 company '
     'bigger?',
-    'Imagine adding up the price of every single share of a company. That '
-    'total is its market cap, which is short for market capitalisation. It '
-    'tells you what the market values the company’s shares at, in total.',
+    'Market capitalisation, or market cap, is the market value of a company’s '
+    'outstanding shares. For one class of shares, multiply the price per share '
+    'by the number of shares held by all shareholders.',
     'To compare company sizes, multiply the price by the number of shares. '
     'Don’t compare share prices alone.',
     'indices',
     number: 15,
+    activityTitle: 'Compare company values',
     simple: 'Count all the shares, then multiply by the price of one.',
     deeper:
-        'Some indices only count the shares that are available for the public '
-        'to trade. This free-float value can be much smaller than the full '
-        'market cap.',
+        'A split can double the number of shares and halve the adjusted price. '
+        'The two changes cancel in the multiplication, so the split alone '
+        'leaves market cap unchanged.',
     steps: [
       'The company has 100 shares.',
       'Each share trades at ₹20.',
       'Multiply the two, and the market cap is ₹2,000.',
     ],
-    prediction: 'Which company has the bigger market cap?',
+    prediction:
+        'A is worth ₹2,000. If each share of B costs ₹50, how many would B '
+        'need to match A?',
     activity:
         'Change B’s share count. With fewer than 40 shares it’s smaller by '
         'market cap. At 40 it matches A because 40 × ₹50 = ₹2,000. Above 40 '
@@ -1082,9 +1072,7 @@ const guides = [
         '(100 × ₹20). Company B has 20 shares priced at ₹50, so its market '
         'cap is ₹1,000 (20 × ₹50). Even though B’s share price is higher, A '
         'is the larger company by market value.',
-    formula:
-        'Market cap = price × shares outstanding. In words: the price of one '
-        'share, multiplied by the number of shares that exist.',
+    formula: 'Market cap = price per share × number of shares outstanding',
     pitfall:
         'Market cap measures the market value of the shares only. What the '
         'company owes also matters when you want to value the whole business.',
@@ -1102,17 +1090,20 @@ const guides = [
     'amount.',
     'correlation',
     number: 16,
+    activityTitle: 'Compare two fuel bills',
     simple: 'Businesses that do similar work can run into the same problem.',
     deeper:
         'Two airlines may have bought fuel in advance in different quantities '
         'and at different prices. So the same change can hit their costs at '
         'different times and by different amounts.',
     steps: [
-      'Fuel becomes ₹2 more expensive per litre.',
-      'An airline that buys 100 litres pays ₹200 more.',
-      'Another airline that buys 50 litres pays ₹100 more.',
+      'Identify a shared cost, such as fuel.',
+      'Find how much each company buys at the new price.',
+      'Multiply that quantity by the price increase per unit.',
     ],
-    prediction: 'Do both airlines pay the same extra amount?',
+    prediction:
+        'A buys twice as many litres as B. If both pay the same increase per '
+        'litre, whose bill rises more?',
     activity:
         'Compare the bills as the extra cost per litre changes. At zero '
         'neither bill rises. At ₹4 per litre, A pays ₹400 extra and B pays '
@@ -1130,20 +1121,21 @@ const guides = [
     'What does a regular payment into a fund buy?',
     'You put in the same amount of money twice, and the second time you get '
     'more units. Why?',
-    'An index fund tries to follow an index. A systematic investment plan, or '
-    'SIP, is a way to put money into a fund regularly, such as the same '
-    'amount every month. So the fund decides what you own, and the SIP '
-    'decides when you pay in.',
+    'An index fund tries to match an index by holding a similar basket in '
+    'similar proportions. A systematic investment plan (SIP) is a schedule for '
+    'investing a set amount regularly. You can use a SIP to buy units of an '
+    'index fund.',
     'The fund decides what you own, and the SIP decides when your money goes '
     'in.',
     'indices',
     number: 17,
+    activityTitle: 'Compare two fund purchases',
     simple: 'A fixed amount buys more units when each unit costs less.',
     deeper:
-        'A regular schedule can’t prevent losses. A fund can also end up a '
-        'little behind its index because of its expenses and small tracking '
-        'differences. Trading actively on your own adds timing, selection and '
-        'trading costs on top.',
+        'At each purchase, divide the amount invested by the price per unit. '
+        'To find your average cost later, divide everything you paid by the '
+        'total units bought. A simple average of the two prices gives each '
+        'purchase equal weight even when you bought different quantities.',
     steps: [
       'You make a first payment of ₹500, when each unit costs ₹25.',
       'You make a second payment of ₹500, when each unit costs ₹20.',
@@ -1154,9 +1146,9 @@ const guides = [
     activity:
         'The second time, you get five more units. Each unit costs ₹5 less.',
     example:
-        'You put in ₹500 when each unit costs ₹25, so you get 20 units (₹500 '
-        '÷ ₹25). Next time you put in ₹500 again, but now each unit costs '
-        '₹20, so you get 25 units (₹500 ÷ ₹20).',
+        '₹500 at ₹25 buys 20 units. Another ₹500 at ₹20 buys 25. You now hold '
+        '45 units for ₹1,000. Your average cost is ₹1,000 ÷ 45, about ₹22.22 '
+        'per unit before charges.',
     pitfall:
         'Costs can leave a fund a bit behind its index, and a regular '
         'schedule can’t stop you from making a loss.',
@@ -1174,14 +1166,17 @@ const guides = [
     'Did a share split cost me half my money?',
     'The price of your share suddenly halves, but you now hold twice as many '
     'shares. Did you lose money?',
-    'Think of cutting the same pizza into twice as many slices. You still '
-    'have the same amount of pizza, just in smaller pieces. A share split '
-    'works the same way: each share is divided into several smaller shares.',
-    'After a split, compare the value of all your shares together, not the '
-    'price of a single share.',
+    'A two-for-one split turns every share into two shares. Your share count '
+    'doubles and so does the company’s total. Your fraction of the company '
+    'stays the same.',
+    'A split changes the share count and adjusted price while preserving your '
+    'ownership percentage.',
     'shares',
     number: 18,
-    simple: 'Twice as many slices can still be just one pizza.',
+    activityTitle: 'Trace a stock split',
+    simple:
+        'Cutting each slice in half doubles the pieces without changing the '
+        'size of the pizza.',
     deeper:
         'In a two-for-one split, the adjusted price is halved because there '
         'are now twice as many shares. If you compare the old, unadjusted '
@@ -1191,18 +1186,20 @@ const guides = [
       'The company does a two-for-one split, so each share becomes two.',
       'You now have two shares worth ₹100 each, if nothing else changes.',
     ],
-    prediction: 'What changes if the number of slices doubles?',
+    prediction:
+        'If your share count doubles in a split, what happens to the adjusted '
+        'price per share?',
     activity:
         'Compare the holding before and after. Before, 1 × ₹200 = ₹200. '
         'After, 2 × ₹100 = ₹200. The split alone changes how that total is '
         'divided.',
     example:
-        'You own one share worth ₹200. It splits into two shares. Each is now '
-        'worth ₹100 on an adjusted basis. You hold two shares at ₹100 each, '
-        'which is still ₹200 in total.',
+        'You own 10 of 100 shares at ₹200 each. After a two-for-one split you '
+        'own 20 of 200 at an adjusted ₹100 each. Both holdings represent 10% '
+        'of the business and a total value of ₹2,000 before any market move.',
     pitfall:
-        'Unlike pizza slices, shares keep trading, so the real price can move '
-        'up or down after the split.',
+        'Check whether a chart adjusts earlier prices for splits. An '
+        'unadjusted chart can make a two-for-one split look like a 50% loss.',
   ),
   Guide(
     'bonus_issue',
@@ -1215,6 +1212,7 @@ const guides = [
     'More shares on their own don’t create more value.',
     'corporate_actions',
     number: 19,
+    activityTitle: 'Count the bonus shares',
     simple: 'Everyone gets extra shares in the same proportion.',
     deeper:
         'Take a one-for-two bonus: for every two shares, you get one more, so '
@@ -1226,14 +1224,17 @@ const guides = [
       'You now have four shares worth ₹30 each, before the market moves the '
       'price.',
     ],
-    prediction: 'What happens to the value of your whole holding?',
+    prediction:
+        'A one-for-one bonus doubles your share count. What happens to the '
+        'adjusted value of the whole holding?',
     activity:
         'Compare 2 × ₹60 with 4 × ₹30. You have twice as many shares after a '
         'one-for-one bonus, and the same ₹120 is spread over all four.',
     example:
-        'You have two shares worth ₹60 each, so ₹120 in total. The company '
-        'gives a one-for-one bonus, so you now have four shares. In theory, '
-        'each is worth ₹30 (₹120 ÷ 4). Your total is still ₹120.',
+        'You hold 12 shares at ₹60. A one-for-two bonus gives you 12 ÷ 2 = 6 '
+        'extra shares. Spread the same ₹720 value over 18 shares to get a '
+        'theoretical ₹40 per share. Everyone’s count grew in the same '
+        'proportion, so your ownership percentage is unchanged.',
     pitfall:
         'A bonus adds new shares, while a split divides the existing ones. '
         'Neither one guarantees what the share price will do next.',
@@ -1245,51 +1246,52 @@ const guides = [
     'shares. Where did it come from?',
     'A company can choose to share some of its cash with the people who own '
     'its shares. That payment is called a cash dividend.',
-    'Look at both parts: the cash you receive and any change in the share’s '
-    'value.',
+    'Add the dividend to the change in your holding’s value to measure the '
+    'combined result.',
     'bonus_issue',
     number: 20,
+    activityTitle: 'Add up the shares and cash',
     simple: 'The company sends some of its cash to its owners.',
     deeper:
         'Whether you receive a dividend depends on the company’s record date '
         'and on the settlement schedule. A dividend paid in the past doesn’t '
         'promise that another one will follow.',
     steps: [
-      'You hold ten shares worth ₹30 each.',
-      'The company pays a dividend, which is a part of its profit paid out in '
-      'cash, of ₹3 per share.',
-      'You receive ₹30 in cash, before tax.',
+      'You qualify for a dividend on ten shares.',
+      'The company declares ₹3 per share.',
+      'Multiply 10 by ₹3 to get ₹30 before tax.',
     ],
-    prediction: 'How much cash comes from ten shares?',
+    prediction:
+        'Ten shares pay ₹3 each. If the price also falls ₹3 per share, how '
+        'does your combined value change?',
     activity:
         'Before the dividend, your ten shares are worth ₹300. If the price '
         'adjusts by exactly ₹3 per share, you have ten at ₹27 plus ₹30 cash. '
         'That’s ₹270 + ₹30 = ₹300 before tax and other changes.',
     example:
-        'You hold ten shares, and the company pays ₹3 for each share. You '
-        'receive ₹30 (₹3 × 10), before any tax.',
+        'Ten shares initially worth ₹30 each fall to ₹26 each. Add the ₹30 '
+        'dividend to your ₹260 holding. The combined value is ₹290 before tax, '
+        '₹10 below the initial ₹300 despite the cash payment.',
     pitfall:
         'After paying, the company has less cash, so the share price can '
         'adjust too.',
   ),
   Guide(
     'levels',
-    'Where would I get in, cut a loss and get out?',
-    'Say you buy a share at ₹100. Before you do, ask yourself: at what price '
-    'would you walk away if things go badly, and at what price would you be '
-    'happy to sell if things go well?',
-    'A trade plan has three prices. Your entry price is the price you buy at. '
-    'Your stop loss is the price where you’ve decided to sell if the share falls, '
-    'so that a loss doesn’t keep growing. Your target is the '
-    'price where you hope to sell and take your gain. Once you have all '
-    'three, you can compare how much you’re risking with how much you could '
-    'gain. That comparison is called the risk-to-reward ratio.',
-    'Risk vs gain shows how much you could gain for every ₹1 you risk.',
+    'How do I compare a planned loss with a potential gain?',
+    'You buy a share at ₹100 and plan to sell if it falls to ₹90 or rises to '
+    '₹120. How far is each exit from your entry?',
+    'For a share you buy, measure both distances from the entry price. '
+    'Subtract the stop loss from the entry to find the planned loss. Subtract '
+    'the entry from the target to find the potential gain. Comparing the two '
+    'gives the risk-to-reward ratio.',
+    'Risk vs gain compares the potential gain with each ₹1 of planned loss.',
     'gap_stop',
     number: 21,
+    activityTitle: 'Adjust the entry, stop and target',
     simple:
-        'Write down three things before you buy: what you pay, the price '
-        'where you’d cut a loss, and the price where you hope to sell.',
+        'Start at the purchase price. Compare the distance down to the stop '
+        'with the distance up to the target.',
     deeper:
         'If you could gain twice what you risk, the app shows Risk ₹1, '
         'Gain ₹2.00. That’s a risk-to-reward ratio of 1 to 2.',
@@ -1307,29 +1309,29 @@ const guides = [
         'As it moves closer to the target, there’s less to gain and more to '
         'lose if both other prices stay fixed.',
     example:
-        'You buy at ₹100 and set a stop loss at ₹90. If the stop loss is hit, you lose '
-        '₹10 on each share. You also plan to sell at ₹120, which would give '
-        'you ₹20 on each share. That’s twice the loss you planned for, so '
-        'the risk-to-reward ratio is 1 to 2.',
+        'With a ₹100 entry, ₹90 stop loss and ₹120 target, the planned loss is '
+        '₹10 and the potential gain is ₹20 per share. Divide both by ₹10. A '
+        'risk-to-reward ratio of 1 to 2 means ₹2 of potential gain per ₹1 of '
+        'planned loss, before costs.',
     formula: 'Risk = ₹100 − ₹90 = ₹10\nGain = ₹120 − ₹100 = ₹20',
     pitfall:
-        'A stop loss is only a plan, not a promise. If the price jumps past it, '
-        'you may not get to sell at your stop loss price. The next lesson shows '
-        'how that happens.',
+        'The ratio assumes a sale at the chosen level. If the price jumps past '
+        'your stop loss, the actual loss can be larger.',
   ),
   Guide(
     'gap_stop',
     'Why did my sale go through below my stop loss?',
     'You set your stop loss at ₹90. But when it triggered, your shares sold at '
     '₹84. What happened?',
-    'When the price touches your stop loss, that triggers an order to sell. But a '
-    'trigger doesn’t decide the price you get. The price you actually get '
-    'depends on what buyers are willing to pay at that moment. If the price '
-    'has dropped fast, the buyers may be at ₹84, not ₹90.',
-    'A stop loss only starts the order. The price you get comes from the buyers '
-    'who are actually there.',
+    'A sell stop-market order activates when the traded price reaches or falls '
+    'below its trigger. The order then seeks the best available bids. If a '
+    'price gap puts those bids below the trigger, the sale can happen at a '
+    'lower price.',
+    'The trigger activates the order. The available bids and order type '
+    'determine whether it sells and at what price.',
     'order_types',
     number: 22,
+    activityTitle: 'Compare three opening prices',
     simple:
         'You can only sell at a price that some buyer is actually willing to '
         'pay.',
@@ -1338,14 +1340,13 @@ const guides = [
         'price. Your final average price then depends on how many shares each '
         'buyer takes.',
     steps: [
-      'Your stop loss trigger is ₹90.',
-      'The market opens at ₹84, which is below your stop loss.',
-      'Your sale happens at ₹84, so you lose ₹6 more per share than you '
-      'planned.',
+      'You buy at ₹100 and set a sell stop-market trigger at ₹90.',
+      'The first trade next morning is at ₹84. That crosses the trigger.',
+      'In this example a buyer takes your share at ₹84.',
     ],
     prediction:
-        'Compare three openings after a ₹96 close. When does the stop loss '
-        'trigger?',
+        'A sell stop triggers at ₹90 or below. What changes if the first trade '
+        'is at ₹96, ₹90 or ₹84?',
     activity:
         'Open at ₹96. The price is above the stop loss. No sale happens at the '
         'open.\n\n'
@@ -1355,10 +1356,9 @@ const guides = [
         'assumes the market order finds a buyer at the open. The lower the '
         'opening fill, the bigger the loss.',
     example:
-        'You buy at ₹100 and plan to lose at most ₹10 per share. The price '
-        'drops suddenly, and your market order sells at ₹84. That’s a ₹16 '
-        'loss per share (₹100 − ₹84), before fees, which is more than the ₹10 '
-        'you planned for.',
+        'At a ₹90 sale, the loss on a ₹100 purchase would be ₹10. At ₹84 it is '
+        '₹100 − ₹84 = ₹16 before fees. The gap added ₹6 per share to the '
+        'planned loss.',
     pitfall:
         'If you use a stop loss with a price limit, your order may not sell at all '
         'when the market jumps past that limit. You’d be left holding the '
@@ -1369,28 +1369,28 @@ const guides = [
     'What if the price touched both my stop loss and my target in one day?',
     'You were away all day. When you check, the price touched both your stop loss '
     'and your target. So did you win or lose?',
-    'To find out, you need to know which happened first. If the price fell to '
-    'your stop loss first and you sold there, you were out of the trade. A rise to '
-    'your target afterwards can’t change that, because you no longer own '
-    'the share.',
+    'In this example a sale happens at the first exit level reached. A stop '
+    'loss first locks in a loss. A target first locks in a gain. If neither '
+    'price is reached, the position stays open. A daily high and low alone can '
+    'leave the sequence unknown.',
     'The order in which prices happen matters just as much as the prices '
     'themselves.',
     'candlesticks',
     number: 23,
+    activityTitle: 'Follow three price paths',
     simple: 'Once you’ve sold, a later rise doesn’t change your result.',
     deeper:
-        'Two different days can show the same high, low, opening and closing '
-        'prices, yet the prices may have moved in a different order. To know '
-        'the order, you need time-stamped trades or a clear rule that settles '
-        'it.',
+        'Time-stamped trades can reveal which level the market reached first. '
+        'Your own trade confirmation shows whether your order filled and at '
+        'what price.',
     steps: [
       'The price starts at ₹100.',
       'Along the way, it trades down to ₹89.',
       'If it then closes at ₹105, that closing price hides the earlier dip.',
     ],
     prediction:
-        'With a ₹90 stop loss and a ₹120 target, which of these three routes ends '
-        'the trade?',
+        'With a ₹90 stop loss and a ₹120 target, which routes close the trade '
+        'and which leave it open?',
     activity:
         'Stop loss first. ₹100 → ₹103 → ₹98 → ₹95 → ₹90. The example closes down '
         '10%.\n\n'
@@ -1398,33 +1398,32 @@ const guides = [
         'Neither. ₹100 → ₹106 → ₹97 → ₹110 → ₹103. The trade stays open. ₹103 '
         'is the latest price, so there’s no final sale result.',
     example:
-        'The price starts at ₹100. It trades at ₹90 first, then goes up to '
-        '₹120. If you sold at ₹90, the later rise to ₹120 can’t undo your '
-        '₹10 loss.',
-    pitfall: 'A day’s high and low don’t tell you which one came first.',
+        'Both days open at ₹100 and close at ₹105. On day A the path goes to '
+        '₹90 then ₹120. On day B it goes to ₹120 then ₹90. Assuming a sale at '
+        'the first level touched, A loses ₹10 and B gains ₹20 per share before '
+        'charges.',
+    pitfall:
+        'A trade at your chosen price proves that someone traded there. Your '
+        'own order may still have been waiting.',
   ),
   Guide(
     'potential_return',
     'What does "potential return" really tell me?',
     'Next to a recommendation you see a percentage. Is it the chance that the '
     'recommendation will work?',
-    'No, it isn’t. Start with your entry price. Then work out how far the '
-    'price would need to rise to reach your target. Express that '
-    'rise as a percentage of your entry price, and you have the potential '
-    'return.',
-    'The percentage tells you how far the price would have to travel, not how '
-    'likely it is to get there.',
+    'Potential return measures the change from the entry price to the target. '
+    'For a purchase, subtract the entry from the target, divide by the entry '
+    'and multiply by 100 to express the result as a percentage.',
+    'Potential return measures the percentage rise needed to reach the target. '
+    'It gives no odds of reaching it.',
     'levels',
     number: 24,
-    simple:
-        'The number tells you how big the possible gain is, not how likely it '
-        'is.',
+    activityTitle: 'Move the target',
+    simple: 'A 20% target means a ₹20 rise for every ₹100 of entry price.',
     deeper:
-        'The entry price is the base you divide by. If you divided by the '
-        'target instead, you’d be measuring the move backwards from the '
-        'finish, which gives a different number. Either way, potential return '
-        'is the analyst’s expectation of how far the price could move. It is '
-        'not a promise, and it is not an assured return.',
+        'A ₹20 rise on ₹80 is 25%. Using the ₹100 target as the base would '
+        'give 20%, which describes the fall from ₹100 back to ₹80. The '
+        'starting price determines the percentage.',
     steps: [
       'Your entry price is ₹100.',
       'Your target is ₹120.',
@@ -1436,8 +1435,9 @@ const guides = [
         '₹120 is 20% higher. Changing the target changes the calculation. It '
         'can’t make a buyer appear at either price.',
     example:
-        'The price goes from ₹100 to ₹120, a gap of ₹20. Divide ₹20 by the '
-        'starting ₹100 and you get 20%.',
+        'A ₹100 entry and ₹120 target give a potential return of 20%. If the '
+        'actual purchase costs ₹110, reaching the same target would earn ₹10. '
+        'That is ₹10 ÷ ₹110 × 100, about 9.1% before fees.',
     formula: '(Target − entry price) ÷ entry price × 100',
     pitfall:
         'This calculation assumes you can actually trade at both prices, and '
@@ -1448,34 +1448,40 @@ const guides = [
     'Can I lose more often than I win and still break even?',
     'You finish three trades, and only one of them made money. Does that mean '
     'you’re losing overall?',
-    'Your win rate counts how often you make a gain. But it doesn’t tell you '
-    'how much you gain or lose each time. What you end up with depends on the '
-    'size of your wins and losses, so you need to count rupees as well as '
-    'wins.',
-    'Count the rupees, not just the number of wins.',
+    'Win rate is the number of profitable trades divided by all trades, '
+    'expressed as a percentage. To see whether you broke even, compare the '
+    'rupees gained across the wins with the rupees lost across the losses.',
+    'A low win rate can break even when the average win is large enough.',
     'expectancy',
     number: 25,
+    activityTitle: 'Combine wins and losses',
     simple: 'One big win can pay for two small losses.',
     deeper:
-        'Let R be your average gain divided by your average loss. If R is 2, '
-        'each win is twice as big as each loss, so one win covers two losses, '
-        'before costs.',
+        'Divide the average win by the size of the average loss. With an '
+        'average win of ₹12 and an average loss of ₹8, that is ₹1.50 gained '
+        'per ₹1 lost. Individual trades can be quite different from those '
+        'averages.',
     steps: [
       'You have two losses of ₹10 each.',
       'Then you have one gain of ₹20.',
       'Across the three trades, the gain cancels out the losses, before costs.',
     ],
-    prediction: 'Out of 100 trades, what if you win 40 and lose 60?',
+    prediction:
+        'Each win earns ₹20 and each loss costs ₹10. What is the result of 40 '
+        'wins and 60 losses before fees?',
     activity:
         'With ₹20 per win and ₹10 per loss, 40 wins bring in ₹800 and 60 '
         'losses cost ₹600. That leaves ₹200, or ₹2 per trade. Change the '
         'gain for each ₹1 risked. Smaller wins mean you need more of them '
         'to cover the losses.',
     example:
-        'You lose ₹10 twice, which is ₹20 lost. Then you win ₹20 once. The '
-        '₹20 gain cancels the ₹20 of losses, so winning just one trade in '
-        'three leaves you at break even, before costs.',
-    formula: 'Break-even win rate = 1 ÷ (1 + R)',
+        'Three trades lose ₹6, lose ₹14 and gain ₹20. The average loss is ₹10. '
+        'The one win covers both losses, so a win rate of 1 in 3, or about '
+        '33.3%, breaks even before costs.',
+    formula:
+        'Break-even win rate before costs = average loss ÷ (average win + '
+        'average loss) × 100\nUse positive amounts for both. With ₹20 wins and '
+        '₹10 losses, ₹10 ÷ ₹30 × 100 ≈ 33.3%.',
     pitfall: 'Fees and price gaps can tip this balance into a loss.',
   ),
   Guide(
@@ -1483,13 +1489,14 @@ const guides = [
     'Why does it take a 100% gain to recover from losing half?',
     'You start with ₹100 and lose half of it. How much do you now need to '
     'earn to get back to ₹100?',
-    'You have ₹50 left. Any gain from here is measured against that smaller '
-    '₹50, not the original ₹100. So you need a much bigger percentage to '
-    'climb back.',
+    'After a loss, divide the amount you need to recover by the money left and '
+    'multiply by 100. The same rupee amount is a larger percentage of a '
+    'smaller balance.',
     'The less money you have left, the bigger the percentage gain you need to '
     'get back to where you started.',
     'compounding',
     number: 26,
+    activityTitle: 'Find the gain needed to recover',
     simple: 'To turn ₹50 back into ₹100, you have to double it.',
     deeper:
         'It’s tempting to add a loss percentage and a gain percentage '
@@ -1502,16 +1509,16 @@ const guides = [
       'To get back to ₹100, you need a 100% gain.',
     ],
     prediction:
-        'Do small and large losses take equally large percentage gains to '
-        'reverse?',
+        'After a 20% loss, would a 20% gain bring the balance back to its '
+        'starting point?',
     activity:
         'With no loss, you have nothing to recover. Lose 10% and you need '
         'about 11.1% on the ₹90 left. A 20% loss needs 25%, a 50% loss needs '
         '100%, and a 75% loss needs 300%. That’s why the recovery curve gets '
         'steeper.',
     example:
-        'To get back to ₹100, you must earn ₹50 on your remaining ₹50. '
-        'That’s doubling your money, a 100% gain.',
+        'A fall from ₹100 to ₹25 loses ₹75. To recover, the ₹25 left must earn '
+        '₹75. Divide ₹75 by ₹25 and multiply by 100. That’s a 300% gain.',
     formula: 'Gain needed = amount lost ÷ amount left × 100',
     pitfall:
         'A 50% rise on ₹50 adds only ₹25, so you’d be at ₹75, still short of '
@@ -1522,12 +1529,14 @@ const guides = [
     'Can two equal gains give different returns?',
     'You and a friend each made ₹50. But you started with different amounts. '
     'Did you do equally well?',
-    'Your gain is simply the change in rupees. A percentage return compares '
-    'that change with the money you started with. So the same ₹50 looks '
-    'bigger as a percentage when it was earned on a smaller starting amount.',
-    'The same gain makes a bigger percentage on a smaller starting amount.',
+    'An absolute return measures the percentage change over the entire holding '
+    'period. For a single purchase and sale with no other payments, divide the '
+    'rupee gain or loss by the purchase amount and multiply by 100.',
+    'Divide the change by the starting amount to compare gains on different '
+    'sums.',
     'annualised',
     number: 27,
+    activityTitle: 'Compare the same rupee gain',
     simple: 'Earning ₹50 means more if you started with less.',
     deeper:
         'A percentage on its own hides how much money was involved, unless '
@@ -1540,7 +1549,9 @@ const guides = [
       '₹50 divided by ₹500 is 10%. That’s your absolute return, the plain '
       'gain as a percentage of what you put in.',
     ],
-    prediction: 'Whose ₹50 gain is a bigger percentage?',
+    prediction:
+        'Which gives the higher percentage return, a ₹50 gain on ₹500 or the '
+        'same gain on ₹1,000?',
     activity:
         'Keep the gain at ₹50 and change the starting amount. With ₹100 it’s '
         'a 50% return, with ₹500 it’s 10%, and with ₹1,000 it’s 5%. The rupee '
@@ -1550,7 +1561,8 @@ const guides = [
         'is 5% (50 ÷ 1,000).',
     formula: 'Gain ÷ starting amount × 100',
     pitfall:
-        'Comparing returns over different lengths of time can mislead you.',
+        'A 30% return over three years describes all three years together. It '
+        'says nothing about the return in any one year.',
     pair: (
       first: 'Gain on ₹500',
       a: 10,
@@ -1571,20 +1583,20 @@ const guides = [
     'number of shares you hold.',
     'gap_stop',
     number: 28,
+    activityTitle: 'Change the distance to the stop',
     simple: 'Twice the shares means twice the loss for the same fall in price.',
     deeper:
-        'If you round the number of shares up, you can end up above the '
-        'amount you set aside. And if your sale happens at a worse price than '
-        'planned, the loss per share grows. This calculation is a made-up '
-        'budget that works only under the assumptions you put in.',
+        'A budget of ₹50 with ₹8 of planned loss per share gives 6.25 shares. '
+        'With whole shares, six fit at ₹48. Seven would risk ₹56. The money '
+        'needed to buy even six shares can be a separate constraint.',
     steps: [
       'Your entry price and your stop loss are ₹5 apart.',
       'In this example, you hold 20 shares.',
       'Your planned risk is ₹100 (₹5 × 20), before any price gaps and fees.',
     ],
     prediction:
-        'What happens if you move the stop loss farther away but keep the same '
-        'budget?',
+        'If the distance to your stop doubles, how many shares fit the same '
+        'loss budget?',
     activity:
         'With ₹10,000, a hypothetical 1% budget is ₹100. At ₹100 entry and '
         '₹95 stop loss, 20 shares cost ₹2,000. A ₹110 sale would earn ₹200 before '
@@ -1614,11 +1626,13 @@ const guides = [
     'result.',
     'personal_results',
     number: 29,
+    activityTitle: 'Subtract the costs',
     simple: 'What you keep is what you made, minus what you spent.',
     deeper:
-        'The price you actually get can differ from the price you expected. '
-        'That difference is called slippage. Your broker’s contract note '
-        'shows the real trade price and every charge.',
+        'Slippage is the difference between the expected price and your fill. '
+        'Check the fill and charges on the broker’s contract note. If your '
+        'calculation already uses the actual fill, subtracting slippage again '
+        'would count the same difference twice.',
     steps: [
       'The price move gives you a ₹40 gain.',
       'Costs take ₹15 of it.',
@@ -1636,8 +1650,9 @@ const guides = [
         'equal the expected gain, you break even. If they exceed it, the '
         'difference is your loss.',
     example:
-        'You earn ₹20 before fees, then pay ₹25 in costs. ₹20 − ₹25 leaves '
-        'you with a ₹5 loss.',
+        'Ten shares bought at ₹100 sell at ₹100.40 instead of the expected '
+        '₹102. The gross gain is ₹0.40 × 10 = ₹4. Subtract ₹9 in example '
+        'charges and the net result is a ₹5 loss.',
     pitfall: 'Charges differ by broker, by product and by date.',
   ),
   Guide(
@@ -1652,6 +1667,7 @@ const guides = [
     'much into a short streak.',
     'expectancy',
     number: 30,
+    activityTitle: 'Compare short and long runs',
     simple: 'With only a few tries, a rare result can look normal.',
     deeper:
         'In this simple model, earlier flips don’t change the next one. '
@@ -1670,9 +1686,10 @@ const guides = [
         'batch’s running balance. New batches can look quite different with '
         'the same odds.',
     example:
-        'Imagine a game where heads pays you ₹1 and tails costs you ₹1. Four '
-        'heads in a row earn you ₹4. A later run of four tails would take all '
-        'of it back.',
+        'A game pays ₹1 for heads and costs ₹1 for tails. Four heads in the '
+        'first four tosses give you ₹4 and a 100% win rate. If 50 of the first '
+        '100 tosses are heads in total, your win rate is now 50% and the net '
+        'result is ₹0.',
     pitfall:
         'A fair coin has fixed odds and every flip is independent. Real '
         'markets are different, because conditions can change.',
@@ -1682,14 +1699,14 @@ const guides = [
     'What does an "average result" leave out?',
     'Two sets of trades end with the same total. But one of them had a long '
     'run of losses along the way. Are they really the same?',
-    'Imagine playing the same game many times. The average amount you’d '
-    'expect to win or lose each time is called expectancy. It’s a useful '
-    'summary, but it says little about what the next result will be, or what '
-    'the ride is like along the way.',
+    'An observed average spreads the actual result over all trades. Expectancy '
+    'is a model’s average per trade, based on the chances and sizes of gains '
+    'and losses. A short run can finish far above or below it.',
     'An average tells you little about the next result, or about the path you '
     'took to get there.',
     'losing_streak',
     number: 31,
+    activityTitle: 'Reorder wins and losses',
     simple:
         'Spread the total gain or loss equally across all your tries, and '
         'that’s the average.',
@@ -1716,11 +1733,13 @@ const guides = [
         'fresh sets. The actual win counts and longest losing runs can '
         'differ.',
     example:
-        'You make four gains of ₹20, which is ₹80 in total. You also make six '
-        'losses of ₹10, which is ₹60 in total. Over the ten tries you’re up '
-        '₹20 (₹80 − ₹60). Spread over ten tries, that’s an average gain of '
-        '₹2 per try.',
-    formula: '(Total gains − total losses) ÷ number of attempts',
+        'Suppose each trade has a 40% chance of gaining ₹20 and a 60% chance '
+        'of losing ₹10. The gain contributes ₹8 on average and the loss takes '
+        'away ₹6. That gives an expectancy of ₹2 before costs, even though no '
+        'trade in this model earns exactly ₹2.',
+    formula:
+        'Expectancy = chance of a win × average gain − chance of a loss × '
+        'average loss\n0.4 × ₹20 − 0.6 × ₹10 = ₹2',
     pitfall:
         'Even with a positive average, a bad order of losses can be painful '
         'to live through.',
@@ -1730,20 +1749,20 @@ const guides = [
     'Why don’t equal rises and falls cancel each other out?',
     'You gain 20% one month and lose 20% the next. Are you back where you '
     'started?',
-    'No. Each percentage change is applied to the balance you have now, not '
-    'the balance you started with. This is called compounding. The gain and '
-    'the loss have different starting points, so they don’t cancel out.',
+    'Compounding applies each percentage change to the latest balance. A gain '
+    'increases the amount exposed to the next change. An equal percentage fall '
+    'then takes away more rupees than the gain added.',
     'Every percentage change starts from a new base, so ups and downs of the '
     'same size don’t cancel.',
     'annualised',
     number: 32,
+    activityTitle: 'Compare two growth paths',
     simple:
         'You earn or lose money on whatever amount you have at that moment.',
     deeper:
-        'A final balance can hide a deep drop along the way. Drawdown '
-        'measures how far you’ve fallen from the highest point you’d '
-        'reached. Look at the path and the lowest point, as well as the final '
-        'balance.',
+        'If ₹100 rises to ₹150 and then falls to ₹120, the drop from the peak '
+        'is ₹30. Divide by the peak of ₹150 to get a 20% drawdown. You can be '
+        'ahead overall while still being below your best balance.',
     steps: [
       'You start with ₹1,000.',
       'A 10% gain adds ₹100.',
@@ -1776,10 +1795,11 @@ const guides = [
     'ended up at the same final amount. That steady yearly rate is called the '
     'annualised return. It smooths out the bumps between your starting amount '
     'and your final amount.',
-    'A yearly rate is a smoothed-out summary of the journey between two '
-    'amounts.',
+    'Annualised return is the constant yearly rate that connects the start and '
+    'end values through compounding.',
     'compounding',
     number: 33,
+    activityTitle: 'Track two years of growth',
     simple:
         'Picture the same rate every year, leading to the same final amount.',
     deeper:
@@ -1798,8 +1818,10 @@ const guides = [
         'Year two starts with ₹100 more than year one did. That extra ₹100 '
         'earns another ₹10 of its own.',
     example:
-        'At 10% a year, ₹1,000 earns ₹100 in year one. In year two, the 10% '
-        'is applied to ₹1,100, so you earn ₹110 and end up with ₹1,210.',
+        'Start with ₹1,000 and finish two years later at ₹1,210 with no '
+        'deposits or withdrawals. Try 10% a year. ₹1,000 grows to ₹1,100, then '
+        '₹1,210. The annualised return is 10% even though the total gain is '
+        '21%.',
     pitfall:
         'The real years may have included losses along the way, even if the '
         'yearly rate looks smooth.',
@@ -1820,9 +1842,11 @@ const guides = [
     'diversification. Owning several companies doesn’t always do that. If '
     'they all depend on the same thing, one event can hurt all of them at '
     'once.',
-    'Count the risks your holdings share, not just how many holdings you have.',
+    'Look for shared risks. A single shock can affect several holdings at '
+    'once.',
     'correlation',
     number: 34,
+    activityTitle: 'Compare one holding with five',
     simple: 'Five companies can all depend on one thing.',
     deeper:
         'Putting equal amounts in each company describes how you started. '
@@ -1842,8 +1866,9 @@ const guides = [
         'fall together. The loss is ₹50 however many times you divided the '
         '₹500.',
     example:
-        'You hold ₹100 in each of five shares. A 10% fall in just one costs '
-        'you ₹10. But the same 10% fall in all five costs you ₹50.',
+        'With ₹100 in each of five companies, a 10% fall in one costs ₹10. '
+        'That is ₹10 ÷ ₹500 × 100 = 2% of the portfolio. If all five fall 10%, '
+        'the loss rises to ₹50, or 10% of the portfolio.',
     pitfall:
         'Even companies that seem unrelated can fall together in a broad '
         'market drop.',
@@ -1853,48 +1878,57 @@ const guides = [
     'How closely do my shares move together?',
     'You notice that two of your shares often rise on the same days. Is that '
     'a pattern?',
-    'Line up the daily changes of your two shares. Do they tend to rise and '
-    'fall together, or do they move in opposite directions? Correlation '
-    'measures how closely linked their moves are.',
+    'Correlation measures how two sets of returns move together. Positive '
+    'correlation means higher returns on one tend to coincide with higher '
+    'returns on the other. With negative correlation, higher returns on one '
+    'tend to coincide with lower returns on the other.',
     'Compare many moves over the same dates before saying two shares move '
     'together.',
     'diversification',
     number: 35,
-    simple: 'Do the two prices tend to rise and fall at the same time?',
+    activityTitle: 'Compare daily returns',
+    simple:
+        'Compare each day’s percentage changes for both shares. Do the larger '
+        'gains tend to arrive together?',
     deeper:
         'A link you measured during calm months can change during a crisis. '
         'Correlation describes only the period you measured. It can’t '
         'promise how two holdings will behave when conditions change.',
     steps: [
-      'Collect the price changes of two things over the same dates.',
-      'Compare how they move together.',
-      'Check whether that pattern stays the same over time.',
+      'Choose the same trading days for both shares.',
+      'Calculate each day’s percentage change from the previous close.',
+      'Pair the returns by date and compare the pattern across many dates.',
     ],
     prediction:
-        'What happens to the combined amount if the changes cancel out?',
+        'Which share rises and falls with A over these four days?',
     activity:
-        '₹105 and ₹95 still add up to ₹200. One day tells you very little '
-        'about how often the two move together.',
+        'Start with A’s best and worst days. B has its best and worst days '
+        'on those dates too. C has them in reverse.\n\n'
+        'D moves with A twice and against it twice. For these particular '
+        'returns the linear correlation is zero. The sizes of the changes '
+        'matter as well as their signs.',
     example:
-        'One ₹100 share rises ₹5, while another ₹100 share falls ₹5. '
-        'Together, they still add up to ₹200 on that day, because the changes '
-        'cancel out.',
+        'Two shares start at ₹100. Over three days A returns +5%, −2% and +1%. '
+        'B returns −5%, +2% and −1% on those same days. Their returns move in '
+        'opposite directions each time. That illustrates negative correlation '
+        'over this short sample.',
     pitfall:
-        'One day is far too short to show a pattern, and old patterns can '
-        'change.',
+        'Two shares can have the same average return even if their good days '
+        'never coincide. Averages discard the dates you need to compare.',
   ),
   Guide(
     'tax_basics',
     'Why can two gains be taxed differently?',
     'You make the same amount of money on shares and on a futures contract. '
     'Will the tax be the same?',
-    'Not necessarily. When you sell shares you held as an investment, the '
-    'profit can count as a capital gain. How long you held them helps decide '
-    'whether it’s a short-term or a long-term gain. Other kinds of income '
-    'can be treated in different ways.',
+    'In India, a gain on shares held as an investment can be a capital gain. '
+    'The purchase and sale dates help determine whether it is short term or '
+    'long term. A futures trade carried out as part of a business can fall '
+    'under business income instead.',
     'Work out what type of income it is before you look up any tax rate.',
     'holding_styles',
     number: 36,
+    activityTitle: 'Compare two sources of income',
     simple: 'How you made the money matters as much as how much you made.',
     deeper:
         'Short-term and long-term capital gains are often called STCG and '
@@ -1914,9 +1948,10 @@ const guides = [
         'transaction qualify. Business income can involve different '
         'record-keeping and filing requirements.',
     example:
-        'You buy a share at ₹100 and sell it at ₹130, which gives you a ₹30 '
-        'gain. A ₹30 gain on a futures contract is the same amount, but the '
-        'two may belong in different tax categories.',
+        'You buy an investment share for ₹100 and sell it for ₹130. For this '
+        '₹30 gain, keep the two dates to work out the holding period. For a '
+        '₹30 gain on a business futures trade, the contract and exchange '
+        'records help establish which rules apply.',
     pitfall:
         'The tax year, your own situation and the type of transaction all '
         'matter. Check the official guidance for that year, or ask a '
@@ -1929,14 +1964,14 @@ const guides = [
     'How do I read a recommendation card?',
     'You open Investee and see three prices next to a company’s name. What '
     'do they mean?',
-    'The card shows three prices set by the research analyst: an entry price, '
-    'a stop loss and a target. The note '
-    'underneath explains the analyst’s reasoning. It’s best to read the '
-    'prices together with the reason and the date. The card is the analyst’s '
-    'view, not a promise of any result.',
+    'The stock symbol identifies the security. The publication date tells you '
+    'when the analyst issued the recommendation. Read the entry, stop loss and '
+    'target as a plan, then check the rationale for the evidence behind it and '
+    'look for later updates.',
     'Read the prices, the reason and the date together.',
     'rationale',
     number: 37,
+    activityTitle: 'Read a sample recommendation',
     simple:
         'The three prices describe a plan. Nothing has been bought for you.',
     deeper:
@@ -1949,7 +1984,9 @@ const guides = [
       'Then read the price levels it publishes.',
       'Finally, check the reasoning behind it and any updates posted later.',
     ],
-    prediction: 'How would you read this fictional buy recommendation?',
+    prediction:
+        'Which prices does the dial compare, and what evidence supports the '
+        'analyst’s target?',
     activity:
         'DEMO · Sample. DEMO is a made-up stock symbol. Look for the '
         'publication date on a current recommendation. “Revised” means '
@@ -1969,9 +2006,10 @@ const guides = [
         '₹120. The dial compares those two distances. It can’t predict which '
         'price, if either, the stock will reach.',
     example:
-        'The entry price is ₹100. A stop loss at ₹90 is ₹10 below the entry price '
-        '(₹100 − ₹90). A target of ₹120 is ₹20 above it (₹120 − '
-        '₹100).',
+        'A ₹100 entry is ₹10 above the ₹90 stop loss and ₹20 below the ₹120 '
+        'target. That gives ₹2 of potential gain per ₹1 of planned loss. At an '
+        'actual purchase price of ₹105, those distances would both be ₹15 '
+        'before costs.',
     pitfall:
         'Opening a recommendation doesn’t place any order in your account. '
         'And a recommendation never assures a return. Investments based on it '
@@ -1986,10 +2024,11 @@ const guides = [
     'The reason behind a recommendation is called its rationale. A good way '
     'to read it is to separate what has already happened from what still '
     'needs to happen for the recommendation to work.',
-    'Look for three things: the fact, the assumption, and what would change '
-    'the conclusion.',
+    'Separate the evidence from the assumption and identify what would change '
+    'the forecast.',
     'research_limits',
     number: 38,
+    activityTitle: 'Find the assumptions',
     simple: 'What has to happen for this forecast to come true?',
     deeper:
         'Saying the same claim in a more confident tone adds no new evidence. '
@@ -2015,9 +2054,10 @@ const guides = [
         'quarter and orders wait until then, the bakery gets none of those '
         'extra sales this month.',
     example:
-        'Two cafés agree to buy ₹500 of bread from the bakery each month. If '
-        'both start ordering, that adds ₹1,000 in sales (₹500 × 2). That’s '
-        'still an "if", because it only happens once they start.',
+        'Two cafés sign up for ₹500 of bread each month. The forecast includes '
+        '₹1,000 of new monthly sales. If only one café opens on time, the '
+        'bakery gains ₹500 that month. Check the opening dates to see whether '
+        'the forecast still holds.',
     pitfall:
         'A signed agreement on its own doesn’t tell you when the orders will '
         'actually begin.',
@@ -2027,25 +2067,21 @@ const guides = [
     'Who wrote this report, and what’s in it for them?',
     'A research analyst writes about a bakery. In the past year, that same '
     'bakery also paid the analyst for another service. Does that matter?',
-    'The analyst might have a reason to speak well of the bakery. A note that '
-    'tells you about links like this is called a disclosure. SEBI’s rules '
-    'require a research analyst to disclose things like a financial interest '
-    'in the company, owning 1% or more of it at the end of the previous '
-    'month, any payment received from the company in the past 12 months, and '
-    'any other important conflict of interest. So when you read research, '
-    'look at who wrote it, the date and any ties they have, along with the '
-    'evidence itself.',
+    'A disclosure describes interests or relationships that could affect an '
+    'analyst’s judgement. For example, a company might pay the analyst for '
+    'other work. Read the disclosure to identify that possible conflict, then '
+    'check what evidence supports the forecast.',
     'Check the author, the date and any ties, alongside the evidence.',
     'verify_registration',
     number: 39,
+    activityTitle: 'Spot a possible conflict',
     simple: 'Who wrote it, and who pays them?',
     deeper:
-        'A registration number alone can’t tell you whether an assumption is '
-        'sound. SEBI registration shows that someone is registered as a '
-        'research analyst. It does not guarantee how good their research is '
-        'or give any assurance of returns. Look for where each estimate comes '
-        'from, which time period it covers, and any relationships mentioned. '
-        'Also keep any later corrections next to the original report.',
+        'SEBI requires disclosures about financial interests and material '
+        'conflicts. Its rules also ask whether ownership reached 1% at the '
+        'previous month-end and whether the company paid the analyst or its '
+        'associates in the past 12 months. A smaller holding can still be a '
+        'financial interest.',
     steps: [
       'Find out who wrote it and when.',
       'Read what the author says about their own financial interests.',
@@ -2053,30 +2089,29 @@ const guides = [
     ],
     prediction: 'Can the payment tell you whether the forecast is right?',
     activity:
-        'Because of that payment, the analyst may have a conflict of '
-        'interest, meaning a reason to favour the bakery. A research analyst '
-        'has to disclose a payment like this. You’d still need evidence to '
-        'judge the sales forecast itself.',
+        'The payment creates a possible incentive to favour the bakery. The '
+        'forecast needs separate evidence, such as confirmed orders.',
     example:
-        'The bakery paid the research analyst ₹5,000 for a separate service '
-        'in the past year. That doesn’t prove the forecast is wrong, but '
-        'it’s a payment you should know about when you read the analyst’s '
-        'sales forecast.',
+        'The bakery paid the analyst ₹5,000 for another service last year. The '
+        'analyst now predicts sales will double. The payment belongs in the '
+        'disclosure. To assess the forecast, compare the new orders with the '
+        'bakery’s previous sales.',
     pitfall:
-        'A disclosed link doesn’t tell you, on its own, whether the forecast '
-        'is good or bad.',
+        'SEBI registration confirms the analyst’s status. It gives no '
+        'assurance that a forecast will come true.',
     sources: [_disclosures],
   ),
   Guide(
     'research_limits',
     'Can careful research still turn out wrong?',
     'You read a careful forecast. Then the company loses a customer. What now?',
-    'Research is written using the evidence available on one particular date. '
-    'What happens afterwards can be different, so the result depends on '
-    'events that come after the report was written.',
+    'A forecast estimates what could happen under stated assumptions. To '
+    'assess it, identify which facts were available when it was written and '
+    'what the analyst assumed would stay the same.',
     'Check what a forecast depends on, and when it was written.',
     'rationale',
     number: 40,
+    activityTitle: 'Update a sales forecast',
     simple: 'New facts can change the answer.',
     deeper:
         'An analyst can explain a company well without knowing your personal '
@@ -2092,8 +2127,10 @@ const guides = [
         'That leaves ₹800, if all the other orders go ahead. The old forecast '
         'had assumed this customer would pay.',
     example:
-        'A report expects ₹1,000 in sales. Then a ₹200 order is cancelled. If '
-        'everything else stays the same, sales would be ₹800 (₹1,000 − ₹200).',
+        'The forecast assumes ₹1,000 in sales and ₹800 in costs, leaving ₹200 '
+        'profit. Sales reach ₹1,000, but supplies cost ₹100 more than '
+        'expected. Profit is only ₹100. The sales forecast was accurate while '
+        'the cost assumption failed.',
     pitfall:
         'Even a correct calculation can rest on an assumption that later '
         'changes. That is why a research report can never assure a return.',
@@ -2102,13 +2139,14 @@ const guides = [
     'weekly_report_card',
     'How do I read a weekly report?',
     'The weekly report says a price was hit. What does that mean for you?',
-    'The weekly report follows the recommendations that were published, under '
-    'its own stated rules. Each row shows the recorded result for one '
-    'recommendation. To understand a row, read the dates, the prices and the '
-    'quantity behind it.',
+    'Each row records what happened to one published recommendation under the '
+    'report’s rules. Read the entry date, outcome date and price levels. '
+    'Duration measures the time between those dates. Check losses alongside '
+    'gains to see the full set of outcomes.',
     'Always look at the dates, prices and quantity behind each result.',
     'personal_results',
     number: 41,
+    activityTitle: 'Read two reported results',
     simple: 'The report uses the prices in its own record.',
     deeper:
         'A useful report shows losses as well as gains. The same rupee change '
@@ -2137,9 +2175,10 @@ const guides = [
         'using fictional prices. They don’t represent the analyst’s past '
         'performance or any investor’s trades.',
     example:
-        'A price moves from ₹100 to ₹110, so the gain is ₹10 per share. For a '
-        'sample quantity of five shares, the gain is ₹50 (₹10 × 5), before '
-        'costs.',
+        'A sample row starts at ₹200 on 9 Jun and ends at ₹210 on 12 Jun. The '
+        'duration is three calendar days. The ₹10 gain gives ₹10 ÷ ₹200 × 100 '
+        '= 5% before charges. Five shares would gain ₹50, still 5% of their '
+        'starting value.',
     pitfall:
         'The report may show that a price level was touched, but your own '
         'order may not have been filled at that level.',
@@ -2151,15 +2190,16 @@ const guides = [
     'Your own result starts from the prices you actually got. Your quantity '
     'and your costs matter too. The report can’t see any of that, so your '
     'result and the report’s result can differ.',
-    'Use your own trade record to work out your own result.',
+    'Use the prices you received, multiply the change by your quantity and '
+    'subtract your costs.',
     'weekly_report_card',
     number: 42,
+    activityTitle: 'Compare two entry prices',
     simple: 'What you paid affects what you made.',
     deeper:
-        'Applying a displayed return to your whole account assumes you had '
-        'the same price, the same quantity and the same timing as the report. '
-        'Check your actual trade record and the charges you paid before you '
-        'compare the two numbers.',
+        'If you gain ₹5 per share on 20 shares, the gross gain is ₹100. With '
+        '₹12 of charges, you keep ₹88. To understand your whole account, '
+        'include the money you left uninvested and your other holdings too.',
     steps: [
       'The published entry price is ₹100.',
       'Your own order gets filled at ₹105.',
@@ -2196,6 +2236,7 @@ const guides = [
     'A closed recommendation doesn’t change what you own.',
     'weekly_report_card',
     number: 43,
+    activityTitle: 'Follow an exit update',
     simple: 'The report can close while you still own the share.',
     deeper:
         'A notice can arrive while the original card still feels fresh in '
@@ -2219,9 +2260,9 @@ const guides = [
         'In this example you haven’t placed a sell order, so you still own '
         'the share.',
     example:
-        'The report records an exit price of ₹110 after a ₹100 entry price. '
-        'But you haven’t sold, so you still hold the share when its price '
-        'falls to ₹98.',
+        'The report closes at ₹110 after a ₹100 entry, a reference gain of '
+        '₹10. You also paid ₹100, but still hold the share at ₹98. Your '
+        'holding is ₹2 below cost, and you have yet to sell it.',
     pitfall: 'A notification can reach you after the price has already moved.',
   ),
   Guide(
@@ -2229,15 +2270,18 @@ const guides = [
     'Why study both a business and its share chart?',
     'Your local bakery earned more this year, but its share price fell. Why '
     'would that happen?',
-    'Studying a company’s sales and profits is called fundamental analysis. '
-    'Studying its past share prices and trading activity is called technical '
-    'analysis. They answer different questions: one asks how the business is '
-    'doing, and the other asks what the share price has been doing.',
+    'Fundamental analysis examines a business through its sales, expenses, '
+    'assets and debts. Technical analysis studies patterns in traded prices '
+    'and volume. The same period can show a stronger business and a lower '
+    'share price.',
     'The business and the chart answer different questions, so it helps to '
     'look at both.',
     'revenue',
     number: 44,
-    simple: 'One looks at the company. The other looks at its share price.',
+    activityTitle: 'Compare profit and share price',
+    simple:
+        'The accounts show what the business earned. The chart shows what '
+        'buyers paid for its shares.',
     deeper:
         'A company’s report can explain why its costs went up. A chart shows '
         'what happened to the share price and how much was traded. But the '
@@ -2252,8 +2296,10 @@ const guides = [
         'Profit went up while the price went down. Buyers may have been '
         'hoping for even higher earnings.',
     example:
-        'Profit grows from ₹100 to ₹120, which is up 20%. But the share price '
-        'falls from ₹100 to ₹90, which is down 10%.',
+        'Annual profit rose from ₹100 to ₹120, a 20% increase. Over the same '
+        'period the share price went from ₹100 to ₹90, a 10% fall. The '
+        'accounts confirm the profit change. The chart alone can’t tell you '
+        'why buyers paid less.',
     pitfall:
         'The share price may already include hopes of even faster growth, so '
         'good results can still disappoint.',
@@ -2270,12 +2316,14 @@ const guides = [
     'How much of each sale does a company keep?',
     'You run a bakery and the till is full at the end of the day. Does that '
     'mean you earned that much?',
-    'Money that comes in from sales is called revenue. But you still have to '
-    'pay for flour, rent, wages and tax. What’s left after all the expenses '
-    'and tax is the net profit.',
+    'Revenue is the value of sales a business records, even when customers pay '
+    'later. Subtract all expenses and tax to get net profit in this bakery '
+    'example. Net margin tells you how much of each ₹100 in sales remains as '
+    'profit.',
     'Follow each rupee of sales through the costs to see how much is left.',
     'cash_flow',
     number: 45,
+    activityTitle: 'Calculate the profit margin',
     simple: 'Start with your sales, then take away all the bills.',
     deeper:
         'If you mix up revenue with profit, you can’t see what it costs to '
@@ -2287,14 +2335,17 @@ const guides = [
       'It spends ₹850 on expenses and taxes in total.',
       'That leaves ₹150 as net profit.',
     ],
-    prediction: 'What remains after all the bills?',
+    prediction:
+        'If sales stay at ₹1,000, what happens to profit margin as costs rise?',
     activity:
         'Change the expenses and tax. At ₹800, ₹200 remains and the margin is '
         '20%. At ₹850, it’s 15%. At ₹1,000, the whole amount goes towards '
         'bills and profit is zero.',
     example:
-        'You sell ₹1,000 of bread. Your costs and taxes add up to ₹850. That '
-        'leaves ₹150, which is 15% of your sales.',
+        'The bakery sells 20 cakes at ₹50 each, recording ₹1,000 in revenue. '
+        'Expenses and tax total ₹850, leaving ₹150 profit. Divide ₹150 by '
+        '₹1,000 and multiply by 100. The 15% net margin means it keeps ₹15 per '
+        '₹100 of sales.',
     formula: 'Net margin = net profit ÷ revenue × 100',
     pitfall: 'A sale recorded today may bring in the cash only next month.',
     pair: (first: 'Revenue', a: 1000, second: 'Expenses', b: 850, unit: '₹'),
@@ -2303,24 +2354,27 @@ const guides = [
     'results',
     'Sales went up, so why did profit fall?',
     'Your bakery sold more bread this quarter, but you earned less. How?',
-    'Compare the same quarter from one year to the next. Then look at what '
-    'changed in both sales and costs. If costs rise by more than sales, the '
-    'extra sales don’t help.',
-    'Extra costs can swallow all of the extra sales.',
+    'Compare the same quarter in two years so seasonal peaks, such as festival '
+    'orders, appear on both sides. Subtract costs from sales for each period. '
+    'If costs grew by more rupees than sales did, profit fell.',
+    'Compare the change in sales with the change in costs over matching '
+    'periods.',
     'cash_flow',
     number: 46,
+    activityTitle: 'Compare two quarters',
     simple: 'You can sell more and still keep less, if your costs grow faster.',
     deeper:
-        'A one-time sale can make profit look good for one quarter. So look '
-        'at the ordinary day-to-day business, the cash, and the notes to the '
-        'accounts. Also make sure both columns use the same units and cover '
-        'the same set of businesses.',
+        'Compare changes in rupees alongside percentages. Profit rising from '
+        '₹2 to ₹3 is a 50% increase, yet the gain is only ₹1. The starting '
+        'amount explains why a small change can produce a large percentage.',
     steps: [
       'Sales rise by ₹200.',
       'Costs rise by ₹240.',
       'So profit falls by ₹40.',
     ],
-    prediction: 'Did the extra ₹200 of sales cover the extra costs?',
+    prediction:
+        'This quarter’s sales rose by ₹200. How far can costs rise before '
+        'profit falls below last year’s?',
     activity:
         'Last year, ₹1,000 in sales less ₹900 in costs left ₹100. This year’s '
         'sales are ₹1,200. At ₹1,100 of costs, the bakery earns the same ₹100 '
@@ -2331,8 +2385,8 @@ const guides = [
         'from ₹900 to ₹1,140, a rise of ₹240. So profit falls from ₹100 to '
         '₹60.',
     pitfall:
-        'A one-time gain can hide a weaker business. Read the notes, and '
-        'compare like with like, meaning the same set of companies.',
+        'A one-time gain from selling land can lift reported profit. Look in '
+        'the notes to see what the bakery earned from normal operations.',
     pair: (
       first: 'Earlier quarter profit',
       a: 100,
@@ -2347,13 +2401,13 @@ const guides = [
     'What does a company own and what does it owe?',
     'Your bakery owns an oven, but it still owes money for it. So how much is '
     'the bakery really worth to its owners?',
-    'Things the bakery owns, like the oven and cash, are called assets. The '
-    'bills and loans it still has to pay are called liabilities. If you '
-    'subtract what it owes from what it owns, you get equity, which is '
-    'what’s left for the owners.',
+    'A balance sheet is a snapshot on one date. Assets include cash and '
+    'equipment the bakery owns. Liabilities include loans and unpaid bills. '
+    'Subtract liabilities from assets to get the owners’ equity on the books.',
     'Subtract what’s owed from what’s owned to find equity.',
     'debt',
     number: 47,
+    activityTitle: 'Find the owners’ equity',
     simple:
         'What would be left for the owners after the bakery paid everything '
         'it owes?',
@@ -2366,15 +2420,19 @@ const guides = [
       'Subtract the liabilities, the money it owes, of ₹400.',
       'What’s left is equity of ₹600. That’s the owners’ part.',
     ],
-    prediction: 'How much belongs to the owners on paper?',
+    prediction:
+        'Two shops have ₹1,000 of assets each. What changes for the owners if '
+        'one shop owes more?',
     activity:
         'Compare two balance sheets with the same ₹1,000 of assets. One owes '
         '₹400 and shows ₹600 in equity. The other owes ₹700 and shows ₹300. '
         'You’re comparing two funding arrangements. A fresh cash loan would '
         'also change the assets.',
     example:
-        'The bakery owns ₹1,000 of assets and owes ₹400. That leaves ₹600 for '
-        'the owners, according to the books. This amount is called equity.',
+        'Assets of ₹1,000 less liabilities of ₹400 leave ₹600 equity. Now the '
+        'bakery borrows ₹100 in cash. Assets rise to ₹1,100 and liabilities '
+        'rise to ₹500. Equity remains ₹600 because both sides grew by the same '
+        'amount.',
     formula: 'Assets = liabilities + equity',
     pitfall:
         'A balance sheet shows just one date, and the values in the books can '
@@ -2389,15 +2447,15 @@ const guides = [
     'You can record a sale on the day you deliver the bread, even if the café '
     'pays later. Cash flow tracks when money actually moves in and out. So a '
     'company can show a profit and still be short of cash for a while.',
-    'Check when the money arrives, not only when the sale is recorded.',
+    'Compare the date of each sale with the date the customer actually paid.',
     'revenue',
     number: 48,
+    activityTitle: 'Follow the cash',
     simple: 'A customer can owe you money that you can’t spend yet.',
     deeper:
-        'Cash can also go up because the company took a loan. So find out '
-        'where the money came from before you decide whether customers are '
-        'buying more. Compare cash from operations with profit over several '
-        'periods.',
+        'Money owed by customers is recorded as receivables. If that balance '
+        'rises while cash from operations falls, check whether customers are '
+        'taking longer to pay. Borrowing can temporarily hide a cash shortage.',
     steps: [
       'A company sells goods on credit, which means the customer will pay '
       'later.',
@@ -2409,9 +2467,10 @@ const guides = [
         'Your cash falls by ₹60 today, even though on paper you’ve made a '
         '₹40 profit. The café still owes you the money.',
     example:
-        'You bill the café ₹100 and pay ₹60 for supplies now. On paper '
-        'you’ve made a ₹40 profit. But your cash has gone down by ₹60 until '
-        'the café pays you.',
+        'You deliver ₹100 of bread in March and pay ₹60 for supplies that '
+        'month. March shows ₹40 profit but a ₹60 cash outflow. The café pays '
+        '₹100 in April. Cash across both months is now up ₹40, with no second '
+        'sale to record.',
     pitfall: 'A loan can bring in cash even when sales are weak.',
   ),
   Guide(
@@ -2419,23 +2478,25 @@ const guides = [
     'How much am I paying for each ₹1 of profit?',
     'You know a share’s price, and you want to compare it with what the '
     'company earns. How do you do that?',
-    'Ask yourself how much you’re paying for each ₹1 of the company’s '
-    'yearly profit. To find out, divide the share price by the yearly profit '
-    'per share. The answer is the price-to-earnings ratio, or P/E.',
-    'A P/E needs two things: a price, and the period of earnings it’s '
-    'compared with.',
+    'Basic earnings per share (EPS) divides profit available to ordinary '
+    'shareholders by the weighted average number of ordinary shares over the '
+    'period. Divide the price of one share by annual EPS to get its '
+    'price-to-earnings ratio, or P/E.',
+    'When comparing P/E ratios, check which period each earnings figure '
+    'covers.',
     'roe',
     number: 49,
+    activityTitle: 'Change earnings per share',
     simple: 'How much does each rupee of yearly profit cost you?',
     deeper:
-        'Suppose the yearly profit per share drops from ₹10 to ₹5, while the '
-        'price stays at ₹200. Then the P/E goes from 20 up to 40. So a higher '
-        'P/E doesn’t always come from a higher price.',
+        'If the share count changes, basic EPS gives each count weight '
+        'according to how long it applied. For 100 shares in the first half of '
+        'a year and 200 in the second half, the average is 150. An unusual '
+        'one-time gain can also distort EPS.',
     steps: [
-      'A company earns ₹1,000.',
-      'With 100 shares, that’s ₹10 of earnings for each share.',
-      'If a share costs ₹200, the P/E, which is the price divided by earnings '
-      'per share, is 20.',
+      'A company earns ₹1,000 for ordinary shareholders.',
+      'It has 100 ordinary shares all year, so EPS is ₹1,000 ÷ 100 = ₹10.',
+      'At a price of ₹200, P/E is ₹200 ÷ ₹10 = 20.',
     ],
     prediction:
         'How much would you pay per rupee of profit if earnings halved?',
@@ -2449,8 +2510,8 @@ const guides = [
         'yearly profit.',
     formula: 'P/E = share price ÷ earnings per share',
     pitfall:
-        'A one-off gain can make earnings look better than usual. And if the '
-        'company made a loss, this comparison isn’t helpful.',
+        'When EPS is zero, the division is undefined. With a loss, a negative '
+        'ratio can’t tell you the price paid per ₹1 of profit.',
     pair: (
       first: 'Original P/E',
       a: 20,
@@ -2464,12 +2525,13 @@ const guides = [
     'Why does the same profit give different ROEs?',
     'Two shops earn exactly the same profit, but the owners put in different '
     'amounts of money. Did both do equally well?',
-    'Compare a shop’s profit with the owners’ money in the business. Profit '
-    'as a percentage of the owners’ average equity is called return on '
-    'equity, or ROE.',
+    'Return on equity (ROE) compares net profit for a period with the owners’ '
+    'average equity during it. A simple estimate averages the opening and '
+    'closing equity. Divide net profit by that average and multiply by 100.',
     'Read ROE alongside how much the company owes.',
     'debt',
     number: 50,
+    activityTitle: 'Compare returns on equity',
     simple: 'How much profit did the owners’ money earn?',
     deeper:
         'If the owners’ share of the money is small, or the company borrows '
@@ -2482,17 +2544,20 @@ const guides = [
       'So return on equity (ROE), the profit as a percentage of the owners’ '
       'money in the business, is 10%.',
     ],
-    prediction: 'Which shop shows the larger ROE?',
+    prediction:
+        'If two shops each earn ₹60, which has the higher ROE, the one with '
+        '₹300 or ₹600 in average equity?',
     activity:
         'Keep profit at ₹60. Reduce average equity from ₹600 to ₹300 and ROE '
         'doubles. The shops still earned exactly the same rupees.',
     example:
-        '₹60 profit on ₹600 of average equity gives 10% (60 ÷ 600). The same '
-        '₹60 on only ₹300 of equity gives 20% (60 ÷ 300).',
+        'A shop opens the year with ₹500 equity and ends with ₹700. Its '
+        'average equity is ₹600. A ₹60 profit gives 10% ROE. A second shop '
+        'with the same profit on ₹300 average equity earns 20% ROE.',
     formula: 'ROE = profit ÷ average equity × 100',
     pitfall:
-        'Borrowing can shrink the owners’ share of the funding and push ROE '
-        'up, while also adding risk.',
+        'A business financed mostly with debt can show a high ROE on its small '
+        'equity base. Check whether its earnings can also cover interest.',
     pair: (
       first: 'ROE on ₹600 equity',
       a: 10,
@@ -2506,21 +2571,25 @@ const guides = [
     'Can the business afford its interest?',
     'A bakery borrows money to buy an oven. Then sales slow down, but the '
     'interest it has to pay stays the same. Can it cope?',
-    'Borrowed money is called debt. Interest coverage shows how many times '
-    'the company’s operating profit could pay its interest bill. The higher '
-    'the number, the more comfortable the company is.',
-    'A fixed bill takes a bigger bite out of a smaller profit.',
+    'The amount borrowed is the principal. Interest is the charge for using '
+    'it. To measure interest coverage, divide earnings before interest and tax '
+    'by the interest expense for the same period. This compares earnings with '
+    'the interest bill.',
+    'Interest coverage measures earnings against interest. Principal '
+    'repayments also require cash.',
     'balance_sheet',
     number: 51,
+    activityTitle: 'Check interest coverage',
     simple: 'How many times over could the profit pay the interest?',
     deeper:
-        'Paying interest is only part of the story. A loan may also have a '
-        'big amount due at the end. So look at the repayment dates and the '
-        'cash the company has, as well as the coverage number.',
+        'A payment due tomorrow needs cash. If the bakery repays ₹100 of '
+        'principal from its bank account, cash and debt each fall by ₹100. '
+        'That repayment reduces what it owes. It is separate from the interest '
+        'expense.',
     steps: [
-      'Operating profit is ₹90.',
-      'Interest due is ₹30.',
-      'So the profit covers the interest three times over.',
+      'The bakery borrows ₹100 at 10% simple interest for one year.',
+      'The interest is ₹100 × 10% = ₹10.',
+      'Earnings of ₹30 before interest and tax cover the ₹10 bill three times.',
     ],
     prediction: 'What happens to coverage if profit halves?',
     activity:
@@ -2528,10 +2597,10 @@ const guides = [
         '₹30 to ₹15. Coverage falls from 3 times to 1.5 times. At ₹10 it’s '
         'exactly once, and at zero there are no earnings to cover the bill.',
     example:
-        'The bakery makes ₹30 of profit before interest and tax, and its '
-        'interest bill is ₹10. So profit covers the interest three times (30 '
-        '÷ 10). If profit falls to ₹15, it covers the bill only 1.5 times (15 '
-        '÷ 10).',
+        'The bakery earns ₹30 before interest and tax. With ₹10 interest, '
+        'coverage is ₹30 ÷ ₹10 = 3 times. If earnings fall to ₹15, coverage '
+        'falls to 1.5 times. The bakery still owes the original ₹100 until it '
+        'repays the principal.',
     pitfall:
         'Interest isn’t the whole bill. The company may also have to repay '
         'the loan itself.',
@@ -2545,26 +2614,25 @@ const guides = [
   ),
   Guide(
     'behavior_scenarios',
-    'What really changes when I move my stop loss because I’m nervous?',
-    'Your share is creeping down towards your stop loss, and you’re hoping it '
-    'will bounce back. It’s tempting to nudge the stop loss a little lower. What '
-    'actually changes when you do?',
-    'A stop loss is the price at which you’ve decided to sell so that a loss '
-    'stays small. When you move it further away, you’ve quietly decided to '
-    'accept a bigger loss than you planned. Before you move it, write down '
-    'one thing: has any new evidence about the company appeared, or are you '
-    'just afraid of taking the loss? Naming the extra risk first, before you '
-    'look at how things turn out, keeps you honest.',
-    'Before you judge how things turned out, notice how much more risk you '
-    'took on when you moved the stop loss.',
+    'How can feelings change a trade plan?',
+    'A share is nearing your stop loss and you hope it will recover. What '
+    'would moving the stop farther away change?',
+    'Fear of taking a loss can make a larger risk feel acceptable. Fear of '
+    'missing out can make a repeated tip feel urgent. Ask what new evidence '
+    'appeared and calculate how the proposed change would affect your loss if '
+    'the price keeps falling.',
+    'Before changing a plan, identify the new evidence and measure the change '
+    'in risk.',
     'averaging_down',
     number: 52,
-    simple: 'The longer you wait to sell, the more money you leave at risk.',
+    activityTitle: 'Try a different decision',
+    simple:
+        'Moving a planned sale from ₹95 to ₹90 means accepting ₹5 more loss '
+        'per share at those prices.',
     deeper:
-        'Moving your stop loss further away raises the loss you planned for, even '
-        'if the share price hasn’t moved at all. A short note on why you '
-        'moved it helps you tell the difference between a real new reason and '
-        'plain fear of losing.',
+        'Time or money you have already spent and can’t recover is a sunk '
+        'cost. Eight hours spent studying a company won’t make a delayed shop '
+        'open sooner. Reassess the sales forecast using the new opening date.',
     steps: [
       'Your entry price is ₹100.',
       'You move your stop loss from ₹95 down to ₹90.',
@@ -2591,10 +2659,10 @@ const guides = [
         'down ₹140, ₹180 or ₹260 before charges. Taking more risk to win '
         'money back in a hurry is often called revenge trading.',
     example:
-        'Say you bought at ₹100 and set your stop loss at ₹95. If it gets hit, you '
-        'lose ₹5 per share. Now you move the stop loss down to ₹90. If that one '
-        'gets hit, you lose ₹10 per share. Your planned loss has doubled from '
-        '₹5 to ₹10, and the share price didn’t even have to move.',
+        'You bought ten shares at ₹100. A sale at ₹95 would lose ₹5 each, or '
+        '₹50. Moving the planned exit to ₹90 doubles the planned loss to ₹100 '
+        'even if the current price stays at ₹97. A gap or charges could '
+        'increase the loss further.',
     pitfall:
         'If the share bounces back afterwards, it’s easy to feel you made '
         'the right call. But you still took on extra risk, and the bounce '
@@ -2605,15 +2673,13 @@ const guides = [
     'Why do I only notice good news about a share I already like?',
     'You remember the upbeat forecast in a report, but you skipped past the '
     'warning printed on the very same page. Sound familiar?',
-    'When news agrees with what you already believe, it jumps out at you. '
-    'When it doesn’t, it’s easy to skim over it. Giving extra weight to the '
-    'news you like and ignoring the warning signs is called confirmation '
-    'bias, because you end up only "confirming" what you already thought. A '
-    'simple way to push back is to ask yourself: "What fact would change my '
-    'mind?"',
+    'Confirmation bias means favouring information that supports your existing '
+    'view and giving less weight to evidence against it. If you expect profit '
+    'to rise, check what happened to costs as carefully as you check sales.',
     'Ask yourself which fact would change your mind, then go and look for it.',
     'rationale',
     number: 53,
+    activityTitle: 'Check the costs behind the headline',
     simple: 'It’s easy to skip the news you don’t want to hear.',
     deeper:
         'Reading five articles can feel like five separate confirmations, but '
@@ -2631,10 +2697,9 @@ const guides = [
         'Profit fell by ₹20. If you’d read only the sales headline, it would '
         'have backed up the story you wanted to believe.',
     example:
-        'You notice the ₹100 of extra sales and feel good about it. But you '
-        'miss that the company also had ₹120 of extra costs. Put the two '
-        'together: ₹100 more coming in, ₹120 more going out, so profit is ₹20 '
-        'lower, not higher.',
+        'A headline reports ₹100 of extra sales. A footnote reports ₹120 of '
+        'extra costs. With everything else unchanged, ₹100 − ₹120 = −₹20. The '
+        'headline was accurate, yet the full report shows profit fell.',
     pitfall:
         'The newest headlines can also push older evidence out of your mind. '
         'That habit of giving too much weight to whatever happened most '
@@ -2645,15 +2710,15 @@ const guides = [
     'Does buying more at a lower price make my position safer?',
     'The price of your share has fallen, so you buy one more. Your average '
     'buying price comes down. Does that mean you’re now in a safer spot?',
-    'When you buy more of a share after its price has dropped, the average '
-    'price you’ve paid per share goes down. That’s called averaging down. '
-    'It can feel like you’ve fixed the problem, but you’ve also put more '
-    'money into the same share. A lower average cost can come with more money '
-    'at risk.',
-    'A lower average price feels comforting, but if you own more shares, you '
-    'also have more at stake.',
+    'Averaging down means buying more shares at a price below your existing '
+    'average cost. Divide all the money spent by the new share count to find '
+    'the lower average. The larger holding also makes each later price change '
+    'matter more.',
+    'After averaging down, recalculate the loss on the entire holding for a '
+    'further price fall.',
     'position_size',
     number: 54,
+    activityTitle: 'Add shares after a fall',
     simple:
         'A lower cost per share can mean you’ve made a bigger bet overall.',
     deeper:
@@ -2667,18 +2732,19 @@ const guides = [
       'Your average cost falls to ₹90 per share, but you now have ₹180 '
       'invested.',
     ],
-    prediction: 'How much does the next ₹10 fall cost?',
+    prediction:
+        'After you add a second share, how much would a ₹10 fall per share '
+        'cost?',
     activity:
         'Start with the original share and add shares at ₹80. With one extra, '
         '₹180 spent buys a holding now worth ₹160. With two extra, ₹260 spent '
         'buys ₹240 of shares. The original ₹20 loss remains either way. A '
         'further ₹10 fall costs ₹10 for every share you now own.',
     example:
-        'You buy one share at ₹100 and another at ₹80. Together they cost '
-        '₹180 for two shares, so your average is ₹90 each. Now if the price '
-        'falls another ₹10, you lose ₹10 on each of the two shares, which is '
-        '₹20. Before you bought the second share, the same ₹10 fall would '
-        'have cost you only ₹10.',
+        'You pay ₹100 for one share and ₹80 for another. Your average cost is '
+        '₹180 ÷ 2 = ₹90. At a price of ₹80 the pair is worth ₹160, still ₹20 '
+        'below cost. A further ₹10 fall adds ₹20 to that loss because you now '
+        'own two shares.',
     pitfall:
         'Ask why the price fell. The reason may have changed what the '
         'business is really worth.',
@@ -2691,22 +2757,25 @@ const guides = [
     'Think of a game where every round starts completely fresh. Even after '
     'three losses, your chance of winning the next round is exactly what it '
     'was before. A string of losses doesn’t "build up" a win you’re owed.',
-    'Losing a few times in a row doesn’t give you a claim on a win next time.',
+    'Investigate the cause of a losing streak before assuming the odds have '
+    'changed.',
     'small_sample',
     number: 55,
+    activityTitle: 'Explain a losing streak',
     simple: 'You can lose again, even after losing several times.',
     deeper:
-        'If you only look at your latest result, you can miss real changes, '
-        'like slipping on how carefully you place orders, or costs creeping '
-        'up. A better habit is to look back across all your trades. Compare '
-        'the reasons you wrote down, the evidence you had, and the prices you '
-        'actually got.',
+        'Real trades can share a risk. Several holdings might fall after the '
+        'same news. Compare the dates, reasons, order sizes and actual prices '
+        'before deciding whether a losing run reflects one shared event or '
+        'several separate decisions.',
     steps: [
-      'You go through a run of losses.',
-      'It starts to feel like a win is due.',
-      'But each event stands on its own and keeps its own odds.',
+      'Three independent rounds each cost ₹10.',
+      'The total loss is ₹30.',
+      'A fresh round has the same odds, even if you raise the amount at stake.',
     ],
-    prediction: 'What could doubling the next amount do to your loss?',
+    prediction:
+        'How could you tell whether a losing streak came from chance, changing '
+        'conditions or your own decisions?',
     activity:
         'Chance. Even with unchanged odds, losses can cluster together.\n\n'
         'Conditions. A single change in the market can hurt several similar '
@@ -2735,6 +2804,7 @@ const guides = [
     'Judge your reasons separately from your results.',
     'losing_streak',
     number: 56,
+    activityTitle: 'Examine the evidence',
     simple: 'A lucky result can come from a bad guess.',
     deeper:
         'Once you know how a story ended, it’s easy to remember the clues '
@@ -2752,9 +2822,10 @@ const guides = [
         'The sale shows you made a gain. But a price can rise for many '
         'reasons, so the rumour still needs a source.',
     example:
-        'A rumour makes you buy at ₹100, and you sell at ₹110. You made ₹10 '
-        'per share. But that gain doesn’t show the rumour was true. The '
-        'price might have gone up for completely different reasons.',
+        'Two buyers each pay ₹100 and sell at ₹110. One checked a company '
+        'filing. The other relied on an unverified message. Both earned ₹10 '
+        'before charges. Only their records show who checked the claim before '
+        'acting.',
     pitfall:
         'When you know the ending, a risky choice can suddenly look like it '
         'was obvious all along.',
@@ -2764,14 +2835,14 @@ const guides = [
     'Who is missing from this success story?',
     'You read about businesses that are still running after five years. But '
     'what happened to the ones that aren’t?',
-    'If you study only the ones that made it to the end, you get survivorship '
-    'bias. The ones who dropped out along the way are missing from the story, '
-    'and they can change the answer completely. So it helps to ask: who was '
-    'there at the start?',
-    'Always find out who was there at the start, not just who is left at the '
-    'end.',
+    'Survivorship bias occurs when a study of everyone who started leaves out '
+    'those who dropped out. Start with the original list and include each '
+    'outcome, even if a business closed or a fund merged.',
+    'Use the original group to measure results, including the participants who '
+    'left.',
     'sebi_derivatives',
     number: 57,
+    activityTitle: 'Include the closed shops',
     simple: 'Count the shops that shut down too.',
     deeper:
         'A list of today’s successful businesses leaves out the firms that '
@@ -2787,11 +2858,9 @@ const guides = [
         'The 60 open shops made ₹600 in total. The 40 closed shops lost ₹800. '
         'Together, they lost ₹200.',
     example:
-        'Out of 100 shops, 60 are still open and each earned ₹10. That’s 60 '
-        '× ₹10 = ₹600 earned. The other 40 shops each lost ₹20 before '
-        'closing, which is 40 × ₹20 = ₹800 lost. Put everyone together and '
-        'the result is ₹600 − ₹800 = a ₹200 loss, even though every shop '
-        'still open made money.',
+        'The 60 shops still open earned ₹600 together, an average gain of ₹10. '
+        'The 40 that closed lost ₹800 together. Across all 100 shops, ₹600 − '
+        '₹800 = −₹200. The original group averaged a ₹2 loss per shop.',
     pitfall:
         'The shops that closed may have had all kinds of different outcomes. '
         'You need their records to count them fairly.',
@@ -2808,13 +2877,13 @@ const guides = [
     'Which claims about the market sound too sure of themselves?',
     'Someone tells you a share "must bounce back" because it has already '
     'fallen so far.',
-    'A claim can sound convincing because it leaves out the starting point. A '
-    'simple test is to change one number and see if the claim still holds up. '
-    'Try it on a small example with simple numbers before you trust a big, '
-    'sweeping statement.',
+    'An absolute claim such as “it must bounce back” needs to hold in every '
+    'case. Try to find one plausible case where it fails. Then name the '
+    'condition the claim overlooked.',
     'Try a small example with simple numbers before trusting a big claim.',
     'performance_claims',
     number: 58,
+    activityTitle: 'Check six claims',
     simple: 'Change a number and see if the claim still works.',
     deeper:
         'A short stretch of good results can’t prove that something works '
@@ -2846,9 +2915,10 @@ const guides = [
         'can type a promise or copy a genuine registration number. Trading '
         'still involves risk.',
     example:
-        'A ₹100 share falls to ₹50. People say it only needs to rise 50% to '
-        'get back. But 50% of ₹50 is just ₹25, so it would only climb to ₹75, '
-        'still short of ₹100.',
+        'A share falls from ₹100 to ₹50. The company then loses a major '
+        'customer and the next trade is at ₹40. This possible path is enough '
+        'to disprove the claim that a steep fall guarantees an immediate '
+        'recovery.',
     pitfall:
         'Words like "always" and "never" often hide a condition you’d need '
         'to check.',
@@ -2858,18 +2928,20 @@ const guides = [
     'What might I be forgetting before I place a trade?',
     'You’ve got a recommendation in front of you, and you want to see what '
     'your plan is quietly assuming.',
-    'A checklist gives you a place to mark the questions you haven’t '
-    'answered yet. You can come back to it later and see what you’ve checked '
-    'and what you haven’t.',
-    'Use a checklist to keep track of what you still need to check.',
+    'A useful checklist identifies the evidence behind a plan, what would '
+    'weaken it and what the trade might cost. Mark unanswered questions for '
+    'review. A specific question such as “What if the sale is below my stop?” '
+    'gives you a calculation to do.',
+    'Turn each unanswered question into a specific item to review, such as a '
+    'missing cost or a possible gap.',
     'rationale',
     number: 59,
+    activityTitle: 'Review a trade plan',
     simple: 'Write down what you still need to find out.',
     deeper:
-        'Suppose you get in at ₹100 and set your stop loss at ₹90. If the price '
-        'jumps and your order only fills at ₹84, you’d lose ₹16 per share '
-        'before costs. Writing this possibility down shows you why your '
-        'planned loss might be too low.',
+        'Consider the whole position and the cost of trading. A potential gain '
+        'of ₹20 with ₹8 in charges would leave ₹12. A different fill could '
+        'reduce that amount again.',
     steps: [
       'Your entry price is ₹100 and your stop loss is ₹90.',
       'So your planned loss is ₹10 per share.',
@@ -2893,9 +2965,9 @@ const guides = [
         'Mark each thought as Considered or Needs review. Save the questions '
         'you want to revisit in your journal.',
     example:
-        'With an entry price of ₹100 and a stop loss at ₹90, your plan allows a '
-        'loss of ₹10 per share. Now ask yourself: what would change if you '
-        'only got a fill at ₹84?',
+        'Five shares bought at ₹100 with a planned exit at ₹90 put ₹50 at risk '
+        'before costs. A sale at ₹84 loses ₹16 per share, or ₹80 in total. The '
+        'gap adds ₹30 to the planned loss.',
     pitfall:
         'Ticking every box on a checklist doesn’t take the market risk away.',
   ),
@@ -2904,13 +2976,15 @@ const guides = [
     'What was I thinking before I knew how it turned out?',
     'You remember how the price moved, but you’ve forgotten why you expected '
     'it to.',
-    'A journal lets you write down your reasons and your feelings next to '
-    'what actually happened, so you can compare them later. Because you wrote '
-    'the note today, the original thinking is protected from hindsight, which '
-    'tends to rewrite the story afterwards.',
-    'A note you write today keeps your original reasoning safe from hindsight.',
+    'A journal separates what you expected before a decision from what you '
+    'learned afterwards. Date the original note and record the evidence, your '
+    'doubts and any pressure you felt. Add the actual result separately so you '
+    'can compare them.',
+    'Compare your dated forecast with the outcome to learn which assumptions '
+    'held up.',
     'outcome_bias',
     number: 60,
+    activityTitle: 'Record a decision',
     simple: 'Write down what you expect before you see the result.',
     deeper:
         'When you look at several dated entries side by side, you can spot '
@@ -2939,9 +3013,10 @@ const guides = [
         'entry removes it here. Deleting your account here clears this '
         'device’s journal, and clearing app data can erase it too.',
     example:
-        'You expected the company’s sales to be ₹500, but it reported ₹420. '
-        'That’s ₹500 − ₹420 = ₹80 short. If you wrote a note about that '
-        'missing ₹80, you now have something specific to look into later.',
+        'Before results, you write “I expect ₹500 in sales if both cafés open '
+        'on time.” Later you add “Sales were ₹420. One café opened late.” You '
+        'now have an ₹80 shortfall and a specific question to investigate. How '
+        'much came from the delay?',
     pitfall:
         'Keep private account details and security codes out of your notes.',
   ),
@@ -2950,14 +3025,15 @@ const guides = [
     'What exactly am I agreeing to in a futures contract?',
     'Today you agree on a price for something that will change hands later. '
     'What happens if the price moves in between?',
-    'In a futures contract, two sides agree on a price today, and the deal is '
-    'settled at a later date. The share or index the contract follows is '
-    'called the underlying. Until the position is closed or settled, both '
-    'sides have to keep their side of the deal.',
+    'A futures contract fixes a price for a set quantity of an underlying '
+    'asset, such as shares, or a reference such as an index. Both sides have '
+    'obligations while the contract is open. The contract terms specify how it '
+    'settles at expiry.',
     'In futures, both sides have a duty until the position is closed or '
     'settled.',
     'option_label',
     number: 61,
+    activityTitle: 'Compare buyer and seller',
     simple: 'Both sides make a promise about a price in the future.',
     deeper:
         'In futures, both the buyer and the seller have obligations. Options '
@@ -2968,15 +3044,19 @@ const guides = [
       'The settlement price is ₹94.',
       'The buyer loses ₹6 per unit, before fees.',
     ],
-    prediction: 'Can the buyer simply walk away from that loss?',
+    prediction:
+        'A futures buyer enters at ₹100 per unit. If the final price is ₹94, '
+        'what happens to each side?',
     activity:
         'No. Compare both sides for one unit. At ₹94 the buyer loses ₹6 and '
         'the seller gains ₹6. At ₹106 the buyer gains ₹6 and the seller loses '
         '₹6. At ₹100 both are even before costs. These are total price '
         'effects, leaving aside when money moves.',
     example:
-        'You buy a futures contract at ₹100 per unit, and the final price '
-        'turns out to be ₹94. You lose ₹100 − ₹94 = ₹6 per unit, before costs.',
+        'A futures contract covers 20 units at ₹100 each. At a final price of '
+        '₹94, the buyer loses ₹6 per unit. That is ₹6 × 20 = ₹120. The seller '
+        'gains the same ₹120 before costs, counting all daily settlements '
+        'together.',
     pitfall:
         'You may have to pay for losses along the way, even before the '
         'contract ends.',
@@ -2988,37 +3068,42 @@ const guides = [
     'Why did money leave my account before the contract ended?',
     'You’re still holding your futures contract, but its price is lower than '
     'it was yesterday. Why has money already gone from your account?',
-    'The exchange works out your gain or loss every day. This daily reset is '
-    'called mark-to-market. Each day’s settlement price becomes the starting '
-    'point for the next day’s calculation.',
+    'Each trading day, a futures position is valued at the settlement price. '
+    'Gains and losses are settled along the way. This is called '
+    'mark-to-market. On the first day, compare settlement with your trade '
+    'price. On later days, compare it with the previous settlement.',
     'Every day’s settlement price becomes the starting point for the next '
     'day.',
     'leverage_lots',
     number: 62,
-    simple: 'Each day, you count only the change since the last price check.',
+    activityTitle: 'Track two daily settlements',
+    simple:
+        'After the first day, only the price change since the previous '
+        'settlement counts.',
     deeper:
-        'Say you’re a buyer. If the price falls from ₹100 to ₹97, you lose '
-        '₹3 per unit. If it then rises to ₹99, you get ₹2 per unit back. Over '
-        'ten units, that adds up to a net loss of ₹10 before fees.',
+        'A seller has the opposite price exposure. A ₹3 fall earns the seller '
+        '₹3 per unit before costs. The next day starts at the new settlement '
+        'price for both sides, so neither counts the first move twice.',
     steps: [
       'A futures buyer starts at ₹100.',
       'At the end of day one, the contract settles at ₹97.',
       'The next change is counted from ₹97, not from ₹100.',
     ],
-    prediction: 'Where does the second day’s calculation start?',
+    prediction:
+        'A futures position opened at ₹100 settles at ₹97 on day one. Which '
+        'price starts day two?',
     activity:
         'Follow ten units. On day one each loses ₹3, for a ₹30 loss. Move the '
         'second settlement above ₹97 and you recover ₹10 for each ₹1 rise. At '
         '₹97 the day adds nothing. Below ₹97 you lose more.',
     example:
-        'You bought ten units at ₹100. If the settlement price is ₹97, '
-        'you’ve lost ₹3 × 10 = ₹30. The next day the price rises from ₹97 to '
-        '₹99, which adds back ₹2 × 10 = ₹20. Notice that day two starts from '
-        '₹97, not from ₹100.',
+        'You buy ten units at ₹100. Day one settles at ₹97, a ₹30 loss. Day '
+        'two settles at ₹99, a gain of ₹2 × 10 = ₹20. The two days together '
+        'give −₹30 + ₹20 = −₹10 before costs.',
     formula:
-        'Buyer’s daily result = (new price − prior price) × units. In plain '
-        'words: take today’s price minus the last price, then multiply by '
-        'how many units you hold.',
+        'Daily result for a buyer = (settlement price − starting price) × '
+        'units\nThe starting price is the trade price on day one and the '
+        'previous settlement after that.',
     pitfall:
         'While your position is open, you may need to put in more money '
         'before the contract ends.',
@@ -3030,12 +3115,14 @@ const guides = [
     'What do a call and a put actually let me do?',
     'Imagine paying a small booking fee to keep a price open for you until a '
     'set date.',
-    'The fee you pay is called the premium. A call gives you the right to buy '
-    'at a fixed price. A put gives you the right to sell at a fixed price. '
-    'The word "right" matters: you can choose to use it or not.',
+    'An option buyer pays a premium for a right. A call gives the right to buy '
+    'and a put gives the right to sell at the agreed strike price. The seller '
+    'takes on the matching obligation. The contract sets when exercise occurs '
+    'and how settlement works.',
     'A call locks in a price to buy at, and a put locks in a price to sell at.',
     'option_payoff',
     number: 63,
+    activityTitle: 'Compare calls and puts',
     simple: 'A call lets you buy. A put lets you sell.',
     deeper:
         'Suppose you hold a put with a ₹100 price. If the underlying ends at '
@@ -3048,7 +3135,9 @@ const guides = [
       'Before counting the premium, the price paid for the option, the call '
       'pays ₹10 and the put pays ₹0.',
     ],
-    prediction: 'How much is left after paying for the call?',
+    prediction:
+        'A call has a ₹100 strike and costs ₹4. If the share ends at ₹110, '
+        'what is the buyer’s result per unit?',
     activity:
         'Call. At ₹110, buying for ₹100 has a ₹10 advantage. After ₹4 '
         'premium, the buyer gains ₹6 and the seller loses ₹6.\n\n'
@@ -3061,29 +3150,29 @@ const guides = [
         'the price is ₹110, so that right is worth ₹110 − ₹100 = ₹10. After '
         'subtracting the ₹4 you paid, you’re left with ₹6.',
     pitfall:
-        'Unlike a simple booking, an option puts a duty on the seller. If the '
-        'buyer uses the right, the seller may owe cash or shares.',
+        'A booking comparison leaves out the seller’s obligation. Exercise may '
+        'happen automatically at expiry and can require payment or delivery.',
     checkedOn: '2026-12-16',
     sources: [_terms],
   ),
   Guide(
     'option_label',
-    'How do I read the line of letters and numbers on an option?',
+    'How do I read an option label?',
     'You see a name, a date, a price and two letters all squeezed into one '
     'line. What are they telling you?',
-    'The date is when the contract ends, called the expiry. The fixed price '
-    'written into the contract is called the strike. To read an option '
-    'properly, look at four things together: the underlying, the expiry, the '
-    'strike and the type (call or put).',
+    'Identify the underlying share or index, the expiry when the contract '
+    'ends, the fixed strike price and the option type. In this label CE means '
+    'a call and PE means a put. BUY or SELL describes the order you would '
+    'place.',
     'Always read the underlying, expiry, strike and type together.',
     'futures_options',
     number: 64,
+    activityTitle: 'Decode an option label',
     simple: 'Read the name, the end date, the fixed price and the type.',
     deeper:
-        'On an option contract, PE means a put. The strike is the contract’s '
-        'price that’s used to work out its payoff. Check the full details of '
-        'the contract, because short labels can leave out the exact date and '
-        'the number of units.',
+        'A short label may show only the expiry month. Check the exchange’s '
+        'contract specifications for the exact expiry date, year and lot size. '
+        'Two contracts can share a strike and still expire on different dates.',
     steps: [
       'Find the share the contract is based on.',
       'Find the expiry date, when the contract ends, and the strike price, '
@@ -3102,9 +3191,10 @@ const guides = [
         'The separate ₹6 per unit is the premium. Check the lot size to find '
         'how many units the contract covers.',
     example:
-        'Take a ticket that says ₹100 CE. CE means it’s a call, and the '
-        'strike is ₹100. If the same ticket said PE instead, it would be a '
-        'put.',
+        '“BUY ABC SEP 100 CE” means buying a call on the fictional share ABC '
+        'with a September expiry and ₹100 strike. At a premium of ₹6 per unit, '
+        'a sample lot of 20 costs ₹120 before charges. The 100 in the label is '
+        'the strike.',
     pitfall:
         'The strike is not the same as the premium you pay. And contracts '
         'with different expiry dates can have different prices.',
@@ -3113,38 +3203,41 @@ const guides = [
   ),
   Guide(
     'moneyness',
-    'How much is my option worth right now, and how much is just extra?',
+    'How much of an option’s price is intrinsic value?',
     'Your call lets you buy at a price that’s lower than where the share '
     'trades today. What is that right worth?',
-    'The value you get purely from that price advantage is called intrinsic '
-    'value. In this example, the rest of the premium is time value. To work '
-    'it out, compare the strike with the current price first, and only then '
-    'think about the premium.',
+    'Intrinsic value measures the current price advantage. For a call, '
+    'subtract the strike from the share price. For a put, subtract the share '
+    'price from the strike. Use zero if the result is negative. When price '
+    'equals strike, both options are at the money and have zero intrinsic '
+    'value.',
     'Compare the strike with the current price first, then look at how the '
     'premium compares.',
     'option_payoff',
     number: 65,
-    simple: 'If you used the right at today’s price, what would it be worth?',
+    activityTitle: 'Break down a premium',
+    simple:
+        'What advantage does the strike offer compared with the share price '
+        'now?',
     deeper:
-        'A call can end up above its strike and still lose money for its '
-        'buyer. Always compare the value you receive with the premium you '
-        'originally paid. The words "in the money" only describe how the '
-        'current price compares with the strike. They don’t say whether '
-        'you’ve made a profit.',
+        'An option with positive intrinsic value is in the money. If the '
+        'strike gives a worse price than the market, it is out of the money. '
+        'At a share price of ₹92, a ₹100 put has ₹8 of intrinsic value and the '
+        '₹100 call has zero.',
     steps: [
-      'A call option has a strike price of ₹100.',
-      'The underlying share is at ₹108.',
-      'So the call has ₹8 of intrinsic value, the part of its price that '
-      'exists right now because the share is above the strike.',
+      'A call has a strike price of ₹100.',
+      'The share trades at ₹108, giving the call ₹8 of intrinsic value.',
+      'The premium above intrinsic value is the time value in this example.',
     ],
     prediction: 'How much of the ₹12 is extra?',
     activity:
         'The gap between the share price and ₹100 accounts for ₹8 of the ₹12. '
         'The other ₹4 is for the time still left.',
     example:
-        'The share is at ₹108 and your call has a strike of ₹100. The price '
-        'advantage is ₹108 − ₹100 = ₹8, so the intrinsic value is ₹8. If the '
-        'premium is ₹12, then the extra ₹12 − ₹8 = ₹4 is time value.',
+        'Compare a ₹100 call and a ₹100 put when the share is at ₹108. Buying '
+        'at the strike saves ₹8, while selling at the strike gives no '
+        'advantage. The call has ₹8 intrinsic value and the put has ₹0. A ₹12 '
+        'call premium therefore includes ₹4 of time value.',
     pitfall:
         'Even when there’s a price advantage, it can still be smaller than '
         'the premium you paid.',
@@ -3161,19 +3254,20 @@ const guides = [
     'Why can my call be worth something and still leave me with a loss?',
     'The share has ended above your call’s strike. Does that mean you’ve '
     'earned your fee back?',
-    'What the option is worth at expiry is called the payoff. To find out '
-    'what the buyer really made, subtract the premium from the payoff (before '
-    'other costs). That’s why your break-even price has to include the '
-    'premium you paid.',
+    'The payoff is the value of the option at expiry. Subtract the premium to '
+    'find the buyer’s result before charges. A call breaks even at the strike '
+    'plus the premium. A put breaks even at the strike minus the premium.',
     'Your break-even price includes the premium.',
     'time_decay',
     number: 66,
-    simple: 'What’s left after you take away the fee you paid?',
+    activityTitle: 'Find the break-even price',
+    simple:
+        'The buyer breaks even when the option’s value at expiry covers the '
+        'premium before charges.',
     deeper:
-        'A call can be worth something above its strike and still not cover '
-        'its premium. The payoff measures only the value the contract '
-        'delivers. Your profit also takes into account what you paid for it '
-        'and any other costs.',
+        'For a ₹100 put bought for ₹4, the share must finish at ₹96 for the '
+        'payoff to cover the premium exactly. A finish at ₹90 gives a ₹10 '
+        'payoff and ₹6 profit per unit before charges.',
     steps: [
       'The call option has a strike of ₹100.',
       'The buyer pays ₹6 per unit for it.',
@@ -3194,10 +3288,9 @@ const guides = [
         'only break even when the share reaches ₹106, because ₹106 − ₹100 = '
         '₹6, which exactly covers the premium.',
     formula:
-        'Call payoff = greater of ₹0 and (final price − strike)\nBuyer’s '
-        'result = payoff − premium\nIn plain words: the payoff is whatever '
-        'the share is above the strike, or zero if it isn’t above. Then take '
-        'away what you paid.',
+        'Call payoff = greater of ₹0 and (final price − strike)\nPut payoff = '
+        'greater of ₹0 and (strike − final price)\nBuyer’s result per unit '
+        'before charges = payoff − premium',
     pitfall:
         'A buyer can lose the whole premium. Delivery duties and costs can '
         'also add to the cash needed at expiry.',
@@ -3208,13 +3301,14 @@ const guides = [
     'time_decay',
     'Why can my option lose value just because time passes?',
     'A month gives the price much more time to move than a single day does.',
-    'The fewer days an option has left, the less time there is for the price '
-    'to make a big move. The part of the premium you paid for "time" can '
-    'slowly melt away. That’s called time decay. By expiry, there’s no time '
-    'value left at all.',
+    'Time decay describes the effect of less time remaining before expiry, '
+    'holding the other pricing inputs steady. In this example the option loses '
+    'time value as the deadline approaches. At expiry only intrinsic value can '
+    'remain.',
     'When expiry arrives, there’s no time value left.',
     'moneyness',
     number: 67,
+    activityTitle: 'Follow time value to expiry',
     simple: 'Less time means fewer chances for the price to move.',
     deeper:
         'To see what time does by itself, we imagine everything else staying '
@@ -3237,9 +3331,10 @@ const guides = [
         'shows the time value left on the chosen day. At expiry the curves '
         'meet everywhere. Above ₹100 the call still has intrinsic value.',
     example:
-        'Suppose an option’s premium of ₹10 includes ₹6 for time. If that '
-        'time part shrinks to ₹2, and the other ₹4 stays the same, the price '
-        'falls to ₹4 + ₹2 = ₹6.',
+        'A call with a ₹100 strike has a ₹10 premium when the share is at '
+        '₹104. Of that, ₹4 is intrinsic value and ₹6 is time value. If time '
+        'value drops to ₹2 while the share stays at ₹104, the premium becomes '
+        '₹6. At expiry the same share price leaves only ₹4.',
     pitfall:
         'The curve in the lab shows one example, where the decay speeds up '
         'near expiry. Other prices and what the market expects can change its '
@@ -3251,32 +3346,38 @@ const guides = [
     'hasn’t moved?',
     'You paid more for a call before the company’s results came out. Now the '
     'results are out and the uncertainty has eased.',
-    'Imagine starting from the option’s price and working backwards. A model '
-    'can estimate how big a price movement would explain that price. That '
-    'estimate is called implied volatility. It tells you how much movement is '
-    'expected, but not in which direction.',
-    'Expected movement tells you about size, not direction.',
+    'Implied volatility is the level of price variation that makes an option '
+    'pricing model match the market premium. It reflects the size of swings '
+    'priced into the option. Realised volatility measures how much returns '
+    'actually varied over a period.',
+    'A higher implied volatility signals larger swings priced into the option. '
+    'It gives no direction for the next move.',
     'time_decay',
     number: 68,
+    activityTitle: 'Compare option premiums',
     simple: 'People may pay more when they expect a bigger move.',
     deeper:
-        'Some people read a high number as a sign the price will fall. '
-        'That’s not what it means. It describes how large a swing the model '
-        'thinks the price implies. The number also depends on the model, the '
-        'expiry and the premium that was used.',
+        'To compare expectations with outcomes, record implied volatility '
+        'today and later measure realised volatility over the same horizon on '
+        'a comparable basis. The actual swings may be larger or smaller than '
+        'the market priced in.',
     steps: [
-      'Look at the option’s current price.',
-      'Put that price into an option pricing model.',
-      'Find the volatility, meaning how big the price swings are expected to '
-      'be, that matches that price.',
+      'Observe the premium for a specific strike and expiry.',
+      'Enter the share price, strike, time remaining, rates and dividends in a '
+      'pricing model.',
+      'Find the volatility that makes the model reproduce the premium.',
     ],
     prediction: 'Can the option price fall while the share stays still?',
     activity:
-        'The option’s price dropped by ₹3, even though the share didn’t '
-        'move. Buyers may now expect smaller price swings.',
+        'The premium falls from ₹8 to ₹5 while the share stays at ₹100. A drop '
+        'in expected volatility could help explain that ₹3 change. Time has '
+        'passed too.',
     example:
-        'The share stays at ₹100, but the option premium drops from ₹8 to ₹5. '
-        'That ₹3 drop could be because people now expect less movement.',
+        'Compare two model scenarios at the same instant. Both calls have a '
+        '₹100 share price, ₹100 strike and the same expiry. Keep interest '
+        'rates and dividends fixed. The ₹8 premium implies more volatility '
+        'than the ₹5 premium. Changing only the premium isolates that '
+        'relationship.',
     pitfall:
         'Time passing and other things also move option prices. A change in '
         'premium alone can’t tell you the reason.',
@@ -3293,18 +3394,21 @@ const guides = [
     'leverage_lots',
     'How can a ₹1 move in the price affect me so much?',
     'Your deposit is small, yet your balance changes surprisingly fast.',
-    'A contract covers a fixed number of units, called a lot. The money or '
-    'other assets you set aside to back your position is called margin. Every '
-    'unit in the lot feels the price change.',
-    'Every unit in the lot feels each price change, so small moves add up.',
+    'A futures lot contains a fixed number of units. Price times total units '
+    'gives the full value controlled, called notional exposure. Margin is the '
+    'cash or collateral set aside to support the position. Controlling more '
+    'than the margin you post is leverage.',
+    'The full number of futures units determines your rupee gain or loss for '
+    'each price move.',
     'contract_settlement',
     number: 69,
+    activityTitle: 'Change the lot size',
     simple: 'A ₹1 change counts once for every unit in the lot.',
     deeper:
-        'Margin is a kind of security deposit. Losses on some contracts can '
-        'be bigger than the margin. If the lot size changes, the amount '
-        'you’re exposed to for each contract changes too, so always check '
-        'the current contract details before making sense of a quoted figure.',
+        'An extra lot changes how many units you control. A change to the '
+        'margin requirement alone changes the collateral you need, while the '
+        'same price movement still produces the same gain or loss on those '
+        'units.',
     steps: [
       'One lot has 50 units.',
       'The price moves by ₹1 per unit.',
@@ -3321,9 +3425,9 @@ const guides = [
         'Change only the margin percentage and the deposit changes. The same '
         'units still gain or lose the same ₹50 for a ₹1 move.',
     example:
-        'Say the price is ₹100 and the lot has 50 units. That’s 50 × ₹100 = '
-        '₹5,000 of exposure. Even if you’ve only put in ₹1,000 as margin, a '
-        '₹1 move changes your result by ₹1 × 50 = ₹50.',
+        'At ₹100 per unit, 50 futures units give ₹5,000 of exposure. With '
+        '₹1,000 in margin, that is five times the deposit. A ₹1 fall is 1% of '
+        'the price but costs the buyer ₹50, or 5% of the deposit before fees.',
     pitfall:
         'Losses can be bigger than your margin. Lot sizes and margin rules '
         'change, so use the current contract file and margin rules.',
@@ -3341,12 +3445,13 @@ const guides = [
     'Read the settlement method before you make sense of the amount due.',
     'leverage_lots',
     number: 70,
+    activityTitle: 'Compare settlement methods',
     simple: 'You might have to pay for all the shares.',
     deeper:
-        'A small premium or margin deposit can hide a much bigger delivery '
-        'duty. The contract’s settlement method, its deadlines, the funds '
-        'you need and the delivery rules all matter. This example leaves out '
-        'fees and any extra requirements from the exchange or your broker.',
+        'The cash needed at settlement can differ sharply from the profit or '
+        'loss. A buyer who pays for all the shares also receives those shares. '
+        'Compare their value with the amount paid and include the premium and '
+        'charges when calculating the final result.',
     steps: [
       'Check the terms of the contract.',
       'Find the expiry date.',
@@ -3358,9 +3463,10 @@ const guides = [
         'difference on its own is only ₹100. Which one applies is set by the '
         'contract.',
     example:
-        'Taking delivery of 20 units at ₹100 each needs 20 × ₹100 = ₹2,000. '
-        'In cash settlement, a price difference of ₹5 per unit would be 20 × '
-        '₹5 = ₹100.',
+        'An exercised call covers 20 shares at a ₹100 strike when each is '
+        'worth ₹105. With delivery, the buyer pays ₹2,000 and receives shares '
+        'worth ₹2,100. A comparable cash-settled payoff is just the ₹100 '
+        'difference. Both examples leave out the premium and charges.',
     pitfall:
         'A small premium can sit next to a large payment or delivery duty. '
         'Check the contract and your broker’s deadlines.',
@@ -3373,13 +3479,14 @@ const guides = [
     'traders?',
     'You see a screenshot of someone’s winning trades. But how common were '
     'losses across the whole group?',
-    'In August 2026, SEBI looked at people who traded equity derivatives. '
-    'After costs, 90.9% of those who traded in FY25 lost money. In FY26, that '
-    'figure was 87.7%. When you see a loss figure like this, check which '
-    'period it covers and whether costs are included.',
+    'SEBI studied individual traders in equity derivatives. Of those who '
+    'traded in financial year 2024–25 (FY25), 90.9% lost money after costs. '
+    'For FY26 the figure was 87.7%. Each percentage counts traders active in '
+    'that year.',
     'Always check the period and the costs behind a loss figure.',
     'sebi_behaviour',
     number: 71,
+    activityTitle: 'Compare results after costs',
     simple: 'Most people in this study lost money after costs.',
     deeper:
         'SEBI’s profitability study, dated 20 Aug 2026, measures results '
@@ -3390,15 +3497,18 @@ const guides = [
       'The figures are for FY26, after costs.',
       '87.7% of the group made a loss.',
     ],
-    prediction: 'Does a gain before costs always count as a net gain?',
+    prediction:
+        'The loss figure fell from FY25 to FY26. How many of every 100 traders '
+        'still lost money in FY26?',
     activity:
         'Picture 100 people for each year. In FY25 about 91 of the 100 lost '
         'money after costs. In FY26 about 88 did. Each dot represents one in '
         'a hundred, so the counts are rounded. The exact percentages are '
         '90.9% and 87.7% on the same 0–100% scale.',
     example:
-        'Suppose you make ₹100 of trading gains but pay ₹120 in costs. You '
-        'end up with a ₹20 net loss. This shows how costs are counted.',
+        'Imagine a trader gains ₹100 before costs and pays ₹120 in charges. '
+        'The net result is a ₹20 loss. A study counting net losses places this '
+        'trader in the loss group even though trading gains were positive.',
     pitfall:
         'The study covers particular traders and particular years. It can’t '
         'tell you your personal odds.',
@@ -3414,9 +3524,11 @@ const guides = [
     'in every year from FY22 to FY26. Among those people, 65.6% lost money in '
     'all five years, and only 0.5% made money in all five. Making a profit '
     'overall is a different thing from making a profit every single year.',
-    'A profit overall is different from a profit in every year.',
+    'Check whether a study counts traders active in every year and whether it '
+    'measures yearly or total profits.',
     'survivorship',
     number: 72,
+    activityTitle: 'Read the five-year figures',
     simple:
         'Making money over five years doesn’t mean you made money in each '
         'year.',
@@ -3430,7 +3542,9 @@ const guides = [
       'It looks at people who were active in every year from FY22 to FY26.',
       '65.6% of this group lost money in every one of those years.',
     ],
-    prediction: 'Does a positive total mean every year was profitable?',
+    prediction:
+        'Among 1,000 traders with the study’s proportions, how many would have '
+        'made a profit in every year?',
     activity:
         'Out of every 1,000 with the same proportions, 656 would have lost '
         'money every year and 5 would have earned a profit every year. The '
@@ -3438,9 +3552,10 @@ const guides = [
         'to make the percentages easier to picture. The actual group was '
         'larger.',
     example:
-        'Imagine a ₹100 gain in year one and a ₹10 loss in year two. You’d '
-        'have ₹90 left over in total, but you didn’t make a gain in every '
-        'year.',
+        'Suppose five yearly results were +₹100, −₹10, +₹20, −₹30 and +₹10. '
+        'They add to a ₹90 gain, yet two years were losses. This trader would '
+        'fit neither the every-year profit group nor the every-year loss '
+        'group.',
     pitfall:
         'This group leaves out people who stopped trading or skipped a year.',
     checkedOn: '2026-12-16',
@@ -3457,7 +3572,10 @@ const guides = [
     'Pause, and check any offer through an independent, official source.',
     'impersonation',
     number: 73,
-    simple: 'A stranger can’t promise you a sure profit.',
+    activityTitle: 'Spot warning signs',
+    simple:
+        'No one controls market returns well enough to guarantee a daily '
+        'profit.',
     deeper:
         'A screenshot can’t prove that the figures are accurate, who the '
         'person is, or that they have a real track record. Check the person '
@@ -3479,9 +3597,9 @@ const guides = [
         '“Send the fee to my personal account.” Pause. Look up the firm '
         'independently and verify who should receive any payment.',
     example:
-        'A group promises ₹500 every day for a ₹2,000 deposit. ₹500 out of '
-        '₹2,000 is 25% of your deposit every single day, with no risk. Nobody '
-        'can guarantee that.',
+        'A group guarantees ₹500 daily on a ₹2,000 deposit. ₹500 ÷ ₹2,000 × '
+        '100 = 25% every day. The promise of certainty is a warning sign even '
+        'if the sender later quotes a much smaller gain.',
     pitfall:
         'A screenshot of profits can be edited, or can leave out the losses.',
     checkedOn: '2026-12-16',
@@ -3492,19 +3610,19 @@ const guides = [
     'Does a real registration number prove that this message is genuine?',
     'Someone sends you a real-looking registration number along with a '
     'request for money.',
-    'Use SEBI’s register to check that the legal name, the current status '
-    'and the type of service all match. Compare the contact details too. Then '
-    'contact the firm through a channel you found on your own, not the one '
-    'the sender gave you.',
+    'Check the legal name, registration category and current status in SEBI’s '
+    'official register. Then contact the firm using details you obtained '
+    'independently. A copied registration number can lead to a real firm while '
+    'the request comes from an impostor.',
     'Reach the firm through a contact you found independently.',
     'match_roles',
     number: 74,
+    activityTitle: 'Check the registration details',
     simple: 'A real number can still show up in a fake message.',
     deeper:
-        'If you open a directory using a link the sender gave you, it could '
-        'lead right back to the sender. Open the official source yourself. A '
-        'registration tells you which regulated role a firm has, but the '
-        'contact details must match as well.',
+        'A research analyst registration covers research services. If a sender '
+        'offers a plan tailored to your finances, check whether that provider '
+        'also has the appropriate investment adviser registration.',
     steps: [
       'Find the official register.',
       'Check that the name and category match.',
@@ -3524,15 +3642,14 @@ const guides = [
         'ends in 84. Use the independently listed contact to ask about the '
         'fee.',
     example:
-        'A sender asks for ₹2,000, using a registered firm’s name. The firm '
-        'listed in the register says it never asked for any fee. If you’d '
-        'paid, you could have lost ₹2,000.',
+        'An account using a registered firm’s name asks for a ₹2,000 fee. You '
+        'call the number in the official register. The firm confirms it sent '
+        'no request. The registration was real, but the fee request was '
+        'fraudulent.',
     pitfall:
-        'A copied number can belong to someone else. Being registered does '
-        'not guarantee returns either: SEBI registration, exchange enlistment '
-        'and NISM certification say nothing about how well an analyst performs. '
-        'Registration doesn’t mean SEBI has approved or endorsed the analyst’s '
-        'recommendations.',
+        'Registration, exchange enlistment and NISM certification give no '
+        'assurance of returns. SEBI registration does not mean SEBI endorses '
+        'an analyst’s recommendations.',
     checkedOn: '2026-12-16',
     sources: [_analystRegister, _sebiRegistration, _scamCheck],
   ),
@@ -3540,18 +3657,19 @@ const guides = [
     'impersonation',
     'Can a message with a real name and logo still be fake?',
     'Someone uses a familiar logo and asks you to pay through a new link.',
-    'A scammer can copy real contact details. A message made to trick you '
-    'into giving up money or private information is called phishing. Always '
-    'find the provider’s official contact details on your own.',
-    'Find the provider’s official contact yourself, rather than using the '
-    'one in the message.',
+    'Phishing is an attempt to trick you into paying money or revealing '
+    'information by pretending to be someone you trust. A sender can copy a '
+    'real firm’s name and logo. Check an unexpected request through the '
+    'provider’s official app or a contact you found independently.',
+    'Check the request through a channel you already trust.',
     'verify_registration',
     number: 75,
+    activityTitle: 'Verify a payment request',
     simple: 'Anyone can copy a logo.',
     deeper:
-        'A link in a suspicious message can lead to a page the sender controls. '
-        'Use an official directory or a contact you already know, especially '
-        'if the message asks for a payment or an approval.',
+        'A browser padlock indicates an encrypted connection to that site. A '
+        'fake site can also have one. Check the actual address and open the '
+        'official service independently.',
     steps: [
       'A message arrives with a logo you recognise.',
       'Look up the official contact details separately.',
@@ -3563,12 +3681,13 @@ const guides = [
         'Use contact details that you’ve found on your own, not the ones in '
         'the message.',
     example:
-        'A message asks for ₹500 to "renew a service". When you check the '
-        'provider’s published contact, it confirms that no payment is due. '
-        'Paying would have cost you ₹500 for nothing.',
+        'A “renew now” message requests ₹500. You open the provider’s app '
+        'yourself and find your subscription is active with ₹0 due. Leave the '
+        'message link unopened and report the request through the official '
+        'app.',
     pitfall:
-        'A link in the message can lead to another page run by the same '
-        'sender.',
+        'A phone number inside the suspicious message can connect you straight '
+        'back to the sender.',
     checkedOn: '2026-12-16',
     sources: [_sebiRegistration, _awareness],
   ),
@@ -3576,11 +3695,13 @@ const guides = [
     'performance_claims',
     'What’s missing from a screenshot full of winning trades?',
     'You see three winning trades and not a single loss.',
-    'A list of winners can leave out losing trades or fees. So ask which '
-    'dates and which results went into it.',
+    'A win rate needs two counts from the same period. Divide the number of '
+    'wins by the total number of trades. Then compare the rupees won with the '
+    'rupees lost and subtract costs. A high win rate alone can hide a loss.',
     'Look for the whole period, the losses and the costs.',
     'survivorship',
     number: 76,
+    activityTitle: 'Restore a missing loss',
     simple: 'A list of wins can hide bigger losses.',
     deeper:
         'An impressive winning percentage can hide how large the losses were. '
@@ -3597,8 +3718,9 @@ const guides = [
         'The ₹60 gain in the screenshot turns into a ₹20 loss, before costs, '
         'once you count all four trades.',
     example:
-        'Three gains of ₹20 add up to ₹60. But if one missing loss of ₹80 is '
-        'added, the total becomes ₹60 − ₹80 = a ₹20 loss, before costs.',
+        'Three wins of ₹20 and one loss of ₹80 give a 75% win rate. Yet ₹60 − '
+        '₹80 leaves a ₹20 loss. If the four trades cost ₹8 in total, the net '
+        'loss grows to ₹28.',
     pitfall:
         'Even a full record of past results can’t guarantee future gains.',
     pair: (
@@ -3615,24 +3737,30 @@ const guides = [
     'Where can I take a complaint that hasn’t been solved?',
     'A charge has appeared twice on your statement. You’ve already asked the '
     'provider for help, but nothing has changed.',
-    'Keep your records and the provider’s reply. Eligible securities '
-    'complaints can go to SEBI’s SCORES portal, where you can track them.',
-    'Keep the dates, messages and reference number together in one place.',
+    'Start with the provider’s grievance contact and keep the reply and '
+    'reference number. SEBI’s SCORES portal lets you file and track eligible '
+    'unresolved complaints. SMART ODR offers a separate online process for '
+    'resolving eligible disputes.',
+    'Contact the provider first. Keep its response and reference number for '
+    'any further complaint.',
     'verify_registration',
     number: 77,
+    activityTitle: 'Trace a disputed charge',
     simple: 'Keep a copy of the bill, your complaint and the reply.',
     deeper:
-        'First, give the service provider a chance to respond, and keep the '
-        'records. SCORES handles eligible complaints. SMART ODR supports '
-        'dispute resolution through its own published process. Check the '
-        'current eligibility and steps on the official sites.',
+        'Identify who charged you before writing. A research subscription '
+        'query goes to the research provider. A brokerage charge goes to the '
+        'broker. Keep the invoice, statement, relevant dates and copies of '
+        'earlier messages together.',
     steps: [
       'Keep your documents and dates.',
       'Raise the issue with the provider.',
       'If it’s still not resolved, check whether you’re eligible to use '
       'SCORES, SEBI’s complaint portal.',
     ],
-    prediction: 'What amount can you point to in the records?',
+    prediction:
+        'One ₹250 service appears twice on your statement. How much should you '
+        'dispute?',
     activity:
         'Start with the provider. If the duplicate charge is for research, '
         'use the Research Analyst’s published grievance contact. For a '
@@ -3645,8 +3773,9 @@ const guides = [
         'dispute resolution process, deadlines, conditions and possible fees '
         'before choosing this route.',
     example:
-        'Two debits of ₹250 appear for a single ₹250 service. Your statement '
-        'and receipt show the extra ₹250 you’re asking about.',
+        'The invoice shows ₹250. Two ₹250 debits total ₹500. The disputed '
+        'difference is ₹500 − ₹250 = ₹250. Include the two transaction '
+        'references and the invoice in your complaint.',
     pitfall:
         'The SMART ODR dispute process has its own eligibility rules and fees. '
         'Check the current steps before you start.',
@@ -3656,25 +3785,29 @@ const guides = [
     'account_safety',
     'What would I actually be approving when I enter this code?',
     'Someone offers you a refund and asks you to enter your UPI PIN.',
-    'Read what your own payment screen says is happening. A caller can say '
-    '"refund" while the screen is really asking you to approve a payment. '
-    'Trust what the official screen says over what a caller tells you.',
+    'Before approving anything, check the action, amount and recipient in the '
+    'official service. Entering a UPI PIN can authorise a payment. You do not '
+    'need to enter it to receive a refund. Decline unexpected payment '
+    'requests.',
     'Trust the action on the official screen over a caller’s description.',
     'impersonation',
     number: 78,
+    activityTitle: 'Spot an unsafe request',
     simple: 'Read the screen to see who pays whom.',
     deeper:
-        'A caller may describe a refund while the official screen asks for a '
-        'payment. A TPIN can also approve an action involving your '
-        'securities. Keep all your codes private, and check what is actually '
-        'being requested in the official service.',
+        'A one-time password (OTP) can authorise a login or transaction. A '
+        'depository TPIN can help authorise a transfer of shares. Enter a code '
+        'only in the official service for an action you started and '
+        'understand. Never read it out to a caller.',
     steps: [
       'An approval request arrives that you weren’t expecting.',
       'Read the amount and who would receive it.',
       'If you don’t recognise the request, decline it and contact the '
       'provider.',
     ],
-    prediction: 'Which way would the money move?',
+    prediction:
+        'A caller says “refund” while the app says “Pay ₹500”. Which way would '
+        'the money move?',
     activity:
         '“Read me the code you just got.” A one-time password (OTP) could '
         'approve a login or transaction. Keep it private. Use it only for an '
@@ -3685,8 +3818,10 @@ const guides = [
         '“Enter your UPI PIN for your refund.” A UPI PIN can approve a '
         'payment. You don’t need it to accept an incoming refund.',
     example:
-        'The caller promises ₹500 back. But your screen says "Pay ₹500". If '
-        'you approve it, ₹500 would go out of your account.',
+        'A caller promises ₹500 back. Your payment screen lists you as the '
+        'payer and the caller as the recipient. Approving would reduce your '
+        'balance by ₹500. Decline and check the refund through the provider’s '
+        'official service.',
     pitfall:
         'Keep your OTPs, depository TPINs and UPI PINs private. You never '
         'need a UPI PIN to receive money.',

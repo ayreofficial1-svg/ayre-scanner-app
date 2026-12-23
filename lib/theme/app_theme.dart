@@ -1785,6 +1785,7 @@ Route<T> terminalRoute<T>({
   required WidgetBuilder builder,
   RouteSettings? settings,
   bool fullscreenDialog = false,
+  Duration? transitionDuration,
 }) {
   // Inside a tab navigator (A3) the page ends above the floating dock;
   // anywhere else `AyreDockClearance` does nothing.
@@ -1795,11 +1796,13 @@ Route<T> terminalRoute<T>({
       builder: wrapped,
       settings: settings,
       fullscreenDialog: fullscreenDialog,
+      duration: transitionDuration,
     ),
     _ => _AyreMaterialRoute<T>(
       builder: wrapped,
       settings: settings,
       fullscreenDialog: fullscreenDialog,
+      duration: transitionDuration,
     ),
   };
 }
@@ -1818,15 +1821,18 @@ class _AyreMaterialRoute<T> extends MaterialPageRoute<T> {
     required super.builder,
     super.settings,
     super.fullscreenDialog,
+    this.duration,
   });
+
+  final Duration? duration;
 
   @override
   Duration get transitionDuration =>
-      _routeDuration(navigator, AppMotion.pageTransition);
+      _routeDuration(navigator, duration ?? AppMotion.pageTransition);
 
   @override
   Duration get reverseTransitionDuration =>
-      _routeDuration(navigator, AppMotion.pageDismiss);
+      _routeDuration(navigator, duration ?? AppMotion.pageDismiss);
 }
 
 class _AyreCupertinoRoute<T> extends CupertinoPageRoute<T> {
@@ -1834,13 +1840,16 @@ class _AyreCupertinoRoute<T> extends CupertinoPageRoute<T> {
     required super.builder,
     super.settings,
     super.fullscreenDialog,
+    this.duration,
   });
+
+  final Duration? duration;
 
   @override
   Duration get transitionDuration =>
-      _routeDuration(navigator, AppMotion.pageTransition);
+      _routeDuration(navigator, duration ?? AppMotion.pageTransition);
 
   @override
   Duration get reverseTransitionDuration =>
-      _routeDuration(navigator, AppMotion.pageDismiss);
+      _routeDuration(navigator, duration ?? AppMotion.pageDismiss);
 }

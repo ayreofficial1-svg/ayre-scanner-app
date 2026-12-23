@@ -101,7 +101,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
           id = '_$id';
         }
         pages.add(
-          LessonPage(id, 'Remember this', [
+          LessonPage(id, 'Recap', [
             LessonBlock(kind: BlockKind.takeaway, body: lesson.summary),
             ...sourceLinks,
           ]),
@@ -115,7 +115,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
     return [
       LessonPage(
         'opening',
-        'Start here',
+        'Introduction',
         [LessonBlock(kind: BlockKind.hook, body: guide.hook)],
         heroKey: lesson.heroKey,
         simple: guide.simple,
@@ -123,50 +123,45 @@ List<LessonPage> lessonPages(Lesson lesson) {
       ),
       LessonPage(
         'idea',
-        'The concept',
+        'Key idea',
         [LessonBlock(kind: BlockKind.idea, body: guide.explanation)],
         simple: guide.simple,
         deeper: guide.deeper,
       ),
       LessonPage(
         'play',
-        key == null && !lesson.isTool ? 'See it' : 'Try it',
+        guide.activityTitle,
         [
           if (key != null || lesson.isTool)
             LessonBlock(kind: BlockKind.lab, widgetKey: key ?? lesson.key)
           else
             const LessonBlock(kind: BlockKind.illustration),
         ],
-        simple: guide.takeaway,
-        deeper: guide.deeper,
+        simple: guide.simple,
+        deeper: guide.example,
       ),
       LessonPage(
         'example',
-        'Work it out',
+        'Worked example',
         [
           LessonBlock(kind: BlockKind.example, body: guide.example),
           if (guide.formula case final formula?)
             LessonBlock(kind: BlockKind.formula, body: formula),
+          // Keep the limitation next to the worked result it qualifies.
+          LessonBlock(kind: BlockKind.pitfall, body: guide.pitfall),
         ],
-        simple: guide.simple,
-        deeper: guide.deeper,
-      ),
-      LessonPage(
-        'pitfall',
-        'Watch out',
-        [LessonBlock(kind: BlockKind.pitfall, body: guide.pitfall)],
         simple: guide.takeaway,
         deeper: guide.deeper,
       ),
       LessonPage(
         'takeaway',
-        'Remember this',
+        'Recap',
         [
           LessonBlock(kind: BlockKind.takeaway, body: guide.takeaway),
           ...sourceLinks,
         ],
         simple: guide.simple,
-        deeper: guide.example,
+        deeper: guide.pitfall,
       ),
     ];
   }
@@ -226,11 +221,13 @@ List<LessonPage> lessonPages(Lesson lesson) {
     }
   }
   return [
-    LessonPage('opening', 'Introduction', intro, heroKey: course.heroKey),
-    if (idea.isNotEmpty) LessonPage('idea', 'The concept', idea),
-    if (play.isNotEmpty) LessonPage('play', 'Explore', play),
-    if (pitfalls.isNotEmpty) LessonPage('pitfall', 'Watch out', pitfalls),
-    LessonPage('takeaway', takeaway.isEmpty ? 'Finish reading' : 'Takeaway', [
+    if (intro.isNotEmpty || idea.isEmpty)
+      LessonPage('opening', 'Introduction', intro, heroKey: course.heroKey),
+    if (idea.isNotEmpty) LessonPage('idea', 'Key idea', idea),
+    if (play.isNotEmpty) LessonPage('play', 'Activity', play),
+    if (pitfalls.isNotEmpty)
+      LessonPage('pitfall', 'What to watch for', pitfalls),
+    LessonPage('takeaway', 'Recap', [
       if (takeaway.isEmpty)
         LessonBlock(kind: BlockKind.takeaway, body: lesson.summary),
       ...takeaway,

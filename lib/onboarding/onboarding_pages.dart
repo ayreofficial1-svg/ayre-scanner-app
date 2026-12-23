@@ -4,104 +4,56 @@ import '../legal/legal_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
-import '../widgets/ayre_logo.dart';
-import '../widgets/ayre_masthead.dart';
 import 'onboarding_art.dart';
-import 'onboarding_examples.dart';
-import 'onboarding_start.dart';
 
-const _chapters = [
-  (
-    section: 'Stock research',
-    title: 'Why this stock?',
-    body: 'See why a registered research analyst picked a stock, '
-        'what price they’d consider and where the risks are.',
-    action: 'Explore a sample idea',
-    icon: AyreGlyph.search,
-    note: '$kRaName · SEBI registration $kRaRegistrationNumber',
-  ),
-  (
-    section: 'Weekly reports',
-    title: 'What happened next?',
-    body: 'Follow past recommendations from start to finish. Each free '
-        'weekly report shows the gains and the losses side by side.',
-    action: 'See two sample results',
-    icon: AyreGlyph.report,
-    note: 'Past results are not an indication of future performance.',
-  ),
-  (
-    section: 'Learn for free',
-    title: 'Start with one share.',
-    body: 'What do you own when you buy a share? Try a short lesson, '
-        'play with the numbers or look up a word as you go.',
-    action: 'Try a quick question',
-    icon: AyreGlyph.learn,
-    note: '',
-  ),
-];
-
+/// The three illustrated chapters share a mast and a fixed reading width.
+/// The account form has its own scroll area so the keyboard can resize it.
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
     super.key,
     required this.index,
-    required this.total,
     required this.active,
     required this.notifications,
     required this.onNotificationsChanged,
-    required this.onBack,
-    required this.onSkip,
-    required this.onSignIn,
-    this.footer,
-  });
+    required this.footer,
+  }) : assert(index >= 0 && index < 3);
 
   final int index;
-  final int total;
   final bool active;
   final bool notifications;
   final ValueChanged<bool> onNotificationsChanged;
-  final VoidCallback onBack;
-  final VoidCallback onSkip;
-  final VoidCallback onSignIn;
-  final Widget? footer;
+  final Widget footer;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
 class _OnboardingPageState extends State<OnboardingPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late final _reveal = AnimationController(
     vsync: this,
     duration: AppMotion.rangeDraw,
   );
-  late final _rise = Tween<Offset>(
-    begin: const Offset(0, .035),
-    end: Offset.zero,
-  ).animate(_reveal.drive(CurveTween(curve: AppMotion.ease)));
-  late final _opacity = Tween<double>(
-    begin: .65,
-    end: 1,
-  ).animate(_reveal.drive(CurveTween(curve: const Interval(0, .7))));
-  bool _reduced = false;
-  bool get _last => widget.index == _chapters.length;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = MediaQuery.disableAnimationsOf(context);
-    if (_reduced) {
-      _reveal.value = 1;
-    } else if (widget.active && _reveal.isDismissed) {
-      _reveal.forward();
-    }
+    _revealWhenVisible();
   }
 
   @override
   void didUpdateWidget(OnboardingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A reversed drag can bring an already visible page back into focus.
-    // Don't reset its illustration half way through that gesture.
-    if (widget.active && !oldWidget.active && !_reduced && _reveal.isDismissed) {
+    if (widget.active && !oldWidget.active) _revealWhenVisible();
+  }
+
+  void _revealWhenVisible() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reveal.value = 1;
+    } else if (widget.active && _reveal.isDismissed) {
       _reveal.forward();
     }
   }
@@ -114,146 +66,257 @@ class _OnboardingPageState extends State<OnboardingPage>
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    super.build(context);
+    final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
-    final artHeight = (media.size.height * .30)
-        .clamp(128.0, media.size.width < 360 ? 208.0 : 288.0)
-        .toDouble();
-    return SingleChildScrollView(
-      primary: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _mast(context, artHeight),
-          SafeArea(
-            top: false,
-            bottom: false,
-            child: ContentWidth(
-              maxWidth: 512,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  gutter,
-                  _last ? AppSpace.xs : AppSpace.s21,
-                  gutter,
-                  AppSpace.s21,
-                ),
-                child: SlideTransition(
-                  position: _rise,
-                  child: FadeTransition(
-                    opacity: _opacity,
-                    child: _last
-                        ? OnboardingBenefits(
-                            notifications: widget.notifications,
-                            onChanged: widget.onNotificationsChanged,
-                          )
-                        : _Story(index: widget.index, active: widget.active),
+    final largeType = MediaQuery.textScalerOf(context).scale(16) > 21;
+    return LayoutBuilder(
+      builder: (context, viewport) {
+        final compact = viewport.maxHeight < 510 || largeType;
+        final fraction = switch (widget.index) {
+          0 => .46,
+          1 => .34,
+          _ => .41,
+        };
+        final height = (viewport.maxHeight * fraction)
+            .clamp(158.0, compact ? 210.0 : 326.0)
+            .toDouble();
+        final story = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipPath(
+              clipper: const _MastEdge(),
+              child: ColoredBox(
+                color: t.mast.fill,
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: SizedBox(
+                    height: height,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 540),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.s21),
+                          child: OnboardingArt(
+                            index: widget.index,
+                            reveal: _reveal,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
+            SafeArea(
+              top: false,
+              bottom: false,
+              child: ContentWidth(
+                maxWidth: 512,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    compact || widget.index == 1 ? AppSpace.s13 : AppSpace.s26,
+                    gutter,
+                    AppSpace.s13,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: switch (widget.index) {
+                      0 => const _Introduction(),
+                      1 => _Recommendations(
+                        notifications: widget.notifications,
+                        onChanged: widget.onNotificationsChanged,
+                      ),
+                      _ => const _WeeklyOverview(),
+                    },
+                  ),
+                ),
+              ),
+            ),
+            if (compact) widget.footer,
+          ],
+        );
+        final scroll = SingleChildScrollView(primary: false, child: story);
+        if (compact) return scroll;
+        return Column(
+          children: [
+            Expanded(child: scroll),
+            widget.footer,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MastEdge extends CustomClipper<Path> {
+  const _MastEdge();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height - 18)
+    ..quadraticBezierTo(size.width * .39, size.height + 6, 0, size.height - 4)
+    ..close();
+
+  @override
+  bool shouldReclip(_MastEdge oldClipper) => false;
+}
+
+class _Introduction extends StatelessWidget {
+  const _Introduction();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final title = AppTypo.pageTitle(t).copyWith(
+      fontSize: (MediaQuery.sizeOf(context).width * .105)
+          .clamp(31.0, 48.0)
+          .toDouble(),
+      letterSpacing: -1.2,
+      height: 1.12,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          label: 'Know your entry. Know your exit.',
+          excludeSemantics: true,
+          child: Text.rich(
+            TextSpan(
+              style: title,
+              children: [
+                const TextSpan(text: 'Know your entry.\nKnow your '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: CustomPaint(
+                    painter: _BrushStroke(t.notch),
+                    child: Text('exit.', style: title.copyWith(color: t.highlightText)),
+                  ),
+                ),
+              ],
+            ),
           ),
-          ?widget.footer,
+        ),
+        const SizedBox(height: AppSpace.s21),
+        Text(
+          'Get stock recommendations with buy prices and profit targets. '
+          'Follow the results week by week.',
+          style: AppTypo.reading(t, color: t.foregroundMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// The hand-drawn underline from the Investee website follows the word at
+/// every text size, even when the heading wraps.
+class _BrushStroke extends CustomPainter {
+  const _BrushStroke(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(0, size.height * .92);
+    canvas.scale(size.width / 112, size.height / 80);
+    canvas.drawPath(
+      Path()
+        ..moveTo(2, 12)
+        ..quadraticBezierTo(41, -4, 108, 4)
+        ..quadraticBezierTo(114, 6, 109, 8)
+        ..quadraticBezierTo(55, 4, 5, 15)
+        ..quadraticBezierTo(0, 15, 2, 12)
+        ..close(),
+      Paint()..color = color,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BrushStroke old) => old.color != color;
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.section, this.title);
+
+  final String section;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      header: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(section.toUpperCase(), style: AppTypo.label(t, color: t.accentInk)),
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            title,
+            style: AppTypo.pageTitle(t).copyWith(
+              fontSize: (MediaQuery.sizeOf(context).width * .08)
+                  .clamp(26.0, 36.0)
+                  .toDouble(),
+            ),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _mast(BuildContext context, double artHeight) {
+class _Recommendations extends StatelessWidget {
+  const _Recommendations({required this.notifications, required this.onChanged});
+
+  final bool notifications;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.tokens;
-    final gutter = AppSpace.gutterOf(context);
-    final ink = t.mast.ink;
-    final replay = widget.total == _chapters.length;
-    final largeSignIn = _last &&
-        Theme.of(context).brightness == Brightness.dark &&
-        MediaQuery.textScalerOf(context).scale(15) > 20;
-    final bar = Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.index > 0)
-          MastIconButton(
-            onTap: widget.onBack,
-            semanticLabel: 'Back',
-            child: AyreIcon(AyreGlyph.back, color: ink, size: 20),
-          ),
-        if (_last)
-          Expanded(
-            flex: largeSignIn ? 1 : 2,
-            child: AyreText(
-              '${widget.index + 1} of ${widget.total}',
-              textAlign: TextAlign.center,
-              style: AppTypo.meta(t, color: t.mast.muted),
-            ),
-          )
-        else
-          Expanded(
-            flex: 2,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: LogoMark(placement: LogoPlacement.auth, color: ink),
-            ),
-          ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: _last ? widget.onSignIn : widget.onSkip,
-              style: TextButton.styleFrom(
-                minimumSize: const Size.square(AppSpace.minTarget),
-                foregroundColor: ink,
-                overlayColor: ink,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-              ),
-              child: Text(_last ? 'Sign in' : replay ? 'Close' : 'Skip'),
-            ),
-          ),
+        const _Heading('Stock recommendations', 'Three prices to watch.'),
+        const SizedBox(height: AppSpace.s13),
+        Text(
+          'Read why the analyst picked a stock and see the plan for it.',
+          style: AppTypo.reading(t, color: t.foregroundMuted),
         ),
-      ],
-    );
-
-    return Stack(
-      children: [
-        // Preserve the mast's own status-bar contrast, diagonal and watermark.
-        const Positioned.fill(
-          child: AyreMasthead(
-            height: 0,
-            padding: EdgeInsets.zero,
-            contentBottomClearance: 0,
+        const SizedBox(height: AppSpace.s13),
+        const _Price(AyreGlyph.entry, 'Entry', 'The suggested buy price.'),
+        const SizedBox(height: AppSpace.s8),
+        const _Price(AyreGlyph.target, 'Target', 'The price the analyst aims for.'),
+        const SizedBox(height: AppSpace.s8),
+        const _Price(AyreGlyph.shield, 'Stop loss', 'A planned exit to limit a loss.'),
+        if (!kRaName.startsWith('[') && !kRaRegistrationNumber.startsWith('[')) ...[
+          const SizedBox(height: AppSpace.s13),
+          Text(
+            '$kRaName · SEBI registration $kRaRegistrationNumber',
+            style: AppTypo.meta(t),
           ),
-        ),
-        SafeArea(
-          bottom: false,
-          child: ContentWidth(
-            maxWidth: 512,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(gutter, AppSpace.s8, gutter, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  bar,
-                  if (_last) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    Semantics(
-                      header: true,
-                      liveRegion: widget.active,
-                      child: Text(
-                        'Choose how to start',
-                        style: AppTypo.pageTitle(t, color: ink)
-                            .copyWith(fontSize: 30, height: 1.12),
-                      ),
-                    ),
-                    const SizedBox(height: AppShape.mastDiagonal + AppSpace.xs),
-                  ] else ...[
-                    SizedBox(
-                      height: artHeight,
-                      child: ExcludeSemantics(
-                        child: OnboardingArt(index: widget.index, reveal: _reveal),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.s34),
-                  ],
-                ],
-              ),
+        ],
+        Divider(height: AppSpace.s26, color: t.hairline),
+        MergeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: () => onChanged(!notifications),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('New recommendation alerts', style: AppTypo.rowLabel(t)),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                AyreSwitch(value: notifications, onChanged: onChanged),
+              ],
             ),
           ),
         ),
@@ -262,86 +325,72 @@ class _OnboardingPageState extends State<OnboardingPage>
   }
 }
 
-class _Story extends StatelessWidget {
-  const _Story({required this.index, required this.active});
+class _Price extends StatelessWidget {
+  const _Price(this.glyph, this.label, this.description);
 
-  final int index;
-  final bool active;
+  final AyreGlyph glyph;
+  final String label;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
-    final chapter = _chapters[index];
     final t = context.tokens;
-    final narrow = MediaQuery.sizeOf(context).width < 360;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        AyreIcon(glyph, color: t.accentInk),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              style: AppTypo.body(t, color: t.foregroundMuted),
+              children: [
+                TextSpan(text: '$label  ', style: AppTypo.rowLabel(t)),
+                TextSpan(text: description),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WeeklyOverview extends StatelessWidget {
+  const _WeeklyOverview();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final body = AppTypo.reading(t, color: t.foregroundMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Heading('Weekly overview', 'What happened next?'),
+        const SizedBox(height: AppSpace.s13),
+        Text(
+          'Pick a week to see which stocks reached their targets and which '
+          'hit their stop losses. Check the gain or loss per share for each one.',
+          style: body,
+        ),
+        const SizedBox(height: AppSpace.s21),
         Row(
           children: [
-            Container(
-              height: AppShape.notchHeight,
-              width: AppShape.notchWidth,
-              decoration: BoxDecoration(
-                color: t.notch,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-            ),
+            AyreIcon(AyreGlyph.report, color: t.accentInk),
             const SizedBox(width: AppSpace.s8),
             Expanded(
               child: Text(
-                chapter.section,
-                style: AppTypo.bodyStrong(t, color: t.accentInk),
+                'Weekly reports are free with your account.',
+                style: AppTypo.rowLabel(t, color: t.accentInk),
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpace.sm),
-        Semantics(
-          header: true,
-          liveRegion: active,
-          child: Text(
-            chapter.title,
-            style: AppTypo.pageTitle(t).copyWith(
-              fontSize: narrow ? 32 : 38,
-              height: 1.1,
-              letterSpacing: -.9,
-            ),
-          ),
-        ),
         const SizedBox(height: AppSpace.s13),
-        AyreText(
-          chapter.body,
-          style: AppTypo.reading(t, color: t.foregroundMuted)
-              .copyWith(fontSize: 16, height: 1.5),
+        Text(
+          'Past results are not an indication of future performance.',
+          style: AppTypo.meta(t),
         ),
-        const SizedBox(height: AppSpace.s21),
-        Material(
-          color: t.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppShape.field,
-            side: BorderSide(color: t.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => showOnboardingExample(context, index),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Row(
-                children: [
-                  AyreIcon(chapter.icon, color: t.accentInk, size: 20),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(child: Text(chapter.action, style: AppTypo.rowLabel(t))),
-                  const SizedBox(width: AppSpace.xs),
-                  AyreIcon(AyreGlyph.forward, color: t.accentInk, size: 18),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (chapter.note.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s13),
-          AyreText(chapter.note, style: AppTypo.meta(t)),
-        ],
       ],
     );
   }

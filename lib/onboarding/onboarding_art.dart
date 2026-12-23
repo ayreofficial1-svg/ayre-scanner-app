@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Three views of the same analyst's desk. The page supplies the narration
-/// and controls the reveal, including the still frame for reduced motion.
+/// Decorative editorial artwork. The copy and controls live outside the canvas.
 class OnboardingArt extends StatelessWidget {
   const OnboardingArt({
     super.key,
@@ -17,77 +16,80 @@ class OnboardingArt extends StatelessWidget {
   final Animation<double> reveal;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: SizedBox.expand(
-        child: CustomPaint(
-          painter: _DeskPainter(index, reveal, context.tokens),
-        ),
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ExcludeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Only the lens, bell or report needs to repaint during the reveal.
+          RepaintBoundary(child: CustomPaint(painter: _ResearchArt(t, index))),
+          RepaintBoundary(
+            child: CustomPaint(painter: _ResearchArt(t, index, reveal)),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
-Color _mix(Color a, Color b, double amount) => Color.lerp(a, b, amount)!;
+Color _mix(Color a, Color b, double f) => Color.lerp(a, b, f)!;
 
-/// Paper picks up a little of the ambient surface tone. The printed gain
-/// and loss inks sit on that light paper in both themes.
-class _Materials {
-  _Materials(AppThemeTokens t)
-    : paper = _mix(t.mast.ink, t.surfaceRaised, .22),
-      ink = t.mast.fill,
-      sage = t.mast.muted,
-      saffron = t.notch,
-      shade = Color.alphaBlend(t.scrim, t.mast.fill),
-      gain = _mix(AppTheme.lightTokens.positive, t.mast.fill, .32),
-      loss = _mix(AppTheme.lightTokens.negative, t.mast.fill, .22);
+class _ResearchArt extends CustomPainter {
+  _ResearchArt(this.t, this.index, [this.reveal]) : super(repaint: reveal);
 
-  final Color paper;
-  final Color ink;
-  final Color sage;
-  final Color saffron;
-  final Color shade;
-  final Color gain;
-  final Color loss;
-  late final Color cloth = _mix(ink, sage, .28);
-  late final Color rule = _mix(ink, paper, .57);
-  late final Color edge = _mix(ink, paper, .78);
-  late final Color vellum = _mix(paper, saffron, .065);
-  late final Color brass = _mix(saffron, ink, .42);
-  late final Color glint = _mix(saffron, paper, .58);
-}
-
-class _DeskPainter extends CustomPainter {
-  _DeskPainter(this.index, this.reveal, this.tokens)
-    : m = _Materials(tokens),
-      super(repaint: reveal);
-
+  final AppThemeTokens t;
   final int index;
-  final Animation<double> reveal;
-  final AppThemeTokens tokens;
-  final _Materials m;
+  final Animation<double>? reveal;
+
+  late final ink = t.mast.fill;
+  late final paper = t.mast.ink;
+  late final gold = t.notch;
+  late final shadow = Color.alphaBlend(t.scrim, ink);
+  late final leaf = _mix(ink, t.mast.muted, .31);
+  late final sage = _mix(ink, paper, .61);
+  late final edge = _mix(ink, paper, .83);
+  late final cream = _mix(paper, gold, .21);
+  late final bronze = _mix(gold, ink, .38);
+  late final honey = _mix(gold, paper, .43);
 
   @override
-  bool shouldRepaint(_DeskPainter old) =>
-      old.index != index || old.reveal != reveal || old.tokens != tokens;
+  bool shouldRepaint(_ResearchArt old) =>
+      old.t != t || old.index != index || old.reveal != reveal;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final scale = math.min(size.width / 360, size.height / 224);
+    const w = 390.0;
+    const h = 210.0;
+    final scale = math.min(size.width / w, size.height / h);
     canvas.save();
-    canvas.translate((size.width - 360 * scale) / 2, (size.height - 224 * scale) / 2);
+    canvas.translate((size.width - w * scale) / 2, (size.height - h * scale) / 2);
     canvas.scale(scale);
-    final progress = reveal.value.clamp(0.0, 1.0).toDouble();
-    final settle = 1 - AppMotion.ease.transform(progress);
-    _backdrop(canvas);
-    switch (index) {
-      case 0:
-        _research(canvas, settle);
-      case 1:
-        _reports(canvas, settle);
-      case 2:
-        _book(canvas, settle);
+    final animation = reveal;
+    if (animation == null) {
+      _skyline(canvas);
+      switch (index) {
+        case 0:
+          _folio(canvas);
+        case 1:
+          _researchNote(canvas);
+        case 2:
+          _calendar(canvas);
+      }
+    } else {
+      final settle = 1 - AppMotion.ease.transform(
+        animation.value.clamp(0.0, 1.0).toDouble(),
+      );
+      switch (index) {
+        case 0:
+          _folioTransform(canvas);
+          _lens(canvas, Offset(112 - 22 * settle, 85 + 6 * settle));
+        case 1:
+          _bell(canvas, settle);
+        case 2:
+          _report(canvas, settle);
+      }
     }
     canvas.restore();
   }
@@ -96,389 +98,402 @@ class _DeskPainter extends CustomPainter {
 
   Paint _pen(Color color, double width) => _fill(color)
     ..style = PaintingStyle.stroke
-    ..strokeJoin = StrokeJoin.round
     ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
     ..strokeWidth = width;
 
-  Paint _wash(
-    Rect bounds,
-    List<Color> colors, {
-    Alignment begin = Alignment.topLeft,
-    Alignment end = Alignment.bottomRight,
-    List<double>? stops,
-  }) => Paint()
-    ..shader = LinearGradient(
-      begin: begin,
-      end: end,
-      colors: colors,
-      stops: stops,
-    ).createShader(bounds);
+  Paint _wash(Rect bounds, List<Color> colors, {bool vertical = false}) =>
+      Paint()
+        ..shader = LinearGradient(
+          colors: colors,
+          begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+          end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+        ).createShader(bounds);
 
-  RRect _rounded(double x, double y, double w, double h, double r) =>
-      RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
+  RRect _rect(double x, double y, double w, double h, double radius) =>
+      RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(radius));
 
-  void _shadow(Canvas c, Path shape, double depth) {
-    c.save();
-    c.translate(depth * .38, depth);
-    c.drawPath(
-      shape,
-      _fill(m.shade.withValues(alpha: .42))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, depth * .78),
-    );
-    c.restore();
+  void _block(Canvas c, double x, double y, double w, double h, Color color,
+      [double radius = 0]) {
+    c.drawRRect(_rect(x, y, w, h, radius), _fill(color));
   }
 
-  // Fine engraved construction arcs peek out from behind the paper.
-  void _backdrop(Canvas c) {
-    const center = Offset(180, 109);
-    const turn = math.pi * 2;
-    final halo = Rect.fromCircle(center: center, radius: 146);
-    c.drawCircle(
-      center,
-      146,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            m.sage.withValues(alpha: .16),
-            m.sage.withValues(alpha: 0),
-          ],
-        ).createShader(halo),
-    );
-    final hairline = _pen(m.sage.withValues(alpha: .22), 1);
-    final ellipse = Rect.fromCenter(center: center, width: 313, height: 171);
-    c.save();
-    c.translate(center.dx, center.dy);
-    c.rotate(-.18);
-    c.translate(-center.dx, -center.dy);
-    for (final start in [0.0, math.pi]) {
-      c.drawArc(ellipse, start - .77, 1.23, false, hairline);
-      c.drawArc(ellipse.deflate(7), start - .48, .68, false, hairline);
-      for (var i = 0; i < 5; i++) {
-        final angle = start + .55 + turn * i / 115;
-        final dot = center + Offset(156.5 * math.cos(angle), 85.5 * math.sin(angle));
-        c.drawCircle(dot, i == 4 ? 2.3 : 1.1, _fill(i == 4 ? m.saffron : m.cloth));
+  void _line(Canvas c, double x, double y, double u, double v, Color color,
+      [double width = 1]) {
+    c.drawLine(Offset(x, y), Offset(u, v), _pen(color, width));
+  }
+
+  // A screen-printed skyline recedes behind all three illustrations.
+  void _skyline(Canvas c) {
+    final sky = _mix(ink, t.mast.muted, .095);
+    final line = _mix(ink, t.mast.muted, .22);
+    final sun = Offset([89.0, 305.0, 100.0][index], 72);
+    c.drawCircle(sun, 48, _fill(_mix(ink, gold, .55)));
+    c.drawCircle(sun, 51, _pen(_mix(ink, gold, .62), .8));
+    for (var i = 0; i < 5; i++) {
+      final dy = 8.0 + 7 * i;
+      final dx = math.sqrt(48 * 48 - dy * dy);
+      _line(c, sun.dx - dx, sun.dy + dy, sun.dx + dx, sun.dy + dy, ink, 1.6);
+    }
+    for (final (x, y, w) in const [
+      (20.0, 110.0, 30.0),
+      (47.0, 93.0, 36.0),
+      (79.0, 73.0, 40.0),
+      (256.0, 78.0, 49.0),
+      (302.0, 64.0, 26.0),
+      (329.0, 97.0, 32.0),
+      (359.0, 123.0, 15.0),
+    ]) {
+      _block(c, x + 3, y - 5, w - 6, 6, sky);
+      _block(c, x, y, w, 168 - y, sky);
+      _line(c, x, y, x + w, y, line);
+      for (var left = x + 5; left < x + w - 4; left += 8) {
+        for (var top = y + 5; top < 137; top += 12) {
+          _block(c, left, top, 3.2, 6, line, .6);
+        }
       }
     }
-    c.restore();
-  }
-
-  // A woven ribbon, with the same V-cut and gold selvage in all three views.
-  void _bookmark(Canvas c, double x, double y, double length, double angle) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(angle);
-    final ribbon = Path()
-      ..moveTo(-9, 0)
-      ..quadraticBezierTo(-9, -3, -6, -3)
-      ..lineTo(6, -3)
-      ..quadraticBezierTo(9, -3, 9, 0)
-      ..lineTo(9, length)
-      ..lineTo(0, length - 7)
-      ..lineTo(-9, length)
+    // A curved, banded tower in the style of Mumbai's exchange district.
+    final tower = Path()
+      ..moveTo(68, 160)
+      ..lineTo(68, 71)
+      ..quadraticBezierTo(90, 51, 115, 56)
+      ..lineTo(115, 160)
       ..close();
-    _shadow(c, ribbon, 2);
-    c.drawPath(
-      ribbon,
-      _wash(
-        ribbon.getBounds(),
-        [m.brass, m.saffron, m.glint, m.saffron],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        stops: const [0, .09, .16, .37],
-      ),
-    );
-    for (final edge in [-6.5, 6.5]) {
-      c.drawLine(Offset(edge, 2), Offset(edge, length - 5), _pen(m.glint, 1));
+    c.drawPath(tower, _fill(ink));
+    for (var i = 0; i < 13; i++) {
+      final y = 71.0 + i * 6;
+      final band = Path()
+        ..moveTo(68, y)
+        ..quadraticBezierTo(90, y - 20, 115, y - 15);
+      c.drawPath(band, _pen(line, 3));
     }
-    c.restore();
-  }
-
-  /// A die-cut sheet with a folded upper corner and a laminated edge.
-  void _sheet(Canvas c, double w, double h, double fold) {
-    final page = Path()
-      ..moveTo(5, 0)
-      ..lineTo(w - fold, 0)
-      ..lineTo(w, fold)
-      ..lineTo(w, h - 5)
-      ..quadraticBezierTo(w, h, w - 5, h)
-      ..lineTo(5, h)
-      ..quadraticBezierTo(0, h, 0, h - 5)
-      ..lineTo(0, 5)
-      ..quadraticBezierTo(0, 0, 5, 0)
-      ..close();
-    _shadow(c, page, 5);
-    c.drawPath(page.shift(const Offset(0, 3)), _fill(m.rule));
-    c.drawPath(page.shift(const Offset(0, 1.5)), _fill(m.edge));
-    c.drawPath(page, _wash(page.getBounds(), [m.paper, m.vellum, m.edge]));
-    final corner = Path()
-      ..moveTo(w - fold, 0)
-      ..lineTo(w, fold)
-      ..lineTo(w - fold + 4, fold)
-      ..quadraticBezierTo(w - fold, fold, w - fold, fold - 4)
-      ..close();
-    _shadow(c, corner, 2);
-    c.drawPath(corner, _wash(corner.getBounds(), [m.rule, m.paper]));
-  }
-
-  void _research(Canvas c, double settle) {
-    c.save();
-    c.translate(150, 110);
-    c.rotate(.03);
-    final folio = _rounded(-81, -82, 151, 175, 8);
-    c.drawRRect(folio, _fill(m.cloth));
-    c.drawRRect(folio.deflate(4), _pen(m.rule, 1));
-    c.rotate(-.16);
-    c.translate(-72, -87);
-    _sheet(c, 144, 174, 21);
-    _bookmark(c, 98, 0, 35, 0);
-    c.drawRRect(_rounded(14, 18, 56, 6, 3), _fill(m.ink));
-    c.drawRRect(_rounded(14, 30, 36, 3, 1.5), _fill(m.rule));
-    _candles(c);
-    for (var i = 0; i < 3; i++) {
-      c.drawRRect(
-        _rounded(14, 134.0 + i * 9, i == 2 ? 55 : 87, 3, 1.5),
-        _fill(i == 0 ? m.cloth : m.rule),
+    _block(c, 61, 86, 9, 72, sky);
+    _line(c, 62, 86, 62, 129, line, 2);
+    for (final (x, y, s) in const [
+      (22.0, 61.0, .7), (38.0, 48.0, .9), (50.0, 37.0, .55),
+    ]) {
+      final bird = Path()
+        ..moveTo(x - s * 7, y - s * 3)
+        ..quadraticBezierTo(x - s * 2, y - s * 3, x, y + 1)
+        ..quadraticBezierTo(x + s * 3, y - s * 4, x + s * 8, y - s * 4);
+      c.drawPath(bird, _pen(sage, 1.3));
+    }
+    for (final x in [15.0, 287.0]) {
+      final y = x < 100 ? 87.0 : 45.0;
+      _line(c, x, y, x + 48, y, line);
+      _line(c, x + 15, y + 4, x + 30, y + 4, line);
+      _line(c, x + 37, y - 5, x + 62, y - 5, line);
+    }
+    for (final (x, y) in const [
+      (265.0, 19.0), (351.0, 81.0), (31.0, 148.0),
+    ]) {
+      _line(c, x, y - 3.5, x, y + 3.5, honey, 1.2);
+      _line(c, x - 2.5, y, x + 2.5, y, honey, 1.2);
+    }
+    for (final (x, h) in const [
+      (36.0, 57.0), (61.0, 41.0), (84.0, 30.0),
+      (301.0, 40.0), (323.0, 58.0), (352.0, 41.0),
+    ]) {
+      c.save();
+      c.translate(x, 169);
+      final crown = Rect.fromCenter(
+        center: Offset(0, -h * .65),
+        width: h * .57,
+        height: h * .92,
       );
+      c.drawOval(crown, _fill(leaf));
+      c.drawArc(crown.deflate(3), 3.55, 1.45, false, _pen(sage, 1));
+      _line(c, 0, -h * .94, 0, 0, ink, 2);
+      for (var i = 0; i < 3; i++) {
+        final y = h * (-.69 + .16 * i);
+        _line(c, 0, y, -h * .13, y - h * .1, ink, 1.4);
+        _line(c, 0, y + 3, h * .13, y - h * .07, ink, 1.4);
+      }
+      c.restore();
     }
-    _lens(c, Offset(109 - 19 * settle, 88 + 6 * settle));
+    _line(c, 11, 169, 379, 169, line, 1.6);
+    _line(c, 44, 174, 102, 174, line);
+    _line(c, 279, 174, 359, 174, line);
+    _line(c, 29, 174, 37, 174, line);
+    c.drawOval(const Rect.fromLTWH(65, 165, 267, 16), _fill(shadow.withValues(alpha: .52)));
+  }
+
+  void _folioTransform(Canvas c) {
+    c.translate(108, 27);
+    c.rotate(-.095);
+  }
+
+  void _sheet(Canvas c, RRect sheet) {
+    c.drawRRect(
+      sheet.shift(const Offset(3, 5)),
+      _fill(shadow.withValues(alpha: .47)),
+    );
+    c.drawRRect(sheet.shift(const Offset(0, 2)), _fill(sage));
+    c.drawRRect(sheet, _wash(sheet.outerRect, [edge, paper, paper]));
+    c.drawRRect(sheet, _pen(paper, 1.2));
+  }
+
+  void _letterhead(Canvas c) {
+    _block(c, 14, 14, 5, 20, gold, 1.5);
+    _block(c, 26, 15, 69, 7, ink, 2);
+    _block(c, 26, 27, 44, 3, leaf, 1.5);
+  }
+
+  void _folio(Canvas c) {
+    c.save();
+    c.translate(119, 20);
+    c.rotate(.075);
+    _block(c, 0, 4, 162, 154, shadow, 10);
+    _block(c, 0, 0, 162, 154, leaf, 10);
+    _block(c, 155, 23, 14, 29, gold, 4);
+    _block(c, 155, 59, 14, 22, honey, 4);
+    _block(c, 5, 4, 150, 145, edge, 6);
+    c.restore();
+
+    c.save();
+    _folioTransform(c);
+    _sheet(c, _rect(0, 0, 158, 166, 7));
+    _letterhead(c);
+    _chart(c);
+    _block(c, 14, 131, 60, 4, leaf, 2);
+    _block(c, 14, 141, 100, 3, sage, 1.5);
+    _block(c, 14, 149, 87, 3, sage, 1.5);
+
+    final clip = Path()
+      ..moveTo(139, 17)
+      ..lineTo(139, 26)
+      ..arcToPoint(const Offset(124, 26), radius: const Radius.circular(7.5))
+      ..lineTo(124, -1)
+      ..arcToPoint(const Offset(135, -1), radius: const Radius.circular(5.5))
+      ..lineTo(135, 22)
+      ..arcToPoint(const Offset(129, 22), radius: const Radius.circular(3))
+      ..lineTo(129, 11);
+    c.drawPath(clip, _pen(bronze, 3.1));
+    c.drawPath(clip.shift(const Offset(-.45, -.4)), _pen(gold, 1.8));
     c.restore();
   }
 
-  void _candles(Canvas c) {
-    const plot = Rect.fromLTWH(13, 49, 118, 72);
-    c.drawRRect(RRect.fromRectAndRadius(plot, const Radius.circular(5)), _fill(m.paper));
+  void _chart(Canvas c) {
+    final field = _rect(13, 45, 132, 76, 4);
+    c.drawRRect(field, _wash(field.outerRect, [leaf, ink], vertical: true));
     for (var i = 1; i < 5; i++) {
-      final y = plot.top + i * plot.height / 5;
-      c.drawLine(Offset(plot.left, y), Offset(plot.right, y), _pen(m.edge, .9));
+      final y = 45.0 + i * 15;
+      _line(c, 18, y, 140, y, paper.withValues(alpha: .15));
     }
-    // A neutral, fictional pattern with solid and open bodies.
-    const candles = [
-      (84.0, 16.0), (75.0, 12.0), (85.0, 24.0), (97.0, 8.0),
-      (90.0, 16.0), (76.0, 18.0), (71.0, 8.0), (82.0, 20.0),
-      (95.0, 14.0), (88.0, 16.0), (76.0, 11.0), (82.0, 12.0),
-    ];
-    for (final (i, (y, h)) in candles.indexed) {
-      final x = 20.0 + i * 9.5;
-      final body = _rounded(x - 2.7, y - h / 2, 5.4, h, 1);
-      final hollow = i > 0 && y > candles[i - 1].$1;
-      final pen = _pen(m.ink, 1.3);
-      c.drawLine(Offset(x, y - h / 2 - 6), Offset(x, y + h / 2 + 6), pen);
-      c.drawRRect(body, _fill(hollow ? m.paper : m.ink));
-      c.drawRRect(body, pen);
+    for (final (x, top, h, bright) in const [
+      (26.0, 85.0, 16.0, true),
+      (41.0, 74.0, 12.0, true),
+      (56.0, 80.0, 19.0, false),
+      (71.0, 90.0, 13.0, false),
+      (86.0, 74.0, 24.0, true),
+      (101.0, 62.0, 15.0, true),
+      (116.0, 70.0, 20.0, false),
+      (131.0, 84.0, 13.0, true),
+    ]) {
+      final tone = bright ? honey : paper;
+      _line(c, x, top - 7, x, top + h + 7, tone, 1.35);
+      final candle = _rect(x - 3.7, top, 7.4, h, 1.1);
+      c.drawRRect(candle, _fill(bright ? gold : ink));
+      c.drawRRect(candle, _pen(tone, 1.2));
     }
   }
 
   void _lens(Canvas c, Offset center) {
-    final rim = Rect.fromCircle(center: center, radius: 49);
-    final glass = rim.deflate(7);
-    _shadow(c, Path()..addOval(rim), 6);
+    final rim = Rect.fromCircle(center: center, radius: 38);
+    final glass = rim.deflate(6);
+    c.drawOval(rim.shift(const Offset(3, 5)), _fill(shadow.withValues(alpha: .52)));
     c.save();
     c.translate(center.dx, center.dy);
     c.rotate(.82);
-    final handle = _rounded(46, -10, 77, 20, 9);
-    _shadow(c, Path()..addRRect(handle), 4);
-    c.drawRRect(handle, _wash(
-      handle.outerRect,
-      [m.ink, m.cloth, m.ink, m.shade],
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      stops: const [0, .23, .61, 1],
-    ));
-    for (final x in [45.0, 60.0, 111.0]) {
-      final h = x == 45 ? 14.0 : 21.0;
-      final band = _rounded(x, -h / 2, x == 45 ? 15 : 4, h, 1.5);
-      c.drawRRect(band, _wash(
-        band.outerRect,
-        [m.saffron, m.glint, m.brass],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ));
+    final handle = _rect(39, -9, 67, 18, 8);
+    c.drawRRect(handle.inflate(1), _fill(shadow));
+    c.drawRRect(
+      handle,
+      _wash(handle.outerRect, [ink, leaf, ink, shadow], vertical: true),
+    );
+    for (final x in [34.0, 51.0, 95.0]) {
+      final h = x == 34 ? 11.0 : 19.0;
+      final band = _rect(x, -h / 2, x == 34 ? 12 : 4, h, 1);
+      c.drawRRect(band, _wash(band.outerRect, [gold, cream, bronze], vertical: true));
     }
-    for (var i = 0; i < 9; i++) {
-      final x = 72.0 + 4 * i;
-      c.drawLine(Offset(x, -6), Offset(x - 3, 7), _pen(m.rule.withValues(alpha: .4), 1));
+    for (var i = 0; i < 7; i++) {
+      final x = 63.0 + i * 4.4;
+      _line(c, x, -5, x - 3, 5, sage.withValues(alpha: .4));
     }
     c.restore();
-    c.drawOval(rim, _wash(rim, [m.sage, m.cloth, m.shade, m.cloth]));
-    c.drawOval(rim.deflate(1), _pen(m.ink, 1.8));
-    c.drawOval(glass.inflate(1), _pen(m.glint, 1.6));
-    // Repaint the chart in the lens so its magnification follows the sweep.
+    c.drawOval(rim, _wash(rim, [gold, cream, bronze, gold], vertical: true));
+    c.drawOval(rim, _pen(shadow, 1.5));
+    c.drawOval(glass.inflate(1.5), _pen(ink, 2));
+    // Magnify the same candles under the moving lens without a snapshot.
     c.save();
     c.clipPath(Path()..addOval(glass));
-    c.drawOval(glass, _fill(m.paper));
+    c.drawOval(glass, _fill(ink));
     c.translate(center.dx, center.dy);
     c.scale(1.38);
     c.translate(-center.dx, -center.dy);
-    _candles(c);
+    _chart(c);
     c.restore();
-    c.drawOval(glass, _wash(glass, [
-      m.sage.withValues(alpha: .46),
-      m.paper.withValues(alpha: .04),
-      m.ink.withValues(alpha: .22),
-    ]));
-    c.drawArc(glass.deflate(5), 3.58, .76, false, _pen(m.paper, 3.4));
-    c.drawArc(glass.deflate(5), 4.5, .17, false, _pen(m.paper, 3.4));
+    c.drawArc(glass.deflate(4), 3.62, .7, false, _pen(paper, 2.8));
+    c.drawArc(glass.deflate(4), 4.48, .14, false, _pen(paper, 2.4));
+    c.drawArc(glass.deflate(3), .25, .8, false, _pen(sage, 1));
   }
 
-  void _reports(Canvas c, double settle) {
-    final calendar = _rounded(83, 20, 194, 143, 12);
-    _shadow(c, Path()..addRRect(calendar), 6);
-    c.drawRRect(calendar, _fill(m.edge));
-    c.drawRRect(_rounded(83, 20, 194, 30, 10), _fill(m.cloth));
-    c.drawRect(const Rect.fromLTWH(83, 37, 194, 13), _fill(m.cloth));
-    for (final x in [109.0, 136.0, 163.0, 190.0, 251.0]) {
-      c.drawCircle(Offset(x, 34), 5, _fill(m.shade));
-      final loop = _rounded(x - 3, 10, 6, 26, 3);
-      c.drawRRect(loop, _wash(loop.outerRect, [m.rule, m.paper, m.rule]));
-    }
-    for (var col = 0; col < 7; col++) {
-      for (var row = 0; row < 5; row++) {
-        c.drawRRect(
-          _rounded(94.0 + col * 25, 58.0 + row * 19, 20, 14, 3),
-          _fill(row == 0 ? m.paper : m.rule),
-        );
-      }
-    }
-    _bookmark(c, 220, 20, 45, 0);
-    // Present both outcomes at the same time, scale and distance from centre.
-    for (final side in [-1.0, 1.0]) {
-      c.save();
-      c.translate(180 + side * (65 - 7 * settle), 139 - 5 * settle);
-      c.rotate(side * (.093 - .08 * settle));
-      c.translate(-56, -64);
-      _sheet(c, 112, 128, 16);
-      c.drawRRect(_rounded(12, 13, 38, 4, 2), _fill(m.ink));
-      c.drawRRect(_rounded(55, 13, 14, 4, 2), _fill(m.rule));
-      final tone = side < 0 ? m.gain : m.loss;
-      const center = Offset(56, 56);
-      c.drawCircle(center, 27, _fill(_mix(m.paper, tone, .12)));
-      c.drawCircle(center, 27, _pen(tone, 1.5));
-      for (var i = 0; i < 28; i++) {
-        final theta = i * math.pi / 14;
-        final direction = Offset(math.cos(theta), math.sin(theta));
-        c.drawLine(center + direction * 22, center + direction * 24, _pen(tone, 1));
-      }
-      final arrow = Path()
-        ..moveTo(44, 56 - 11 * side)
-        ..lineTo(68, 56 + 11 * side)
-        ..lineTo(54, 56 + 11 * side)
-        ..moveTo(68, 56 + 11 * side)
-        ..lineTo(68, 56 - 3 * side);
-      c.drawPath(arrow, _pen(tone, 4));
-      for (var i = 0; i < 12; i++) {
-        final x = 11.0 + 7.7 * i;
-        c.drawLine(Offset(x, 95), Offset(x + 3, 95), _pen(m.rule, 1));
-      }
-      c.drawRRect(_rounded(13, 106, 47, 5, 2), _fill(m.cloth));
-      c.drawRRect(_rounded(71, 106, 28, 5, 2), _fill(tone));
-      c.restore();
-    }
-  }
-
-  void _book(Canvas c, double settle) {
+  void _researchNote(Canvas c) {
     c.save();
-    c.translate(180, 0);
-    final binding = _rounded(-18, 169, 36, 36, 11);
-    _shadow(c, Path()..addRRect(binding), 4);
-    c.drawRRect(binding, _fill(m.cloth));
+    c.translate(87, 36);
+    c.rotate(-.093);
+    _block(c, 0, 0, 151, 149, shadow, 7);
+    _block(c, 0, -3, 151, 149, sage, 7);
+    _block(c, 0, 20, 6, 52, gold, 2);
+    c.restore();
+
+    c.save();
+    c.translate(105, 19);
+    c.rotate(.04);
+    _sheet(c, _rect(0, 0, 147, 164, 8));
+    _letterhead(c);
+    _line(c, 14, 43, 133, 43, sage);
+    for (var i = 0; i < 3; i++) {
+      final y = 65.0 + i * 36;
+      c.drawCircle(Offset(28, y), 14, _fill(i == 1 ? cream : edge));
+      _block(c, 51, y - 6, 61, 4.5, ink, 2);
+      _block(c, 51, y + 3, 39, 3, sage, 1.5);
+    }
+
+    // Entry, target and risk limit use different silhouettes even in monochrome.
+    final entry = Path()
+      ..moveTo(31, 57)
+      ..lineTo(36, 57)
+      ..lineTo(36, 73)
+      ..lineTo(31, 73)
+      ..moveTo(19, 65)
+      ..lineTo(30, 65)
+      ..moveTo(25, 60)
+      ..lineTo(30, 65)
+      ..lineTo(25, 70);
+    c.drawPath(entry, _pen(ink, 2.3));
+    c.drawCircle(const Offset(28, 101), 8, _pen(ink, 2.3));
+    c.drawCircle(const Offset(28, 101), 3, _fill(ink));
+    final shield = Path()
+      ..moveTo(28, 128)
+      ..lineTo(35, 131)
+      ..quadraticBezierTo(36, 141, 28, 146)
+      ..quadraticBezierTo(20, 141, 21, 131)
+      ..close();
+    c.drawPath(shield, _pen(ink, 2.3));
+    _line(c, 25, 137, 31, 137, ink, 2.1);
+    c.restore();
+  }
+
+  void _bell(Canvas c, double settle) {
+    c.save();
+    c.translate(263, 72 + 6 * settle);
+    c.rotate(.2 - .29 * settle);
+    final bell = Path()
+      ..moveTo(-41, 69)
+      ..cubicTo(-21, 53, -40, 7, 0, 7)
+      ..cubicTo(40, 7, 21, 53, 41, 69)
+      ..close();
+    final rim = _rect(-44, 67, 88, 11, 5.5);
+    final shade = _fill(shadow.withValues(alpha: .34));
+    c.drawPath(bell.shift(const Offset(3, 6)), shade);
+    c.drawRRect(rim.shift(const Offset(3, 6)), shade);
+    c.drawCircle(Offset(-5 * settle, 77), 12, _fill(bronze));
+    c.drawCircle(Offset(-5 * settle, 77), 9, _fill(gold));
+    c.drawCircle(Offset(-8 * settle - 2, 83), 2, _fill(honey));
+    c.drawCircle(Offset.zero, 7, _pen(bronze, 5));
+    c.drawCircle(const Offset(0, -.6), 7, _pen(honey, 3));
+    c.drawPath(bell, _wash(bell.getBounds(), [gold, honey, gold, bronze]));
+    c.drawPath(bell, _pen(ink, 1.5));
+    final glint = Path()
+      ..moveTo(-19, 34)
+      ..quadraticBezierTo(-18, 21, -9, 18);
+    c.drawPath(glint, _pen(cream, 3));
+    _line(c, -20, 41, -20.5, 45, cream, 3);
+    _line(c, -31, 60, 31, 60, bronze, 1.8);
+    c.drawRRect(rim, _wash(rim.outerRect, [gold, cream, gold, bronze]));
+    c.drawRRect(rim, _pen(ink, 1.5));
     for (final side in [-1.0, 1.0]) {
       c.save();
       c.scale(side, 1);
-      final cover = Path()
-        ..moveTo(0, 77)
-        ..cubicTo(44, 55, 102, 45, 137, 59)
-        ..lineTo(151, 181)
-        ..quadraticBezierTo(152, 187, 145, 186)
-        ..cubicTo(82, 172, 37, 184, 8, 203)
-        ..lineTo(0, 202)
-        ..close();
-      _shadow(c, cover, 4);
-      c.drawPath(cover, _fill(m.cloth));
-      c.drawPath(cover, _pen(m.rule, 1));
-      final page = Path()
-        ..moveTo(0, 64)
-        ..cubicTo(34, 33, 86, 32, 128, 46)
-        ..lineTo(140, 162)
-        ..cubicTo(88, 147, 33, 157, 0, 186)
-        ..close();
-      // The leaves stay attached to the spine as their tips settle.
-      for (var layer = 4; layer > 0; layer--) {
-        final leaf = page.shift(Offset(0, layer * 3.1));
-        c.drawPath(leaf, _fill(m.edge));
-        c.drawPath(leaf, _pen(m.rule, .85));
-      }
-      c.skew(0, -settle * (side < 0 ? .04 : .095));
-      c.drawPath(page, _wash(
-        page.getBounds(),
-        [m.rule, m.edge, m.vellum, m.paper, m.edge],
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        stops: const [0, .055, .24, .78, 1],
-      ));
-      c.drawPath(page, _pen(m.paper.withValues(alpha: .74), 1));
-      if (side < 0) {
-        _lessonDiagram(c);
-      } else {
-        _shop(c);
-      }
-      // Curved engraved rules follow the contour of the open spread.
-      for (var i = 0; i < 3; i++) {
-        final y = 133.0 + i * 9;
-        final line = Path()
-          ..moveTo(21, y)
-          ..cubicTo(48, y - 15, 85, y - 19, 117, y - 11);
-        c.drawPath(line, _pen(i == 0 ? m.cloth : m.rule, i == 0 ? 3.8 : 2.4));
+      for (final radius in [40.0, 49.0]) {
+        c.drawArc(
+          Rect.fromCircle(center: const Offset(0, 37), radius: radius),
+          -.9, .6, false, _pen(side < 0 ? ink : honey, 2.5),
+        );
       }
       c.restore();
     }
-    _bookmark(c, 16, 159, 58, .17 + .17 * settle);
     c.restore();
   }
 
-  void _lessonDiagram(Canvas c) {
-    const center = Offset(71, 82);
-    const chart = Rect.fromLTWH(44, 55, 54, 54);
-    c.drawCircle(center, 27, _fill(m.cloth));
-    c.drawArc(chart, math.pi * .52, math.pi * .96, true, _fill(m.ink));
-    c.drawArc(chart.shift(const Offset(3, -3)), -math.pi / 2, 1.59, true, _fill(m.saffron));
-    c.drawCircle(center, 11, _fill(m.vellum));
-    c.drawCircle(center, 4, _fill(m.brass));
-    for (final side in [-1.0, 1.0]) {
-      final point = center + Offset(side * 44, -side * 16);
-      c.drawPath(
-        Path()
-          ..moveTo(point.dx, point.dy)
-          ..relativeLineTo(-side * 11, 0)
-          ..relativeLineTo(-side * 7, side * 6),
-        _pen(m.ink, 1.4),
-      );
-      c.drawCircle(point, 2.5, _fill(m.ink));
+  void _calendar(Canvas c) {
+    c.save();
+    c.translate(72, 28);
+    c.rotate(-.058);
+    _sheet(c, _rect(0, 0, 197, 143, 10));
+    _block(c, 0, 0, 197, 31, gold, 10);
+    _block(c, 0, 15, 197, 16, gold);
+    _block(c, 0, 30, 197, 2, bronze);
+    for (var i = 0; i < 7; i++) {
+      final x = 20.5 + i * 26;
+      c.drawCircle(Offset(x, 14), 5.5, _fill(bronze));
+      final ring = _rect(x - 3.5, -10, 7, 26, 3.5);
+      c.drawRRect(ring, _wash(ring.outerRect, [sage, paper, leaf]));
+      c.drawRRect(ring, _pen(ink, 1));
     }
+
+    // One full week remains visible above the report.
+    _block(c, 7, 65, 183, 23, ink, 6);
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 7; col++) {
+        final x = 20.5 + col * 26;
+        final y = 52.5 + row * 24;
+        if (row == 1) {
+          c.drawCircle(Offset(x, y), 4, _fill(honey));
+        } else {
+          _block(c, x - 10, y - 8, 20, 16, edge, 3);
+          _line(c, x - 2.5, y, x + 2.5, y, sage, 2.3);
+        }
+      }
+    }
+    c.restore();
   }
 
-  // The bakery from the sample learning path.
-  void _shop(Canvas c) {
+  void _report(Canvas c, double settle) {
     c.save();
-    c.translate(71, 83);
-    c.rotate(-.045);
-    c.drawRRect(_rounded(-34, -16, 68, 43, 2), _fill(m.cloth));
-    c.drawRect(const Rect.fromLTWH(-28, -6, 27, 27), _fill(m.paper));
-    c.drawRect(const Rect.fromLTWH(5, -6, 21, 33), _fill(m.ink));
-    c.drawRect(const Rect.fromLTWH(9, -3, 13, 16), _fill(m.glint));
-    c.drawCircle(const Offset(11, 20), 1.5, _fill(m.paper));
-    c.drawLine(const Offset(-15, -6), const Offset(-15, 21), _pen(m.cloth, 2));
-    c.drawLine(const Offset(-28, 6), const Offset(-1, 6), _pen(m.cloth, 2));
-    c.drawLine(const Offset(-40, 28), const Offset(40, 28), _pen(m.ink, 3));
-    for (var i = 0; i < 7; i++) {
-      final x = -38.5 + i * 11;
-      final awning = Path()
-        ..moveTo(x * .8, -26)
-        ..lineTo((x + 11) * .8, -26)
-        ..lineTo(x + 11, -13)
-        ..cubicTo(x + 11, -5, x, -5, x, -13)
-        ..close();
-      c.drawPath(awning, _fill(i.isEven ? m.saffron : m.vellum));
-      c.drawPath(awning, _pen(m.ink, 1.15));
+    c.translate(178 - 13 * settle, 84 + 9 * settle);
+    c.rotate(.082 - .08 * settle);
+    _sheet(c, _rect(0, 0, 135, 98, 7));
+    _block(c, 11, 11, 57, 5, ink, 2);
+    _block(c, 74, 11, 18, 5, sage, 2);
+    _line(c, 11, 23, 124, 23, edge, 1.5);
+    final bookmark = Path()
+      ..moveTo(104, -1)
+      ..lineTo(120, -1)
+      ..lineTo(120, 20)
+      ..lineTo(112, 14)
+      ..lineTo(104, 20)
+      ..close();
+    c.drawPath(bookmark, _fill(gold));
+    for (final up in [true, false]) {
+      final tone = _mix(up ? t.positive : t.negative, ink, .18);
+      final y = up ? 43.0 : 76.0;
+      c.drawCircle(Offset(24, y), 13, _fill(_mix(paper, tone, .16)));
+      c.save();
+      c.translate(24, y);
+      if (!up) c.scale(1, -1);
+      final arrow = Path()
+        ..moveTo(-6, 6)
+        ..lineTo(6, -6)
+        ..lineTo(6, 3)
+        ..moveTo(6, -6)
+        ..lineTo(-3, -6);
+      c.drawPath(arrow, _pen(tone, 2.7));
+      c.restore();
+      _block(c, 46, y - 6, 68, 4.5, leaf, 2);
+      _block(c, 46, y + 3, 42, 3, sage, 1.5);
     }
     c.restore();
   }

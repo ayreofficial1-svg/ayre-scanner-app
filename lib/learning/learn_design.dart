@@ -85,6 +85,35 @@ void showLearnPage(BuildContext context, Widget page) {
   Navigator.of(context).push(terminalRoute<void>(builder: (_) => page));
 }
 
+/// A compact forward action shared by lessons and flashcards. Keep the
+/// painted button small while retaining the full Material touch target.
+class LearnNextButton extends StatelessWidget {
+  const LearnNextButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(88, 38),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        textStyle: c.label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+  }
+}
+
 class LearnPage extends StatelessWidget {
   const LearnPage({
     super.key,
@@ -267,8 +296,7 @@ class LearnRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final enlargedText = MediaQuery.textScalerOf(context).scale(14) > 16;
-    final expandSubtitle = c.dark && enlargedText;
+    final expandSubtitle = MediaQuery.textScalerOf(context).scale(14) > 16;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -307,7 +335,7 @@ class LearnRow extends StatelessWidget {
                           AyreText(
                             subtitle!,
                             style: c.meta,
-                            maxLines: expandSubtitle ? null : enlargedText ? 3 : 2,
+                            maxLines: expandSubtitle ? null : 2,
                             overflow: expandSubtitle
                                 ? TextOverflow.visible
                                 : TextOverflow.ellipsis,

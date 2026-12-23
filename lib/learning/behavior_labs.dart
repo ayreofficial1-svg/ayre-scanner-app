@@ -144,10 +144,30 @@ class _StoryDeckState extends State<_StoryDeck> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            IconButton(
+              tooltip: widget.myths ? 'Previous claim' : 'Previous story',
+              onPressed: _index == 0 ? null : () => _move(-1),
+              icon: const AyreIcon(AyreGlyph.back),
+            ),
+            AyreText(
+              '${widget.myths ? 'Claim' : 'Story'} ${_index + 1} of $_count',
+              style: AppTypo.meta(t),
+            ),
+            IconButton(
+              tooltip: widget.myths ? 'Next claim' : 'Next story',
+              onPressed: _index == _count - 1 ? null : () => _move(1),
+              icon: const AyreIcon(AyreGlyph.forward),
+            ),
+          ],
+        ),
         Text(
           widget.myths
-              ? 'Tap a card to reveal the answer. Swipe to move to another card.'
-              : 'Choose a response, then swipe to see another story.',
+              ? 'Tap the claim to reveal the answer.'
+              : 'Choose a response to compare outcomes.',
           style: c.meta,
         ),
         const SizedBox(height: 8),
@@ -272,26 +292,6 @@ class _StoryDeckState extends State<_StoryDeck> {
               ],
             ],
           ),
-        ),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            IconButton(
-              tooltip: 'Previous',
-              onPressed: _index == 0 ? null : () => _move(-1),
-              icon: const AyreIcon(AyreGlyph.back),
-            ),
-            AyreText(
-              '${widget.myths ? 'Claim' : 'Story'} ${_index + 1} of $_count',
-              style: AppTypo.meta(t),
-            ),
-            IconButton(
-              tooltip: 'Next',
-              onPressed: _index == _count - 1 ? null : () => _move(1),
-              icon: const AyreIcon(AyreGlyph.forward),
-            ),
-          ],
         ),
       ],
     );

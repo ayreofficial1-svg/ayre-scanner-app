@@ -2,151 +2,60 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../legal/legal_content.dart';
+import '../screens/register_screen.dart';
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_icons.dart';
 import 'trial_offer.dart';
 
 enum OnboardingExit { createAccount, signIn, startTrial }
 
-/// Keep account access and optional notification intent separate from billing.
-class OnboardingBenefits extends StatelessWidget {
-  const OnboardingBenefits({
-    super.key,
-    required this.notifications,
-    required this.onChanged,
-  });
-
-  final bool notifications;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AyreCard(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(
-            children: [
-              const _Benefit(
-                glyph: AyreGlyph.learn,
-                title: 'Free with your account',
-                text: 'Read weekly reports, take lessons and practise with '
-                    'calculators and the glossary.',
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s13),
-                child: Divider(height: 1, color: t.hairline),
-              ),
-              const _Benefit(
-                glyph: AyreGlyph.document,
-                title: 'With a subscription',
-                text: 'See current recommendations, the analyst’s reasoning '
-                    'and alerts when an idea changes.',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.s13),
-        MergeSemantics(
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Let me know when there’s a new recommendation.',
-                  style: AppTypo.rowLabel(t),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              AyreSwitch(value: notifications, onChanged: onChanged),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.s13),
-        Text(kResearchDisclosure, style: AppTypo.meta(t)),
-      ],
-    );
-  }
-}
-
-class _Benefit extends StatelessWidget {
-  const _Benefit({required this.glyph, required this.title, required this.text});
-
-  final AyreGlyph glyph;
-  final String title;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: t.accentSoft,
-            borderRadius: AppShape.field,
-          ),
-          child: AyreIcon(glyph, color: t.accentInk, size: 20),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(header: true, child: Text(title, style: AppTypo.rowLabel(t))),
-              const SizedBox(height: AppSpace.xxs),
-              AyreText(text, style: AppTypo.body(t, color: t.foregroundMuted)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class OnboardingStart extends StatelessWidget {
+/// One account page. Going back to read a chapter keeps the form intact.
+class OnboardingStart extends StatefulWidget {
   const OnboardingStart({
     super.key,
     required this.preview,
+    required this.checkingOffer,
     required this.onFinish,
   });
 
   final bool preview;
-  final ValueChanged<OnboardingExit> onFinish;
+  final bool checkingOffer;
+  final void Function(OnboardingExit, SubmitRegistration) onFinish;
+
+  @override
+  State<OnboardingStart> createState() => _OnboardingStartState();
+}
+
+class _OnboardingStartState extends State<OnboardingStart>
+    with AutomaticKeepAliveClientMixin {
+  bool _trialSelected = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final store = SubscriptionService.instance;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border(top: BorderSide(color: t.hairline)),
-      ),
-      child: SafeArea(
-        top: false,
+    super.build(context);
+    final gutter = AppSpace.gutterOf(context);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        primary: false,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: ContentWidth(
           maxWidth: 512,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.gutterOf(context),
-              AppSpace.md,
-              AppSpace.gutterOf(context),
-              AppSpace.sm,
-            ),
-            child: preview
-                ? _actions(context, null)
+            padding: EdgeInsets.symmetric(horizontal: gutter, vertical: AppSpace.s21),
+            child: widget.preview
+                ? _account(context)
                 : ListenableBuilder(
-                    listenable: store,
-                    builder: (context, _) => _actions(context, eligibleTrial(store)),
+                    listenable: SubscriptionService.instance,
+                    builder: (context, _) => _account(
+                      context,
+                      store: SubscriptionService.instance,
+                    ),
                   ),
           ),
         ),
@@ -154,83 +63,139 @@ class OnboardingStart extends StatelessWidget {
     );
   }
 
-  Widget _actions(BuildContext context, SubscriptionPlan? offer) {
+  Widget _account(BuildContext context, {SubscriptionService? store}) {
     final t = context.tokens;
-    final store = SubscriptionService.instance;
-    final showTrial = preview || offer != null;
-    final checking = store.operation == SubscriptionOperation.loadingPlans;
-    final unknown = !preview && !checking && store.plans.isEmpty;
-    final String detail;
-    if (preview) {
-      detail = 'Preview only. These buttons close the introduction. '
-          'No trial or payment will start.';
-    } else if (offer != null) {
-      detail = 'Create your account, then confirm the offer in the store. '
-          '${_billingTerms(offer)}';
-    } else if (checking) {
-      detail = 'Checking free trial availability. You can create a free account now.';
-    } else if (unknown) {
-      detail = 'We couldn’t check offers. Try again or check your eligibility '
-          'under View plans on Home after you sign in.';
-    } else {
-      detail = 'No subscription needed. You can review plans and prices on Home.';
-    }
+    final checking = !widget.preview &&
+        (widget.checkingOffer || store?.operation == SubscriptionOperation.loadingPlans);
+    final offer = store == null || checking ? null : eligibleTrial(store);
+    final showTrial = widget.preview || offer != null;
+    final retry = !checking && store != null && !store.busy && store.plans.isEmpty
+        ? store.loadPlans
+        : null;
+    final secondary = TextButton.styleFrom(
+      foregroundColor: t.link,
+      minimumSize: const Size.square(AppSpace.minTarget),
+      textStyle: AppTypo.rowLabel(t),
+    );
+
+    final description = widget.preview
+        ? 'Preview only. No account or trial will be created.'
+        : showTrial
+        ? 'Try current stock recommendations for free. Weekly reports '
+            'stay free after your trial.'
+        : 'Get weekly reports for free. A subscription adds current '
+            'stock recommendations.';
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showTrial || unknown) ...[
-          Text(
-            preview ? 'Free trial preview' : offer?.offer ?? 'Looking for a free trial?',
-            style: AppTypo.rowLabel(t, color: t.isDark ? t.highlight : t.accentInk),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpace.xxs),
-        ],
         Semantics(
-          liveRegion: true,
-          child: AyreText(
-            detail,
-            textAlign: TextAlign.center,
-            style: AppTypo.meta(t),
+          header: true,
+          child: Text(
+            'Create your account',
+            style: AppTypo.pageTitle(t).copyWith(fontSize: 30),
           ),
         ),
-        const SizedBox(height: AppSpace.sm),
-        if (showTrial) ...[
-          AyreButton(
-            label: preview ? 'Start a Free Trial' : offer!.purchaseLabel,
-            onPressed: () {
-              if (!preview &&
-                  eligibleTrial(store, selectionId: offer!.selectionId) == null) {
-                return;
+        const SizedBox(height: AppSpace.s8),
+        Text(description, style: AppTypo.body(t, color: t.foregroundMuted)),
+        const SizedBox(height: AppSpace.s21),
+        RegisterScreen.inline(
+          preview: widget.preview,
+          actions: (busy, submit) {
+            void createFreeAccount() {
+              _trialSelected = false;
+              widget.onFinish(OnboardingExit.createAccount, submit);
+            }
+
+            void startTrial() {
+              if (store != null) {
+                // Don't accept a new price or a different plan on a stale tap.
+                final current = eligibleTrial(store);
+                if (current == null ||
+                    current.selectionId != offer?.selectionId ||
+                    current.offer != offer?.offer ||
+                    current.billingCycles != offer?.billingCycles) {
+                  return;
+                }
               }
-              onFinish(OnboardingExit.startTrial);
-            },
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: t.link,
-              minimumSize: const Size.square(AppSpace.minTarget),
-            ),
-            onPressed: () => onFinish(OnboardingExit.createAccount),
-            child: const Text('Create a free account instead', textAlign: TextAlign.center),
-          ),
-        ] else ...[
-          AyreButton(
-            label: 'Create a free account',
-            onPressed: () => onFinish(OnboardingExit.createAccount),
-          ),
-          if (unknown)
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: t.link,
-                minimumSize: const Size.square(AppSpace.minTarget),
-              ),
-              onPressed: store.loadPlans,
-              child: const Text('Check again'),
-            ),
-        ],
+              _trialSelected = true;
+              widget.onFinish(OnboardingExit.startTrial, submit);
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showTrial) ...[
+                  if (offer != null) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (offer.title.trim().isNotEmpty)
+                            Text(
+                              offer.title,
+                              style: AppTypo.hint(t, color: t.accentInk),
+                            ),
+                          Text(offer.offer, style: AppTypo.sectionHeading(t)),
+                          const SizedBox(height: AppSpace.xxs),
+                          Text(
+                            'Confirm in the store after sign-up. ${_billingTerms(offer)}',
+                            style: AppTypo.hint(t),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                  AyreButton(
+                    key: ValueKey(('trial', offer?.selectionId)),
+                    label: 'Start a Free Trial',
+                    busy: busy && _trialSelected,
+                    onPressed: busy ? null : startTrial,
+                  ),
+                  TextButton(
+                    style: secondary,
+                    onPressed: busy ? null : createFreeAccount,
+                    child: Text(
+                      busy && !_trialSelected
+                          ? 'Creating account…'
+                          : 'Create a free account instead',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ] else ...[
+                  if (checking || retry != null) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        checking
+                            ? 'Checking for a free trial…'
+                            : 'Trial offers couldn’t load. You can still join for free.',
+                        style: AppTypo.hint(t),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                  AyreButton(
+                    key: const ValueKey('free-account'),
+                    label: 'Create a free account',
+                    busy: busy,
+                    onPressed: busy ? null : createFreeAccount,
+                  ),
+                  if (retry != null)
+                    TextButton(
+                      style: secondary,
+                      onPressed: busy ? null : retry,
+                      child: const Text('Check again'),
+                    ),
+                ],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(kResearchDisclosure, style: AppTypo.meta(t)),
       ],
     );
   }

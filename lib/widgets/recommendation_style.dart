@@ -2,6 +2,66 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
+/// The connected Entry, Target and stop bands on a published recommendation.
+/// The walkthrough's individual rows use their own lighter fills below.
+class RecommendationRangeStyle {
+  const RecommendationRangeStyle(this._t, {required this.highContrast});
+
+  final AppThemeTokens _t;
+  final bool highContrast;
+
+  LinearGradient get entryGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: _t.isDark
+        ? [
+            Color.lerp(_t.surfaceRaised, _t.mast.fill, .20)!,
+            Color.lerp(_t.surfaceOverlay, _t.mast.fill, .27)!,
+          ]
+        : [
+            _t.accentSoft,
+            Color.lerp(_t.accentSoft, _t.accentInk, .065)!,
+          ],
+  );
+
+  Color get entryCaption {
+    if (highContrast) return _t.accentInk;
+    return _t.isDark
+        ? Color.lerp(_t.mast.muted, _t.positiveText, .12)!
+        : Color.lerp(_t.accentInk, _t.accentSoft, .19)!;
+  }
+
+  // Use the same opaque green for the wave and the band below it.
+  Color get targetFill => _t.isDark
+      ? Color.lerp(_t.mast.fill, _t.positive, .04)!
+      : _t.mast.fill;
+
+  Color get targetCaption {
+    if (highContrast) return _t.mast.ink;
+    return _t.isDark
+        ? Color.lerp(_t.mast.muted, _t.positiveText, .15)!
+        : Color.lerp(targetFill, _t.mast.ink, .72)!;
+  }
+
+  Color get stopFill => _t.isDark
+      ? Color.lerp(targetFill, _t.surface, .48)!
+      : Color.lerp(targetFill, _t.shadowColor, .34)!;
+
+  Color get stopInk => _t.isDark
+      ? Color.lerp(_t.negativeText, _t.mast.ink, highContrast ? .45 : .20)!
+      : Color.lerp(_t.negative, _t.mast.ink, highContrast ? .80 : .66)!;
+
+  Color get stopDivider =>
+      Color.lerp(stopFill, _t.mast.muted, highContrast ? .55 : .18)!;
+
+  Color get border {
+    if (highContrast) return _t.featuredBorder;
+    return _t.isDark
+        ? _t.mast.muted.withValues(alpha: .13)
+        : _t.mast.fill.withValues(alpha: .065);
+  }
+}
+
 /// Shared by published ranges and the compact recommendation preview.
 /// Keep the fills opaque so the wave and the inset meet without a seam.
 class RecommendationStyle {

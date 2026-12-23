@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../learning/daily_concepts.dart';
@@ -7,10 +5,9 @@ import '../learning/learn_art.dart';
 import '../learning/learn_design.dart';
 import '../learning/learning_repository.dart';
 import '../learning/lesson_models.dart';
-import '../learning/swipe_stack.dart';
+import '../learning/question_panel.dart';
 import '../theme/app_text.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_icons.dart';
 import 'learning_library.dart';
 
 int _day() {
@@ -31,22 +28,67 @@ Iterable<_Card> _cards(Lesson lesson) sync* {
   }
 }
 
+String _count(int n) => '$n ${n == 1 ? "card" : "cards"}';
+
 class PracticeScreen extends StatelessWidget {
-  const PracticeScreen({super.key, this.topic});
+  const PracticeScreen({super.key, this.topic, this.afterCheck = false});
+
   final String? topic;
+  final bool afterCheck;
 
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
     final c = LearnColors.of(context);
+    if (!library.hydrated) {
+      return const LearnPage(
+        title: 'Flashcards',
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    // A lesson link goes straight to its questions. Never silently replace
+    // an unavailable lesson with the mixed daily session.
+    if (topic case final key?) {
+      final lesson = library.find(key);
+      if (lesson == null || lesson.questions.isEmpty) {
+        return LearnPage(
+          title: 'Flashcards',
+          child: LearnList(
+            children: [
+              Text('This lesson has no flashcards available.', style: c.reading),
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: LearnNextButton(
+                  label: 'Go back',
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      final cards = _cards(lesson).toList();
+      // The first card also appears in the lesson. Rotate only the display
+      // order, preserving each card's original ID and review history.
+      if (afterCheck && cards.length > 1) cards.add(cards.removeAt(0));
+      return _PracticeDeck(
+        key: ValueKey((library.reader, lesson.id, lesson.course.version)),
+        cards: cards,
+        fromTopic: true,
+      );
+    }
+
     final due = library.progress.reviews;
     final today = _day();
-    final focus = library.find(topic ?? conceptFor(DateTime.now()).topic);
+    final focus = library.find(conceptFor(DateTime.now()).topic);
     final all = library.articles.expand(_cards).toList();
     final scheduled =
         all.where((card) => (due[card.id]?.due ?? today + 1) <= today).toList()
           ..sort((a, b) => due[a.id]!.due.compareTo(due[b.id]!.due));
-    final fresh = [
+    final session = [
+      ...scheduled,
       for (final card in all)
         if (card.lesson == focus && !due.containsKey(card.id)) card,
       for (final card in all)
@@ -54,72 +96,67 @@ class PracticeScreen extends StatelessWidget {
             library.explored(card.lesson) &&
             !due.containsKey(card.id))
           card,
-    ];
-    final session = topic != null && focus != null && focus.questions.isNotEmpty
-        ? _cards(focus).toList()
-        : [...scheduled, ...fresh].take(8).toList();
+    ].take(8).toList();
     void start(Iterable<_Card> cards) {
-      if (cards.isNotEmpty) {
-        showLearnPage(context, _PracticeDeck(cards: cards.toList()));
-      }
+      showLearnPage(context, _PracticeDeck(cards: cards.toList()));
     }
 
     return LearnPage(
-      title: 'Practice',
+      title: 'Flashcards',
       child: LearnList(
         children: [
           AyreCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (topic != null && focus != null) ...[
-                  Text('From this lesson', style: c.kicker),
-                  const SizedBox(height: 6),
-                  AyreText(focus.title, style: c.sectionTitle),
-                ] else
-                  Text('Review one concept at a time', style: c.sectionTitle),
-                const SizedBox(height: 10),
-                Text(
-                  'Take one question at a time. Choose an answer or turn the card over to read the explanation. There’s no score. If a concept feels familiar, you’ll see it less often. If you’re unsure, you can review it tomorrow.',
-                  style: c.reading,
-                ),
-                const SizedBox(height: 18),
-                if (session.isNotEmpty)
-                  AyreButton(
-                    label: 'Start · ${session.length} ${session.length == 1 ? "card" : "cards"}',
-                    glyph: AyreGlyph.play,
-                    onPressed: () => start(session),
-                  )
-                else
+                if (session.isNotEmpty) ...[
+                  AyreText(
+                    'Today’s practice · ${_count(session.length)}',
+                    style: c.sectionTitle,
+                  ),
+                  const SizedBox(height: 10),
                   Text(
-                    'You’re up to date. Choose any path to practise more.',
+                    'Choose an answer or tap Show answer to see the reasoning.',
+                    style: c.reading,
+                  ),
+                  if (scheduled.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    AyreText(
+                      scheduled.length == 1
+                          ? '1 card due for review'
+                          : '${scheduled.length} cards due · Oldest first',
+                      style: c.meta,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: LearnNextButton(
+                      label: 'Start practice',
+                      onPressed: () => start(session),
+                    ),
+                  ),
+                ] else
+                  Text(
+                    'You’re up to date. Choose a lesson to practise again.',
                     style: c.label,
                   ),
-                if (topic == null && scheduled.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  AyreText(
-                    scheduled.length == 1
-                        ? '1 due for review. You’ll see it first.'
-                        : '${scheduled.length} due for review. You’ll see these first.',
-                    style: c.meta,
-                  ),
-                ],
               ],
             ),
           ),
-          if (topic == null && focus != null && _cards(focus).isNotEmpty) ...[
+          if (focus != null && focus.questions.isNotEmpty) ...[
             const LearnHeading('Today’s concept'),
             LessonPracticeRow(lesson: focus, onTap: () => start(_cards(focus))),
           ],
           const LearnHeading('Browse by path'),
           for (final subject in library.collections)
-            if (library.inSubject(subject).expand(_cards).isNotEmpty)
+            if (library.inSubject(subject).any((l) => l.questions.isNotEmpty))
               LearnDisclosure(
                 title: subject.title,
                 child: Column(
                   children: [
                     for (final lesson in library.inSubject(subject))
-                      if (_cards(lesson).isNotEmpty)
+                      if (lesson.questions.isNotEmpty)
                         LessonPracticeRow(
                           lesson: lesson,
                           onTap: () => start(_cards(lesson)),
@@ -128,10 +165,10 @@ class PracticeScreen extends StatelessWidget {
                 ),
               ),
           const SizedBox(height: 20),
-          Text('Review reminders', style: c.label),
-          const SizedBox(height: 6),
           Text(
-            'Your review schedule stays on this device. Practice uses made-up examples and real past events, which are labelled.',
+            library.reader == null
+                ? 'Sign in to keep a review schedule on this device.'
+                : 'Reviews are scheduled on this device. Cards return less often as you answer them correctly.',
             style: c.meta,
           ),
         ],
@@ -161,185 +198,207 @@ class LessonPracticeRow extends StatelessWidget {
         compact: true,
       ),
     ),
-    subtitle:
-        '${lesson.questions.length} ${lesson.questions.length == 1 ? "card" : "cards"} · ${lesson.minutes} min',
+    subtitle: _count(lesson.questions.length),
     onTap: onTap,
   );
 }
 
 class _PracticeDeck extends StatefulWidget {
-  const _PracticeDeck({required this.cards});
+  const _PracticeDeck({
+    super.key,
+    required this.cards,
+    this.fromTopic = false,
+  });
+
   final List<_Card> cards;
+  final bool fromTopic;
+
   @override
   State<_PracticeDeck> createState() => _PracticeDeckState();
 }
 
 class _PracticeDeckState extends State<_PracticeDeck> {
+  // A catalogue refresh during practice must not replace a question while
+  // its answer is visible or change the order of the remaining cards.
+  late List<_Card> _session = widget.cards;
+  final _retry = <_Card>[];
   int _index = 0;
-  int? _choice;
-  bool _open = false;
-  final _revisit = <String, Lesson>{};
+  QuestionResponse? _response;
+  bool _tomorrow = false;
+  bool _saving = false;
+  bool _saveFailed = false;
 
-  void _turn([int? choice]) {
-    if (_open) return;
-    setState(() {
-      _choice = choice;
-      _open = true;
-    });
-  }
-
-  void _advance(bool familiar) {
-    if (!_open || _index >= widget.cards.length) return;
+  Future<void> _advance() async {
+    final response = _response;
+    if (_saving || response == null || _index >= _session.length) return;
     final library = LearningScope.of(context);
-    final item = widget.cards[_index];
-    if (!familiar) _revisit[item.lesson.id] = item.lesson;
-    unawaited(
-      library.review(item.id, _day(), familiar: familiar).catchError((
-        Object _,
-      ) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Couldn’t save this review schedule.'),
-            ),
-          );
-        }
-      }),
-    );
+    final item = _session[_index];
+    final right = response.choice == item.question.answer;
+    if (library.reader != null) {
+      setState(() => _saving = true);
+      try {
+        await library.review(item.id, _day(), familiar: right && !_tomorrow);
+      } catch (_) {
+        if (!mounted) return;
+        _saveFailed = true;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Couldn’t save this card’s review date.')),
+        );
+      }
+      if (!mounted) return;
+    }
     setState(() {
-      _open = false;
-      _choice = null;
+      if (!right || _tomorrow) _retry.add(item);
+      _response = null;
+      _tomorrow = false;
+      _saving = false;
       _index++;
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void _repeat() {
+    setState(() {
+      _session = _retry.toList();
+      _retry.clear();
+      _index = 0;
+    });
+  }
+
+  Widget _summary(BuildContext context) {
     final c = LearnColors.of(context);
-    if (_index == widget.cards.length) {
-      return LearnPage(
-        title: 'Practice',
-        child: LearnList(
-          children: [
-            const SizedBox(height: 32),
-            Entrance(
-              child: AyreIcon(AyreGlyph.check, color: c.forest, size: 48),
+    final lessons = {for (final card in _retry) card.lesson};
+    return LearnPage(
+      title: 'Practice complete',
+      child: LearnList(
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: AyreText(
+              '${_count(_session.length)} reviewed',
+              style: c.sectionTitle,
             ),
-            const SizedBox(height: 18),
-            Text('After a session', style: c.sectionTitle),
-            const SizedBox(height: 12),
-            Text(
-              'This is a good place to pause. You can revisit the lesson behind a tricky question or come back for another short review later.',
+          ),
+          if (_saveFailed) ...[
+            const SizedBox(height: 10),
+            Text('Some review dates couldn’t be saved.', style: c.meta),
+          ],
+          if (_retry.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            AyreText(
+              '${_count(_retry.length)} to revisit',
               style: c.reading,
             ),
-            if (_revisit.isNotEmpty) ...[
-              const LearnHeading('Review tomorrow'),
-              for (final lesson in _revisit.values)
-                LessonRow(lesson: lesson, showSubject: true),
-            ],
-            const SizedBox(height: 20),
-            AyreButton(
-              label: 'Back to practice',
-              onPressed: () => Navigator.pop(context),
-            ),
           ],
-        ),
-      );
-    }
-    final item = widget.cards[_index];
-    final q = item.question;
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              if (_retry.isNotEmpty)
+                TextButton(
+                  onPressed: _repeat,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(88, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  child: const Text('Try again'),
+                ),
+              LearnNextButton(
+                label: widget.fromTopic ? 'Done' : 'Back to flashcards',
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          if (!widget.fromTopic && lessons.isNotEmpty) ...[
+            const LearnHeading('Review in context'),
+            for (final lesson in lessons)
+              LessonRow(lesson: lesson, showSubject: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_index >= _session.length) return _summary(context);
+    final library = LearningScope.of(context);
+    final c = LearnColors.of(context);
+    final item = _session[_index];
+    final right = _response?.choice == item.question.answer;
+    final delay = library.reviewDelay(item.id, _day(), familiar: right);
+    final position = 'Card ${_index + 1} of ${_session.length}';
     return LearnPage(
-      title: 'Card ${_index + 1} of ${widget.cards.length}',
+      title: 'Flashcards',
       child: LearnList(
         key: ValueKey(item.id),
         children: [
-          LinearProgressIndicator(
-            value: (_index + 1) / widget.cards.length,
-            color: c.progress,
-            backgroundColor: c.raised,
-            semanticsLabel: 'Card ${_index + 1} of ${widget.cards.length}',
-            borderRadius: BorderRadius.circular(4),
+          Semantics(
+            liveRegion: true,
+            child: AyreText(position, style: c.meta.copyWith(color: c.forest)),
+          ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: (_index + 1) / _session.length,
+              color: c.progress,
+              backgroundColor: c.raised,
+              borderRadius: BorderRadius.circular(4),
+            ),
           ),
           const SizedBox(height: 14),
+          if (item.lesson.usesGuide &&
+              (item.lesson.key == 'sebi_derivatives' ||
+                  item.lesson.key == 'sebi_behaviour'))
+            Text('Historical research · SEBI', style: c.kicker),
           AyreText(item.lesson.title, style: c.meta),
-          const SizedBox(height: 14),
-          SwipeStack(
-            key: ValueKey((item.id, _open)),
-            onPrevious: _open ? () => _advance(false) : () => _turn(),
-            onNext: _open ? () => _advance(true) : () => _turn(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                if (!_open && MediaQuery.textScalerOf(context).scale(16) < 21)
-                  SizedBox(
-                    height: 80,
-                    child: LearnArt(
-                      subject: item.lesson.subject.id,
-                      concept: item.lesson.heroKey,
-                      compact: true,
-                    ),
-                  ),
-                AyreText(q.prompt, style: c.sectionTitle),
-                if (!_open) ...[
-                  for (final (i, option) in q.options.indexed)
-                    LearnRow(
-                      title: option,
-                      leading: CircleAvatar(
-                        radius: MediaQuery.textScalerOf(context).scale(16) / 2 + 9,
-                        backgroundColor: c.tint(item.lesson.subject.id),
-                        foregroundColor: c.chapterInk(item.lesson.subject.id),
-                        child: Text(String.fromCharCode(65 + i)),
-                      ),
-                      onTap: () => _turn(i),
-                    ),
-                  TextButton(
-                    onPressed: () => _turn(),
-                    child: const Text('Reveal the answer'),
-                  ),
-                ] else
-                  Entrance(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: LearnCanvas(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 10,
-                          children: [
-                            if (_choice != null && _choice != q.answer)
-                              AyreText(
-                                'You picked “${q.options[_choice!]}”',
-                                style: c.meta,
-                              ),
-                            Text('Answer ${String.fromCharCode(65 + q.answer)}', style: c.kicker),
-                            AyreText(q.options[q.answer], style: c.label),
-                            AyreText(q.explanation, style: c.reading),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_open) ...[
-            const SizedBox(height: 14),
-            AyreButton(label: 'I know this', onPressed: () => _advance(true)),
-            TextButton(
-              onPressed: () => _advance(false),
-              child: const Text('Review tomorrow'),
-            ),
-            Text(
-              'Swipe left for “I know this” or right to review tomorrow.',
-              style: c.meta,
-            ),
-          ] else
-            Text('Swipe to turn the card over.', style: c.meta),
           const SizedBox(height: 12),
-          LearnRow(
-            title: 'See in lesson',
-            onTap: () => openLesson(context, item.lesson),
+          QuestionPanel(
+            question: item.question,
+            response: _response,
+            onAnswer: (answer) => setState(() => _response = answer),
           ),
+          if (_response != null) ...[
+            const SizedBox(height: 14),
+            if (library.reader != null)
+              if (delay > 1) ...[
+                Text('Next review', style: c.label),
+                const SizedBox(height: 8),
+                AyreSegmented<bool>(
+                  compact: true,
+                  segments: [
+                    const AyreSegment(value: true, label: 'Tomorrow'),
+                    AyreSegment(value: false, label: 'In $delay days'),
+                  ],
+                  value: _tomorrow,
+                  onChanged: (value) {
+                    if (!_saving) setState(() => _tomorrow = value);
+                  },
+                ),
+              ] else
+                Text('Next review tomorrow', style: c.meta),
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: LearnNextButton(
+                label: _index == _session.length - 1 ? 'Finish practice' : 'Next',
+                onPressed: _saving ? null : _advance,
+              ),
+            ),
+          ],
+          if (!widget.fromTopic) ...[
+            const SizedBox(height: 12),
+            LearnRow(
+              title: 'Open lesson',
+              onTap: () => openLesson(
+                context,
+                item.lesson,
+                resume: !library.explored(item.lesson),
+              ),
+            ),
+          ],
         ],
       ),
     );

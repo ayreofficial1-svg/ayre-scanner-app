@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/ayre_charts.dart' show ChartDrawOn;
-import '../widgets/ayre_components.dart' show showSectionInfo;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/figure.dart';
@@ -32,24 +31,11 @@ class LessonStage extends StatelessWidget {
   const LessonStage({
     super.key,
     required this.child,
-    this.onLearnMore,
     this.walkthrough,
   });
 
   final Widget child;
-  final VoidCallback? onLearnMore;
   final String? walkthrough;
-
-  void _showExample(BuildContext context) {
-    showSectionInfo(
-      context: context,
-      title: 'Good to know',
-      message: "These illustrations leave out many real-world details, so they’re "
-          'meant as general education only. For study results that carry a date, '
-          'check the sources listed in the lesson.',
-      onLearnMore: onLearnMore,
-    );
-  }
 
   void _showSteps(BuildContext context, String explanation) {
     final paragraphs = explanation.split('\n\n');
@@ -111,47 +97,22 @@ class LessonStage extends StatelessWidget {
               child: RepaintBoundary(child: child),
             ),
           ),
-          Divider(height: 1, color: c.line),
-          ColoredBox(
-            color: c.surface,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: Row(
-                children: [
-                  if (notes != null) ...[
-                    Expanded(
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: c.link,
-                          alignment: AlignmentDirectional.centerStart,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        icon: AyreIcon(AyreGlyph.learn, color: c.link, size: 18),
-                        label: const Text('See how it works'),
-                        onPressed: () => _showSteps(context, notes),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'About simplified examples',
-                      icon: AyreIcon(AyreGlyph.about, color: c.muted),
-                      onPressed: () => _showExample(context),
-                    ),
-                  ] else
-                    Flexible(
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: c.muted,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        icon: AyreIcon(AyreGlyph.about, size: 18, color: c.muted),
-                        label: const Text('Simplified example'),
-                        onPressed: () => _showExample(context),
-                      ),
-                    ),
-                ],
+          if (notes != null) ...[
+            Divider(height: 1, color: c.line),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: c.link,
+                  alignment: AlignmentDirectional.centerStart,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: AyreIcon(AyreGlyph.learn, color: c.link, size: 18),
+                label: const Text('See how it works'),
+                onPressed: () => _showSteps(context, notes),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

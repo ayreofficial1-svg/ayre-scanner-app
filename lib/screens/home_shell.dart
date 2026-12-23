@@ -441,7 +441,18 @@ class _HomeShellState extends State<HomeShell> {
       builder: (context, _) {
         final name =
             AuthService.instance.currentUser?.shownName ?? _accountName;
-        return _build(context, name);
+        // The keyboard animates through many inset values. Keep the same
+        // shell child until the dock actually changes visibility.
+        final closed = Builder(
+          builder: (context) => _build(context, name, keyboardOpen: false),
+        );
+        final open = Builder(
+          builder: (context) => _build(context, name, keyboardOpen: true),
+        );
+        return Builder(
+          builder: (context) =>
+              MediaQuery.viewInsetsOf(context).bottom > 0 ? open : closed,
+        );
       },
     );
   }
@@ -498,13 +509,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _build(BuildContext context, String name) {
+  Widget _build(BuildContext context, String name, {required bool keyboardOpen}) {
     final t = context.tokens;
 
     // Below the pivot the floating dock; at/above it a side rail. The dock is
     // hidden while the keyboard is open so it never rides above it.
     final wide = AyreNavMetrics.usesRail(MediaQuery.sizeOf(context).width);
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showDock = !wide && !keyboardOpen;
     final clearance = showDock ? AyreNavMetrics.clearanceOf(context) : 0.0;
 

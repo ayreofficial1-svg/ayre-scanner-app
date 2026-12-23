@@ -19,6 +19,7 @@ class AuthField extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.focusNode,
     this.hint,
     this.errorText,
     this.password = false,
@@ -29,11 +30,13 @@ class AuthField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.enabled = true,
+    this.floatingLabel = false,
     this.icon,
   });
 
   final String label;
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String? hint;
   final String? errorText;
   final bool password;
@@ -44,6 +47,9 @@ class AuthField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool enabled;
+
+  /// Keep the label inside the field on compact forms with several inputs.
+  final bool floatingLabel;
 
   /// Leading glyph. Defaults to lock (password), mail (email keyboard) or
   /// profile.
@@ -75,15 +81,18 @@ class _AuthFieldState extends State<AuthField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ExcludeSemantics(
-          child: Text(widget.label, style: AppTypo.fieldLabel(t)),
-        ),
-        const SizedBox(height: 6),
+        if (!widget.floatingLabel) ...[
+          ExcludeSemantics(
+            child: Text(widget.label, style: AppTypo.fieldLabel(t)),
+          ),
+          const SizedBox(height: 6),
+        ],
         Semantics(
-          label: widget.label,
+          label: widget.floatingLabel ? null : widget.label,
           textField: true,
           child: TextField(
             controller: widget.controller,
+            focusNode: widget.focusNode,
             enabled: widget.enabled,
             obscureText: widget.password && _hidden,
             enableSuggestions: !widget.password,
@@ -100,6 +109,10 @@ class _AuthFieldState extends State<AuthField> {
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
+              labelText: widget.floatingLabel ? widget.label : null,
+              labelStyle: widget.floatingLabel
+                  ? AppTypo.fieldValue(t, color: t.foregroundMuted)
+                  : null,
               hintText: widget.hint,
               hintMaxLines: 4,
               hintStyle: AppTypo.fieldValue(t, color: t.foregroundSubtle),

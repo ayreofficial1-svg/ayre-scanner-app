@@ -131,7 +131,8 @@ class _LevelsLabState extends State<_LevelsLab> {
       children: [
         if (ask) ...[
           AyreText(
-            'Say you buy a share at ₹100, with your stop loss at ₹90. Now you move the stop loss down from ₹90 to ₹85. What happens to the loss you planned for?',
+            'You buy at ₹100. If you lower the stop from ₹90 to ₹85, '
+            'what happens to your planned loss per share?',
             style: c.label,
           ),
           Wrap(
@@ -175,14 +176,16 @@ class _LevelsLabState extends State<_LevelsLab> {
             liveRegion: stop == 85 && entry == 100 && exit == 120,
             child: AyreText(
               _prediction != 'skip' && stop == 85 && entry == 100 && exit == 120
-                  ? 'You chose “$_prediction”. Moving the stop loss ₹5 lower makes the loss you planned for bigger. It grows from ₹10 to ₹15 per share.'
+                  ? '${_prediction == 'It grows' ? 'Correct.' : 'The planned loss grows.'} '
+                        'At ₹90 the gap is ₹100 − ₹90 = ₹10. At ₹85 the gap is '
+                        '₹15 per share. A sale could fill at a different price.'
                   : 'Your entry is ${labMoney(entry)}. The stop loss sits ${labMoney(entry - stop)} '
                         'below it, and the target sits ${labMoney(exit - entry)} above it.',
               style: c.reading,
             ),
           ),
           Text(
-            'Drag any handle up or down to move it. You can also tap a level to select it and then adjust it.',
+            'Drag a price or tap it and use the slider.',
             style: c.meta,
           ),
           AyreSlider(

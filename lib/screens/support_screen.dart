@@ -58,7 +58,7 @@ class SupportScreen extends StatelessWidget {
             SettingRow(
               glyph: AyreGlyph.course,
               title: 'Replay introduction',
-              subtitle: 'See sample recommendations, reports and lessons.',
+              subtitle: 'Explore stock recommendations and weekly reports.',
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 terminalRoute<void>(
                   builder: (_) => const OnboardingFlow.replay(),

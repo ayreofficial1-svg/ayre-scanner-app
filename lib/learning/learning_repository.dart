@@ -23,6 +23,15 @@ class Lesson {
   int? get number => guide?.number;
   String get title => course.title;
   late final List<LessonPage> pages = lessonPages(this);
+
+  int pageIndex(String? id) {
+    if (id == null) return -1;
+    // Earlier guides put the caution on a page of its own. An online
+    // lesson may still use that ID for a distinct authored step.
+    final target = usesGuide && id == 'pitfall' ? 'example' : id;
+    return pages.indexWhere((page) => page.id == target);
+  }
+
   String get heroKey =>
       course.heroKey ??
       course.pages.firstOrNull?.heroKey ??
@@ -45,21 +54,9 @@ class Lesson {
       ? practiceQuestions[key] ?? const []
       : course.questions;
   bool get interactive => hasLab || usesGuide || questions.isNotEmpty;
-  // A published revision may name its steps differently. Keep the prompt
-  // with the exercise, or directly before the recap in a text-only article.
-  late final LessonPage? recallPage = _recallPage();
-
-  LessonPage? _recallPage() {
-    if (questions.isEmpty || pages.length < 2) return null;
-    for (final page in pages) {
-      if (page.blocks.any((block) => block.widgetKey == 'levels')) {
-        return null; // The price ladder animates its own prediction.
-      }
-    }
-    return labPage ??
-        pages.where((page) => page.id == 'play').firstOrNull ??
-        pages[pages.length - 2];
-  }
+  // A check follows the teaching, including any worked example or activity.
+  // Published lessons can use their own IDs for the final step.
+  LessonPage? get recallPage => questions.isEmpty ? null : pages.last;
 
   bool get isTool => guide != null && toolKeys.contains(key);
   bool get revised =>
@@ -171,6 +168,8 @@ class Lesson {
 
   int _readingTime() {
     final words = [
+      if (usesGuide) ...guide!.steps,
+      if (usesGuide) guide!.prediction,
       for (final page in pages)
         for (final block in page.blocks)
           if (block.kind != BlockKind.formula &&
@@ -369,14 +368,22 @@ class LearningRepository extends ChangeNotifier {
 
   int stepOf(Lesson lesson) {
     final place = progress.places[lesson.id];
-    if (place == null) return 0;
-    return lesson.pages.indexWhere((p) => p.id == place.block) + 1;
+    if (place != null) {
+      final index = lesson.pageIndex(place.block);
+      if (index >= 0) return index + 1;
+    }
+    // Older published courses may only have a completed/total counter.
+    // Approximate the next unread step until an exact place is available.
+    final fraction = lesson.course.progress ?? 0;
+    if (fraction <= 0 || fraction >= 1) return 0;
+    return (fraction * lesson.pages.length).floor() + 1;
   }
 
   double fractionOf(Lesson lesson) {
     if (explored(lesson)) return 1;
     final step = stepOf(lesson);
-    return step > 0 ? step / lesson.pages.length : lesson.course.progress ?? 0;
+    // Reaching a step leaves it in progress, including the last one.
+    return step > 0 ? (step - 1) / lesson.pages.length : 0;
   }
 
   Lesson? get resume {
@@ -384,10 +391,9 @@ class LearningRepository extends ChangeNotifier {
       final lesson = find(key);
       if (lesson != null && !explored(lesson)) return lesson;
     }
+    // Reading places outlive the bounded list of recent lessons.
     return articles
-        .where(
-          (lesson) => !explored(lesson) && (lesson.course.progress ?? 0) > 0,
-        )
+        .where((lesson) => !explored(lesson) && stepOf(lesson) > 0)
         .firstOrNull;
   }
 
@@ -409,22 +415,45 @@ class LearningRepository extends ChangeNotifier {
       'verify_registration': 'match_roles',
     };
     final key = before[lesson.key];
-    final first = key == null ? null : find(key);
-    return first != null && !explored(first) ? first : neighbour(lesson, -1);
+    // Other lessons can stand alone. A preceding entry in the path is
+    // not necessarily a prerequisite for a reader arriving from search.
+    return key == null ? null : find(key);
   }
 
+  // Choose a path first, then use the same sequence on Courses, the path
+  // outline and the lesson completion sheet.
   Lesson? get upNext {
-    final current = resume;
-    if (current != null) return current;
-    final latest = progress.recent.map(find).whereType<Lesson>().firstOrNull;
+    final paths = {
+      for (final key in progress.recent) ?find(key)?.subject,
+      ?resume?.subject,
+      ...collections,
+    };
+    for (final path in paths) {
+      final next = upNextIn(path);
+      if (next != null) return next;
+    }
+    return null;
+  }
+
+  Lesson? upNextIn(LearningSubject subject) {
+    final lessons = inSubject(subject);
+    final latest = progress.recent
+        .map(find)
+        .whereType<Lesson>()
+        .where((lesson) => lesson.subject.id == subject.id)
+        .firstOrNull;
     if (latest != null) {
-      final path = inSubject(latest.subject);
-      final index = path.indexWhere((item) => item.id == latest.id);
-      for (final lesson in [...path.skip(index + 1), ...path.take(index + 1)]) {
+      if (!explored(latest)) return latest;
+      // Keep going in order after a finish. Once at the end, offer any
+      // lessons skipped earlier in the path.
+      final after = lessons.indexOf(latest) + 1;
+      for (final lesson in lessons.skip(after)) {
         if (!explored(lesson)) return lesson;
       }
     }
-    return articles.where((lesson) => !explored(lesson)).firstOrNull;
+    final remaining = lessons.where((lesson) => !explored(lesson));
+    return remaining.where((lesson) => stepOf(lesson) > 0).firstOrNull ??
+        remaining.firstOrNull;
   }
 
   bool explored(Lesson lesson) =>
@@ -653,21 +682,38 @@ class LearningRepository extends ChangeNotifier {
         }
       });
 
+  static ({int due, int interval}) _nextReview(
+    ({int due, int interval})? old,
+    int today, {
+    required bool familiar,
+  }) {
+    if (old != null && old.due > today && familiar) return old;
+    final interval = !familiar
+        ? 1
+        : switch (old?.interval) {
+            null => 1,
+            1 => 3,
+            3 => 7,
+            7 => 14,
+            _ => 30,
+          };
+    return (due: today + interval, interval: interval);
+  }
+
+  /// Preview the same schedule that will be written when the reader advances.
+  int reviewDelay(String key, int today, {required bool familiar}) {
+    final next = _nextReview(progress.reviews[key], today, familiar: familiar);
+    return next.due - today;
+  }
+
   Future<void> review(String key, int today, {required bool familiar}) =>
       _change((state) {
         state.learnToday();
-        final old = state.reviews[key];
-        if (old != null && old.due > today && familiar) return;
-        final interval = !familiar
-            ? 1
-            : switch (old?.interval) {
-                null => 1,
-                1 => 3,
-                3 => 7,
-                7 => 14,
-                _ => 30,
-              };
-        state.reviews[key] = (due: today + interval, interval: interval);
+        state.reviews[key] = _nextReview(
+          state.reviews[key],
+          today,
+          familiar: familiar,
+        );
       });
 
   Future<void> viewTerm(String name) async {

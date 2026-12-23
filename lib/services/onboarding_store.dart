@@ -27,6 +27,19 @@ class OnboardingStore extends ChangeNotifier {
   // persist a trial request or reuse product details from before sign-in.
   String? _trialSelectionId;
 
+  // Inline registration publishes signedIn before its Future returns. Keep
+  // just the two choices in memory until that event, never the form values.
+  ({bool notifications, String? trial})? _registration;
+
+  void beginRegistration({
+    required bool notificationsIntent,
+    required String? trialSelectionId,
+  }) {
+    _registration = (notifications: notificationsIntent, trial: trialSelectionId);
+  }
+
+  void endRegistration() => _registration = null;
+
   String? takeTrialSelection() {
     final id = _trialSelectionId;
     _trialSelectionId = null;
@@ -67,9 +80,11 @@ class OnboardingStore extends ChangeNotifier {
     String? trialSelectionId,
   }) async {
     if (_completed) return;
+    final registration = _registration;
+    endRegistration();
     _completed = true;
-    _notificationsIntent = notificationsIntent;
-    _trialSelectionId = trialSelectionId;
+    _notificationsIntent = registration?.notifications ?? notificationsIntent;
+    _trialSelectionId = registration?.trial ?? trialSelectionId;
     notifyListeners();
     await _persist((prefs) async {
       if (!await prefs.setBool(_notificationsKey, _notificationsIntent)) {

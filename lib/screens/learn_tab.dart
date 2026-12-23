@@ -14,7 +14,6 @@ import '../legal/legal_content.dart'
 import '../services/app_lifecycle.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_charts.dart' show ProgressRing;
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_tab_scroll.dart';
@@ -93,86 +92,84 @@ class _LearnTabState extends State<LearnTab> {
     final c = LearnColors.of(context);
     final done = library.articles.where(library.explored).toList();
     final paths = library.collections.where((s) => s.order.isNotEmpty);
+    const readingWidth = 760.0;
     final mast = context.tokens.mastLearn;
-    final resume = library.resume;
+    final next = _section == _Section.paths && library.hydrated
+        ? library.upNext
+        : null;
     return AyreTabScroll(
       controller: widget.scrollController,
-      maxWidth: 760,
+      maxWidth: readingWidth,
       onRefresh: library.refresh,
-      header: AyreMasthead.tab(
-        tone: AyreMastTone.learn,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    'Learn',
-                    style: AppTypo.pageTitle(context.tokens, color: mast.ink),
+      header: AyreMastScaffold(
+        maxWidth: readingWidth,
+        mast: AyreMasthead.tab(
+          overlap: AppShape.mastOverlap,
+          tone: AyreMastTone.learn,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'Learn',
+                      style: AppTypo.pageTitle(context.tokens, color: mast.ink),
+                    ),
                   ),
                 ),
               ),
-            ),
-            MastIconButton(
-              tone: AyreMastTone.learn,
-              semanticLabel: 'Search Learn',
-              child: AyreIcon(AyreGlyph.search, color: mast.ink),
-              onTap: () => showLearnPage(context, const LearningSearch()),
-            ),
-            MastIconButton(
-              tone: AyreMastTone.learn,
-              semanticLabel: 'Your library',
-              child: AyreIcon(AyreGlyph.bookmark, color: mast.ink),
-              onTap: () => showLearnPage(context, const SavedLibrary()),
-            ),
-          ],
+              MastIconButton(
+                tone: AyreMastTone.learn,
+                semanticLabel: 'Search Learn',
+                child: AyreIcon(AyreGlyph.search, color: mast.ink),
+                onTap: () => openLearnSearch(context),
+              ),
+              MastIconButton(
+                tone: AyreMastTone.learn,
+                semanticLabel: 'Your library',
+                child: AyreIcon(AyreGlyph.bookmark, color: mast.ink),
+                onTap: () => showLearnPage(context, const SavedLibrary()),
+              ),
+            ],
+          ),
         ),
-      ),
-      children: [
-        _SectionPicker(
+        overlapChild: _SectionPicker(
           selected: _section,
           onSelect: (section) => setState(() => _section = section),
         ),
-        const SizedBox(height: 14),
-        if (resume != null) ...[
-          LearnRow(
-            title: 'Continue',
-            subtitle: resume.title,
-            leading: ProgressRing(
-              value: library.fractionOf(resume),
-              size: 40,
-              thickness: 3,
-              showPercent: false,
-              label: AyreIcon(AyreGlyph.play, color: c.forest, size: 18),
-            ),
-            onTap: () => openLesson(context, resume, resume: true),
-          ),
-          const SizedBox(height: 14),
-        ],
-        const FirstUseTip.learn(),
+      ),
+      children: [
+        const SizedBox(height: AppSpace.s13),
         if (library.historyNotice case final message?)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(message, style: c.meta),
           ),
         if (_section == _Section.paths) ...[
-          DailyConceptHero(
-            day: _day,
-            suggestion: resume == null ? library.upNext : null,
-          ),
+          if (!library.hydrated)
+            LinearProgressIndicator(
+              color: c.progress,
+              semanticsLabel: 'Loading your progress',
+            )
+          else if (next != null)
+            LessonEntryCard(lesson: next, showSubject: true)
+          else if (done.isNotEmpty)
+            LearnRow(
+              title: 'All lessons complete',
+              subtitle: 'Review your lessons and takeaways',
+              leading: AyreIcon(AyreGlyph.check, color: c.forest),
+              onTap: () => showLearnPage(context, const CollectedConcepts()),
+            ),
+          DailyConceptHero(day: _day, featuredLessonId: next?.id),
           LearnHeading(
             'Learning paths',
             action: 'All lessons',
             onTap: () => showLearnPage(context, const BrowseLessons()),
           ),
-          Text(
-            'Start with the question you have today, or work through a learning path from the beginning.',
-            style: c.reading,
-          ),
-          const SizedBox(height: 14),
+          const FirstUseTip.learn(),
           for (final (index, subject) in paths.indexed)
             _PathCard(subject: subject, index: index),
           for (final subject in library.collections.where((s) => s.order.isEmpty))
@@ -182,9 +179,9 @@ class _LearnTabState extends State<LearnTab> {
               leading: AyreIcon(AyreGlyph.document, color: c.forest),
               onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
             ),
-          if (done.isNotEmpty)
+          if (done.isNotEmpty && next != null)
             LearnRow(
-              title: 'Concepts you’ve learned',
+              title: 'Completed lessons',
               subtitle: '${done.length} complete · ${library.progress.weeklyMinutes} min this week',
               leading: AyreIcon(AyreGlyph.check, color: c.forest),
               onTap: () => showLearnPage(context, const CollectedConcepts()),
@@ -220,25 +217,25 @@ class _LearnTabState extends State<LearnTab> {
         );
 
     return [
-      Text('Learn by doing', style: c.sectionTitle),
+      Text('Exercises', style: c.sectionTitle),
       const SizedBox(height: 6),
       tool(
-        'Practice',
-        'Review a question at a time',
+        'Flashcards',
+        'Review due cards or choose a lesson',
         AyreGlyph.refresh,
         const PracticeScreen(),
+      ),
+      tool(
+        'Interactive lessons',
+        'Go straight to an activity',
+        AyreGlyph.play,
+        const BrowseLessons(labs: true),
       ),
       tool(
         'Educational calculators',
         'Explore costs, returns and risk',
         AyreGlyph.sliders,
         const BrowseLessons(calculators: true),
-      ),
-      tool(
-        'Interactive lessons',
-        'Try a simulation',
-        AyreGlyph.play,
-        const BrowseLessons(labs: true),
       ),
       const LearnHeading('Notes and reflection'),
       if (library.find('pretrade_checklist') case final checklist?)
@@ -267,13 +264,8 @@ class _LearnTabState extends State<LearnTab> {
   List<Widget> _guides(BuildContext context) {
     final c = LearnColors.of(context);
     return [
-      Text('What is this?', style: c.sectionTitle),
-      const SizedBox(height: 8),
-      Text(
-        'Find the same explanations you can open from cards and information buttons across Investee.',
-        style: c.reading,
-      ),
-      const SizedBox(height: 12),
+      Text('Investee guides', style: c.sectionTitle),
+      const SizedBox(height: 6),
       for (final (topic, icon, detail) in const [
         (LearnContext.recommendations, AyreGlyph.document, 'Explore a sample card'),
         (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
@@ -314,22 +306,22 @@ class _SectionPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     return AyreCard(
-      padding: const EdgeInsets.all(5),
+      strongShadow: true,
+      padding: const EdgeInsets.all(AppSpace.xxs),
       radius: AppRadius.control,
       color: c.track,
-      borderColor: AppTheme.transparent,
       child: LayoutBuilder(
         builder: (context, bounds) {
           const selectedScale = 1.035;
           // Allow for both sides of the padding and focus outline. Use the
           // same fit for every selection so changing tabs cannot reflow them.
-          final labelWidth = bounds.maxWidth / _Section.values.length - 12;
-          final stacked = _Section.values.any(
-            (section) =>
-                singleLineTextWidth(context, section.label, c.label) *
-                    selectedScale >
-                labelWidth,
-          );
+          final widths = [
+            for (final section in _Section.values)
+              singleLineTextWidth(context, section.label, c.label) *
+                      selectedScale +
+                  AppSpace.sm,
+          ];
+          final needed = widths.reduce((a, b) => a + b);
           final buttons = [
             for (final section in _Section.values)
               Semantics(
@@ -348,9 +340,12 @@ class _SectionPicker extends StatelessWidget {
                         final focused = Focus.maybeOf(context)?.hasFocus ?? false;
                         final ink = section == selected ? c.onAccent : c.muted;
                         return Container(
-                          constraints: const BoxConstraints(minHeight: 48),
+                          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
                           alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpace.xs,
+                            horizontal: AppSpace.xxs,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: AppShape.field,
                             border: Border.all(
@@ -377,8 +372,16 @@ class _SectionPicker extends StatelessWidget {
                 ),
               ),
           ];
-          if (stacked) return Column(children: buttons);
-          return Row(children: [for (final button in buttons) Expanded(child: button)]);
+          if (needed > bounds.maxWidth) return Column(children: buttons);
+          final equal = bounds.maxWidth / buttons.length;
+          final useEqual = widths.every((width) => width <= equal);
+          final spare = (bounds.maxWidth - needed) / buttons.length;
+          return Row(
+            children: [
+              for (final (i, button) in buttons.indexed)
+                SizedBox(width: useEqual ? equal : widths[i] + spare, child: button),
+            ],
+          );
         },
       ),
     );
@@ -415,7 +418,7 @@ class SampleLearningPathCard extends StatelessWidget {
     title: 'From shop to share',
     detail: 'The bakery opens · A second owner',
     index: 0,
-    range: 'Lessons 1–4',
+    level: 'Lessons 1–4',
     done: 2,
     total: 4,
     sample: true,
@@ -432,15 +435,12 @@ class _PathCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
     final lessons = library.inSubject(subject);
-    final numbers = lessons.map((lesson) => lesson.number).whereType<int>();
     return _PathCardContent(
       subjectId: subject.id,
       title: subject.title,
-      detail: subject.level,
+      detail: subject.summary,
       index: index,
-      range: numbers.isEmpty
-          ? '${lessons.length} lessons'
-          : 'Lessons ${numbers.first}–${numbers.last}',
+      level: subject.level,
       done: lessons.where(library.explored).length,
       total: lessons.length,
       onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
@@ -454,7 +454,7 @@ class _PathCardContent extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.index,
-    required this.range,
+    required this.level,
     required this.done,
     required this.total,
     this.sample = false,
@@ -465,7 +465,7 @@ class _PathCardContent extends StatelessWidget {
   final String title;
   final String detail;
   final int index;
-  final String range;
+  final String level;
   final int done;
   final int total;
   final bool sample;
@@ -511,7 +511,9 @@ class _PathCardContent extends StatelessWidget {
                         const SizedBox(height: 6),
                       ],
                       AyreText(
-                        '${(index + 1).toString().padLeft(2, '0')} / $range',
+                        sample
+                            ? '${(index + 1).toString().padLeft(2, '0')} / $level'
+                            : 'Path ${index + 1} · $level',
                         style: c.meta.copyWith(color: accent),
                       ),
                       const SizedBox(height: 4),
@@ -563,7 +565,7 @@ class CollectedConcepts extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
     return LearnPage(
-      title: 'Concepts you’ve learned',
+      title: 'Completed lessons',
       child: LearnList(
         children: [
           for (final lesson in library.articles.where(library.explored))

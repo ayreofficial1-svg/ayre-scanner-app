@@ -200,6 +200,10 @@ class _RangeGaugePainter extends CustomPainter {
     final split = sweep * position;
     final gap = math.min(1.5 / radius, math.min(split, sweep - split) / 2);
     final cap = stroke / 2 / radius;
+    // Anchor the contact shadow at the inner edge of the stroke. Keeping
+    // it inside each sector leaves the split and the needle unobscured.
+    final shadowBounds = arc.deflate(math.min(stroke / 2, radius / 2));
+    final shadowBase = dark ? tokens.background : tokens.shadowColor;
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -218,15 +222,20 @@ class _RangeGaugePainter extends CustomPainter {
       final span = end - from;
       if (span <= 0) return;
 
-      // Fade each segment inward, following the same sweep as the solid arc.
-      final tint = RadialGradient(
+      // A narrow shaded edge fades into a softer cast of the segment's
+      // colour. A single radial shader follows the reveal without a blur pass.
+      final contact = Color.lerp(color, shadowBase, dark ? .55 : .25)!;
+      final shadow = RadialGradient(
         colors: [
           color.withValues(alpha: 0),
-          color.withValues(alpha: dark ? 0.11 : 0.25),
+          color.withValues(alpha: dark ? .05 : .065),
+          color.withValues(alpha: dark ? .16 : .185),
+          color.withValues(alpha: dark ? .20 : .23),
+          contact.withValues(alpha: .31),
         ],
-        stops: const [0.58, 1],
-      ).createShader(arc);
-      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = tint);
+        stops: const [.54, .70, .89, .96, 1],
+      ).createShader(shadowBounds);
+      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = shadow);
 
       final round = span > 2 * cap;
       final startInset = round && from > 0 ? cap : 0.0;

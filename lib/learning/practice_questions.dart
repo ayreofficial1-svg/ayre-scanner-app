@@ -5,35 +5,27 @@ import 'lesson_models.dart';
 const practiceQuestions = <String, List<LessonQuestion>>{
   'shares': [
     LessonQuestion(
-      'Say a company has 100 equal shares, and you own 2 of them. How much of '
-      'the company is yours?',
+      'A company has 200 equal shares. You own 4. What percentage do you own?',
       ['0.2%', '20%', '2%'],
       2,
-      '2 out of 100 means 2 parts in every hundred, which is 2%. The 20% '
-      'option is what you’d get if you mixed up the decimal point.',
+      'Four shares out of 200 give you 4 ÷ 200 = 0.02. Multiply by 100 to '
+      'express your stake as 2%.',
     ),
     LessonQuestion(
       'You buy a share that another investor already owns, and you pay ₹80 '
       'for it. Who receives that ₹80 (before any fees)?',
       ['The company', 'The seller', 'The exchange'],
       1,
-      'The money goes to the person who sold you the share. A company only '
-      'gets money when it sells brand-new shares. Here, the same share is '
-      'simply passing from one owner to another.',
+      'The existing owner transfers the share to you. The company would '
+      'receive the proceeds if it issued the share directly to you.',
     ),
     LessonQuestion(
-      'The last trade you saw was at ₹90. Right now, the cheapest seller is '
-      'asking ₹95. What could make the next trade happen at ₹95?',
-      [
-        'A buyer agrees to pay the seller’s ₹95',
-        'The seller puts up ₹95, but nobody trades',
-        'The old ₹90 trade is still showing on the screen',
-      ],
+      'You own 5 of 100 equal shares. The company issues 400 more to other '
+      'people. What percentage do you own now?',
+      ['1%', '5%', '25%'],
       0,
-      'An asking price only tells you what a seller wants. A new trade price '
-      'appears only when a buyer and a seller actually agree. So a ₹95 ask '
-      'nobody accepts doesn’t change anything, and an old ₹90 trade is just '
-      'history.',
+      'The total rises to 500 shares. You still own 5, so your stake falls '
+      'from 5% to 5 ÷ 500 = 1%.',
     ),
   ],
   'exchange': [
@@ -42,17 +34,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'trades between them right now?',
       ['Nothing', 'A trade at the ₹100 midpoint', 'A trade at the ₹99 bid'],
       0,
-      'A trade needs both sides to agree on a price. Here, buyers won’t go '
-      'above ₹99 and sellers won’t go below ₹101, so nobody agrees. The ₹100 '
-      'middle price sounds fair, but neither side has accepted it.',
+      'The highest bid is ₹2 below the lowest ask. Neither order allows a '
+      'trade at ₹100.',
     ),
     LessonQuestion(
       'Who brings matching buy and sell orders together?',
       ['The company that issued the shares', 'The exchange', 'The depository'],
       1,
-      'Your broker sends your order to the exchange, and the exchange does '
-      'the matching. The depository only keeps a record of who holds the '
-      'shares.',
+      'Your broker sends the order to the exchange for matching. A depository '
+      'keeps records of share ownership.',
     ),
     LessonQuestion(
       'The best offer on the screen vanishes, but no trade happened. How can '
@@ -63,9 +53,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The exchange filled part of the order',
       ],
       1,
-      'A seller is allowed to take back a waiting order before anyone accepts '
-      'it. If a buyer had accepted it, or part of it had filled, there would '
-      'have been a trade.',
+      'A seller can cancel an unmatched order. A full or partial fill would '
+      'have produced a trade.',
     ),
   ],
   'liquidity': [
@@ -73,10 +62,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'The best bid is ₹98 and the best ask is ₹101. What is the spread?',
       ['₹1.50', '₹3', '₹99.50'],
       1,
-      'The spread is the gap between what buyers offer and what sellers want, '
-      'so take the highest buy offer away from the lowest sell offer: ₹101 − '
-      '₹98 = ₹3. The ₹99.50 option is the middle point between the two, which '
-      'isn’t the gap.',
+      'Subtract the highest bid from the lowest ask. The gap is ₹101 − ₹98 = '
+      '₹3.',
     ),
     LessonQuestion(
       '10 shares are available at ₹100, and the next 10 at ₹102. If you buy '
@@ -95,10 +82,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Both would be equally easy',
       ],
       1,
-      'A small gap between buy and sell prices doesn’t tell you how many '
-      'shares are actually on offer. For a big order, you want plenty of '
-      'shares available at that price, so the one with more for sale is '
-      'easier.',
+      'The spread measures the price gap. To fill a large order at the ask, '
+      'you also need enough shares available at that price.',
     ),
   ],
   'volume': [
@@ -124,8 +109,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'Which set of daily returns shows the most variation?',
       ['+4%, −4%, +3%', '+1%, +1%, +1%', '−1%, 0%, +1%'],
       0,
-      'Bigger ups and downs mean higher volatility, which is how much the '
-      'price swings. +4%, −4% and +3% swing the most over these three days.',
+      'These returns span 8 percentage points, from −4% to +4%. The other two '
+      'sets stay closer to their averages.',
     ),
   ],
   'demat': [
@@ -159,9 +144,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'In your demat holdings',
       ],
       2,
-      'A demat account is the electronic record of the shares you hold. Open '
-      'orders are only waiting instructions, and your bank balance holds '
-      'money, not shares.',
+      'After settlement, your demat account records ownership of those '
+      'shares. Your trading account records the order.',
     ),
   ],
   'match_roles': [
@@ -210,9 +194,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A buy stop-market with a ₹40 trigger',
       ],
       1,
-      'A buy limit can fill at ₹40 or lower, but never higher. If nobody is '
-      'selling at that price, it simply waits. A market buy takes whatever '
-      'the price is when it runs, so it doesn’t protect you.',
+      'The limit is the most you agree to pay. If the lowest ask stays above '
+      '₹40, the order can remain unfilled.',
     ),
     LessonQuestion(
       'An SL-M (stop loss market) order reaches its trigger price. What '
@@ -253,16 +236,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'order that never gets filled doesn’t start any settlement at all.',
     ),
     LessonQuestion(
-      'A market-wide circuit breaker kicks in during the trading day. What '
-      'can it do?',
+      'A market-wide circuit breaker is triggered. What can it do?',
       [
-        'Cancel the trades already made earlier that day',
-        'Pause trading for the session',
-        'Decide the final settlement price',
+        'Cancel all earlier trades',
+        'Halt trading across the market',
+        'Set the final settlement price',
       ],
       1,
-      'A circuit breaker is a pause on trading while the session is still '
-      'going. It doesn’t undo trades that have already happened.',
+      'The length of a market-wide halt can depend on the size of the index '
+      'move and when it happens. Earlier trades still stand.',
     ),
     LessonQuestion(
       'You buy shares for delivery. What changes hands when the purchase '
@@ -273,9 +255,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Only the contract note',
       ],
       0,
-      'Matching your order agrees the deal, and settlement is when it’s '
-      'actually completed: you hand over the money and the shares move to '
-      'you. The order and the contract note are only paperwork around it.',
+      'A match sets the terms of the trade. Settlement completes the transfer '
+      'of money and shares.',
     ),
   ],
   'long_short': [
@@ -288,18 +269,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'It has risen by ₹7',
       ],
       2,
-      'At today’s price, the share you own is worth ₹7 more. What you '
-      'actually end up with in cash depends on the price you really sell at, '
-      'plus costs. But the value has still risen.',
+      '₹107 − ₹100 = ₹7. The change is in the value of the holding. The cash '
+      'result depends on your sale price and costs.',
     ),
     LessonQuestion(
       'You sell short at ₹100 and later buy back at ₹92. What’s the result '
       'before costs?',
       ['A ₹8 loss', 'A ₹8 gain', 'A ₹92 gain'],
       1,
-      'You received ₹100 when you sold and paid only ₹92 to close the short, '
-      'so you keep the ₹8 difference. The ₹92 option mistakes your buy-back '
-      'cost for your profit.',
+      'Selling short brings in ₹100. Buying back the share costs ₹92, leaving '
+      '₹8 before costs.',
     ),
     LessonQuestion(
       'You sell short at ₹100 and the price climbs to ₹120. Why is your '
@@ -310,9 +289,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The buyer now owes you ₹20 less',
       ],
       1,
-      'A short position loses money when it becomes more expensive to buy the '
-      'share back. You sold at ₹100, but closing it now costs ₹120. Your '
-      'original sale amount didn’t change.',
+      'Closing the short would cost ₹120 against ₹100 received. The extra ₹20 '
+      'is the loss before costs.',
     ),
   ],
   'holding_styles': [
@@ -336,8 +314,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The shares are transferred to you when the trade settles',
       ],
       2,
-      'Delivery is about how the deal is completed: the shares actually move '
-      'to your account. It says nothing about how long you have to keep them.',
+      'Delivery describes how you receive the shares. You could hold them for '
+      'very different lengths of time.',
     ),
     LessonQuestion(
       'You hold a share overnight. What risk can show up before the next '
@@ -348,9 +326,9 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The first price has to stay inside yesterday’s range',
       ],
       1,
-      'New information can come out while the market is closed, and that can '
-      'change the prices available when it opens. Nothing forces the first '
-      'trade to be at yesterday’s close or inside yesterday’s range.',
+      'News may change what buyers and sellers will accept while the market '
+      'is closed. The next trade can happen well away from the previous '
+      'close.',
     ),
   ],
   'candlesticks': [
@@ -379,9 +357,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The distance between the high and the low',
       ],
       1,
-      'A candle squeezes the whole period into just four prices, so the order '
-      'they happened in gets lost. The body height and the high-to-low '
-      'distance come straight from those four prices, so they’d be identical.',
+      'An open of ₹100 and a close of ₹102 can fit a rise followed by a dip, '
+      'or a dip followed by a rise. The candle leaves out that sequence.',
     ),
   ],
   'support_trend': [
@@ -406,9 +383,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'No trend unless every day goes up',
       ],
       1,
-      'A trend is the general direction over the period you’re looking at. '
-      'This share ends well above where it started, so the trend is up, even '
-      'though one day dipped.',
+      'The closes make an overall gain of ₹8. The dip from ₹104 to ₹102 is '
+      'part of that upward move.',
     ),
     LessonQuestion(
       'One chart of a share shows a rise, and another chart of the same share '
@@ -434,9 +410,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Only in the next day’s closing price',
       ],
       1,
-      'Overnight, buyers and sellers can change the prices they’re willing '
-      'to accept before the next session starts. So the news can show up '
-      'right at the open. Yesterday’s close doesn’t get rewritten.',
+      'Buyers and sellers may revise their orders before the next session. '
+      'The previous closing price stays on record.',
     ),
     LessonQuestion(
       'A share closes at ₹100 and its first trade the next morning is at ₹94. '
@@ -459,9 +434,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A summary of analysts’ estimates',
       ],
       0,
-      'The filing has the actual figures, the period they cover and the '
-      'comparisons behind the headline. An opening price or an analyst '
-      'summary only tells you how people reacted or guessed.',
+      'The original filing gives the reporting period, figures and comparison '
+      'behind the headline.',
     ),
   ],
   'indices': [
@@ -469,9 +443,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'What kind of thing is the Nifty 50?',
       ['An index fund', 'An index', 'An exchange'],
       1,
-      'The Nifty 50 is an index, which tracks a basket of shares. An index '
-      'fund is a separate product that tries to follow an index, and an '
-      'exchange is where orders get matched.',
+      'The Nifty 50 tracks a basket of shares. An index fund can follow that '
+      'basket, and an exchange matches trades.',
     ),
     LessonQuestion(
       'A basket is 75% share A and 25% share B. A rises 4% while B falls 4%. '
@@ -500,16 +473,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'market cap?',
       ['₹20,000', '₹2,000', '₹20'],
       0,
-      'One share costs ₹20, so multiply that by all 1,000 shares: ₹20,000.',
+      'Market cap is price per share times shares outstanding. Here, ₹20 × '
+      '1,000 = ₹20,000.',
     ),
     LessonQuestion(
       'Which company has the bigger market cap?',
       ['2,000 shares at ₹60', '1,000 shares at ₹100', 'They are equal'],
       0,
-      'The first is worth ₹1,20,000 in the market (2,000 × ₹60), and the '
-      'second is worth ₹1,00,000 (1,000 × ₹100). A higher share price '
-      'doesn’t mean a bigger company, because the number of shares matters '
-      'too.',
+      'Compare both totals. 2,000 × ₹60 = ₹1,20,000, while 1,000 × ₹100 = '
+      '₹1,00,000. The lower-priced share has the larger market cap.',
     ),
     LessonQuestion(
       'A split doubles the number of shares and halves the price. What '
@@ -553,9 +525,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Only if both have the same share price',
       ],
       0,
-      'A sector only groups companies by the kind of work they do. Each '
-      'company still has its own money situation, so their profits and debts '
-      'can be very different.',
+      'Sector describes the type of business. Each bank has its own income, '
+      'costs and outstanding debts.',
     ),
   ],
   'index_investing': [
@@ -588,9 +559,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'An index fund holds only the biggest company in the index',
       ],
       0,
-      'A fund has running expenses, and it can’t copy the index perfectly. '
-      'Together, those leave a small gap. An index fund usually holds many of '
-      'the index’s companies, not just one.',
+      'Expenses reduce the return left for investors. Small differences in '
+      'holdings or trade timing can also affect tracking.',
     ),
   ],
   'corporate_actions': [
@@ -607,8 +577,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'out of 200. What fraction of the company do you own?',
       ['20%', '5%', '10%'],
       2,
-      'Your share count and the company’s total share count both doubled, so '
-      'your slice stays the same: 20 out of 200 is still 10%.',
+      'Both counts double, so the fraction stays constant. 20 ÷ 200 equals 10 '
+      '÷ 100.',
     ),
     LessonQuestion(
       'An old chart shows the price dropping by half on a split date. What '
@@ -630,17 +600,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       '12. How many extra shares do you get?',
       ['6', '12', '18'],
       0,
-      '12 shares make six pairs, and each pair earns one bonus share, so you '
-      'get 6 extra. Your new total is 18, which is the 12 you had plus the 6 '
-      'new ones. The 18 is your total, not the extra.',
+      'Twelve shares make six pairs. Each pair brings one extra share, giving '
+      'you 6 new shares and 18 in total.',
     ),
     LessonQuestion(
       'A one-for-one bonus doubles everyone’s share count. What happens to '
       'the percentage of the company you own?',
       ['It doubles', 'It halves', 'It stays the same'],
       2,
-      'Your number of shares and the company’s total number of shares grow '
-      'by the same amount, so your slice of the company doesn’t change.',
+      'Both your share count and the company’s total double. The fraction you '
+      'own stays the same.',
     ),
     LessonQuestion(
       'Why might 10 shares at ₹100 become 20 shares at an adjusted ₹50 after '
@@ -651,9 +620,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The same value is now spread over more shares',
       ],
       2,
-      'Both holdings add up to ₹1,000 (10 × ₹100 and 20 × ₹50), so nothing '
-      'was lost or paid out before the market moves. There are just more '
-      'shares, each with a lower price.',
+      'Both holdings total ₹1,000. The adjusted price divides that value '
+      'across 20 shares instead of 10.',
     ),
   ],
   'dividend': [
@@ -662,9 +630,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'How much cash do you get before tax?',
       ['₹30', '₹13', '₹3'],
       0,
-      'Multiply the dividend per share by the number of shares you’re '
-      'eligible for: ₹3 × 10 = ₹30. Adding them together instead (the ₹13 '
-      'option) is a common slip.',
+      'Each eligible share pays ₹3. Ten such payments give 10 × ₹3 = ₹30.',
     ),
     LessonQuestion(
       'Which of these corporate actions pays cash to eligible owners?',
@@ -678,20 +644,18 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'combined value before taxes and costs?',
       ['₹103', '₹97', '₹100'],
       2,
-      'Add the cash you received to the new share price to see both parts '
-      'together: ₹97 + ₹3 = ₹100. The dividend isn’t extra money on top of '
-      '₹100. It’s part of what the share was worth.',
+      'Count both parts of your holding. The share is worth ₹97 and you have '
+      '₹3 in cash, adding up to ₹100.',
     ),
   ],
   'levels': [
     LessonQuestion(
-      'Your entry price is ₹100, your stop loss is ₹90 and your target '
-      'is ₹120. Where do you start measuring both the possible gain and the '
-      'possible loss?',
+      'You enter at ₹100, with a stop loss at ₹90 and a target of ₹120. Which '
+      'price is the starting point for both comparisons?',
       ['₹90', '₹100', '₹120'],
       1,
-      'Both the gain you hope for and the loss you’ve planned for are '
-      'measured from the price where you got in.',
+      'Compare each level with the entry price. The planned loss is ₹100 − '
+      '₹90 = ₹10, and the possible gain is ₹120 − ₹100 = ₹20.',
     ),
     LessonQuestion(
       'You keep your ₹100 entry price but move your stop loss from ₹90 down to '
@@ -709,9 +673,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The most likely price for next week',
       ],
       1,
-      'A plan can name a price you’d like to exit at, even if the market '
-      'never reaches it. It isn’t a deal that’s already made, and it isn’t '
-      'a forecast.',
+      'A target names a possible exit price. The market may never reach it, '
+      'and a trade there still requires a match.',
     ),
   ],
   'gap_stop': [
@@ -721,9 +684,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'fill?',
       ['₹84', 'Exactly ₹90', 'Halfway, at ₹87'],
       0,
-      'Once triggered, the order just looks for whichever buyer is available. '
-      'The prices in the gap may never have traded at all, so ₹90 isn’t on '
-      'offer.',
+      'After the trigger, a market sell order can match the best available '
+      'bid. Here the bid is ₹84, even though the trigger was ₹90.',
     ),
     LessonQuestion(
       'A sell stop-limit order triggers, with a limit of ₹89. Buyers are '
@@ -734,9 +696,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The trigger turns it into a market order',
       ],
       0,
-      'Even after the trigger fires, the limit stops the order from selling '
-      'below ₹89. So with buyers only at ₹85, it just waits. It doesn’t turn '
-      'into a market order.',
+      'A ₹89 sell limit rules out matching at ₹85. The order can remain '
+      'unfilled unless a buyer bids at least ₹89 while it is active.',
     ),
     LessonQuestion(
       'You bought at ₹100, planned a stop loss at ₹90, and ended up selling at '
@@ -753,8 +714,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'stays between ₹94 and ₹115. Which level does it touch?',
       ['Neither', 'The stop loss', 'The target'],
       0,
-      'The whole path stays inside the two levels: the lowest point (₹94) is '
-      'above ₹90 and the highest point (₹115) is below ₹120.',
+      'The lowest point, ₹94, stays above the stop. The highest point, ₹115, '
+      'stays below the target.',
     ),
     LessonQuestion(
       'In this example, the trade closes at the first level the price '
@@ -774,8 +735,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'You still need the record of what actually filled',
       ],
       2,
-      'In a model, touching a price tells you nothing about how many shares a '
-      'real order got matched. For that, you need your own fill record.',
+      'A touch in a model says nothing about the quantity that traded for '
+      'you. Your broker’s trade record shows any shares that actually filled.',
     ),
   ],
   'potential_return': [
@@ -788,27 +749,24 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The gain you can expect after charges',
       ],
       0,
-      'It’s worked out from just two prices: where you’d get in and where '
-      'you plan to get out. It doesn’t tell you how likely that is, and it '
-      'doesn’t include charges.',
+      'The potential return compares the target with the entry price before '
+      'costs. It gives no probability of reaching the target.',
     ),
     LessonQuestion(
       'The entry price is ₹80 and the target is ₹100. What’s the '
       'potential return?',
       ['20%', '25%', '80%'],
       1,
-      'The gain is ₹20, and you divide it by the ₹80 you started from: 20 ÷ '
-      '80 = 25%. Dividing by ₹100 would give the tempting 20%, but the '
-      'starting price is the one that counts.',
+      'The possible gain is ₹100 − ₹80 = ₹20. Divide by the entry price, so '
+      '₹20 ÷ ₹80 = 25%.',
     ),
     LessonQuestion(
       'A recommendation says ₹100 to ₹110, but you actually buy at ₹105 and '
       'sell at ₹110. What did you gain per share, before costs?',
       ['₹10', '₹15', '₹5'],
       2,
-      'Your own buy and sell prices are only ₹5 apart (₹110 − ₹105), even '
-      'though the published prices are ₹10 apart. Your result depends on the '
-      'prices you really got.',
+      'Use the two prices you actually received. ₹110 − ₹105 = ₹5, even '
+      'though the published gap is ₹10.',
     ),
   ],
   'risk_win_rate': [
@@ -830,14 +788,13 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'more often just to break even.',
     ),
     LessonQuestion(
-      'You planned for ₹20 wins and ₹10 losses, but your actual averages were '
-      '₹12 and ₹8. How much did you actually gain on average for every ₹1 you '
-      'lost?',
+      'You planned for ₹20 wins and ₹10 losses. Your actual average win was '
+      '₹12 and average loss ₹8. How large was the average win per ₹1 of '
+      'average loss?',
       ['₹2', '₹0.67', '₹1.50'],
       2,
-      'Divide the actual average win by the actual average loss: ₹12 ÷ ₹8 = '
-      '₹1.50. The ₹2 option is what you’d get from your original plan (₹20 ÷ '
-      '₹10).',
+      'The actual ratio uses the average amounts, ₹12 ÷ ₹8 = 1.5. The total '
+      'result would also depend on how often each occurred.',
     ),
   ],
   'loss_recovery': [
@@ -861,9 +818,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       '₹100?',
       ['300%', '75%', '400%'],
       0,
-      'You’re missing ₹75, which is three times the ₹25 you have left, so '
-      'you need a 300% gain. After that, your balance would be four times '
-      'what you started this recovery with (₹25 × 4 = ₹100).',
+      'Recovering ₹75 on a base of ₹25 requires a gain of ₹75 ÷ ₹25 = 300%. '
+      'The final ₹100 includes the ₹25 you still had.',
     ),
   ],
   'absolute_return': [
@@ -905,16 +861,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'distance doubles, how many shares fit now?',
       ['20 shares', '40 shares', '10 shares'],
       2,
-      'With the stop loss twice as far away, each share now uses ₹10 of the same '
-      '₹100 budget, so you can only buy half as many: 10 shares.',
+      'The new planned loss per share is ₹10. The same ₹100 risk budget now '
+      'covers ₹100 ÷ ₹10 = 10 shares.',
     ),
     LessonQuestion(
-      'Your budget is ₹50 and the planned loss is ₹8 per share. What’s the '
-      'most whole shares you can buy?',
+      'Your risk budget is ₹50 and your planned loss is ₹8 per share. How '
+      'many whole shares fit that risk budget?',
       ['6', '7', '8'],
       0,
-      'Six shares use ₹48 of the budget. Seven would use ₹56, which goes over '
-      'the ₹50 in this example.',
+      'Six shares risk a planned ₹48. A seventh takes that to ₹56, over the '
+      '₹50 limit.',
     ),
     LessonQuestion(
       'You set a stop loss ₹5 below your entry price. What could push your actual '
@@ -925,9 +881,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A downward gap past the stop loss',
       ],
       2,
-      'After a gap, the next buyer may be offering less than your stop loss price, '
-      'so you sell lower than planned. A smaller quantity or a fill at the '
-      'stop loss wouldn’t make the loss per share bigger.',
+      'A gap can leave no buyers at the stop price. Selling below it '
+      'increases the loss on each share.',
     ),
   ],
   'cost_drag': [
@@ -936,8 +891,7 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'net result?',
       ['A ₹28 gain', 'A ₹52 gain', 'A ₹40 gain'],
       0,
-      'Take all the charges away from the gain before costs to see what’s '
-      'really left: ₹40 − ₹12 = ₹28.',
+      'Subtract the charges once from the gross gain. ₹40 − ₹12 = ₹28.',
     ),
     LessonQuestion(
       'You expected to pay ₹100, but your order filled at ₹102. What’s the '
@@ -968,17 +922,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The next toss has to even things out with tails',
       ],
       1,
-      'A short run doesn’t give you much evidence that anything has changed. '
-      'It can simply be luck.',
+      'Three independent tosses have eight equally likely outcomes. One is '
+      'three heads, so even a fair coin has a one-in-eight chance of this run.',
     ),
     LessonQuestion(
       'After three heads, what’s the chance of tails on the next toss of a '
       'fair coin?',
       ['75%', '50%', '25%'],
       1,
-      'In this model the coin has no memory of what came before, so every '
-      'toss is still 50-50. The 75% option is the "it’s due" feeling, which '
-      'doesn’t hold up here.',
+      'Independent tosses have the same chance each time. The preceding heads '
+      'leave the chance of tails at one in two.',
     ),
     LessonQuestion(
       'You win two trades out of two, which gives a 100% observed win rate. '
@@ -1040,9 +993,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'the end?',
       ['30%', '0%', '20%'],
       2,
-      'Drawdown is the fall from your highest point. You fell ₹30 from the '
-      '₹150 peak, and ₹30 ÷ ₹150 = 20%. That’s true even though you’re '
-      'still above your starting ₹100.',
+      'The fall is ₹30 from a peak of ₹150. Dividing by the peak gives ₹30 ÷ '
+      '₹150 = 20%, even though you are above ₹100.',
     ),
     LessonQuestion(
       'Which path has the deeper drawdown?',
@@ -1100,9 +1052,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'All five equal holdings fall 10%. What happens to the total?',
       ['It falls 10%', 'It falls 2%', 'It falls 50%'],
       0,
-      'When everything moves together, the whole amount falls by that much, '
-      'even though your money is split equally. Splitting it up doesn’t help '
-      'when they all drop at once.',
+      'Each holding retains 90% of its value. The combined portfolio '
+      'therefore retains 90% too.',
     ),
     LessonQuestion(
       'What can spreading your money across unrelated companies reduce?',
@@ -1119,16 +1070,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'correlation': [
     LessonQuestion(
-      'Two shares often gain and lose together. What might their returns show?',
+      'Over many weeks, two shares tend to have above-average returns '
+      'together and below-average returns together. What does this suggest?',
       [
         'Negative correlation',
         'Zero correlation, by definition',
         'Positive correlation',
       ],
       2,
-      'Returns that tend to move in the same direction at the same time are '
-      'positively related. Negative would mean they tend to move in opposite '
-      'directions.',
+      'On the same dates, both returns tend to be high together and low '
+      'together. That pattern suggests a positive relationship.',
     ),
     LessonQuestion(
       'Two holdings usually move in opposite directions. What does that mean '
@@ -1139,8 +1090,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Their gains and losses must cancel out exactly',
       ],
       0,
-      'A habit from the past can change, and it doesn’t tell you how big '
-      'tomorrow’s moves will be. So both can still fall on the same day.',
+      'Historical correlation describes a pattern across many observations. '
+      'It cannot rule out both holdings falling on any particular day.',
     ),
     LessonQuestion(
       'Two shares have a similar average return. What else do you need to '
@@ -1151,9 +1102,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Their changes on matching dates',
       ],
       2,
-      'Two averages can hide very different day-to-day patterns. To see '
-      'whether they move together, you have to compare how each changed on '
-      'the same dates.',
+      'Similar averages can hide very different patterns. Compare both '
+      'returns over each matching period.',
     ),
   ],
   'tax_basics': [
@@ -1200,9 +1150,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'Which part of a recommendation explains why the analyst published it?',
       ['The rationale', 'The price levels', 'The duration'],
       0,
-      'The rationale gives the reasons behind the recommendation, so you can compare '
-      'them with the evidence yourself. The price levels and duration '
-      'describe the plan, not the thinking behind it.',
+      'The rationale identifies the assumptions you can check. The price '
+      'levels and duration describe the plan.',
     ),
     LessonQuestion(
       'What does the symbol on a recommendation tell you?',
@@ -1216,15 +1165,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'security. It isn’t an order and it isn’t an analyst ID.',
     ),
     LessonQuestion(
-      'What does “Published” tell you on a recommendation?',
+      'A recommendation says “Published 3 June”. Why compare that date with '
+      'the company’s latest results?',
       [
-        'When the recommendation was published',
-        'When your purchase settled',
-        'When the target expires',
+        'The results may have come out after the research',
+        'It shows when your purchase settled',
+        'It gives the exact day the target expires',
       ],
       0,
-      'It’s the publication date, which helps you see how fresh the research '
-      'is. It has nothing to do with your own trade or with an expiry.',
+      'The date helps you spot newer information. Results released after '
+      'publication could change the original assumptions.',
     ),
   ],
   'rationale': [
@@ -1249,9 +1199,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The market seems optimistic',
       ],
       1,
-      'A named source and real numbers give you something concrete to look '
-      'up. "Looks stronger" and "seems optimistic" are impressions you can’t '
-      'really test.',
+      'You can verify the amounts and the dates in the filing. An impression '
+      'such as “looks stronger” has no stated measure to check.',
     ),
     LessonQuestion(
       'A forecast assumes costs will stay flat. Why compare the report’s '
@@ -1277,9 +1226,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'It confirms the forecast against actual results',
       ],
       1,
-      'Knowing that the analyst owns a stake helps you think about a possible '
-      'conflict of interest. It tells you nothing about whether the share '
-      'suits you or whether the forecast came true.',
+      'Owning shares creates a possible conflict of interest. The forecast '
+      'still needs evidence to support it.',
     ),
     LessonQuestion(
       'A company has paid a research analyst for other services. What follows '
@@ -1318,8 +1266,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A minimum payment to shareholders',
       ],
       1,
-      'The year hasn’t happened yet, so this is a guess based on '
-      'assumptions. Costs and sales could turn out differently.',
+      'The profit projection depends on future sales and costs. Either can '
+      'turn out differently from the assumptions.',
     ),
     LessonQuestion(
       'Besides a general report, what would you need to know to judge whether '
@@ -1330,8 +1278,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Your own goals and how much loss you can handle',
       ],
       2,
-      'An analyst can write about a company without knowing anything about '
-      'your money or your needs. Only you can judge how it fits.',
+      'A general report may never consider your time horizon, financial '
+      'commitments or ability to absorb a loss.',
     ),
     LessonQuestion(
       'A company’s sales forecast turns out to be right. What could still '
@@ -1342,9 +1290,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The forecast having been published early',
       ],
       0,
-      'Profit depends on costs as well as sales, so higher costs can eat into '
-      'it even when sales come in as predicted. Lower costs would help '
-      'profit, and the publication date doesn’t change the numbers.',
+      'The same sales leave less profit when expenses exceed the forecast. '
+      'For example, ₹10 of extra costs reduces profit by ₹10, all else equal.',
     ),
   ],
   'weekly_report_card': [
@@ -1356,9 +1303,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Only a gain counts as a closed recommendation',
       ],
       0,
-      'If you leave the losses out, the past results look better than they '
-      'really were. A stop loss doesn’t cancel anything, and a recommendation '
-      'that hit its stop loss is just as closed as one that hit its target.',
+      'Omitting stopped-out recommendations would make the record look better '
+      'by leaving out losses.',
     ),
     LessonQuestion(
       'A report shows a gain of ₹10 on an entry price of ₹200. What’s the '
@@ -1376,8 +1322,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'How long the stock might take to rise again',
       ],
       0,
-      'Duration is simply how long that published recommendation stayed open. '
-      'It’s not about settlement and it doesn’t predict anything.',
+      'Use the two dates in that row to measure how long the recommendation '
+      'stayed open. Settlement follows a separate timetable.',
     ),
   ],
   'personal_results': [
@@ -1386,16 +1332,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'received ₹108. What’s your gain per share before costs?',
       ['₹10', '₹8', '₹6'],
       2,
-      'Your result comes from your own buy and sell prices: ₹108 − ₹102 = ₹6. '
-      'The report’s ₹10 is a different pair of prices.',
+      'Use your own prices. ₹108 − ₹102 = ₹6, while the report uses a '
+      'different pair of prices.',
     ),
     LessonQuestion(
       'You gain ₹5 per share on 20 shares and pay ₹12 in total costs. How '
       'much is left?',
       ['₹88', '₹100', '₹76'],
       0,
-      '₹5 × 20 = ₹100 from the shares. Take away the ₹12 of costs just once '
-      'and you get ₹88. Taking it away twice would give the ₹76 option.',
+      'The gross gain is ₹5 × 20 = ₹100. Subtract the total costs once to get '
+      '₹100 − ₹12 = ₹88.',
     ),
     LessonQuestion(
       'Two people read the same recommendation but trade at different times. '
@@ -1413,15 +1359,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'exit_updates': [
     LessonQuestion(
-      'A recommendation gets an update. What has changed?',
+      'An analyst posts an exit update. What does the update itself change?',
       [
         'The published research',
         'Your broker’s open orders',
         'Your demat holdings',
       ],
       0,
-      'An update changes what the analyst has published. Your own account '
-      'stays exactly the same until you place an order yourself.',
+      'An exit update closes the published recommendation. It sends no '
+      'instruction to your broker to sell your shares.',
     ),
     LessonQuestion(
       'Where can you confirm whether your own sale actually filled?',
@@ -1431,9 +1377,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The reported exit price',
       ],
       1,
-      'Your broker records the trades that actually matched. A research '
-      'update only closes the published recommendation, and it can’t tell '
-      'you what happened to your order.',
+      'The broker records each matched sale, including its price and '
+      'quantity. A research update only records the analyst’s decision.',
     ),
     LessonQuestion(
       'Which details tell you which of two updates came later?',
@@ -1443,8 +1388,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The publication dates and times',
       ],
       2,
-      'Prices can move up or down, so they don’t show the order of events. '
-      'The dates and times each update was published do.',
+      'Use the publication timestamps to put the updates in order. Prices can '
+      'move in either direction between updates.',
     ),
   ],
   'fundamentals': [
@@ -1494,16 +1439,15 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'expenses?',
       ['₹50', '₹5', '₹500'],
       2,
-      'Multiply the selling price by the number sold: 10 × ₹50 = ₹500.',
+      'Multiply the quantity sold by the price per cake. Revenue is 10 × ₹50 '
+      '= ₹500.',
     ),
     LessonQuestion(
       'Sales are ₹500 and expenses, including tax, are ₹420. What’s the net '
       'profit?',
       ['₹500', '₹420', '₹80'],
       2,
-      'In this example, take the costs away from the sales to see what’s '
-      'left: ₹500 − ₹420 = ₹80. The ₹500 is only what came in, not what’s '
-      'left.',
+      'Net profit is what remains after expenses and tax. ₹500 − ₹420 = ₹80.',
     ),
     LessonQuestion(
       'Sales go up by ₹100, but costs go up by ₹120. If nothing else changes, '
@@ -1524,8 +1468,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Last year’s October to December',
       ],
       2,
-      'Comparing the same months means both periods include the same busy '
-      'season, so the comparison is fair.',
+      'Both quarters include the December peak. Using the same months reduces '
+      'the effect of normal seasonal changes.',
     ),
     LessonQuestion(
       'A report says profit rose 50%, from ₹2 to ₹3. How many rupees did it '
@@ -1567,8 +1511,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'on its books?',
       ['₹1,150', '₹350', '₹450'],
       2,
-      'Equity is what’s left after you take away what the shop owes from '
-      'what it owns: ₹800 − ₹350 = ₹450.',
+      'Subtract liabilities from assets. The owners’ equity is ₹800 − ₹350 = '
+      '₹450.',
     ),
     LessonQuestion(
       'A shop borrows ₹100 in cash. What changes straight away, before it '
@@ -1579,9 +1523,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Equity goes up by ₹100',
       ],
       0,
-      'The cash is something the shop owns, which is an asset. The promise to '
-      'pay it back is something it owes, which is a liability. Borrowing '
-      'isn’t earning, so profit and equity don’t change.',
+      'The shop gains ₹100 in cash and owes ₹100 more. Those changes cancel '
+      'in assets minus liabilities, leaving equity unchanged.',
     ),
   ],
   'cash_flow': [
@@ -1613,8 +1556,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The company’s market cap',
       ],
       0,
-      'A sale can count towards profit before the customer actually pays the '
-      'bill. Unpaid invoices are profit that hasn’t turned into cash yet.',
+      'A credit sale can add to revenue before payment arrives. Unpaid '
+      'invoices show how much cash the business is still waiting to collect.',
     ),
   ],
   'pe': [
@@ -1622,16 +1565,17 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'A share costs ₹200 and earns ₹10 per share each year. What’s its P/E?',
       ['5', '2', '20'],
       2,
-      '₹200 ÷ ₹10 = 20, which means you’re paying ₹20 for each ₹1 of yearly '
-      'earnings. Flipping the division gives the 5 option by mistake.',
+      'Divide the share price by annual earnings per share. ₹200 ÷ ₹10 = 20, '
+      'so investors are paying ₹20 per ₹1 of annual earnings.',
     ),
     LessonQuestion(
       'A company earns ₹500 for its ordinary shareholders and has 100 shares '
       'all year. What’s the basic EPS (earnings per share)?',
       ['₹50', '₹0.20', '₹5'],
       2,
-      'Divide the profit that belongs to ordinary shareholders by the average '
-      'number of shares: ₹500 ÷ 100 = ₹5.',
+      'Basic EPS uses profit available to ordinary shareholders and the '
+      'weighted average share count. With 100 shares all year, ₹500 ÷ 100 = '
+      '₹5.',
     ),
     LessonQuestion(
       'A company’s earnings per share for the year are zero. What happens to '
@@ -1652,8 +1596,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'ROE (return on equity)?',
       ['6.7%', '15%', '115%'],
       1,
-      'The company earned ₹15 for every ₹100 of average equity, so ROE is '
-      '15%. The 6.7% option comes from dividing the wrong way round.',
+      'Divide profit by average equity, then express the fraction as a '
+      'percentage. ₹15 ÷ ₹100 = 0.15, or 15%.',
     ),
     LessonQuestion(
       'Two firms each earn ₹10. Which has the higher ROE?',
@@ -1674,9 +1618,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A higher ROE proves debt is low',
       ],
       0,
-      'A business that relies on borrowing can show a high return on owners’ '
-      'equity and still have big debt payments to make. So ROE alone doesn’t '
-      'show the whole picture.',
+      'A smaller equity base can raise ROE even if profit stays flat. The '
+      'company may still owe interest and principal on its loans.',
     ),
   ],
   'debt': [
@@ -1685,8 +1628,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'interest alone?',
       ['₹50', '₹550', '₹5'],
       0,
-      '10% of ₹500 is ₹50. The ₹500 you originally borrowed is separate. The '
-      '₹550 option is the interest plus the original amount.',
+      'The interest alone is ₹500 × 10% = ₹50. Repaying the ₹500 principal as '
+      'well would take ₹550.',
     ),
     LessonQuestion(
       'What helps a company pay a loan instalment due tomorrow?',
@@ -1696,8 +1639,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A higher quoted share price on its own',
       ],
       1,
-      'The lender wants payment on time, and only cash in hand can do that. '
-      'Money due next month may arrive too late.',
+      'A future payment from a customer may arrive too late for an instalment '
+      'due tomorrow. The business needs funds available by the due date.',
     ),
     LessonQuestion(
       'A company repays ₹100 of the loan principal out of its cash. What '
@@ -1708,8 +1651,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'All ₹100 counts as interest expense',
       ],
       0,
-      'Paying back the amount borrowed means the business owes less and holds '
-      'less cash. It isn’t earning anything, and principal isn’t interest.',
+      'Principal is the borrowed amount. Repaying ₹100 uses ₹100 in cash and '
+      'reduces the outstanding loan by the same amount.',
     ),
   ],
   'behavior_scenarios': [
@@ -1734,9 +1677,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         '"I spent hours on this, so I have to keep going."',
       ],
       2,
-      'The time you’ve already spent is gone, and carrying on won’t get it '
-      'back. The first two thoughts look at new information, which is the '
-      'useful thing to do.',
+      'Hours already spent cannot be recovered. The latest costs and new '
+      'evidence can still affect the decision ahead.',
     ),
     LessonQuestion(
       'Your entry price stays at ₹100. You move your stop loss from ₹95 to ₹90 '
@@ -1744,8 +1686,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'share?',
       ['It doubles', 'It halves', 'It stays at ₹5'],
       0,
-      'The gap between your entry and your stop loss grows from ₹5 to ₹10. Moving '
-      'the stop loss further away means you’ve agreed to risk more, not less.',
+      'The planned loss grows from ₹100 − ₹95 = ₹5 to ₹100 − ₹90 = ₹10 per '
+      'share. A fill below the stop could make the actual loss larger.',
     ),
   ],
   'confirmation_bias': [
@@ -1753,16 +1695,17 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'You only read reports that agree with your view. Which bias is this?',
       ['Recency bias', 'Confirmation bias', 'Outcome bias'],
       1,
-      'You’re picking evidence based on whether it supports what you already '
-      'believe. That’s confirmation bias.',
+      'Choosing only supportive reports filters out evidence that could '
+      'challenge your existing view.',
     ),
     LessonQuestion(
       'One good week outweighs a poor year in your memory. What could explain '
       'that?',
       ['Survivorship bias', 'Recency bias', 'Loss aversion'],
       1,
-      'What happened most recently can feel more important simply because '
-      'it’s easy to remember. That’s recency bias.',
+      'Recent events can feel more important simply because they are easier '
+      'to recall. Comparing the same measures over the full year helps reveal '
+      'the pattern.',
     ),
     LessonQuestion(
       'Which question helps you test a belief that sales will rise?',
@@ -1772,9 +1715,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         '"Which headline sounds the most confident?"',
       ],
       0,
-      'A belief is easier to judge fairly if you can say what would change '
-      'your mind. How many people agree, or how confident a headline sounds, '
-      'doesn’t test anything.',
+      'Naming evidence that could change your mind makes the forecast '
+      'testable. For example, a cancelled order could weaken projected sales.',
     ),
   ],
   'averaging_down': [
@@ -1783,8 +1725,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'cost per share?',
       ['₹80', '₹90', '₹180'],
       1,
-      'You spent ₹180 in total on two shares, so divide: ₹180 ÷ 2 = ₹90. The '
-      '₹180 is your total spend, not the average.',
+      'The total cost is ₹100 + ₹80 = ₹180. Spread over two shares, that is '
+      '₹180 ÷ 2 = ₹90 each.',
     ),
     LessonQuestion(
       'You now hold two shares instead of one. What does a further ₹10 drop '
@@ -1821,8 +1763,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'It falls because the run may keep going',
       ],
       1,
-      'In this kind of game, every round starts with the same odds. (Real '
-      'market conditions can change, though.)',
+      'The game treats rounds as independent, so earlier losses have no '
+      'effect on the next round. Real market conditions may change.',
     ),
     LessonQuestion(
       'Which comparison could help explain a string of losses?',
@@ -1859,9 +1801,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'This one trade ended ahead',
       ],
       2,
-      'A good result can happen even when your review missed something. It '
-      'only tells you how this trade ended, not that the way you decided was '
-      'sound.',
+      'A gain can occur even when the review missed an important cost. Assess '
+      'the decision using what was knowable at the time.',
     ),
     LessonQuestion(
       'Which record helps you judge a decision fairly after a loss?',
@@ -1907,8 +1848,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'left. How many shops does your result actually cover?',
       ['60', '100', '40'],
       0,
-      'Your figures only cover the 60 businesses that are still around. The '
-      '40 that closed aren’t in your numbers.',
+      'The sample covers 100 − 40 = 60 shops. The missing 40 could change a '
+      'conclusion about how the original group performed.',
     ),
     LessonQuestion(
       'What would help you answer how all the original businesses did?',
@@ -1924,16 +1865,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'myth_fact': [
     LessonQuestion(
-      'A ₹90 stop loss triggers when a share opens at ₹84. Could you still end up '
-      'receiving less than ₹90?',
+      'A sell stop-market order triggers at the open after a gap from ₹92 to '
+      '₹84. Could the sale happen below its ₹90 trigger?',
       [
         'No, the stop loss locks in ₹90',
         'Yes, a buyer might only offer less than ₹90',
         'Only if you moved the stop loss down yourself',
       ],
       1,
-      'A gap can skip over prices. The stop loss can set off an order even when '
-      'nobody is offering ₹90, so it doesn’t guarantee that price.',
+      'A stop-market order becomes a market order after it triggers. A gap '
+      'can leave the best available buyer well below ₹90.',
     ),
     LessonQuestion(
       'A message guarantees you’ll make money trading shares. What makes '
@@ -1982,8 +1923,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Costs matter only on losing trades',
       ],
       1,
-      'Charges eat into a gain (₹20 − ₹8 = ₹12), and they can make a loss '
-      'bigger too. They apply to every trade, not just the losing ones.',
+      'Subtract the full costs to get ₹20 − ₹8 = ₹12. The same costs would '
+      'also increase a gross loss.',
     ),
     LessonQuestion(
       'Which note describes something that could weaken a sales forecast?',
@@ -1993,8 +1934,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The customer cancels its largest order',
       ],
       2,
-      'A cancelled order directly hits the sales the forecast was counting '
-      'on. A popular report or a past success doesn’t.',
+      'Cancelling the order removes sales the forecast counted on. The number '
+      'of readers tells you nothing about that order.',
     ),
   ],
   'trade_journal': [
@@ -2069,8 +2010,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'long position of 10 units gain that day, before fees?',
       ['₹30', '₹3', '₹1,030'],
       0,
-      'Mark-to-market applies the ₹3 change to all 10 units, which gives ₹30. '
-      'The ₹3 option is the gain for just one unit.',
+      'The settlement price rose ₹3 per unit. Across 10 units, that gives a '
+      'daily gain of ₹3 × 10 = ₹30.',
     ),
     LessonQuestion(
       'Yesterday’s settlement price was ₹105, and today’s is ₹102. For an '
@@ -2081,8 +2022,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Today’s ₹102 settlement price',
       ],
       0,
-      'Once the earlier change has been settled, the last settlement price '
-      'becomes the starting point for the next one.',
+      'Earlier changes have already been settled. Today the price falls from '
+      '₹105 to ₹102, a ₹3 decline per unit.',
     ),
     LessonQuestion(
       'Why might a futures position have a payment due before expiry?',
@@ -2105,8 +2046,9 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'To collect a fixed return',
       ],
       1,
-      'A call gives you the right to buy at the strike price. It becomes '
-      'valuable at expiry when the share ends up above that strike.',
+      'At expiry a buyer benefits from the right to buy below the market '
+      'price when the share finishes above the strike. The premium still '
+      'affects profit.',
     ),
     LessonQuestion(
       'What right does the buyer of a put on a share get?',
@@ -2116,8 +2058,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'To sell at the current market price plus the premium',
       ],
       1,
-      'A put gives you the right to sell at the strike price. That’s worth '
-      'something at expiry when the share ends up below the strike.',
+      'At expiry the right to sell above the market price has value when the '
+      'share finishes below the strike. The premium still affects profit.',
     ),
     LessonQuestion(
       'Where does the booking-fee comparison for buying an option fall short?',
@@ -2170,25 +2112,24 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'call?',
       ['₹10', '₹0', '₹110'],
       0,
-      'The right to buy at ₹100 is worth ₹10 more than buying at today’s '
-      'price of ₹110. That ₹10 is the intrinsic value.',
+      'A ₹100 strike lets the buyer pay ₹10 less than the ₹110 market price. '
+      'The call’s intrinsic value is ₹110 − ₹100 = ₹10.',
     ),
     LessonQuestion(
       'A share is at ₹92. What’s the intrinsic value of a ₹100 put?',
       ['₹0', '−₹8', '₹8'],
       2,
-      'The right to sell at ₹100 is worth ₹8 more than selling at today’s '
-      'price of ₹92. Intrinsic value can’t go below zero, so the −₹8 option '
-      'is wrong.',
+      'The right to sell at ₹100 has an ₹8 advantage over selling at ₹92. For '
+      'a put, subtract the share price from the strike and use zero if '
+      'negative.',
     ),
     LessonQuestion(
       'The share price and the strike are both ₹100. How much intrinsic value '
       'does a call have?',
       ['₹100', '₹0', 'The whole premium'],
       1,
-      'There’s no price advantage right now, so the intrinsic value is zero. '
-      'Before expiry, the option can still have some time value, but that’s '
-      'a different thing.',
+      'Equal share and strike prices mean the call is at the money. Its '
+      'intrinsic value is zero, though there may be time value before expiry.',
     ),
   ],
   'option_payoff': [
@@ -2197,27 +2138,24 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'What’s the buyer’s profit per unit before fees?',
       ['₹15', '₹9', '₹21'],
       1,
-      'The payoff is ₹115 − ₹100 = ₹15. Take away the ₹6 premium you paid and '
-      'you’re left with ₹9. Adding the premium instead would give the ₹21 '
-      'option.',
+      'The payoff is ₹115 − ₹100 = ₹15 per unit. After subtracting the ₹6 '
+      'premium, the buyer gains ₹9.',
     ),
     LessonQuestion(
       'A ₹100 call costs ₹5, and the share ends at ₹103. What’s the buyer’s '
       'result per unit before fees?',
       ['A ₹3 gain', 'A ₹2 loss', 'A ₹5 loss'],
       1,
-      'The payoff is a positive ₹3, but it only covers part of the ₹5 you '
-      'paid, so you’re ₹2 behind. You didn’t lose the full ₹5 because the '
-      'option still paid something.',
+      'The call has ₹103 − ₹100 = ₹3 of value at expiry. That recovers only '
+      '₹3 of the ₹5 premium, leaving a ₹2 loss.',
     ),
     LessonQuestion(
       'A ₹100 put costs ₹4. At what share price at expiry do you break even, '
       'before fees?',
       ['₹96', '₹104', '₹100'],
       0,
-      'At ₹96, the right to sell for ₹100 is worth ₹4, exactly what you paid '
-      'for it. A put makes money when the price falls, so ₹104 is the wrong '
-      'direction.',
+      'At ₹96, the right to sell for ₹100 is worth ₹4. That exactly covers '
+      'the ₹4 premium paid for the put.',
     ),
   ],
   'time_decay': [
@@ -2253,23 +2191,23 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The premium itself',
       ],
       1,
-      'When everything else stays fixed, you can see the pure effect of '
-      'getting closer to expiry. The days left are what changes, and the '
-      'premium is the result you’re watching.',
+      'Keeping all other inputs fixed lets you see how the model’s premium '
+      'changes as the time left to expiry shrinks.',
     ),
   ],
   'implied_volatility': [
     LessonQuestion(
-      'Two calls have the same strike and expiry. In the same model, and with '
-      'everything else fixed, which premium points to more volatility?',
+      'Compare two quotes for the same call at the same instant. In the same '
+      'model, with all other inputs fixed, which quote implies more '
+      'volatility?',
       [
         'The lower premium',
         'The higher premium',
         'Both point to the same amount',
       ],
       1,
-      'The model needs a bigger possible price movement to explain the higher '
-      'price.',
+      'With the other inputs held fixed, the pricing model needs greater '
+      'volatility to produce a higher call premium.',
     ),
     LessonQuestion(
       'Implied volatility goes up before a company’s results. What does that '
@@ -2280,8 +2218,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The share must fall',
       ],
       1,
-      'A bigger possible move could be up or down. Implied volatility only '
-      'measures how large the move might be.',
+      'Larger swings can be upward or downward. A rise in implied volatility '
+      'alone gives no direction.',
     ),
     LessonQuestion(
       'Why can realised volatility be different from implied volatility?',
@@ -2291,8 +2229,9 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The option premium fixes the daily changes in advance',
       ],
       1,
-      'One number comes from a pricing model and market expectations, while '
-      'the other comes from how the price actually moved.',
+      'Implied volatility comes from the option premium and a model. Realised '
+      'volatility uses returns observed over the period, which may differ '
+      'from expectations.',
     ),
   ],
   'leverage_lots': [
@@ -2308,8 +2247,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'that whole exposure costs how much, before fees?',
       ['₹20', '₹100', '₹200'],
       1,
-      'The 10% applies to the full ₹1,000, so you lose ₹100. Margin is just '
-      'money set aside, and a loss can end up bigger than it.',
+      'The move applies to the full ₹1,000 exposure, so 10% costs ₹100. That '
+      'uses half of the ₹200 margin in this example.',
     ),
     LessonQuestion(
       'Where can you check the current lot size?',
@@ -2344,8 +2283,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The seller’s shares, handed over in advance',
       ],
       0,
-      'The premium paid for the right. Actually taking delivery can mean '
-      'paying the strike price for every unit.',
+      'The premium buys the right. Taking delivery also requires paying the '
+      'strike price for each share in the contract.',
     ),
     LessonQuestion(
       'Why should you check the expiry rules for the exact product?',
@@ -2355,8 +2294,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The duties and deadlines can be different',
       ],
       2,
-      'Two contracts with similar-looking labels can settle in different '
-      'ways, so don’t assume.',
+      'A cash settlement may require paying a difference. Physical delivery '
+      'can require funds for all the shares or delivery of those shares.',
     ),
   ],
   'sebi_derivatives': [
@@ -2417,9 +2356,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'A gain in the final year alone',
       ],
       0,
-      'A big gain can cover an earlier loss over the whole period, while that '
-      'earlier year is still a losing one. "Every year" means each year has '
-      'to be a gain.',
+      'A ₹100 gain in one year and a ₹20 loss in the next leave an ₹80 gain '
+      'overall. The second year still fails the “every year” condition.',
     ),
     LessonQuestion(
       'Why compare the groups before comparing two loss percentages?',
@@ -2443,8 +2381,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'There’s no percentage figure',
       ],
       0,
-      'The word "guaranteed" makes an uncertain market result sound certain. '
-      'Switching to a different unit would still leave that same promise.',
+      'A fixed daily profit promise hides the risk that share prices may '
+      'fall. A guaranteed monthly amount would raise the same concern.',
     ),
     LessonQuestion(
       'A forwarded message gives a registration number. What can help you '
@@ -2455,8 +2393,8 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'Check the name, role and contact details independently',
       ],
       2,
-      'A real registration number can be copied into a fake message. So look '
-      'up the person’s details yourself, from a source you found on your own.',
+      'A scammer can copy a real registration number. Use the regulator’s '
+      'register and contact the firm through details obtained independently.',
     ),
     LessonQuestion(
       'Why is a profit screenshot weak evidence of a track record?',
@@ -2531,16 +2469,17 @@ const practiceQuestions = <String, List<LessonQuestion>>{
       'private information.',
     ),
     LessonQuestion(
-      'A suspicious page shows a padlock. What does that alone tell you about '
-      'the firm behind it?',
+      'Your browser shows an encrypted HTTPS connection. What does that alone '
+      'tell you about the firm behind the site?',
       [
         'The firm has the right registration',
         'The payment account belongs to that firm',
         'It doesn’t tell you who the firm is',
       ],
       2,
-      'A padlock means the connection is protected, but you can still be '
-      'connected safely to the wrong website.',
+      'HTTPS encrypts the connection to that address. Scammers can also use '
+      'HTTPS, so check the web address against an independent official '
+      'source.',
     ),
   ],
   'performance_claims': [
@@ -2553,16 +2492,16 @@ const practiceQuestions = <String, List<LessonQuestion>>{
         'The total number of trades that month',
       ],
       2,
-      'Five wins out of five trades and five wins out of 50 trades tell very '
-      'different stories.',
+      'Five wins out of five trades is 100%. Five out of 50 is 10%. The '
+      'number of wins is identical, while the total trades differ.',
     ),
     LessonQuestion(
       'A record shows ₹100 of profit before costs and ₹120 of costs. What’s '
       'the net result?',
       ['A ₹100 gain', 'A ₹20 loss', 'A ₹220 gain'],
       1,
-      'The costs are ₹20 more than the gain, so you end up ₹20 behind. Adding '
-      'them together makes no sense, because costs reduce profit.',
+      'Net profit is gross profit minus costs. ₹100 − ₹120 = −₹20, a ₹20 '
+      'loss.',
     ),
     LessonQuestion(
       'Why compare performance over matching dates?',

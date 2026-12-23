@@ -50,15 +50,22 @@ class RecommendationLevels extends StatelessWidget {
     final amounts = [
       for (final r in [entryText, targetText].nonNulls) ...[r.low, r.high],
     ];
+    // Preserve the standalone stop and unavailable states when no bounds exist.
+    final bands = amounts.isEmpty
+        ? null
+        : RecommendationRangeStyle(
+            t,
+            highContrast: MediaQuery.highContrastOf(context),
+          );
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: palette.targetFill,
+        color: bands?.targetFill ?? palette.targetFill,
         borderRadius: AppShape.field,
       ),
       foregroundDecoration: BoxDecoration(
-        border: Border.all(color: palette.border),
+        border: Border.all(color: bands?.border ?? palette.border),
         borderRadius: AppShape.field,
       ),
       child: LayoutBuilder(
@@ -99,9 +106,9 @@ class RecommendationLevels extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (amounts.isNotEmpty) ...[
-                ColoredBox(
-                  color: palette.entryFill,
+              if (bands != null) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(gradient: bands.entryGradient),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -109,10 +116,12 @@ class RecommendationLevels extends StatelessWidget {
                       _RangeCaption(
                         label: 'Entry',
                         icon: AyreGlyph.entry,
-                        labelColor: t.accentInk,
+                        labelColor: bands.entryCaption,
                         bounds: entryText,
-                        priceStyle: priceStyle,
-                        connectorStyle: connector.copyWith(color: t.foregroundMuted),
+                        priceStyle: priceStyle.copyWith(color: t.accentInk),
+                        connectorStyle: connector.copyWith(
+                          color: bands.entryCaption,
+                        ),
                         stacked: stacked,
                       ),
                       SizedBox(
@@ -120,10 +129,9 @@ class RecommendationLevels extends StatelessWidget {
                         child: CustomPaint(
                           painter: _MarketDivider(
                             // Continue the target surface up to the wave.
-                            targetFill: palette.targetFill,
-                            candleInk: t.isDark ? t.textPrimary : t.accentInk,
+                            targetFill: bands.targetFill,
+                            candleInk: t.isDark ? t.mast.muted : t.accentInk,
                             fadeStep: t.isDark ? .02 : .04,
-                            rim: palette.divider,
                           ),
                         ),
                       ),
@@ -134,14 +142,10 @@ class RecommendationLevels extends StatelessWidget {
                 _RangeCaption(
                   label: 'Target',
                   icon: AyreGlyph.target,
-                  labelColor: t.positiveText,
+                  labelColor: bands.targetCaption,
                   bounds: targetText,
-                  priceStyle: priceStyle.copyWith(
-                    color: t.positiveText,
-                  ),
-                  connectorStyle: connector.copyWith(
-                    color: t.foregroundMuted,
-                  ),
+                  priceStyle: priceStyle.copyWith(color: t.mast.ink),
+                  connectorStyle: connector.copyWith(color: bands.targetCaption),
                   stacked: stacked,
                 ),
                 const SizedBox(height: AppSpace.md),
@@ -156,8 +160,12 @@ class RecommendationLevels extends StatelessWidget {
                 ),
               if (stop case final price?) ...[
                 if (amounts.isNotEmpty || showRanges)
-                  Divider(height: 1, thickness: 1, color: palette.stopDivider),
-                _StopFooter(price: price),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: bands?.stopDivider ?? palette.stopDivider,
+                  ),
+                _StopFooter(price: price, bands: bands),
               ],
             ],
           );
@@ -258,20 +266,22 @@ class _RangeCaption extends StatelessWidget {
 }
 
 class _StopFooter extends StatelessWidget {
-  const _StopFooter({required this.price});
+  const _StopFooter({required this.price, required this.bands});
 
   final num price;
+  final RecommendationRangeStyle? bands;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final ink = bands?.stopInk ?? t.negativeText;
     final amount = '₹${formatPrice(price, decimals: price % 1 == 0 ? 0 : 2)}';
 
     return Semantics(
       label: 'Stop loss, $amount',
       excludeSemantics: true,
       child: ColoredBox(
-        color: RecommendationStyle(t).stopFill,
+        color: bands?.stopFill ?? RecommendationStyle(t).stopFill,
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Wrap(
@@ -285,7 +295,7 @@ class _StopFooter extends StatelessWidget {
                 children: [
                   AyreIcon(
                     AyreGlyph.shield,
-                    color: t.negativeText,
+                    color: ink,
                     size: 19,
                     strokeWidth: 2.1,
                   ),
@@ -293,8 +303,10 @@ class _StopFooter extends StatelessWidget {
                   Flexible(
                     child: Text(
                       'Stop loss',
-                      style: AppTypo.bodyStrong(t, color: t.negativeText)
-                          .copyWith(height: 1.25),
+                      style: AppTypo.bodyStrong(
+                        t,
+                        color: bands == null ? t.negativeText : t.mast.ink,
+                      ).copyWith(height: 1.25),
                     ),
                   ),
                 ],
@@ -303,7 +315,7 @@ class _StopFooter extends StatelessWidget {
                 amount,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
-                style: AppTypo.levelPrice(t, color: t.negativeText).copyWith(
+                style: AppTypo.levelPrice(t, color: ink).copyWith(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   height: 1.22,
@@ -631,13 +643,11 @@ class _MarketDivider extends CustomPainter {
     required this.targetFill,
     required this.candleInk,
     required this.fadeStep,
-    required this.rim,
   });
 
   final Color targetFill;
   final Color candleInk;
   final double fadeStep;
-  final Color rim;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -689,7 +699,7 @@ class _MarketDivider extends CustomPainter {
     canvas.drawPath(
       edge,
       Paint()
-        ..color = rim
+        ..color = targetFill
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -704,6 +714,5 @@ class _MarketDivider extends CustomPainter {
   bool shouldRepaint(_MarketDivider old) =>
       targetFill != old.targetFill ||
       candleInk != old.candleInk ||
-      fadeStep != old.fadeStep ||
-      rim != old.rim;
+      fadeStep != old.fadeStep;
 }

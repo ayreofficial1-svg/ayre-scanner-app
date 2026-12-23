@@ -45,7 +45,7 @@ class GlossaryTerm {
 const List<GlossaryTerm> glossaryTerms = [
   GlossaryTerm(
     'Absolute return',
-    "This is the percentage you gained or lost over the whole time you held an investment. It doesn’t matter how long that took. It only compares where you ended up with where you started.",
+    'Absolute return measures the percentage change over the entire holding period.',
     'absolute_return',
     "₹100 growing to ₹120 is a 20% gain. That’s true whether it took a month or a year.",
   ),
@@ -58,9 +58,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Ask',
-    "This is the price a seller is asking for a share. Think of it as the number on the seller’s price tag.",
+    'An ask is the price a seller offers to accept. The lowest current offer is the best ask.',
     'liquidity',
-    "Say one seller wants ₹100 and another wants ₹102. The best ask is ₹100, because it’s the lowest price a buyer would have to pay.",
+    'A seller offers 10 shares at ₹100 and another offers 20 at ₹102. Only the first 10 are available at the best ask.',
     ['ask price'],
   ),
   GlossaryTerm(
@@ -205,9 +205,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Correlation',
-    'Correlation shows how strongly two sets of returns move together, or move in opposite directions.',
+    'Correlation measures how closely two sets of returns move together across many periods. It can be positive, negative or near zero.',
     'correlation',
-    'Two shares often rise and fall on the same days. Their returns may then have a positive correlation.',
+    'If one share usually gains when the other falls, their returns may have negative correlation. One day alone cannot establish the pattern.',
   ),
   GlossaryTerm(
     'Debt',
@@ -413,9 +413,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Implied volatility',
-    "Implied volatility is the price movement an option’s current price implies, based on a pricing model.",
+    'Implied volatility is the level of price variability that makes a pricing model match the option’s market premium.',
     'implied_volatility',
-    "Before a company announces its results, an option’s premium can be higher. That suggests a bigger possible move, in either direction.",
+    'Take two quotes for the same call. With all other inputs fixed, a higher premium implies higher volatility. It gives no direction for the move.',
     ['IV'],
   ),
   GlossaryTerm(
@@ -547,7 +547,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Market cap',
-    'Market cap is the price of one share multiplied by the total number of shares the company has issued.',
+    'Market cap is the current share price multiplied by the number of shares outstanding.',
     'market_cap',
     'A company has 1,000 shares at ₹20 each. Its market cap is ₹20,000.',
     ['market capitalisation', 'market capitalization'],
@@ -561,7 +561,7 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Moneyness',
-    "Moneyness tells you whether today’s price gives an option’s buyer an advantage over the strike price.",
+    'Moneyness compares the underlying price with the strike. Above the strike a call is in the money. Below it a put is in the money. At the strike both are at the money.',
     'moneyness',
     'A call with a ₹100 strike is "in the money" when the share is at ₹105. It has a ₹5 advantage, before the premium.',
     ['in the money', 'out of the money', 'at the money'],
@@ -772,9 +772,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Risk to reward',
-    'How much you could gain for every ₹1 you risk. The app shows it as Risk ₹1, Gain ₹0.76.',
+    'The ratio compares the planned loss with the potential gain at the target.',
     'levels',
-    'If you risk ₹100, you could gain about ₹76 if the target is hit.',
+    'An entry at ₹100, stop at ₹90 and target at ₹120 give ₹10 of planned loss and ₹20 of potential gain. That is 1 to 2 before costs.',
     [
       'risk vs gain',
       'risk:reward',
@@ -900,9 +900,9 @@ const List<GlossaryTerm> glossaryTerms = [
   ),
   GlossaryTerm(
     'Stop',
-    'A stop loss is the price at which you plan to sell to limit a loss.',
+    'A stop loss is a planned exit level for limiting loss. An order triggered there can fill at a different price or remain unfilled.',
     'gap_stop',
-    'You set a stop loss at ₹90. If the price gaps down, the sale it triggers can fill at ₹87.',
+    'A sell stop triggers at ₹90. A market order could fill at ₹87. A sell limit of ₹89 would have to wait for a buyer at ₹89 or more.',
     ['stop-loss', 'stop loss', 'stop order', 'stoploss', 'stop price'],
   ),
   GlossaryTerm(
@@ -1020,7 +1020,7 @@ const List<GlossaryTerm> glossaryTerms = [
     'Trading account',
     'Your trading account is the account you use to place orders through a broker.',
     'demat',
-    'You order 10 shares through this account. After settlement, you see them in your demat account.',
+    'You order 10 shares through this account. If only six are bought, those six reach your demat account after settlement.',
   ),
   GlossaryTerm(
     'Trend',
@@ -1104,7 +1104,7 @@ final _termsByName = {
 // definitions that explain this particular idea, independent of A–Z ordering.
 // Values use stable term names, so changing a display label preserves links.
 const _focusTerms = <String, List<String>>{
-  'exchange': ['Exchange', 'Demand', 'Supply'],
+  'exchange': ['Exchange', 'Bid', 'Ask'],
   'demat': ['Trading account', 'Demat account'],
   'liquidity': ['Bid', 'Ask', 'Liquidity'],
   'trading_day': ['Settlement', 'T+1', 'T+0'],
@@ -1131,7 +1131,7 @@ const _focusTerms = <String, List<String>>{
   'futures_options': ['Futures', 'Underlying'],
   'call_put': ['Call option', 'Put option', 'Premium'],
   'option_label': ['Expiry', 'Strike'],
-  'moneyness': ['Intrinsic value', 'Time value'],
+  'moneyness': ['Moneyness', 'Intrinsic value', 'Time value'],
   'option_payoff': ['Payoff', 'Premium', 'Break-even'],
   'time_decay': ['Time value', 'Time decay'],
   'leverage_lots': ['Lot size', 'Margin', 'Leverage'],
@@ -1371,10 +1371,15 @@ Set<String> glossaryMatches(String text) => {
     if (match.term case final term?) term.name,
 };
 
-void showDefinition(BuildContext context, GlossaryTerm term) {
+void showDefinition(
+  BuildContext context,
+  GlossaryTerm term, {
+  Lesson? fromExplanation,
+}) {
   final library = LearningScope.catalogueOf(context);
   unawaited(library.viewTerm(term.name));
-  final current = context.findAncestorWidgetOfExactType<LessonScreen>()?.lesson;
+  final current = fromExplanation ??
+      context.findAncestorWidgetOfExactType<LessonScreen>()?.lesson;
   final lesson = library.find(term.lessonKey);
   final reading = lesson != null && lesson.id == current?.id;
   showAyreSheet<void>(
@@ -1426,7 +1431,11 @@ void showDefinition(BuildContext context, GlossaryTerm term) {
             ),
             if (lesson != null)
               LearnRow(
-                title: reading ? 'Back to lesson' : 'Open lesson',
+                title: reading
+                    ? fromExplanation == null
+                        ? 'Back to lesson'
+                        : 'Back to explanation'
+                    : 'Open lesson',
                 subtitle: lesson.title,
                 leading: MediaQuery.textScalerOf(sheet).scale(16) <= 22
                     ? SizedBox(
@@ -1528,7 +1537,7 @@ class LessonText extends StatefulWidget {
   final String text;
   final TextStyle? style;
 
-  /// Canonical names encountered on earlier pages or blocks in reading order.
+  /// Canonical names already linked in earlier blocks of this step.
   final Set<String> seen;
 
   @override

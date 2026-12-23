@@ -58,6 +58,7 @@ Widget? readingIllustration(String key) => switch (key) {
     ],
   ),
   'potential_return' => const _DistanceAndChance(),
+  'correlation' => const _PairedReturns(),
   'corporate_actions' => const _ShareChanges(0),
   'bonus_issue' => const _ShareChanges(1),
   'dividend' => const _ShareChanges(2),
@@ -184,6 +185,98 @@ Widget? readingIllustration(String key) => switch (key) {
   'tax_basics' => const _TaxGuide(),
   _ => null,
 };
+
+/// Each series has a mean daily return of zero. Keeping A fixed isolates
+/// what changes when the same dates are paired with a different share.
+class _PairedReturns extends StatefulWidget {
+  const _PairedReturns();
+
+  @override
+  State<_PairedReturns> createState() => _PairedReturnsState();
+}
+
+class _PairedReturnsState extends State<_PairedReturns> {
+  static const _a = [4, -2, 2, -4];
+  static const _others = {
+    'B': (
+      [2, -1, 1, -2],
+      'B moves with A each day, by half as much. Their returns have positive '
+          'correlation in this sample.',
+    ),
+    'C': (
+      [-2, 1, -1, 2],
+      'C falls when A rises and rises when A falls. Their returns have '
+          'negative correlation in this sample.',
+    ),
+    'D': (
+      [2, 4, -4, -2],
+      'A and D rise together on day 1, then move in opposite directions on '
+          'day 2. Across all four days there’s no linear relationship.',
+    ),
+  };
+  late String _share = LabMemory.read(context, 'comparisonShare', 'B');
+
+  String _percent(int value) => '${value > 0 ? '+' : '−'}${value.abs()}%';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final (returns, explanation) = _others[_share] ?? _others['B']!;
+    Widget amount(int value) => Expanded(
+      child: AyreText(
+        _percent(value),
+        textAlign: TextAlign.end,
+        style: c.label.copyWith(color: value > 0 ? c.gain : c.loss),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final share in _others.keys)
+              StoryChoice(
+                label: 'Share $share',
+                selected: _share == share,
+                onTap: () {
+                  setState(() => _share = share);
+                  LabMemory.save(context, 'comparisonShare', share);
+                },
+              ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(child: Text('Day', style: c.meta)),
+            Expanded(child: Text('A', textAlign: TextAlign.end, style: c.meta)),
+            Expanded(child: Text(_share, textAlign: TextAlign.end, style: c.meta)),
+          ],
+        ),
+        for (final (i, change) in _a.indexed)
+          Semantics(
+            excludeSemantics: true,
+            label: 'Day ${i + 1}, A ${_percent(change)}, '
+                '$_share ${_percent(returns[i])}',
+            child: Row(
+              children: [
+                Expanded(child: AyreText('${i + 1}', style: c.label)),
+                amount(change),
+                amount(returns[i]),
+              ],
+            ),
+          ),
+        Divider(height: 1, color: c.line),
+        Semantics(
+          liveRegion: true,
+          child: Text(explanation, style: c.reading),
+        ),
+      ],
+    );
+  }
+}
 
 class _Timeline extends StatefulWidget {
   const _Timeline({required this.heading, required this.steps});

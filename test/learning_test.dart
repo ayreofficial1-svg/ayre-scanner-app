@@ -36,9 +36,12 @@ void main() {
           'idea',
           'play',
           'example',
-          'pitfall',
           'takeaway',
         ], reason: key);
+        expect(lesson.pages[2].label, guide.activityTitle, reason: key);
+        expect(lesson.pageIndex('pitfall'), lesson.pageIndex('example'));
+        expect(lesson.pages[3].blocks.last.kind, BlockKind.pitfall);
+        expect(lesson.pages[3].blocks.last.body, guide.pitfall, reason: key);
         for (final page in lesson.pages) {
           expect(page.simple, isNotEmpty, reason: '$key/${page.id}');
           expect(page.deeper, isNotEmpty, reason: '$key/${page.id}');
@@ -46,11 +49,7 @@ void main() {
         expect(lesson.dailyPreview.situation, guide.hook, reason: key);
         expect(lesson.dailyPreview.example, guide.example, reason: key);
         expect(lessonDefinitions(key), isNotEmpty, reason: key);
-        expect(
-          lesson.recallPage?.id,
-          key == 'levels' ? isNull : 'play',
-          reason: key,
-        );
+        expect(lesson.recallPage, same(lesson.pages.last), reason: key);
         expect(lesson.interactive, isTrue, reason: key);
         expect(lesson.hasLab, supportedLabs.contains(key), reason: key);
         expect(guide.example, contains('₹'), reason: key);
@@ -179,6 +178,7 @@ void main() {
     final lesson = Lesson(revised, subjects[1], guide: guide);
     expect(lesson.hasLab, isFalse);
     expect(lesson.questions, isEmpty);
+    expect(lesson.recallPage, isNull);
     expect(lesson.summary, 'Recap');
     expect(lesson.pages, hasLength(2));
     expect(lesson.pages.first.blocks.single.kind, BlockKind.callout);

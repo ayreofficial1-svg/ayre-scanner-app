@@ -414,7 +414,11 @@ class _EmotionLesson extends StatelessWidget {
     return LearnRow(
       title: lesson.title,
       subtitle: 'Related reading · ${lesson.minutes} min',
-      onTap: () => openLesson(context, lesson),
+      onTap: () => openLesson(
+        context,
+        lesson,
+        resume: !LearningScope.of(context).explored(lesson),
+      ),
     );
   }
 }
