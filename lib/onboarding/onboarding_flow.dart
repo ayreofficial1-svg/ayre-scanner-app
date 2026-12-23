@@ -12,13 +12,14 @@ import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_logo.dart';
 import 'onboarding_pages.dart';
 import 'onboarding_start.dart';
+import 'plan_choice.dart';
 
 export 'onboarding_start.dart' show OnboardingExit;
 
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({
     super.key,
-    required void Function(OnboardingExit, bool) this.onFinished,
+    required void Function(OnboardingExit, bool, PlanChoice?) this.onFinished,
   }) : preview = false;
 
   const OnboardingFlow.replay({super.key}) : onFinished = null, preview = false;
@@ -26,7 +27,7 @@ class OnboardingFlow extends StatefulWidget {
   /// Full design without loading plans, authenticating or changing settings.
   const OnboardingFlow.preview({super.key}) : onFinished = null, preview = true;
 
-  final void Function(OnboardingExit exit, bool notificationsIntent)? onFinished;
+  final void Function(OnboardingExit, bool, PlanChoice?)? onFinished;
   final bool preview;
 
   @override
@@ -38,7 +39,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool get _replay => widget.onFinished == null && !widget.preview;
   int get _total => _replay ? 3 : 4;
   int _index = 0;
-  bool _notifications = false;
+  bool _accountOpen = false;
   bool _moving = false;
   bool _finished = false;
   bool _registering = false;
@@ -55,9 +56,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   void _changePage(int page) {
     if (_index == 3) FocusScope.of(context).unfocus();
     setState(() => _index = page);
-    if (page != 3 || widget.onFinished == null || _requestedOffer) return;
+    // Start the store lookup while the sample report is on screen. Skip
+    // still works from either earlier page, even when prices cannot load.
+    if (page < 2 || widget.onFinished == null || _requestedOffer) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _index != 3 || _finished || _requestedOffer) return;
+      if (!mounted || _index < 2 || _finished || _requestedOffer) return;
       unawaited(_prepareOffer());
     });
   }
@@ -85,7 +88,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       return;
     }
     if (MediaQuery.disableAnimationsOf(context) || (_index - page).abs() > 1) {
-      // Skip goes straight to the account without announcing extra pages.
+      // Skip goes straight to plans without announcing extra pages.
       _pages.jumpToPage(page);
       return;
     }
@@ -115,7 +118,32 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     Navigator.of(context).pop();
   }
 
-  Future<void> _finish(OnboardingExit exit, [SubmitRegistration? submit]) async {
+  void _showAccount() {
+    if (_index != 3 ||
+        _finished ||
+        _moving ||
+        _pages.position.isScrollingNotifier.value) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _accountOpen = true);
+  }
+
+  void _back() {
+    if (_registering) return;
+    if (_accountOpen) {
+      FocusScope.of(context).unfocus();
+      setState(() => _accountOpen = false);
+    } else {
+      _go(_index - 1);
+    }
+  }
+
+  Future<void> _finish({
+    SubmitRegistration? submit,
+    PlanChoice? plan,
+    bool notifications = false,
+  }) async {
     if (_finished ||
         _registering ||
         _moving ||
@@ -128,21 +156,20 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       _close();
       return;
     }
-    if (exit == OnboardingExit.signIn) {
+    if (submit == null) {
       _finished = true;
-      finish(exit, _notifications);
+      finish(OnboardingExit.signIn, false, null);
       return;
     }
-    if (submit == null) return;
     try {
       await submit(() {
         setState(() => _registering = true);
-        finish(exit, _notifications);
+        finish(OnboardingExit.createAccount, notifications, plan);
       });
     } finally {
       if (_registering) {
         // Successful sign-in has consumed the selection. A failed request
-        // must leave no trial intent behind for the next attempt.
+        // must leave no plan intent behind for the next attempt.
         OnboardingStore.instance.endRegistration();
         if (mounted) setState(() => _registering = false);
       }
@@ -152,9 +179,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Widget _actions(int page) {
     final done = _replay && page == 2;
     final label = switch (page) {
-      0 => 'See how it works',
-      1 => 'Explore weekly reports',
-      _ => done ? 'Finish introduction' : 'Get started',
+      0 => 'See an example',
+      1 => 'See the weekly report',
+      _ => done ? 'Finish introduction' : 'Compare plans',
     };
     return SafeArea(
       top: false,
@@ -181,11 +208,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final handleSwipe = reduced && !_accountOpen;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(_index - 1);
+        if (!didPop) _back();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.overlayStyleOver(t.mast.fill, Theme.of(context).brightness),
@@ -194,13 +222,19 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           body: CallbackShortcuts(
             bindings: {
               // Leave arrow keys to the text fields on the account page.
-              if (_index != 3) ...{
-                SingleActivator(rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight):
-                    () => _go(_index + 1),
-                SingleActivator(rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft):
-                    () => _go(_index - 1),
+              if (!_accountOpen) ...{
+                SingleActivator(
+                  rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight,
+                ): () =>
+                    _go(_index + 1),
+                SingleActivator(
+                  rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft,
+                ): () =>
+                    _go(_index - 1),
               },
-              if (widget.onFinished == null)
+              if (_accountOpen)
+                const SingleActivator(LogicalKeyboardKey.escape): _back
+              else if (widget.onFinished == null)
                 const SingleActivator(LogicalKeyboardKey.escape): _close,
             },
             child: FocusScope(
@@ -210,9 +244,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   _Navigation(
                     page: _index,
                     total: _total,
-                    onBack: () => _go(_index - 1),
+                    onBack: _back,
                     onAction: _index == 3
-                        ? () => _finish(OnboardingExit.signIn)
+                        ? () => _finish()
                         : _replay
                         ? _close
                         : () => _go(3),
@@ -220,14 +254,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   Expanded(
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onHorizontalDragStart: reduced ? (_) => _drag = 0 : null,
-                      onHorizontalDragUpdate: reduced
+                      onHorizontalDragStart: handleSwipe ? (_) => _drag = 0 : null,
+                      onHorizontalDragUpdate: handleSwipe
                           ? (event) => _drag += event.delta.dx
                           : null,
-                      onHorizontalDragEnd: reduced ? _reducedMotionSwipe : null,
+                      onHorizontalDragEnd: handleSwipe ? _reducedMotionSwipe : null,
                       child: PageView.builder(
                         controller: _pages,
-                        physics: reduced || _registering
+                        physics: reduced || _accountOpen
                             ? const NeverScrollableScrollPhysics()
                             : const ClampingScrollPhysics(),
                         itemCount: _total,
@@ -238,15 +272,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                               ? OnboardingStart(
                                   preview: widget.preview,
                                   checkingOffer: !widget.preview && _checkingOffer,
-                                  onFinish: _finish,
+                                  accountOpen: _accountOpen,
+                                  onContinue: _showAccount,
+                                  onBack: _back,
+                                  onRegister: (submit, plan, notifications) => _finish(
+                                    submit: submit,
+                                    plan: plan,
+                                    notifications: notifications,
+                                  ),
                                 )
                               : OnboardingPage(
                                   index: page,
                                   active: page == _index,
-                                  notifications: _notifications,
-                                  onNotificationsChanged: (value) {
-                                    setState(() => _notifications = value);
-                                  },
                                   footer: _actions(page),
                                 ),
                         ),
@@ -284,7 +321,11 @@ class _Navigation extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppMotion.controlChange;
-    final action = page == 3 ? 'Sign in' : total == 3 ? 'Close' : 'Skip';
+    final action = page == 3
+        ? 'Sign in'
+        : total == 3
+        ? 'Close'
+        : 'Skip';
     return Material(
       color: t.mast.fill,
       child: SafeArea(

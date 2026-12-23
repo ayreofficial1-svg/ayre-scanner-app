@@ -47,9 +47,13 @@ class RecommendationRangeStyle {
       ? Color.lerp(targetFill, _t.surface, .48)!
       : Color.lerp(targetFill, _t.shadowColor, .34)!;
 
-  Color get stopInk => _t.isDark
-      ? Color.lerp(_t.negativeText, _t.mast.ink, highContrast ? .32 : 0)!
-      : Color.lerp(_t.negative, _t.mast.ink, highContrast ? .70 : .50)!;
+  // Both themes put the amount and shield on a deep green band.
+  Color get stopInk {
+    final dark = AppTheme.darkTokens;
+    return highContrast
+        ? Color.lerp(dark.negativeText, dark.mast.ink, .32)!
+        : dark.negativeText;
+  }
 
   Color get stopDivider =>
       Color.lerp(stopFill, _t.mast.muted, highContrast ? .55 : .18)!;

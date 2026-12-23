@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../onboarding/plan_choice.dart';
 import 'auth_service.dart';
 
 /// Device preferences. Signing out or deleting an account doesn't bring back
@@ -23,27 +24,23 @@ class OnboardingStore extends ChangeNotifier {
   bool _notificationsIntent = false;
   final _tips = <String>{};
 
-  // Only the requested plan's identifier crosses the sign-in gate. Never
-  // persist a trial request or reuse product details from before sign-in.
-  String? _trialSelectionId;
+  // One-shot, never written to preferences.
+  PlanChoice? _plan;
 
   // Inline registration publishes signedIn before its Future returns. Keep
   // just the two choices in memory until that event, never the form values.
-  ({bool notifications, String? trial})? _registration;
+  ({bool notifications, PlanChoice? plan})? _registration;
 
-  void beginRegistration({
-    required bool notificationsIntent,
-    required String? trialSelectionId,
-  }) {
-    _registration = (notifications: notificationsIntent, trial: trialSelectionId);
+  void beginRegistration({required bool notificationsIntent, required PlanChoice? plan}) {
+    _registration = (notifications: notificationsIntent, plan: plan);
   }
 
   void endRegistration() => _registration = null;
 
-  String? takeTrialSelection() {
-    final id = _trialSelectionId;
-    _trialSelectionId = null;
-    return id;
+  PlanChoice? takePlanChoice() {
+    final plan = _plan;
+    _plan = null;
+    return plan;
   }
 
   /// False until [load] has finished. The gate waits on this so a slow read
@@ -62,8 +59,7 @@ class OnboardingStore extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _completed = _completed || (prefs.getBool(_key) ?? false);
       _tips.addAll(prefs.getStringList(_tipsKey) ?? const []);
-      _notificationsIntent =
-          _completed && (prefs.getBool(_notificationsKey) ?? false);
+      _notificationsIntent = _completed && (prefs.getBool(_notificationsKey) ?? false);
     } catch (e) {
       debugPrint('OnboardingStore.load failed: $e');
       _completed = true;
@@ -75,16 +71,13 @@ class OnboardingStore extends ChangeNotifier {
 
   /// The gate advances synchronously. The existing completion key also covers
   /// devices that finished the previous two-page introduction.
-  Future<void> markCompleted({
-    bool notificationsIntent = false,
-    String? trialSelectionId,
-  }) async {
+  Future<void> markCompleted({bool notificationsIntent = false}) async {
     if (_completed) return;
     final registration = _registration;
     endRegistration();
     _completed = true;
     _notificationsIntent = registration?.notifications ?? notificationsIntent;
-    _trialSelectionId = registration?.trial ?? trialSelectionId;
+    _plan = registration?.plan;
     notifyListeners();
     await _persist((prefs) async {
       if (!await prefs.setBool(_notificationsKey, _notificationsIntent)) {

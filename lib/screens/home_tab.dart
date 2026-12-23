@@ -161,11 +161,9 @@ class _HomeTabState extends State<HomeTab> {
     final source = _notes != null
         ? widget.marketData
         : widget.marketData.withPreview<List<InsightNote>>((saved) {
-            if (!mounted || request != _notesRequest || !_loading) return;
-            setState(() {
-              _notes = saved;
-              _loading = false;
-            });
+            if (!mounted || request != _notesRequest || _notes != null) return;
+            // Like the recommendations above, a preview is still refreshing.
+            setState(() => _notes = saved);
           });
     final notes = await source.getInsightNotes();
     if (!mounted || request != _notesRequest) return;
@@ -234,7 +232,8 @@ class _HomeTabState extends State<HomeTab> {
           Entrance(
             index: 2,
             child: _InsightSection(
-              result: _loading ? null : _notes,
+              result: _notes,
+              showSaved: !_loading && _notes?.stale == true,
               onReadMore: _openInsight,
               onRetry: _load,
             ),
@@ -453,11 +452,13 @@ class _AccountControl extends StatelessWidget {
 class _InsightSection extends StatelessWidget {
   const _InsightSection({
     required this.result,
+    required this.showSaved,
     required this.onReadMore,
     required this.onRetry,
   });
 
   final DataResult<List<InsightNote>>? result;
+  final bool showSaved;
   final ValueChanged<InsightNote> onReadMore;
   final Future<void> Function() onRetry;
 
@@ -489,7 +490,7 @@ class _InsightSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionLabel(label: 'Market insight'),
-        if (r.stale) ...[
+        if (showSaved) ...[
           Text(
             'Showing saved insights. Pull down to refresh.',
             style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),

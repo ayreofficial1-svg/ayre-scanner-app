@@ -74,7 +74,7 @@ class SupportScreen extends StatelessWidget {
             SettingRow(
               glyph: AyreGlyph.learn,
               title: 'Replay onboarding',
-              subtitle: 'Preview all four pages and the trial button. No account changes.',
+              subtitle: 'Preview all four pages and compare sample plans. No account changes.',
               onTap: () => _previewOnboarding(context),
             ),
             if (onPreviewTutorial != null)

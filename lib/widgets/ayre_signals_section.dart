@@ -28,7 +28,7 @@ class SignalsSectionController {
   /// Reloads the signals. [silent] is kept for source compatibility; the
   /// section no longer fires a completion haptic (A5).
   Future<void> reload({bool silent = false}) async {
-    await _state?._load(initial: silent);
+    await _state?._load();
   }
 }
 
@@ -70,11 +70,23 @@ class SignalsSection extends StatefulWidget {
   State<SignalsSection> createState() => _SignalsSectionState();
 }
 
+enum RecommendationStatus { preview, current, saved }
+
 class _SignalsSectionState extends State<SignalsSection> {
+  // A disk preview and a network fallback both arrive marked stale. Only a
+  // completed request can establish that the board couldn't be refreshed.
   DataResult<List<Signal>>? _result;
+  DataResult<List<Signal>>? _preview;
+  DataResult<List<Signal>>? get _visible => _result ?? _preview;
+
+  RecommendationStatus get _status {
+    if (_preview != null) return RecommendationStatus.preview;
+    if (_result?.stale == true) return RecommendationStatus.saved;
+    return RecommendationStatus.current;
+  }
+
   int _request = 0;
-  bool _loading = true;
-  bool _lastLoadFailed = false;
+  bool _retrying = false;
   bool _hasShownRecommendations = false;
   bool _animateFirstList = false;
 
@@ -82,7 +94,7 @@ class _SignalsSectionState extends State<SignalsSection> {
   void initState() {
     super.initState();
     widget.controller?._state = this;
-    if (widget.active) _load(initial: true);
+    if (widget.active) _load();
     AppLifecycleService.instance.addListener(_onAppResumed);
     ApiService.verificationRequired.addListener(_onVerification);
   }
@@ -91,18 +103,18 @@ class _SignalsSectionState extends State<SignalsSection> {
     if (!ApiService.verificationRequired.value &&
         AuthService.instance.currentUser?.emailVerified == true &&
         _result?.failure?.statusCode == 403) {
-      _load(initial: true);
+      _load();
     }
   }
 
   /// Fired once, shortly after the app returns to the foreground. Reloads
   /// silently if the app was away long enough for the board to be out of date.
   void _onAppResumed() {
-    if (!mounted || !widget.active || _result == null) return;
+    if (!mounted || !widget.active || _visible == null) return;
     if (AppLifecycleService.instance.lastAway < const Duration(seconds: 30)) {
       return;
     }
-    _load(initial: true);
+    _load();
   }
 
   @override
@@ -123,29 +135,30 @@ class _SignalsSectionState extends State<SignalsSection> {
       widget.controller?._state = this;
     }
     if (!oldWidget.active && widget.active && _request == 0) {
-      _load(initial: true);
+      _load();
     }
   }
 
-  Future<void> _load({bool initial = false}) async {
+  Future<void> _load() async {
     final request = ++_request;
-    final source = _result != null
+    if (_result?.stale == true) setState(() => _retrying = true);
+    final source = _visible != null
         ? widget.marketData
         : widget.marketData.withPreview<List<Signal>>((saved) {
-            if (!mounted || request != _request || !_loading) return;
+            if (!mounted || request != _request || _visible != null) return;
+            if (saved.value?.isNotEmpty != true) return;
             setState(() {
-              _result = saved;
+              _preview = saved;
               _hasShownRecommendations = true;
-              _loading = false;
             });
           });
     final incoming = await source.getSignals();
     if (!mounted || request != _request) return;
-    final result = incoming.keepingLastGood(_result);
+    final result = incoming.keepingLastGood(_visible);
     setState(() {
       _result = result;
-      _lastLoadFailed = incoming.isFailed;
-      _loading = false;
+      _preview = null;
+      _retrying = false;
       final hasRecommendations = result.value?.isNotEmpty == true;
       _animateFirstList =
           hasRecommendations &&
@@ -201,10 +214,10 @@ class _SignalsSectionState extends State<SignalsSection> {
     );
     if (wrap == null) return heading;
 
-    final signals = _result?.value ?? const <Signal>[];
+    final signals = _visible?.value ?? const <Signal>[];
     return SliverMainAxisGroup(slivers: [
       SliverToBoxAdapter(child: wrap(heading)),
-      if (!_loading && signals.isNotEmpty)
+      if (signals.isNotEmpty)
         SliverList.builder(
           itemCount: signals.length,
           itemBuilder: (_, index) => wrap(Padding(
@@ -212,7 +225,7 @@ class _SignalsSectionState extends State<SignalsSection> {
             child: _SignalList.card(
               signals[index],
               index,
-              current: !_result!.stale && !_lastLoadFailed,
+              status: _status,
               animate: _animateFirstList,
             ),
           )),
@@ -221,19 +234,9 @@ class _SignalsSectionState extends State<SignalsSection> {
   }
 
   List<Widget> _board(int columns) {
-    if (_loading) {
-      return [
-        Semantics(
-          label: 'Loading recommendations',
-          liveRegion: true,
-          child: const SkeletonGroup(child: _SignalsSkeleton()),
-        ),
-      ];
-    }
-
-    final result = _result!;
+    final result = _visible;
+    if (result == null) return const [RecommendationsSkeleton()];
     final signals = result.value ?? const <Signal>[];
-    final current = !result.stale && !_lastLoadFailed;
     if (result.failure?.statusCode == 403) {
       final email = ApiService.verificationRequired.value;
       return [
@@ -246,7 +249,7 @@ class _SignalsSectionState extends State<SignalsSection> {
         ),
       ];
     }
-    if (result.isFailed || (signals.isEmpty && !current)) {
+    if (result.isFailed || (signals.isEmpty && result.stale)) {
       return [
         StatePanel.failed(
           headline: 'Couldn’t load recommendations',
@@ -263,32 +266,106 @@ class _SignalsSectionState extends State<SignalsSection> {
     // The backend returns every published signal in one neutral order, so
     // Flutter shows them all the same way and doesn't re-rank anything.
     return [
-      if (!current) ...[
-        Semantics(
-          liveRegion: true,
-          child: AyreCard(
-            radius: AppRadius.control,
-            color: context.tokens.neutralSoft,
-            padding: const EdgeInsets.all(AppSpace.s13),
-            child: AyreText(
-              'Showing saved recommendations. Pull down to refresh.',
-              style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpace.s13),
-      ],
+      AppMotion.resize(
+        context,
+        alignment: Alignment.topCenter,
+        duration: AppMotion.expand,
+        curve: AppMotion.easeInOut,
+        child: _status == RecommendationStatus.saved
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.s13),
+                child: _SavedNotice(onRetry: _retrying ? null : _load),
+              )
+            : const SizedBox.shrink(),
+      ),
       const CardLessonLink.recommendation(),
-      const SizedBox(height: AppSpace.s8),
+      // Keep the cards at the same offset when a preview is confirmed.
+      SizedBox(
+        height: AppSpace.s8,
+        child: _preview == null ? null : const _PreviewProgress(),
+      ),
       if (widget.sliverWrap == null)
         _SignalList(
           key: const ValueKey('recommendation-list'),
           columns: columns,
           signals: signals,
-          current: current,
+          status: _status,
           animate: _animateFirstList,
         ),
     ];
+  }
+}
+
+class _PreviewProgress extends StatelessWidget {
+  const _PreviewProgress();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      label: 'Checking saved recommendations for updates',
+      liveRegion: true,
+      excludeSemantics: true,
+      child: Center(
+        child: MediaQuery.disableAnimationsOf(context)
+            ? const SkeletonBlock(height: 2)
+            // Fast confirmations shouldn't flash an indicator. This fade
+            // affects only the progress line, never the content or request.
+            : TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: AppMotion.slow,
+                curve: const Interval(.6, 1, curve: AppMotion.ease),
+                builder: (_, opacity, child) =>
+                    Opacity(opacity: opacity, child: child),
+                child: LinearProgressIndicator(
+                  minHeight: 2,
+                  color: t.progress,
+                  backgroundColor: t.hairline,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _SavedNotice extends StatelessWidget {
+  const _SavedNotice({required this.onRetry});
+
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return AyreCard(
+      radius: AppRadius.control,
+      color: t.neutralSoft,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s13,
+        vertical: AppSpace.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                onRetry == null ? 'Refreshing saved recommendations…' : 'Couldn’t refresh. Saved recommendations may be out of date.',
+                style: AppTypo.hint(t, color: t.neutralText),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              minimumSize: const Size.square(AppSpace.minTarget),
+              foregroundColor: t.neutralText,
+            ),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -300,27 +377,27 @@ class _SignalList extends StatelessWidget {
     super.key,
     required this.columns,
     required this.signals,
-    required this.current,
+    required this.status,
     required this.animate,
   });
 
   final int columns;
   final List<Signal> signals;
-  final bool current;
+  final RecommendationStatus status;
   final bool animate;
 
   Widget _card(int index) =>
-      card(signals[index], index, current: current, animate: animate);
+      card(signals[index], index, status: status, animate: animate);
 
   static Widget card(Signal signal, int index, {
-    required bool current,
+    required RecommendationStatus status,
     required bool animate,
   }) {
     return Entrance(
       key: ValueKey((signal.seenKey, signal.addedOn)),
       index: index,
       animate: animate && index < 3,
-      child: RecommendationCard(signal: signal, current: current),
+      child: RecommendationCard(signal: signal, status: status),
     );
   }
 
@@ -378,7 +455,7 @@ class RecommendationCard extends StatelessWidget {
     super.key,
     this.marker,
     required this.signal,
-    required this.current,
+    required this.status,
   }) : sample = false,
        showReason = true,
        reveal = null;
@@ -389,14 +466,14 @@ class RecommendationCard extends StatelessWidget {
     this.reveal,
     this.showReason = false,
   }) : sample = true,
-       current = false,
+       status = RecommendationStatus.preview,
        marker = _sampleMarker;
 
   static Widget _sampleMarker(RecommendationField field, Widget child) => child;
 
   final RecommendationMarker? marker;
   final Signal signal;
-  final bool current;
+  final RecommendationStatus status;
   final bool sample;
   final bool showReason;
   final Animation<double>? reveal;
@@ -423,7 +500,7 @@ class RecommendationCard extends StatelessWidget {
     final AyreChip? badge;
     if (marker != null) {
       badge = const AyreChip(label: 'Sample', tone: ChipTone.neutral);
-    } else if (!current) {
+    } else if (status == RecommendationStatus.saved) {
       badge = const AyreChip(label: 'Saved', tone: ChipTone.neutral);
     } else if (changed) {
       badge = const AyreChip(label: 'Revised', tone: ChipTone.brand);
@@ -476,17 +553,28 @@ class RecommendationCard extends StatelessWidget {
                     textScaler: nameScaler,
                   );
               final badgeWidth = badge.singleLineWidth(context);
+              // Reserve the publication badge's footprint while checking
+              // the preview so a long company name won't reflow on success.
+              final tag = AnimatedOpacity(
+                opacity: marker == null && status == RecommendationStatus.preview
+                    ? 0
+                    : 1,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppMotion.controlChange,
+                child: badge,
+              );
               if (constraints.maxWidth < tickerWidth + AppSpace.s8 + badgeWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [identity, const SizedBox(height: AppSpace.s8), badge],
+                  children: [identity, const SizedBox(height: AppSpace.s8), tag],
                 );
               }
               return Row(
                 children: [
                   Expanded(child: identity),
                   const SizedBox(width: AppSpace.s8),
-                  SizedBox(width: badgeWidth, child: badge),
+                  SizedBox(width: badgeWidth, child: tag),
                 ],
               );
             },
@@ -557,7 +645,7 @@ class RecommendationCard extends StatelessWidget {
               RecommendationRiskReward(
                 rewardRatio: range.rewardRatio,
                 interactive: marker == null,
-                animateDial: current && marker == null,
+                animateDial: status == RecommendationStatus.current && marker == null,
               ),
             ),
           ],
@@ -665,7 +753,7 @@ class _SampleRangeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final label = ratio.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    final label = RecommendationRiskReward.ratioLabel(ratio);
     final riskShare = (1000 / (1 + ratio)).round().clamp(1, 999).toInt();
     final draw = reveal?.drive(CurveTween(
       curve: Interval(3 * _rowStagger / _revealMs, 1, curve: AppMotion.ease),
@@ -688,7 +776,7 @@ class _SampleRangeBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AyreText('Risk to reward · 1 : $label', style: AppTypo.bodyStrong(t)),
+          AyreText('Risk to reward · $label', style: AppTypo.bodyStrong(t)),
           const SizedBox(height: AppSpace.xs),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.control),
@@ -1011,36 +1099,67 @@ class _EmptyRecommendations extends StatelessWidget {
   }
 }
 
-/// Mirrors the uniform card list, so nothing jumps when data lands.
-class _SignalsSkeleton extends StatelessWidget {
-  const _SignalsSkeleton();
-
-  static const _card = AyreCard(
-    padding: EdgeInsets.all(AppSpace.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SkeletonBlock(width: 160, height: 24),
-        SizedBox(height: AppSpace.xs),
-        SkeletonBlock(height: 12),
-        SizedBox(height: AppSpace.xxs),
-        SkeletonBlock(width: 220, height: 12),
-        SizedBox(height: AppSpace.md),
-        SkeletonBlock(height: 48, radius: AppRadius.inset),
-      ],
-    ),
-  );
+/// Both the access check and the first read reserve the same space for the
+/// lesson link, company, price bands, rationale and collapsed risk summary.
+class RecommendationsSkeleton extends StatelessWidget {
+  const RecommendationsSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final card = AyreCard(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppBreakpoints.isCompact(context)
+            ? AppSpace.s13
+            : AppSpace.cardPadding,
+        vertical: AppSpace.cardPadding,
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SkeletonBlock(width: AppSpace.s34, height: AppSpace.s34),
+              SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBlock(width: 112, height: 18),
+                    SizedBox(height: AppSpace.xs),
+                    SkeletonBlock(width: 164),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppSpace.s13),
+          SkeletonBlock(width: 130),
+          SizedBox(height: AppSpace.s13),
+          SkeletonBlock(height: 214, radius: AppRadius.inset),
+          SizedBox(height: AppSpace.md),
+          SkeletonBlock(),
+          SizedBox(height: AppSpace.xs),
+          SkeletonBlock(width: 184),
+          SizedBox(height: AppSpace.md),
+          SkeletonBlock(height: 64, radius: AppRadius.inset),
+        ],
+      ),
+    );
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _card,
-        SizedBox(height: AppSpace.cardGap),
-        _card,
-        SizedBox(height: AppSpace.cardGap),
-        _card,
+        const CardLessonLink.recommendation(),
+        const SizedBox(height: AppSpace.s8),
+        Semantics(
+          label: 'Loading recommendations',
+          liveRegion: true,
+          child: SkeletonGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [card, const SizedBox(height: AppSpace.cardGap), card],
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -4,7 +4,6 @@ import '../learning/contextual_learning.dart';
 import '../services/market_data_service.dart';
 import '../services/recommendation_access.dart';
 import '../theme/app_theme.dart';
-import 'ayre_components.dart';
 import 'ayre_signals_section.dart';
 import 'explore_reports_card.dart';
 import 'locked_recommendations.dart';
@@ -57,8 +56,10 @@ class RecommendationsGate extends StatelessWidget {
           forceColumns: forceColumns,
           sliverWrap: wrap,
         ),
-        RecommendationAccessState.resolving => box(const _ResolvingSkeleton(
+        RecommendationAccessState.resolving => box(const Column(
           key: ValueKey('recommendations-resolving'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [RecommendationHeading(), RecommendationsSkeleton()],
         )),
         RecommendationAccessState.locked => box(Column(
           key: const ValueKey('recommendations-locked'),
@@ -71,52 +72,6 @@ class RecommendationsGate extends StatelessWidget {
           ],
         )),
       },
-    );
-  }
-}
-
-/// Same look as the signals loading state (that class is private to its own
-/// file, so it is rebuilt here from the same pieces).
-class _ResolvingSkeleton extends StatelessWidget {
-  const _ResolvingSkeleton({super.key});
-
-  static const _card = AyreCard(
-    padding: EdgeInsets.all(AppSpace.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SkeletonBlock(width: 160, height: 24),
-        SizedBox(height: AppSpace.xs),
-        SkeletonBlock(height: 12),
-        SizedBox(height: AppSpace.xxs),
-        SkeletonBlock(width: 220, height: 12),
-        SizedBox(height: AppSpace.md),
-        SkeletonBlock(height: 48, radius: AppRadius.inset),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const RecommendationHeading(),
-        Semantics(
-          label: 'Loading recommendations',
-          liveRegion: true,
-          child: const SkeletonGroup(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _card,
-              SizedBox(height: AppSpace.cardGap),
-              _card,
-              SizedBox(height: AppSpace.cardGap),
-              _card,
-            ],
-          )),
-        ),
-      ],
     );
   }
 }

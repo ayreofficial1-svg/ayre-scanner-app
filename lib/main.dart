@@ -5,7 +5,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'onboarding/onboarding_flow.dart';
-import 'onboarding/trial_offer.dart';
+import 'onboarding/plan_choice.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
@@ -106,7 +106,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
       );
     }
     if (phase == AuthPhase.signedOut) {
-      OnboardingStore.instance.takeTrialSelection();
+      OnboardingStore.instance.takePlanChoice();
       unawaited(PushService.instance.signedOut());
       if (previous == AuthPhase.signedIn) {
         _accountWork = _accountWork.then(
@@ -470,17 +470,7 @@ class _SignedOutFlow extends StatefulWidget {
 class _SignedOutFlowState extends State<_SignedOutFlow> {
   OnboardingExit? _entry;
 
-  void _finish(OnboardingExit exit, bool notificationsIntent) {
-    final wantsTrial = exit == OnboardingExit.startTrial;
-    final trial = wantsTrial ? eligibleTrial(SubscriptionService.instance) : null;
-    if (wantsTrial && trial == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('The trial is unavailable. You can still create a free account.'),
-        ),
-        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-      );
-    }
+  void _finish(OnboardingExit exit, bool notificationsIntent, PlanChoice? plan) {
     // A first install stays opted out until the explanation is accepted on
     // Home. Existing installations never pass this branch.
     unawaited(SettingsStore.instance.setPushEnabled(false).catchError(
@@ -495,7 +485,7 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
       // _onAuthPhase consumes these choices when the account is signed in.
       store.beginRegistration(
         notificationsIntent: notificationsIntent,
-        trialSelectionId: trial?.selectionId,
+        plan: plan,
       );
     }
   }

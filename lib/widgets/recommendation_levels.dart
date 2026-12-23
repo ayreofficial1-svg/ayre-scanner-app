@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
@@ -344,6 +346,13 @@ class RecommendationRiskReward extends StatefulWidget {
   final bool interactive;
   final bool animateDial;
 
+  /// The compact sample and the help sheet both put one unit of risk first.
+  static String ratioLabel(double ratio) {
+    if (ratio < .005) return '1 to less than 0.01';
+    final units = ratio.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    return '1:$units';
+  }
+
   @override
   State<RecommendationRiskReward> createState() => _RiskRewardState();
 }
@@ -358,6 +367,24 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
       _expanded = !_expanded;
       _opened = true;
     });
+  }
+
+  String _explanation(String gain) {
+    // Scale the original price ratio before rounding the example to paise.
+    final example = widget.rewardRatio * 100;
+    final ratio = RecommendationRiskReward.ratioLabel(widget.rewardRatio);
+    return [
+      'The risk-to-reward ratio is $ratio. For every ₹1 you risk, you '
+          'could gain $gain.',
+      'The needle marks the entry price. The drop from entry to the stop '
+          'loss is the planned loss. The rise from entry to the target is '
+          'the potential gain.',
+      if (example.isFinite && example >= .005)
+        'For example, with ₹100 at risk, you could gain about '
+            '₹${formatPrice(example, decimals: example % 1 == 0 ? 0 : 2)} before costs.',
+      'The ratio doesn’t tell you how likely either outcome is. If the price '
+          'falls past your stop loss, you could lose more than planned.',
+    ].join('\n\n');
   }
 
   void _revealIfNeeded() {
@@ -403,89 +430,18 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final duration = reduced ? Duration.zero : AppMotion.expand;
     final open = _expanded || !widget.interactive;
-    final roundsToZero = widget.rewardRatio < 0.005;
-    final rounded = double.parse(widget.rewardRatio.toStringAsFixed(2));
-    final gain = roundsToZero ? '<₹0.01' : '₹${formatPrice(rounded)}';
+    final ratio = widget.rewardRatio;
+    final gain = ratio < .005 ? '<₹0.01' : '₹${formatPrice(ratio)}';
     final spokenGain = gain.replaceFirst('<', 'less than ');
-    final explanation = [
-      'Risk vs gain compares what you could lose with what you could gain.',
-      'For every ₹1 you risk, the plan aims to gain $spokenGain.',
-      if (!roundsToZero)
-        'Example: risk ₹100. You’d lose ₹100 if the stop loss is hit, '
-            'or gain about ₹${formatPrice(rounded * 100, decimals: 0)} if the target is hit.',
-      'This doesn’t predict what will happen.',
-    ].join('\n\n');
     final lesson = widget.interactive
         ? LearningScope.maybeOf(context)?.find('levels')
         : null;
 
-    final labelStyle = AppTypo.bodyStrong(t);
-    final labelSize = MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!);
-    final amountSize = AppTextScaler.figuresOf(context).scale(17);
-
-    Widget amountLabel(String label, String value, Color ink) => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: '$label '),
-          TextSpan(
-            text: value,
-            style: AppTypo.value(t, fontSize: amountSize, color: ink),
-          ),
-        ],
-      ),
-      style: labelStyle.copyWith(fontSize: labelSize),
-      textScaler: TextScaler.noScaling,
-      textDirection: TextDirection.ltr,
-    );
-
-    final heading = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 54),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          widget.interactive ? 0 : AppSpace.s13,
-          AppSpace.xs,
-          AppSpace.sm,
-          AppSpace.xs,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xxs,
-                children: [
-                  amountLabel('Risk', '₹1', t.negativeText),
-                  amountLabel('Gain', gain, t.positiveText),
-                ],
-              ),
-            ),
-            if (widget.interactive) ...[
-              const SizedBox(width: AppSpace.xs),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: palette.dialFill,
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.xxs),
-                  child: AnimatedRotation(
-                    turns: open ? .5 : 0,
-                    duration: duration,
-                    curve: AppMotion.easeInOut,
-                    child: AyreIcon(
-                      AyreGlyph.down,
-                      color: t.accentInk,
-                      strokeWidth: 2.2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final heading = _RiskRewardSummary(
+      gain: gain,
+      interactive: widget.interactive,
+      open: open,
+      duration: duration,
     );
 
     return Material(
@@ -503,16 +459,14 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
               children: [
                 SectionInfoButton(
                   title: _title,
-                  message: explanation,
+                  message: _explanation(spokenGain),
                   onLearnMore: lesson == null
                       ? null
                       : () => openLearnLesson(context, lesson, lab: true),
                 ),
                 Expanded(
                   child: Semantics(
-                    label: open
-                        ? 'Risk ₹1, gain $spokenGain. Double tap to collapse.'
-                        : 'Risk ₹1, gain $spokenGain. Double tap for details.',
+                    label: 'Risk ₹1. Potential gain $spokenGain.',
                     button: true,
                     expanded: open,
                     onTap: _toggle,
@@ -551,6 +505,132 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
   }
 }
 
+/// Matching edge slots keep the dividing line on the dial's centre axis.
+/// Both values change layout together so a long gain never wraps on its own.
+class _RiskRewardSummary extends StatelessWidget {
+  const _RiskRewardSummary({
+    required this.gain,
+    required this.interactive,
+    required this.open,
+    required this.duration,
+  });
+
+  final String gain;
+  final bool interactive;
+  final bool open;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final palette = RecommendationStyle(t);
+    final labelStyle = AppTypo.bodyStrong(t)
+        .copyWith(fontSize: 13, height: 1.2);
+    final amountStyle = AppTypo.levelPrice(t).copyWith(height: 1.2);
+
+    return Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final half = (width - 1) / 2 - AppSpace.xs;
+                final gainWidth = singleLineTextWidth(
+                  context,
+                  gain,
+                  amountStyle,
+                );
+                final labelWidth = math.max(
+                  singleLineTextWidth(context, 'Gain', labelStyle),
+                  singleLineTextWidth(context, 'Risk', labelStyle),
+                );
+                final stacked = gainWidth > half || labelWidth > half;
+                final inline =
+                    stacked && labelWidth + AppSpace.xs + gainWidth <= width;
+
+                Widget amount(String label, String value, Color ink) {
+                  final caption = Text(label, style: labelStyle);
+                  final figure = FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AyreText(
+                      value,
+                      style: amountStyle.copyWith(color: ink),
+                      textDirection: TextDirection.ltr,
+                    ),
+                  );
+                  if (inline) {
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [caption, figure],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      caption,
+                      const SizedBox(height: AppSpace.xxs),
+                      figure,
+                    ],
+                  );
+                }
+
+                final risk = amount('Risk', '₹1', palette.riskInk);
+                final reward = amount('Gain', gain, palette.rewardInk);
+                if (stacked) {
+                  return Column(
+                    children: [
+                      risk,
+                      Divider(height: AppSpace.md, color: palette.divider),
+                      reward,
+                    ],
+                  );
+                }
+                return Row(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    Expanded(child: risk),
+                    ColoredBox(
+                      color: palette.divider,
+                      child: const SizedBox(width: 1, height: AppSpace.s34),
+                    ),
+                    Expanded(child: reward),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        if (interactive)
+          SizedBox.square(
+            dimension: AppSpace.minTarget,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.dialFill,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.xxs),
+                  child: AnimatedRotation(
+                    turns: open ? .5 : 0,
+                    duration: duration,
+                    curve: AppMotion.easeInOut,
+                    child: AyreIcon(
+                      AyreGlyph.down,
+                      color: t.accentInk,
+                      strokeWidth: 2.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _RiskRewardDetails extends StatelessWidget {
   const _RiskRewardDetails({
     required this.rewardRatio,
@@ -567,72 +647,43 @@ class _RiskRewardDetails extends StatelessWidget {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
 
-    // Move the whole amount to a new line if the label grows too wide.
-    Widget figure(String label, String amount, Color ink) => Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpace.xxs,
-      children: [
-        Text(label, style: AppTypo.bodyStrong(t), textAlign: TextAlign.center),
-        AyreText(
-          amount,
-          style: AppTypo.value(t, fontSize: 16, color: ink),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-        ),
-      ],
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ColoredBox(color: palette.border, child: const SizedBox(height: 1)),
-        ColoredBox(
-          color: palette.dialFill,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.s13),
+    return ColoredBox(
+      color: palette.dialFill,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Divider(height: 1, thickness: 1, color: palette.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.s13,
+              AppSpace.lg,
+              AppSpace.s13,
+              AppSpace.md,
+            ),
             child: RecommendationRangeGauge(
-              // The entry divides the full span into one unit of risk
-              // and rewardRatio units of potential gain.
+              // Entry divides the span into one unit of planned risk and
+              // rewardRatio units of potential gain.
               position: 1 / (1 + rewardRatio),
               riskColor: t.negative,
               rewardColor: t.positive,
               animate: animate,
             ),
           ),
-        ),
-        ColoredBox(
-          // Keep the emphasis on the two amounts when the dial is open.
-          color: palette.riskPanel,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.s13,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.sm,
+              0,
+              AppSpace.sm,
+              AppSpace.md,
             ),
-            child: Semantics(
-              excludeSemantics: true,
-              label: 'If the stop loss is hit you lose ₹1. '
-                  'If the target is hit you gain $gain. For every ₹1 you risk.',
-              child: Column(
-                children: [
-                  figure('If stop loss is hit', '↓ −₹1', palette.riskInk),
-                  figure(
-                    'If target is hit',
-                    '↑ ${gain.replaceFirst('₹', '+₹')}',
-                    palette.rewardInk,
-                  ),
-                  const SizedBox(height: AppSpace.xxs),
-                  AyreText(
-                    'For every ₹1 you risk. Not a prediction.',
-                    style: AppTypo.meta(t, color: t.foregroundMuted),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            child: AyreText(
+              'For every ₹1 you risk,\nyou could gain $gain.',
+              style: AppTypo.body(t).copyWith(fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

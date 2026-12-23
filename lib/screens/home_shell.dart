@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import '../learning/learning_repository.dart';
-import '../onboarding/trial_offer.dart';
+import '../onboarding/plan_choice.dart';
 import '../services/auth_service.dart';
 import '../services/gated_market_data_service.dart';
 import '../services/market_data_service.dart';
@@ -75,8 +75,8 @@ class _HomeShellState extends State<HomeShell> {
 
   int _index = 0;
   String _accountName = '';
-  bool _trialHandoff = false;
-  bool _trialInterrupted = false;
+  bool _planHandoff = false;
+  bool _planInterrupted = false;
   bool _notificationPromptQueued = false;
 
   /// Bumped each time a signal notification asks to see Signals; Home scrolls
@@ -133,11 +133,11 @@ class _HomeShellState extends State<HomeShell> {
       _index = _learnIndex;
       _queueDailyConcept();
     }
-    final trial = OnboardingStore.instance.takeTrialSelection();
-    if (trial != null && !openingAlerts && _index == 0 && _signalsFocusToken == 0) {
-      _trialHandoff = true;
+    final plan = OnboardingStore.instance.takePlanChoice();
+    if (plan != null && !openingAlerts && _index == 0 && _signalsFocusToken == 0) {
+      _planHandoff = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_openRequestedTrial(trial));
+        if (mounted) unawaited(_openRequestedPlan(plan));
       });
     }
   }
@@ -145,14 +145,14 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_trialHandoff && ModalRoute.isCurrentOf(context) == false) {
-      _trialInterrupted = true;
+    if (_planHandoff && ModalRoute.isCurrentOf(context) == false) {
+      _planInterrupted = true;
     }
   }
 
   // AccountSession starts the entitlement lookup before Home mounts. The
   // locked card may also have started loading this account's fresh plans.
-  Future<bool> _waitForTrial(SubscriptionService store) async {
+  Future<bool> _waitForPlan(SubscriptionService store) async {
     final ready = Completer<bool>();
     void check() {
       if (ready.isCompleted) return;
@@ -177,12 +177,12 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _openRequestedTrial(String selectionId) async {
+  Future<void> _openRequestedPlan(PlanChoice choice) async {
     final store = SubscriptionService.instance;
     final uid = AuthService.instance.currentUser?.uid;
     bool canPresent() =>
         mounted &&
-        !_trialInterrupted &&
+        !_planInterrupted &&
         _index == 0 &&
         _signalsFocusToken == 0 &&
         !_activeTabCanPop &&
@@ -195,10 +195,11 @@ class _HomeShellState extends State<HomeShell> {
 
     try {
       if (!canPresent()) return;
-      final ready = await _waitForTrial(store);
+      final ready = await _waitForPlan(store);
       if (!mounted || !canPresent()) return;
-      if (ready && eligibleTrial(store, selectionId: selectionId) != null) {
-        await PaywallScreen.open(context, trialSelectionId: selectionId);
+      if (ready && store.entitlement == EntitlementState.inactive &&
+          !store.busy && matchChoice(store.plans, choice) != null) {
+        await PaywallScreen.open(context, onboardingChoice: choice);
         return;
       }
       final unavailable = !ready || store.lastFailure != null;
@@ -206,15 +207,19 @@ class _HomeShellState extends State<HomeShell> {
         SnackBar(
           content: Text(
             unavailable
-                ? 'Couldn’t check the free trial. Try again later from View plans.'
-                : 'This free trial is no longer available. You can continue for free.',
+                ? 'Couldn’t check your plan. Try again later from View plans.'
+                : 'That offer has changed. You’re on Free until you choose a plan.',
           ),
         ),
         snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
       ).closed;
     } finally {
-      // The notification explanation may now run on an unobstructed Home.
-      if (mounted) setState(() => _trialHandoff = false);
+      // Dismissing checkout should not lead into a prompt for paid alerts.
+      if (mounted && store.entitlement != EntitlementState.active &&
+          OnboardingStore.instance.notificationsIntent) {
+        unawaited(OnboardingStore.instance.clearNotificationsIntent());
+      }
+      if (mounted) setState(() => _planHandoff = false);
     }
   }
 
@@ -241,7 +246,7 @@ class _HomeShellState extends State<HomeShell> {
     // handling once the frame is done.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _index == 0) {
-        if (_trialHandoff && _activeTabCanPop) _trialInterrupted = true;
+        if (_planHandoff && _activeTabCanPop) _planInterrupted = true;
         setState(() {});
       }
     });
@@ -278,7 +283,7 @@ class _HomeShellState extends State<HomeShell> {
   /// sees, whatever tab or depth they were at.
   void _openAlerts({bool retried = false}) {
     if (!mounted) return;
-    if (_trialHandoff) _trialInterrupted = true;
+    if (_planHandoff) _planInterrupted = true;
     _select(0);
     final nav = _navKeys[0].currentState;
     if (nav == null) {
@@ -342,7 +347,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int index) {
     if (index == _index) return;
-    if (_trialHandoff) _trialInterrupted = true;
+    if (_planHandoff) _planInterrupted = true;
     setState(() => _index = index);
   }
 
@@ -389,6 +394,7 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted ||
         uid == null ||
         !store.notificationsIntent ||
+        SubscriptionService.instance.entitlement != EntitlementState.active ||
         !push.available ||
         _index != 0 ||
         _activeTabCanPop ||
@@ -520,7 +526,7 @@ class _HomeShellState extends State<HomeShell> {
 
     // Wait until Home is visible. A cold-start notification can open a
     // detail or Learn first. No drag recognizer competes with those pages.
-    if (!_notificationPromptQueued && !_trialHandoff &&
+    if (!_notificationPromptQueued && !_planHandoff &&
         _index == 0 && OnboardingStore.instance.notificationsIntent) {
       _notificationPromptQueued = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {

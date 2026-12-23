@@ -5,23 +5,19 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import 'onboarding_art.dart';
+import 'onboarding_sample_data.dart';
 
 /// The three illustrated chapters share a mast and a fixed reading width.
-/// The account form has its own scroll area so the keyboard can resize it.
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
     super.key,
     required this.index,
     required this.active,
-    required this.notifications,
-    required this.onNotificationsChanged,
     required this.footer,
   }) : assert(index >= 0 && index < 3);
 
   final int index;
   final bool active;
-  final bool notifications;
-  final ValueChanged<bool> onNotificationsChanged;
   final Widget footer;
 
   @override
@@ -30,10 +26,7 @@ class OnboardingPage extends StatefulWidget {
 
 class _OnboardingPageState extends State<OnboardingPage>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
-  late final _reveal = AnimationController(
-    vsync: this,
-    duration: AppMotion.rangeDraw,
-  );
+  late final _reveal = AnimationController(vsync: this, duration: AppMotion.rangeDraw);
 
   @override
   bool get wantKeepAlive => true;
@@ -72,14 +65,14 @@ class _OnboardingPageState extends State<OnboardingPage>
     final largeType = MediaQuery.textScalerOf(context).scale(16) > 21;
     return LayoutBuilder(
       builder: (context, viewport) {
-        final compact = viewport.maxHeight < 510 || largeType;
+        final compact = viewport.maxHeight < 570 || largeType;
         final fraction = switch (widget.index) {
-          0 => .46,
-          1 => .34,
-          _ => .41,
+          0 => .49,
+          1 => .33,
+          _ => .35,
         };
         final height = (viewport.maxHeight * fraction)
-            .clamp(158.0, compact ? 210.0 : 326.0)
+            .clamp(150.0, compact ? 210.0 : 356.0)
             .toDouble();
         final story = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,11 +90,11 @@ class _OnboardingPageState extends State<OnboardingPage>
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 540),
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpace.s21),
-                          child: OnboardingArt(
-                            index: widget.index,
-                            reveal: _reveal,
+                          padding: const EdgeInsets.only(
+                            top: AppSpace.s8,
+                            bottom: AppSpace.s21,
                           ),
+                          child: OnboardingArt(index: widget.index, reveal: _reveal),
                         ),
                       ),
                     ),
@@ -117,7 +110,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     gutter,
-                    compact || widget.index == 1 ? AppSpace.s13 : AppSpace.s26,
+                    compact || widget.index != 0 ? AppSpace.s13 : AppSpace.s26,
                     gutter,
                     AppSpace.s13,
                   ),
@@ -125,24 +118,30 @@ class _OnboardingPageState extends State<OnboardingPage>
                     width: double.infinity,
                     child: switch (widget.index) {
                       0 => const _Introduction(),
-                      1 => _Recommendations(
-                        notifications: widget.notifications,
-                        onChanged: widget.onNotificationsChanged,
-                      ),
+                      1 => const _Recommendations(),
                       _ => const _WeeklyOverview(),
                     },
                   ),
                 ),
               ),
             ),
-            if (compact) widget.footer,
           ],
         );
-        final scroll = SingleChildScrollView(primary: false, child: story);
-        if (compact) return scroll;
+        if (compact) {
+          return SingleChildScrollView(
+            primary: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewport.maxHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [story, widget.footer],
+              ),
+            ),
+          );
+        }
         return Column(
           children: [
-            Expanded(child: scroll),
+            Expanded(child: SingleChildScrollView(primary: false, child: story)),
             widget.footer,
           ],
         );
@@ -172,9 +171,7 @@ class _Introduction extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final title = AppTypo.pageTitle(t).copyWith(
-      fontSize: (MediaQuery.sizeOf(context).width * .105)
-          .clamp(31.0, 48.0)
-          .toDouble(),
+      fontSize: (MediaQuery.sizeOf(context).width * .105).clamp(31.0, 48.0).toDouble(),
       letterSpacing: -1.2,
       height: 1.12,
     );
@@ -183,19 +180,19 @@ class _Introduction extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          label: 'Know your entry. Know your exit.',
+          label: 'What’s behind a stock pick?',
           excludeSemantics: true,
           child: Text.rich(
             TextSpan(
               style: title,
               children: [
-                const TextSpan(text: 'Know your entry.\nKnow your '),
+                const TextSpan(text: 'What’s behind\na stock '),
                 WidgetSpan(
                   alignment: PlaceholderAlignment.baseline,
                   baseline: TextBaseline.alphabetic,
                   child: CustomPaint(
                     painter: _BrushStroke(t.notch),
-                    child: Text('exit.', style: title.copyWith(color: t.highlightText)),
+                    child: Text('pick?', style: title.copyWith(color: t.highlightText)),
                   ),
                 ),
               ],
@@ -204,9 +201,9 @@ class _Introduction extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.s21),
         Text(
-          'Get stock recommendations with buy prices and profit targets. '
-          'Follow the results week by week.',
-          style: AppTypo.reading(t, color: t.foregroundMuted),
+          'See why an analyst chose a stock and which prices to watch. '
+          'Follow the results in free weekly reports.',
+          style: AppTypo.reading(t, color: t.foregroundMuted).copyWith(fontSize: 17),
         ),
       ],
     );
@@ -273,29 +270,42 @@ class _Heading extends StatelessWidget {
 }
 
 class _Recommendations extends StatelessWidget {
-  const _Recommendations({required this.notifications, required this.onChanged});
-
-  final bool notifications;
-  final ValueChanged<bool> onChanged;
+  const _Recommendations();
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    const stock = OnboardingSamples.recommendation;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Heading('Stock recommendations', 'Three prices to watch.'),
-        const SizedBox(height: AppSpace.s13),
+        const _Heading('Fictional stock pick', 'Three prices to watch'),
+        const SizedBox(height: AppSpace.sm),
         Text(
-          'Read why the analyst picked a stock and see the plan for it.',
+          'The analyst picked ${stock.name} because repeat orders grew.',
           style: AppTypo.reading(t, color: t.foregroundMuted),
         ),
         const SizedBox(height: AppSpace.s13),
-        const _Price(AyreGlyph.entry, 'Entry', 'The suggested buy price.'),
-        const SizedBox(height: AppSpace.s8),
-        const _Price(AyreGlyph.target, 'Target', 'The price the analyst aims for.'),
-        const SizedBox(height: AppSpace.s8),
-        const _Price(AyreGlyph.shield, 'Stop loss', 'A planned exit to limit a loss.'),
+        _ExampleLine(
+          glyph: AyreGlyph.entry,
+          label: 'Entry',
+          detail: 'Suggested buy price',
+          amount: '₹${stock.entry}',
+        ),
+        Divider(height: 1, color: t.hairline),
+        _ExampleLine(
+          glyph: AyreGlyph.target,
+          label: 'Target',
+          detail: 'Price the analyst aims for',
+          amount: '₹${stock.exitPrice}',
+        ),
+        Divider(height: 1, color: t.hairline),
+        _ExampleLine(
+          glyph: AyreGlyph.shield,
+          label: 'Stop loss',
+          detail: 'Planned exit to limit a loss',
+          amount: '₹${stock.stop}',
+        ),
         if (!kRaName.startsWith('[') && !kRaRegistrationNumber.startsWith('[')) ...[
           const SizedBox(height: AppSpace.s13),
           Text(
@@ -303,54 +313,6 @@ class _Recommendations extends StatelessWidget {
             style: AppTypo.meta(t),
           ),
         ],
-        Divider(height: AppSpace.s26, color: t.hairline),
-        MergeSemantics(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: () => onChanged(!notifications),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text('New recommendation alerts', style: AppTypo.rowLabel(t)),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                AyreSwitch(value: notifications, onChanged: onChanged),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Price extends StatelessWidget {
-  const _Price(this.glyph, this.label, this.description);
-
-  final AyreGlyph glyph;
-  final String label;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AyreIcon(glyph, color: t.accentInk),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              style: AppTypo.body(t, color: t.foregroundMuted),
-              children: [
-                TextSpan(text: '$label  ', style: AppTypo.rowLabel(t)),
-                TextSpan(text: description),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -362,36 +324,89 @@ class _WeeklyOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final body = AppTypo.reading(t, color: t.foregroundMuted);
+    final stocks = OnboardingSamples.report.stocks;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Heading('Weekly overview', 'What happened next?'),
-        const SizedBox(height: AppSpace.s13),
+        const _Heading('Free weekly reports', 'What happened next?'),
+        const SizedBox(height: AppSpace.sm),
         Text(
-          'Pick a week to see which stocks reached their targets and which '
-          'hit their stop losses. Check the gain or loss per share for each one.',
-          style: body,
+          'See which stocks hit a target or stop loss each week, '
+          'along with the gain or loss per share.',
+          style: AppTypo.reading(t, color: t.foregroundMuted),
         ),
-        const SizedBox(height: AppSpace.s21),
-        Row(
-          children: [
-            AyreIcon(AyreGlyph.report, color: t.accentInk),
-            const SizedBox(width: AppSpace.s8),
-            Expanded(
-              child: Text(
-                'Weekly reports are free with your account.',
-                style: AppTypo.rowLabel(t, color: t.accentInk),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s13),
+        const SizedBox(height: AppSpace.md),
+        Text('Fictional examples', style: AppTypo.hint(t)),
+        for (final stock in stocks) ...[
+          if (stock != stocks.first) Divider(height: 1, color: t.hairline),
+          _ExampleLine(
+            glyph: stock.outcome == 'target' ? AyreGlyph.target : AyreGlyph.shield,
+            label: stock.name!,
+            detail: stock.outcome == 'target' ? 'Target reached' : 'Stop loss hit',
+            amount: '${stock.pnlAmount! > 0 ? '+' : '−'}₹${stock.pnlAmount!.abs()}',
+            color: stock.pnlAmount! > 0 ? t.positiveText : t.negativeText,
+          ),
+        ],
+        const SizedBox(height: AppSpace.sm),
         Text(
           'Past results are not an indication of future performance.',
           style: AppTypo.meta(t),
         ),
       ],
+    );
+  }
+}
+
+class _ExampleLine extends StatelessWidget {
+  const _ExampleLine({
+    required this.glyph,
+    required this.label,
+    required this.detail,
+    required this.amount,
+    this.color,
+  });
+
+  final AyreGlyph glyph;
+  final String label;
+  final String detail;
+  final String amount;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final value = Text(
+      amount,
+      style: AppTypo.num(
+        fontWeight: FontWeight.w800,
+        fontSize: 20,
+        color: color ?? t.accentInk,
+      ),
+    );
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: AyreIcon(glyph, color: color ?? t.accentInk, size: 23),
+            ),
+            const SizedBox(width: AppSpace.s13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppTypo.rowLabel(t)),
+                  Text(detail, style: AppTypo.hint(t)),
+                  if (stacked) value,
+                ],
+              ),
+            ),
+            if (!stacked) ...[const SizedBox(width: AppSpace.s8), value],
+          ],
+        ),
+      ),
     );
   }
 }

@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_signals_section.dart'
-    show RecommendationCard, RecommendationField;
+    show RecommendationCard, RecommendationField, RecommendationStatus;
 import '../widgets/ayre_weekly_report.dart' show WeeklyResultCard, ReportField;
 import '../widgets/figure.dart';
 import '../widgets/responsive.dart';
@@ -1245,7 +1245,7 @@ class _RecommendationLab extends StatelessWidget {
         },
         card: (mark) => RecommendationCard(
           signal: OnboardingSamples.recommendation,
-          current: true,
+          status: RecommendationStatus.current,
           marker: mark,
         ),
       ),

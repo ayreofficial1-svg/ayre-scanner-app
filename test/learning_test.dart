@@ -285,8 +285,8 @@ void main() {
     ]);
     expect(lessonDefinitions('levels').map((term) => term.label), [
       'Entry price',
-      'Stop',
-      'Exit price',
+      'Stop loss',
+      'Target',
     ]);
     final names = glossaryTerms.map((term) => term.name).toSet();
     expect(names, hasLength(glossaryTerms.length));

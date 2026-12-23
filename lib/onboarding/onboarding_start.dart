@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../legal/legal_content.dart';
@@ -7,22 +6,31 @@ import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import 'trial_offer.dart';
+import 'onboarding_plans.dart';
+import 'onboarding_sample_data.dart';
+import 'plan_choice.dart';
 
-enum OnboardingExit { createAccount, signIn, startTrial }
+enum OnboardingExit { createAccount, signIn }
 
-/// One account page. Going back to read a chapter keeps the form intact.
+/// The fourth page opens on the comparison. Registration is a reversible
+/// detail view of that choice, with its own scroll position and focus scope.
 class OnboardingStart extends StatefulWidget {
   const OnboardingStart({
     super.key,
     required this.preview,
     required this.checkingOffer,
-    required this.onFinish,
+    required this.accountOpen,
+    required this.onContinue,
+    required this.onBack,
+    required this.onRegister,
   });
 
   final bool preview;
   final bool checkingOffer;
-  final void Function(OnboardingExit, SubmitRegistration) onFinish;
+  final bool accountOpen;
+  final VoidCallback onContinue;
+  final VoidCallback onBack;
+  final void Function(SubmitRegistration, PlanChoice?, bool) onRegister;
 
   @override
   State<OnboardingStart> createState() => _OnboardingStartState();
@@ -30,15 +38,78 @@ class OnboardingStart extends StatefulWidget {
 
 class _OnboardingStartState extends State<OnboardingStart>
     with AutomaticKeepAliveClientMixin {
-  bool _trialSelected = false;
+  PlanChoice? _choice; // Free until the user explicitly selects a paid offer.
+  bool _visitedAccount = false;
+  bool _alerts = false;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void didUpdateWidget(OnboardingStart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.accountOpen) _visitedAccount = true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    final gutter = AppSpace.gutterOf(context);
+    if (widget.preview) return _content(context, OnboardingSamples.plans);
+    final store = SubscriptionService.instance;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => _content(context, store.plans, store: store),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    List<SubscriptionPlan> plans, {
+    SubscriptionService? store,
+  }) {
+    final loading = widget.checkingOffer || store?.busy == true;
+    final choice = _choice;
+    final selected = choice == null ? null : matchChoice(plans, choice);
+    final offers = {
+      for (final term in PlanTerm.values) term: term.from(plans, preferred: selected),
+    };
+    final changed = choice != null && selected == null;
+    final canProceed = choice == null || (!changed && !loading);
+
+    // Do not build any fields until Continue. Retain the draft in memory
+    // when the user returns to compare terms or reread a chapter.
+    return IndexedStack(
+      index: widget.accountOpen ? 1 : 0,
+      sizing: StackFit.expand,
+      children: [
+        ExcludeFocus(
+          excluding: widget.accountOpen,
+          child: OnboardingPlans(
+            offers: offers,
+            selected: choice?.term,
+            changed: changed,
+            loading: loading,
+            preview: widget.preview,
+            onRetry: store?.loadPlans,
+            onSelected: (next) => setState(() {
+              _choice = next;
+              if (next == null) _alerts = false;
+            }),
+            onContinue: canProceed ? widget.onContinue : null,
+          ),
+        ),
+        if (widget.accountOpen || _visitedAccount)
+          ExcludeFocus(
+            excluding: !widget.accountOpen,
+            child: _account(context, canProceed),
+          ),
+      ],
+    );
+  }
+
+  Widget _account(BuildContext context, bool canProceed) {
+    final t = context.tokens;
+    final choice = _choice;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -47,173 +118,117 @@ class _OnboardingStartState extends State<OnboardingStart>
         child: ContentWidth(
           maxWidth: 512,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter, vertical: AppSpace.s21),
-            child: widget.preview
-                ? _account(context)
-                : ListenableBuilder(
-                    listenable: SubscriptionService.instance,
-                    builder: (context, _) => _account(
-                      context,
-                      store: SubscriptionService.instance,
-                    ),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpace.gutterOf(context),
+              vertical: AppSpace.s21,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Create your account',
+                    style: AppTypo.pageTitle(t).copyWith(fontSize: 30),
                   ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  choice == null
+                      ? 'Free · No payment required'
+                      : '${choice.term.title} · ${choice.offer}',
+                  style: AppTypo.rowLabel(t),
+                ),
+                if (widget.preview || choice != null) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    widget.preview
+                        ? 'Preview only. These are sample prices. No account or purchase will be made.'
+                        : 'You’ll review the plan and confirm separately in the store.',
+                    style: AppTypo.hint(t),
+                  ),
+                ],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.link,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(48, 48),
+                      textStyle: AppTypo.rowLabel(t),
+                    ),
+                    onPressed: widget.onBack,
+                    child: const Text('Change plan'),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                RegisterScreen.inline(
+                  preview: widget.preview,
+                  actions: (busy, submit) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (choice != null) ...[
+                        MergeSemantics(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: busy ? null : () => setState(() => _alerts = !_alerts),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Get recommendation alerts when subscribed',
+                                    style: AppTypo.rowLabel(t),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpace.sm),
+                                AyreSwitch(
+                                  value: _alerts,
+                                  onChanged: busy
+                                      ? null
+                                      : (value) => setState(() => _alerts = value),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                      if (!canProceed && !busy) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            'Please check the latest terms in Change plan.',
+                            style: AppTypo.hint(t),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                      ],
+                      AyreButton(
+                        label: widget.preview
+                            ? 'Close preview'
+                            : choice == null
+                            ? 'Create free account'
+                            : 'Create account and review plan',
+                        busy: busy,
+                        onPressed: busy || !canProceed
+                            ? null
+                            : () => widget.onRegister(
+                                submit,
+                                choice,
+                                choice != null && _alerts,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                Text(kResearchDisclosure, style: AppTypo.meta(t)),
+              ],
+            ),
           ),
         ),
       ),
     );
-  }
-
-  Widget _account(BuildContext context, {SubscriptionService? store}) {
-    final t = context.tokens;
-    final checking = !widget.preview &&
-        (widget.checkingOffer || store?.operation == SubscriptionOperation.loadingPlans);
-    final offer = store == null || checking ? null : eligibleTrial(store);
-    final showTrial = widget.preview || offer != null;
-    final retry = !checking && store != null && !store.busy && store.plans.isEmpty
-        ? store.loadPlans
-        : null;
-    final secondary = TextButton.styleFrom(
-      foregroundColor: t.link,
-      minimumSize: const Size.square(AppSpace.minTarget),
-      textStyle: AppTypo.rowLabel(t),
-    );
-
-    final description = widget.preview
-        ? 'Preview only. No account or trial will be created.'
-        : showTrial
-        ? 'Try current stock recommendations for free. Weekly reports '
-            'stay free after your trial.'
-        : 'Get weekly reports for free. A subscription adds current '
-            'stock recommendations.';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Create your account',
-            style: AppTypo.pageTitle(t).copyWith(fontSize: 30),
-          ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Text(description, style: AppTypo.body(t, color: t.foregroundMuted)),
-        const SizedBox(height: AppSpace.s21),
-        RegisterScreen.inline(
-          preview: widget.preview,
-          actions: (busy, submit) {
-            void createFreeAccount() {
-              _trialSelected = false;
-              widget.onFinish(OnboardingExit.createAccount, submit);
-            }
-
-            void startTrial() {
-              if (store != null) {
-                // Don't accept a new price or a different plan on a stale tap.
-                final current = eligibleTrial(store);
-                if (current == null ||
-                    current.selectionId != offer?.selectionId ||
-                    current.offer != offer?.offer ||
-                    current.billingCycles != offer?.billingCycles) {
-                  return;
-                }
-              }
-              _trialSelected = true;
-              widget.onFinish(OnboardingExit.startTrial, submit);
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (showTrial) ...[
-                  if (offer != null) ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (offer.title.trim().isNotEmpty)
-                            Text(
-                              offer.title,
-                              style: AppTypo.hint(t, color: t.accentInk),
-                            ),
-                          Text(offer.offer, style: AppTypo.sectionHeading(t)),
-                          const SizedBox(height: AppSpace.xxs),
-                          Text(
-                            'Confirm in the store after sign-up. ${_billingTerms(offer)}',
-                            style: AppTypo.hint(t),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                  ],
-                  AyreButton(
-                    key: ValueKey(('trial', offer?.selectionId)),
-                    label: 'Start a Free Trial',
-                    busy: busy && _trialSelected,
-                    onPressed: busy ? null : startTrial,
-                  ),
-                  TextButton(
-                    style: secondary,
-                    onPressed: busy ? null : createFreeAccount,
-                    child: Text(
-                      busy && !_trialSelected
-                          ? 'Creating account…'
-                          : 'Create a free account instead',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ] else ...[
-                  if (checking || retry != null) ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        checking
-                            ? 'Checking for a free trial…'
-                            : 'Trial offers couldn’t load. You can still join for free.',
-                        style: AppTypo.hint(t),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                  ],
-                  AyreButton(
-                    key: const ValueKey('free-account'),
-                    label: 'Create a free account',
-                    busy: busy,
-                    onPressed: busy ? null : createFreeAccount,
-                  ),
-                  if (retry != null)
-                    TextButton(
-                      style: secondary,
-                      onPressed: busy ? null : retry,
-                      child: const Text('Check again'),
-                    ),
-                ],
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Text(kResearchDisclosure, style: AppTypo.meta(t)),
-      ],
-    );
-  }
-
-  String _billingTerms(SubscriptionPlan plan) {
-    if (plan.billingCycles == 1) return 'This prepaid plan doesn’t renew.';
-    if (plan.billingCycles != null) {
-      return 'Billing ends after ${plan.billingCycles} paid periods.';
-    }
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.iOS || TargetPlatform.macOS =>
-        'Renews automatically. Cancel in Apple subscriptions at least '
-            '24 hours before the trial ends to avoid a charge.',
-      TargetPlatform.android =>
-        'Renews automatically. Cancel in Google Play before the trial ends '
-            'to avoid a charge.',
-      _ => 'Renews automatically. Cancel in your store account before '
-          'the trial ends to avoid a charge.',
-    };
   }
 }

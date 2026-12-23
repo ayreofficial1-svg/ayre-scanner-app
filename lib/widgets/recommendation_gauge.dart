@@ -29,6 +29,7 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
   static const _maxRadius = 102.0;
   static const _targetLabel = 'Target';
   static const _stopLabel = 'Stop loss';
+  static const _entryLabel = 'Entry';
 
   late final _controller = AnimationController(
     vsync: this,
@@ -70,40 +71,40 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final percent = (widget.position * 100).round();
-    final labelStyle = AppTypo.bodyStrong(t).copyWith(
-      fontSize: 13,
-      fontWeight: FontWeight.w800,
-    );
+    final labelStyle = AppTypo.bodyStrong(t)
+        .copyWith(fontSize: 13, fontWeight: FontWeight.w800);
     final targetWidth = singleLineTextWidth(context, _targetLabel, labelStyle);
+    final entryWidth = singleLineTextWidth(context, _entryLabel, labelStyle);
     final preferredLabelWidth = math.max(
       targetWidth,
       singleLineTextWidth(context, _stopLabel, labelStyle),
     );
 
     return Semantics(
-      label:
-          '$_stopLabel on the left. $_targetLabel on the right. '
-          'The entry is $percent percent of the way from the stop loss to the target.',
+      label: 'The needle marks entry between the stop loss and the target.',
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wrapLabels = preferredLabelWidth > constraints.maxWidth * 0.42;
-          final labelWidth = wrapLabels
+          final room = constraints.maxWidth - 2 * AppSpace.xs;
+          final compact = 2 * preferredLabelWidth + entryWidth > room;
+          final labelWidth = compact
               ? math.min(
                   targetWidth,
                   math.max(0.0, (constraints.maxWidth - AppSpace.s8) / 2),
                 )
               : preferredLabelWidth;
+          final inlineEntry =
+              2 * labelWidth + entryWidth <= room &&
+              labelWidth + entryWidth + 2 * AppSpace.xs <= 2 * _maxRadius;
           final radius = math.min(
             _maxRadius,
             (constraints.maxWidth - labelWidth) / 2,
           );
 
-          Widget endpointLabel(String label, Color color) => SizedBox(
-            width: labelWidth,
+          Widget caption(String label, Color color, double width) => SizedBox(
+            width: width,
             child: Text(
-              wrapLabels ? label.replaceFirst(' ', '\n') : label,
+              label,
               style: labelStyle.copyWith(color: color),
               textAlign: TextAlign.center,
             ),
@@ -133,18 +134,28 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                   const SizedBox(height: AppSpace.s8),
                   FadeTransition(
                     opacity: _labelOpacity,
-                    child: Row(
-                      textDirection: TextDirection.ltr,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Column(
                       children: [
-                        endpointLabel(
-                          _stopLabel,
-                          t.isDark ? widget.riskColor : t.negativeText,
-                        ),
-                        endpointLabel(
-                          _targetLabel,
-                          t.isDark ? widget.rewardColor : t.positiveText,
+                        if (!inlineEntry)
+                          Text(
+                            _entryLabel,
+                            style: labelStyle,
+                            textAlign: TextAlign.center,
+                          ),
+                        Row(
+                          textDirection: TextDirection.ltr,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            caption(
+                              compact ? 'Stop' : _stopLabel,
+                              t.negativeText,
+                              labelWidth,
+                            ),
+                            if (inlineEntry)
+                              caption(_entryLabel, t.textPrimary, entryWidth),
+                            caption(_targetLabel, t.positiveText, labelWidth),
+                          ],
                         ),
                       ],
                     ),
@@ -203,7 +214,6 @@ class _RangeGaugePainter extends CustomPainter {
     // Anchor the contact shadow at the inner edge of the stroke. Keeping
     // it inside each sector leaves the split and the needle unobscured.
     final shadowBounds = arc.deflate(math.min(stroke / 2, radius / 2));
-    final shadowBase = dark ? tokens.background : tokens.shadowColor;
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -222,18 +232,21 @@ class _RangeGaugePainter extends CustomPainter {
       final span = end - from;
       if (span <= 0) return;
 
-      // A narrow shaded edge fades into a softer cast of the segment's
-      // colour. A single radial shader follows the reveal without a blur pass.
-      final contact = Color.lerp(color, shadowBase, dark ? .55 : .25)!;
+      // On charcoal, fade the tint smoothly from the arc without a black
+      // band at the rim. Keep the deeper contact shadow on the light dial.
       final shadow = RadialGradient(
         colors: [
           color.withValues(alpha: 0),
-          color.withValues(alpha: dark ? .05 : .065),
-          color.withValues(alpha: dark ? .16 : .185),
-          color.withValues(alpha: dark ? .20 : .23),
-          contact.withValues(alpha: .31),
+          color.withValues(alpha: dark ? .018 : .065),
+          color.withValues(alpha: dark ? .06 : .185),
+          color.withValues(alpha: dark ? .13 : .23),
+          dark
+              ? color.withValues(alpha: .18)
+              : Color.lerp(color, tokens.shadowColor, .25)!.withValues(alpha: .31),
         ],
-        stops: const [.54, .70, .89, .96, 1],
+        stops: dark
+            ? const [.62, .74, .86, .95, 1]
+            : const [.54, .70, .89, .96, 1],
       ).createShader(shadowBounds);
       canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = shadow);
 
