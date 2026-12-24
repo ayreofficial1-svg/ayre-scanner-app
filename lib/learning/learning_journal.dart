@@ -184,7 +184,7 @@ class _AccountJournalState extends State<_AccountJournal> {
         }
         return _JournalStore.prepend(entries, draft);
       });
-      if (_isCurrent) {
+      if (mounted && _JournalStore.isActiveAccount(widget.uid)) {
         AppHaptics.success(context);
         setState(() {
           _entries = entries;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_validators.dart';
 import '../theme/app_theme.dart';
+import 'ayre_components.dart' show AyreFeedbackIcon;
 import 'ayre_icons.dart';
 import 'ayre_logo.dart';
 import 'ayre_masthead.dart';
@@ -202,13 +203,16 @@ class AuthMessage extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: glyph != null
-                  ? AyreIcon(glyph!, size: 16, color: success ? t.positiveText : t.accentInk)
-                  : Icon(
-                      notice ? Icons.info_outline : Icons.error_outline,
-                      size: 18,
-                      color: notice ? t.foregroundMuted : t.warningInk,
-                    ),
+              child: AyreFeedbackIcon(
+                key: ValueKey(message),
+                child: glyph != null
+                    ? AyreIcon(glyph!, size: 16, color: success ? t.positiveText : t.accentInk)
+                    : Icon(
+                        notice ? Icons.info_outline : Icons.error_outline,
+                        size: 18,
+                        color: notice ? t.foregroundMuted : t.warningInk,
+                      ),
+              ),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(

@@ -417,12 +417,18 @@ class _WeekDates extends StatelessWidget {
       builder: (context, bounds) {
         final (label, dateStyle) = _fit(context, bounds.maxWidth);
         final date = AyreText(label, key: ValueKey(label), style: dateStyle);
-        if (inPicker || MediaQuery.disableAnimationsOf(context)) return date;
+        if (inPicker ||
+            MediaQuery.disableAnimationsOf(context) ||
+            !TickerMode.valuesOf(context).enabled) {
+          return date;
+        }
         return AnimatedSwitcher(
           duration: AppMotion.buttonPress,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: AlignmentDirectional.centerStart,
-            children: [...previous, ?current],
+          // Keep one legible date even when weeks are changed in quick succession.
+          layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation.drive(Tween(begin: 0.65, end: 1.0)),
+            child: child,
           ),
           child: date,
         );

@@ -58,6 +58,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   bool _openedActive = false;
   bool _loadedOnce = false;
   bool _restoreIntent = false;
+  bool _purchaseIntent = false;
   String? _confirmation;
   bool _checking = false;
   String? _message;
@@ -100,10 +101,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _confirm(String text) {
     if (_confirmation != null) return;
-    AppHaptics.success(context);
+    if (_purchaseIntent || _restoreIntent || _checking) {
+      AppHaptics.success(context);
+    }
     setState(() => _confirmation = text);
     Future<void>.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+      if (mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          !MediaQuery.accessibleNavigationOf(context)) {
         Navigator.of(context).maybePop();
       }
     });
@@ -151,9 +156,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
     setState(() {
       _message = null;
       _restoreIntent = false;
+      _purchaseIntent = true;
     });
     final outcome = await _service.purchase(plan);
-    if (!mounted) return;
+    _purchaseIntent = false;
+    if (!mounted || _confirmation != null) return;
     if (outcome.kind == SubscriptionOutcomeKind.failed &&
         outcome.failure?.silent != true) {
       AppHaptics.error(context);
@@ -171,7 +178,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _restoreIntent = true;
     });
     final outcome = await _service.restore();
-    if (!mounted) return;
+    if (!mounted || _confirmation != null) return;
     switch (outcome.kind) {
       case SubscriptionOutcomeKind.success:
         _confirm(subscriptionRestoredMessage);
@@ -245,10 +252,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           color: t.positiveSoft,
                           borderRadius: AppShape.field,
                         ),
-                        child: AyreIcon(
-                          AyreGlyph.check,
-                          size: 24,
-                          color: t.positiveText,
+                        child: AyreFeedbackIcon(
+                          child: AyreIcon(
+                            AyreGlyph.check,
+                            size: 24,
+                            color: t.positiveText,
+                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpace.s13),
@@ -257,6 +266,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         textAlign: TextAlign.center,
                         style: AppTypo.sectionTitle(t),
                       ),
+                      if (MediaQuery.accessibleNavigationOf(context)) ...[
+                        const SizedBox(height: AppSpace.s13),
+                        AyreButton(
+                          label: 'Done',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ],
                     ],
                   ),
                 ),

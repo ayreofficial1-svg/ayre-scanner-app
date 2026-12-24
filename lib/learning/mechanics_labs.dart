@@ -138,9 +138,9 @@ class _TradingDayLabState extends State<_TradingDayLab> {
         ),
         TweenAnimationBuilder<double>(
           key: ValueKey(_index),
-          duration: MediaQuery.disableAnimationsOf(context)
+          duration: _index == 2 || MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 900),
+              : const Duration(milliseconds: 540),
           tween: Tween(begin: 0, end: 1),
           curve: Curves.easeInOut,
           builder: (_, t, _) => ExcludeSemantics(

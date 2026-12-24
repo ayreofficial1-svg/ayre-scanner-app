@@ -50,13 +50,12 @@ class _ArcGeometry {
   }
 }
 
-/// Drives a 0→1 draw-on, honouring reduced motion. Every chart in this file
-/// wraps its painter in one of these rather than each growing its own
-/// controller and its own `disableAnimationsOf` check.
+/// Pass the clock straight to a clipper or painter. Labels, legends and
+/// chart geometry need no widget rebuilds while a drawing enters.
 class ChartDrawOn extends StatefulWidget {
   const ChartDrawOn({super.key, required this.builder});
 
-  final Widget Function(BuildContext context, double progress) builder;
+  final Widget Function(BuildContext context, Animation<double> progress) builder;
 
   @override
   State<ChartDrawOn> createState() => _ChartDrawOnState();
@@ -65,6 +64,7 @@ class ChartDrawOn extends StatefulWidget {
 class _ChartDrawOnState extends State<ChartDrawOn>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final _progress = _controller.drive(CurveTween(curve: AppMotion.ease));
   bool _started = false;
 
   @override
@@ -79,7 +79,8 @@ class _ChartDrawOnState extends State<ChartDrawOn>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.value = 1;
     } else if (!_started) {
       _controller.forward();
@@ -94,16 +95,37 @@ class _ChartDrawOnState extends State<ChartDrawOn>
   }
 
   @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => widget.builder(
-          context,
-          AppMotion.ease.transform(_controller.value.clamp(0.0, 1.0)),
-        ),
-      ),
-    );
+  Widget build(BuildContext context) =>
+      RepaintBoundary(child: widget.builder(context, _progress));
+}
+
+/// Cache the complete illustration and move a single hard-edged clip over
+/// it. Release the clip at completion so edge markers can extend past it.
+class ChartReveal extends StatusTransitionWidget {
+  const ChartReveal({super.key, required super.animation, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    clipBehavior: animation.isCompleted ? Clip.none : Clip.hardEdge,
+    clipper: _RevealClip(animation),
+    child: RepaintBoundary(child: child),
+  );
+}
+
+class _RevealClip extends CustomClipper<Rect> {
+  _RevealClip(this.progress) : super(reclip: progress);
+
+  final Animation<double> progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress.value, size.height);
+
+  @override
+  bool shouldReclip(_RevealClip oldClipper) {
+    return oldClipper.progress != progress;
   }
 }
 
@@ -179,7 +201,8 @@ class ProgressRing extends StatelessWidget {
           child: ChartDrawOn(
             builder: (context, progress) => CustomPaint(
               painter: _RingPainter(
-                value: clamped * progress,
+                fraction: clamped,
+                progress: progress,
                 fill: fill,
                 track: t.surfaceRaised,
                 thickness: thickness,
@@ -211,13 +234,15 @@ class ProgressRing extends StatelessWidget {
 
 class _RingPainter extends CustomPainter {
   const _RingPainter({
-    required this.value,
+    required this.fraction,
+    required this.progress,
     required this.fill,
     required this.track,
     required this.thickness,
-  });
+  }) : super(repaint: progress);
 
-  final double value;
+  final double fraction;
+  final Animation<double> progress;
   final Color fill;
   final Color track;
   final double thickness;
@@ -237,6 +262,7 @@ class _RingPainter extends CustomPainter {
         ..strokeWidth = thickness,
     );
 
+    final value = fraction * progress.value;
     if (value <= 0) return;
     final geo = _ArcGeometry(radius, thickness);
     // A full ring closes on itself, so it needs no cap allowance; a partial
@@ -275,7 +301,8 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingPainter old) {
-    return old.value != value ||
+    return old.fraction != fraction ||
+        old.progress != progress ||
         old.fill != fill ||
         old.track != track ||
         old.thickness != thickness;

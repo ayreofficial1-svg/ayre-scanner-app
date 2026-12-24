@@ -527,28 +527,27 @@ class AyreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final enabled = onPressed != null && !busy;
+    final outlined = kind == AyreButtonKind.outline || kind == AyreButtonKind.danger;
     final darkOutline = kind == AyreButtonKind.outline &&
         Theme.of(context).brightness == Brightness.dark;
 
-    final (Color bg, Color fg, Color edge, double edgeWidth) = !enabled
-        ? (t.surfaceRaised, t.textDisabled, t.surfaceRaised, 1.0)
+    final (Color bg, Color fg, Color edge) = !enabled
+        ? (t.surfaceRaised, t.textDisabled, t.surfaceRaised)
         : switch (kind) {
-      AyreButtonKind.primary => (t.accent, t.onAccent, t.accent, 1.0),
+      AyreButtonKind.primary => (t.accent, t.onAccent, t.accent),
       AyreButtonKind.outline => (
         AppTheme.transparent,
         t.textPrimary,
         darkOutline ? t.fieldBorder : t.textPrimary,
-        1.5,
       ),
       AyreButtonKind.danger => (
         AppTheme.transparent,
         t.warningInk,
         t.warningEdge.withValues(alpha: 0.6),
-        1.5,
       ),
       AyreButtonKind.destructive => t.isDark
-          ? (t.warningSoft, t.warningInk, t.warningInk, 1.0)
-          : (t.negative, t.onAccent, t.negative, 1.0),
+          ? (t.warningSoft, t.warningInk, t.warningInk)
+          : (t.negative, t.onAccent, t.negative),
     };
 
     return Semantics(
@@ -575,43 +574,50 @@ class AyreButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: AppShape.button,
-            border: Border.all(color: edge, width: edgeWidth),
+            border: Border.all(color: edge, width: outlined ? 1.5 : 1),
           ),
-          // Retain the label's footprint for compact buttons and wrapped
-          // labels. Only the indicator paints while a request is pending.
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(
-                opacity: busy ? 0 : 1,
-                child: Row(
-                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (glyph != null) ...[
-                      AyreIcon(glyph!, size: 18, color: fg),
-                      const SizedBox(width: AppSpace.sm),
-                    ],
-                    Flexible(
-                      child: AyreText(
-                        label,
-                        style: AppTypo.button(t, color: fg),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (busy)
-                const Positioned.fill(
-                  child: Center(
-                    child: AyreBusyIndicator(size: 18, strokeWidth: 2),
+          child: AyreActionContent(
+            busy: busy,
+            child: Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (glyph != null) ...[
+                  AyreIcon(glyph!, size: 18, color: fg),
+                  const SizedBox(width: AppSpace.sm),
+                ],
+                Flexible(
+                  child: AyreText(
+                    label,
+                    style: AppTypo.button(t, color: fg),
+                    textAlign: TextAlign.center,
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A one-time cue for a new result. Its label is readable on the first frame.
+class AyreFeedbackIcon extends StatelessWidget {
+  const AyreFeedbackIcon({super.key, required this.child, this.animate = true});
+
+  final Widget child;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate || MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: .78, end: 1),
+      curve: AppMotion.ease,
+      duration: AppMotion.controlChange,
+      builder: (_, scale, icon) => Transform.scale(scale: scale, child: icon),
+      child: child,
     );
   }
 }
@@ -798,7 +804,7 @@ class AyreSegmented<T> extends StatelessWidget {
 
   final List<AyreSegment<T>> segments;
   final T value;
-  final ValueChanged<T> onChanged;
+  final ValueChanged<T>? onChanged;
   final bool compact;
 
   @override
@@ -807,17 +813,20 @@ class AyreSegmented<T> extends StatelessWidget {
     // Reserve the selected weight for every option so changing the choice
     // cannot change whether the labels fit in a row.
     final labelStyle = _Segment.labelStyle(context, selected: true);
+    final change = onChanged;
     final options = [
       for (final segment in segments)
         _Segment(
           segment: segment,
           selected: segment.value == value,
           compact: compact,
-          onTap: () {
-            if (segment.value == value) return;
-            AppHaptics.selection(context);
-            onChanged(segment.value);
-          },
+          onTap: change == null
+              ? null
+              : () {
+                  if (segment.value == value) return;
+                  AppHaptics.selection(context);
+                  change(segment.value);
+                },
         ),
     ];
     return Container(
@@ -861,7 +870,7 @@ class _Segment<T> extends StatelessWidget {
   final AyreSegment<T> segment;
   final bool selected;
   final bool compact;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   static TextStyle labelStyle(
     BuildContext context, {
@@ -882,6 +891,7 @@ class _Segment<T> extends StatelessWidget {
 
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       label: segment.label,
       onTap: onTap,
@@ -1624,64 +1634,85 @@ class AyreFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final fg = selected ? t.onAccent : t.foregroundMuted;
+    void choose() {
+      if (!selected) AppHaptics.selection(context);
+      onTap();
+    }
 
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       value: count?.toString(),
-      onTap: onTap,
+      onTap: choose,
       excludeSemantics: true,
       child: PressableScale(
-        onTap: onTap,
+        onTap: choose,
         shape: AppShape.field,
         focusColor: selected ? fg : null,
         child: Container(
           // 48 pt minimum hit height (Phase 3); grows with text scale.
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md,
+            horizontal: AppSpace.sm,
             vertical: AppSpace.xxs,
           ),
           decoration: BoxDecoration(
             color: selected ? t.accent : t.optionTrack,
             borderRadius: AppShape.field,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppMotion.resize(
-                context,
-                duration: AppMotion.controlChange,
+          // Keep the chip's footprint fixed. A Wrap must not move another
+          // option under the finger. Centre the label until the check enters.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: selected ? 1 : 0),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.buttonPress,
+            curve: AppMotion.ease,
+            builder: (context, amount, label) {
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              return Stack(
                 alignment: AlignmentDirectional.centerStart,
-                curve: AppMotion.ease,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                        child: AyreIcon(AyreGlyph.check, size: 14, color: fg),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              Flexible(
-                child: AyreText(
-                  label,
-                  style: AppTypo.ui(
-                    fontSize: AppTextScale.body,
-                    fontWeight: _choiceWeight(context, selected: selected),
-                    color: fg,
+                children: [
+                  Transform.translate(
+                    offset: Offset((rtl ? -10 : 10) * amount, 0),
+                    child: label,
                   ),
-                ),
+                  if (amount > 0)
+                    Transform.scale(
+                      scale: amount,
+                      child: AyreIcon(AyreGlyph.check, size: 14, color: fg),
+                    ),
+                ],
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: AyreText(
+                      label,
+                      style: AppTypo.ui(
+                        fontSize: AppTextScale.body,
+                        fontWeight: _choiceWeight(context, selected: true),
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Figure.static(
+                      '$count',
+                      fontSize: AppTextScale.hint,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ],
+                ],
               ),
-              if (count != null) ...[
-                const SizedBox(width: AppSpace.xs),
-                Figure.static(
-                  '$count',
-                  fontSize: AppTextScale.hint,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? fg : t.foregroundMuted,
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

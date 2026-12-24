@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_components.dart' show ContentWidth;
 import 'ayre_masthead.dart';
 import 'ayre_nav_metrics.dart';
@@ -58,7 +59,6 @@ class AyreTabScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
 
     final hasHeader = header != null;
@@ -118,12 +118,98 @@ class AyreTabScroll extends StatelessWidget {
         : ContentWidth(maxWidth: maxWidth, child: list);
     if (onRefresh == null) return body;
 
-    return RefreshIndicator(
-      color: t.progress,
-      backgroundColor: t.surface,
-      onRefresh: onRefresh!,
-      edgeOffset: MediaQuery.paddingOf(context).top + AppSpace.xl,
-      child: body,
+    return _TabRefresh(onRefresh: onRefresh!, child: body);
+  }
+}
+
+/// Keep the same scrollable when motion preferences change. A static label
+/// replaces the rotating indicator under reduced motion.
+class _TabRefresh extends StatefulWidget {
+  const _TabRefresh({required this.onRefresh, required this.child});
+
+  final RefreshCallback onRefresh;
+  final Widget child;
+
+  @override
+  State<_TabRefresh> createState() => _TabRefreshState();
+}
+
+class _TabRefreshState extends State<_TabRefresh> {
+  bool _armed = false;
+  bool _refreshing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) _armed = false;
+  }
+
+  void _status(RefreshIndicatorStatus? status) {
+    final armed = status == RefreshIndicatorStatus.armed ||
+        status == RefreshIndicatorStatus.snap;
+    if (armed != _armed) setState(() => _armed = armed);
+  }
+
+  Future<void> _refresh() async {
+    // Only an actual pull reaches here. Background fetches stay silent.
+    AppHaptics.selection(context);
+    setState(() {
+      _armed = false;
+      _refreshing = true;
+    });
+    try {
+      await widget.onRefresh();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final top = MediaQuery.paddingOf(context).top + AppSpace.xl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (still)
+          RefreshIndicator.noSpinner(
+            onStatusChange: _status,
+            onRefresh: _refresh,
+            child: widget.child,
+          )
+        else
+          RefreshIndicator(
+            color: t.progress,
+            backgroundColor: t.surface,
+            onRefresh: _refresh,
+            edgeOffset: top,
+            child: widget.child,
+          ),
+        if (still && (_armed || _refreshing))
+          Positioned(
+            top: top,
+            left: AppSpace.md,
+            right: AppSpace.md,
+            child: IgnorePointer(
+              child: Center(
+                child: Semantics(
+                  liveRegion: true,
+                  child: DecoratedBox(
+                    decoration: AppShape.cardDecoration(t),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpace.sm),
+                      child: Text(
+                        _refreshing ? 'Refreshing…' : 'Release to refresh',
+                        style: AppTypo.bodyStrong(t),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -140,7 +226,29 @@ class _ScrollingMast extends StatelessWidget {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final brightness = Theme.of(context).brightness;
+    final overlay = AppTheme.overlayStyle(Theme.of(context).brightness);
+
+    Widget statusBar(Color surface) {
+      // Change icon tone where black and white have equal contrast.
+      final dark = surface.computeLuminance() < 0.179;
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: 0,
+        height: top,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay.copyWith(
+            statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+          ),
+          child: ColoredBox(color: surface),
+        ),
+      );
+    }
+
+    // Reuse the two resting states. Only the last strip of the mast blends.
+    final expandedBar = top > 0 ? statusBar(t.mast.fill) : null;
+    final collapsedBar = top > 0 ? statusBar(t.background) : null;
 
     // Keep the heading and controls at their natural size. As the sliver's
     // visible height decreases its bottom edge moves with the feed, taking
@@ -153,7 +261,10 @@ class _ScrollingMast extends StatelessWidget {
     );
     return SliverResizingHeader(
       minExtentPrototype: SizedBox(height: top),
-      maxExtentPrototype: ExcludeFocus(child: ExcludeSemantics(child: mast)),
+      maxExtentPrototype: TickerMode(
+        enabled: false,
+        child: ExcludeFocus(child: ExcludeSemantics(child: mast)),
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final visible = constraints.maxHeight - top;
@@ -162,10 +273,6 @@ class _ScrollingMast extends StatelessWidget {
               : AppMotion.easeInOut.transform(
                   (visible / AppSpace.s55).clamp(0.0, 1.0).toDouble(),
                 );
-          final surface = Color.lerp(t.background, t.mast.fill, opacity)!;
-          // Switch icon tones where black and white have equal contrast,
-          // including intermediate colours as the last sliver fades out.
-          final darkSurface = surface.computeLuminance() < 0.179;
           return ClipRect(
             child: Stack(
               fit: StackFit.expand,
@@ -177,22 +284,12 @@ class _ScrollingMast extends StatelessWidget {
                       color: t.background.withValues(alpha: 1 - opacity),
                     ),
                   ),
-                if (top > 0)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    height: top,
-                    child: AnnotatedRegion<SystemUiOverlayStyle>(
-                      value: AppTheme.overlayStyle(brightness).copyWith(
-                        statusBarIconBrightness:
-                            darkSurface ? Brightness.light : Brightness.dark,
-                        statusBarBrightness:
-                            darkSurface ? Brightness.dark : Brightness.light,
-                      ),
-                      child: ColoredBox(color: surface),
-                    ),
-                  ),
+                if (opacity == 1)
+                  ?expandedBar
+                else if (opacity == 0)
+                  ?collapsedBar
+                else if (top > 0)
+                  statusBar(Color.lerp(t.background, t.mast.fill, opacity)!),
               ],
             ),
           );

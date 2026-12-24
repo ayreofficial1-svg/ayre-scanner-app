@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_charts.dart' show ChartReveal;
 import '../widgets/figure.dart';
 import '../widgets/responsive.dart';
 import 'learn_design.dart';
@@ -29,6 +30,7 @@ class RiskPlot extends StatelessWidget {
     required this.format,
     this.cursor,
     this.reveal = 1,
+    this.entrance,
     this.onSelect,
     this.pointLabel,
     this.highlightLoss = false,
@@ -45,6 +47,7 @@ class RiskPlot extends StatelessWidget {
   /// Fraction of the horizontal axis, from 0 to 1.
   final double? cursor;
   final double reveal;
+  final Animation<double>? entrance;
   final ValueChanged<double>? onSelect;
   final String Function(int)? pointLabel;
   final bool highlightLoss;
@@ -102,6 +105,18 @@ class RiskPlot extends StatelessWidget {
                 );
               }
 
+              // The entrance clips a retained plot, including dashed paths
+              // and measured labels. The hit area stays available throughout.
+              final drawing = CustomPaint(
+                size: Size(width, width.clamp(162.0, 236.0)),
+                painter: _PlotPainter(
+                  this,
+                  colors,
+                  minimum,
+                  maximum,
+                  MediaQuery.textScalerOf(context),
+                ),
+              );
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
@@ -117,18 +132,9 @@ class RiskPlot extends StatelessWidget {
                     borderRadius: AppShape.field,
                     border: Border.all(color: adjustable ? colors.fieldBorder : colors.line),
                   ),
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      size: Size(width, width.clamp(162.0, 236.0)),
-                      painter: _PlotPainter(
-                        this,
-                        colors,
-                        minimum,
-                        maximum,
-                        MediaQuery.textScalerOf(context),
-                      ),
-                    ),
-                  ),
+                  child: entrance == null
+                      ? RepaintBoundary(child: drawing)
+                      : ChartReveal(animation: entrance!, child: drawing),
                 ),
               );
             },

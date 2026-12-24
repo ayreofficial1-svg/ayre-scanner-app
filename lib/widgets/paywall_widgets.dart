@@ -11,6 +11,7 @@ import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'ayre_signals_section.dart';
+import 'busy_indicator.dart';
 import 'figure.dart';
 import 'pressable_scale.dart';
 
@@ -422,6 +423,7 @@ class PaywallTextAction extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: busy ? '$label, in progress' : label,
+      liveRegion: busy,
       onTap: enabled ? onTap : null,
       excludeSemantics: true,
       child: PressableScale(
@@ -429,12 +431,15 @@ class PaywallTextAction extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
           child: Center(
-            child: AyreText(
-              busy ? '$label…' : label,
-              textAlign: TextAlign.center,
-              style: AppTypo.rowLabel(
-                t,
-                color: enabled ? t.link : t.textDisabled,
+            child: AyreActionContent(
+              busy: busy,
+              child: AyreText(
+                label,
+                textAlign: TextAlign.center,
+                style: AppTypo.rowLabel(
+                  t,
+                  color: enabled ? t.link : t.textDisabled,
+                ),
               ),
             ),
           ),

@@ -149,8 +149,8 @@ class LearnArt extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       ChartDrawOn(
-                        builder: (_, t) => ClipRect(
-                          clipper: _RevealPlate(t),
+                        builder: (_, progress) => ChartReveal(
+                          animation: progress,
                           child: drawing,
                         ),
                       ),
@@ -181,19 +181,6 @@ class LearnArt extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RevealPlate extends CustomClipper<Rect> {
-  const _RevealPlate(this.progress);
-
-  final double progress;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width * progress, size.height);
-
-  @override
-  bool shouldReclip(_RevealPlate old) => old.progress != progress;
 }
 
 /// Each composition has a shared drawing scale so it can sit in a wide spread

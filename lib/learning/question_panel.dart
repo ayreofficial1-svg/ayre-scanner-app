@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_components.dart' show AyreFeedbackIcon;
 import '../widgets/ayre_icons.dart';
 import 'learn_design.dart';
 import 'lesson_models.dart';
@@ -124,17 +125,8 @@ class _QuestionPanelState extends State<QuestionPanel> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(
-                          begin: _answeredHere ? .75 : 1,
-                          end: 1,
-                        ),
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : AppMotion.buttonPress,
-                        curve: AppMotion.ease,
-                        builder: (_, scale, child) =>
-                            Transform.scale(scale: scale, child: child),
+                      AyreFeedbackIcon(
+                        animate: _answeredHere,
                         child: AyreIcon(
                           right ? AyreGlyph.check : AyreGlyph.insights,
                           color: c.forest,

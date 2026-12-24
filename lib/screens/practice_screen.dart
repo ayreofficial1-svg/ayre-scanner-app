@@ -381,9 +381,9 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                     AyreSegment(value: false, label: 'In $delay days'),
                   ],
                   value: _tomorrow,
-                  onChanged: (value) {
-                    if (!_saving) setState(() => _tomorrow = value);
-                  },
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _tomorrow = value),
                 ),
               ] else
                 Text('Next review tomorrow', style: c.meta),

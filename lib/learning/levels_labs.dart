@@ -1057,7 +1057,8 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         duration: MediaQuery.disableAnimationsOf(caption)
             ? Duration.zero
-            : const Duration(milliseconds: 220),
+            : AppMotion.expand,
+        curve: AppMotion.ease,
       );
     });
   }
@@ -1095,11 +1096,9 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                   Align(
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(active),
-                      tween: Tween(begin: active && motion ? .72 : 1, end: 1),
-                      duration: motion
-                          ? const Duration(milliseconds: 450)
-                          : Duration.zero,
-                      curve: Curves.easeOutBack,
+                      tween: Tween(begin: active && motion ? .88 : 1, end: 1),
+                      duration: motion ? AppMotion.controlChange : Duration.zero,
+                      curve: AppMotion.ease,
                       builder: (context, scale, badge) =>
                           Transform.scale(scale: scale, child: badge),
                       child: Container(

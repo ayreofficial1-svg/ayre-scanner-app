@@ -326,8 +326,9 @@ class _PreviewProgress extends StatelessWidget {
                 curve: const Interval(.6, 1, curve: AppMotion.ease),
                 builder: (_, opacity, child) =>
                     Opacity(opacity: opacity, child: child),
-                child: LinearProgressIndicator(
-                  minHeight: 2,
+                child: AyreBusyIndicator.linear(
+                  height: 2,
+                  semanticsLabel: 'Checking saved recommendations for updates',
                   color: t.progress,
                   backgroundColor: t.hairline,
                 ),
@@ -795,9 +796,11 @@ class _SampleRangeBar extends StatelessWidget {
                 height: AppSpace.s8,
                 child: AnimatedBuilder(
                   animation: draw ?? kAlwaysCompleteAnimation,
-                  builder: (context, child) => FractionallySizedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: draw?.value ?? 1,
+                  builder: (context, child) => Transform.scale(
+                    alignment: AlignmentDirectional.centerStart.resolve(
+                      Directionality.of(context),
+                    ),
+                    scaleX: draw?.value ?? 1,
                     child: child,
                   ),
                   child: Row(

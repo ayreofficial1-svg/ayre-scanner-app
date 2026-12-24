@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show lerpDuration;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import '../services/market_models.dart' show InsightNote;
@@ -68,6 +69,10 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel>
       _page.value = end;
       return;
     }
+    // A burst of arrow presses can get several notes ahead of the display.
+    // Don't race through the entire backlog on the way to the latest note.
+    final delta = end - _page.value;
+    if (delta.abs() > 1.5) _page.value = end - delta.sign;
     final distance = (end - _page.value).abs().clamp(0.0, 1.0).toDouble();
     _page.animateTo(
       end,
@@ -109,6 +114,7 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel>
       padding: EdgeInsets.zero,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
         excludeFromSemantics: true, // Both actions have labelled buttons.
         onHorizontalDragStart: count < 2
             ? null
@@ -182,9 +188,11 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel>
                                   excluding: i != index,
                                   child: IgnorePointer(
                                     ignoring: i != index,
-                                    child: _Page(
-                                      note: notes[i],
-                                      onReadMore: () => widget.onReadMore(notes[i]),
+                                    child: RepaintBoundary(
+                                      child: _Page(
+                                        note: notes[i],
+                                        onReadMore: () => widget.onReadMore(notes[i]),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -205,7 +213,7 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel>
                           liveRegion: true,
                           label: 'Note ${index + 1} of $count',
                           child: CustomPaint(
-                            size: Size(count * 13.0 + 26, 8),
+                            size: Size(count * 13.0 + 21, 8),
                             painter: _NoteDots(_page, count, rtl, inactiveDot, t.accent),
                           ),
                         ),

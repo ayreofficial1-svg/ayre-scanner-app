@@ -39,7 +39,9 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context) || !widget.animate) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled ||
+        !widget.animate) {
       _controller.value = 1;
     } else if (_controller.isDismissed) {
       _controller.forward();

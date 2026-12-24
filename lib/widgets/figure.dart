@@ -49,6 +49,7 @@ class Figure extends StatefulWidget {
 
 class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
   AnimationController? _controller;
+  Duration? _lastChange;
   late String _from;
   late String _to;
 
@@ -62,7 +63,9 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.roll && MediaQuery.disableAnimationsOf(context)) {
+    if (widget.roll &&
+        (MediaQuery.disableAnimationsOf(context) ||
+            !TickerMode.valuesOf(context).enabled)) {
       _from = _to;
       _controller?.stop();
     }
@@ -72,8 +75,15 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
   void didUpdateWidget(Figure oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.text == widget.text && oldWidget.roll == widget.roll) return;
+    // A scrubber can change several digits on every frame. Never replay an
+    // obsolete value or make a rapid sequence wait for the digits to settle.
+    final now = WidgetsBinding.instance.currentFrameTimeStamp;
+    final previous = _lastChange;
+    _lastChange = now;
     if (!widget.roll ||
         MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled ||
+        (previous != null && now - previous < AppMotion.digitRoll) ||
         _to.length != widget.text.length) {
       _from = widget.text;
       _to = widget.text;
@@ -82,13 +92,13 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
     }
     if (_to == widget.text) return;
     // Static figures and changes with no matching digits need no ticker.
-    final controller = _controller ??= AnimationController(
+    final controller = _controller ??= (AnimationController(
       vsync: this,
       duration: AppMotion.digitRoll,
-    );
-    // Re-target from what's on screen now so a second update mid-roll continues
-    // rather than snapping back.
-    _from = controller.isAnimating ? _from : _to;
+    )..addStatusListener((status) {
+      if (status == AnimationStatus.completed) setState(() => _from = _to);
+    }));
+    _from = _to;
     _to = widget.text;
     controller.forward(from: 0);
   }
@@ -124,30 +134,25 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
     }
 
     final lineHeight = scaler.scale(widget.fontSize) * 1.15;
+    final progress = controller.drive(CurveTween(curve: AppMotion.ease));
     return Semantics(
       label: widget.semanticsLabel ?? _to,
       excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) {
-          final t = AppMotion.ease.transform(controller.value);
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < _to.length; i++)
-                _from[i] == _to[i]
-                    // Unchanged: no motion at all.
-                    ? Text(_to[i], style: style, textScaler: scaler, maxLines: 1)
-                    : _RollingChar(
-                        from: _from[i],
-                        to: _to[i],
-                        progress: t,
-                        style: style,
-                        height: lineHeight,
-                      ),
-            ],
-          );
-        },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        textDirection: TextDirection.ltr,
+        children: [
+          for (var i = 0; i < _to.length; i++)
+            _from[i] == _to[i]
+                ? Text(_to[i], style: style, textScaler: scaler, maxLines: 1)
+                : _RollingChar(
+                    from: _from[i],
+                    to: _to[i],
+                    progress: progress,
+                    style: style,
+                    height: lineHeight,
+                  ),
+        ],
       ),
     );
   }
@@ -166,7 +171,7 @@ class _RollingChar extends StatelessWidget {
 
   final String from;
   final String to;
-  final double progress;
+  final Animation<double> progress;
   final TextStyle style;
   final double height;
 
@@ -178,8 +183,11 @@ class _RollingChar extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Transform.translate(
-              offset: Offset(0, -height * progress),
+            SlideTransition(
+              position: Tween(
+                begin: Offset.zero,
+                end: const Offset(0, -1),
+              ).animate(progress),
               child: Text(
                 from,
                 textScaler: AppTextScaler.figuresOf(context),
@@ -187,8 +195,11 @@ class _RollingChar extends StatelessWidget {
                 maxLines: 1,
               ),
             ),
-            Transform.translate(
-              offset: Offset(0, height * (1 - progress)),
+            SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+              ).animate(progress),
               child: Text(
                 to,
                 textScaler: AppTextScaler.figuresOf(context),
@@ -203,23 +214,8 @@ class _RollingChar extends StatelessWidget {
   }
 }
 
-/// A figure that counts up to its value rather than rolling its digits.
-///
-/// Spec §12.3/§15.2 asks for a count-up — the *number* interpolates and is
-/// re-formatted every frame — over ~900ms on the Ayre ease. That is a
-/// different animation from [Figure]'s per-character glyph roll, not a
-/// retuning of it: a roll animates the shape of the text, a count-up animates
-/// the quantity. Plan §4 decided the count-up is the primary hero-metric
-/// animation and the roll is retired for that job, so hero readings (a
-/// ring's centre label, a count) use this and
-/// secondary live tickers keep [Figure].
-///
-/// D-5: only a figure's *first* reveal animates (from [from], 400 ms). Any
-/// later change — a live tick, a pull-to-refresh — swaps the value instantly,
-/// so a refresh never re-counts and never implies a move that did not happen.
-///
-/// Under reduced motion the value is simply rendered at its final state: the
-/// information still arrives, only the way it communicates changes.
+/// Count once on initial disclosure. Subsequent updates, including a refresh
+/// or changing the report week, always show the real value immediately.
 class CountUpFigure extends StatefulWidget {
   const CountUpFigure({
     super.key,
@@ -263,6 +259,7 @@ class _CountUpFigureState extends State<CountUpFigure>
   late final AnimationController _controller;
   late double _from;
   late double _to;
+  late final ValueNotifier<String> _label;
   bool _started = false;
 
   @override
@@ -270,13 +267,20 @@ class _CountUpFigureState extends State<CountUpFigure>
     super.initState();
     _from = widget.from;
     _to = widget.value;
-    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _label = ValueNotifier(widget.format(_from));
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..addListener(_updateLabel);
   }
+
+  // Counts often stay at the same integer across many display frames.
+  void _updateLabel() => _label.value = widget.format(_current);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context) || _from == _to) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled ||
+        _from == _to) {
       _controller.value = 1;
     } else if (!_started) {
       _controller.forward();
@@ -287,7 +291,10 @@ class _CountUpFigureState extends State<CountUpFigure>
   @override
   void didUpdateWidget(CountUpFigure oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value == widget.value) return;
+    if (oldWidget.value == widget.value && oldWidget.from == widget.from) {
+      _updateLabel();
+      return;
+    }
     // D-5: later updates swap instantly (no re-count).
     _controller.stop();
     _from = widget.value;
@@ -303,6 +310,7 @@ class _CountUpFigureState extends State<CountUpFigure>
   @override
   void dispose() {
     _controller.dispose();
+    _label.dispose();
     super.dispose();
   }
 
@@ -318,10 +326,10 @@ class _CountUpFigureState extends State<CountUpFigure>
     return Semantics(
       label: widget.semanticsLabel ?? widget.format(widget.value),
       excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => Text(
-          widget.format(_current),
+      child: ValueListenableBuilder(
+        valueListenable: _label,
+        builder: (context, label, _) => Text(
+          label,
           textScaler: AppTextScaler.figuresOf(context),
           style: style,
           textAlign: widget.textAlign,

@@ -698,41 +698,41 @@ class _LearnPlaybackState extends State<LearnPlayback>
         ValueListenableBuilder(
           valueListenable: _controls,
           builder: (context, controls, _) => Row(
-              children: [
-                if (!reduceMotion)
-                  IconButton(
-                    tooltip: controls.playing
-                        ? 'Pause'
+            children: [
+              if (!reduceMotion)
+                IconButton(
+                  tooltip: controls.playing
+                      ? 'Pause'
+                      : controls.complete
+                      ? 'Replay'
+                      : 'Play',
+                  onPressed: () => _playing ? _pause() : _play(),
+                  icon: AyreIcon(
+                    controls.playing
+                        ? AyreGlyph.pause
                         : controls.complete
-                        ? 'Replay'
-                        : 'Play',
-                    onPressed: () => _playing ? _pause() : _play(),
-                    icon: AyreIcon(
-                      controls.playing
-                          ? AyreGlyph.pause
-                          : controls.complete
-                          ? AyreGlyph.refresh
-                          : AyreGlyph.play,
-                    ),
-                  ),
-                Expanded(
-                  child: AyreSlider(
-                    title: 'Illustration playback',
-                    compact: true,
-                    min: 0,
-                    max: 1,
-                    step: .01,
-                    value: controls.percent / 100,
-                    playback: _clock.view,
-                    format: (v) => '${(v * 100).round()}%',
-                    onChanged: (value) {
-                      _playing = _playWhenVisible = false;
-                      _clock.value = value;
-                      _remember();
-                    },
+                        ? AyreGlyph.refresh
+                        : AyreGlyph.play,
                   ),
                 ),
-              ],
+              Expanded(
+                child: AyreSlider(
+                  title: 'Illustration playback',
+                  compact: true,
+                  min: 0,
+                  max: 1,
+                  step: .01,
+                  value: controls.percent / 100,
+                  playback: _clock.view,
+                  format: (v) => '${(v * 100).round()}%',
+                  onChanged: (value) {
+                    _playing = _playWhenVisible = false;
+                    _clock.value = value;
+                    _remember();
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ],

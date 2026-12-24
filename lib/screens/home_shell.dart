@@ -469,7 +469,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _tabRoot(int index) {
     return Builder(
       builder: (context) {
-        final scope = _ShellScope.of(context);
+        final scope = _ShellScope.of(context, index);
         final controller = _scrollControllers[index];
         return switch (index) {
           0 => HomeTab(
@@ -594,7 +594,7 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 /// Live shell values for the tab root pages (see [_HomeShellState._tabRoot]).
-class _ShellScope extends InheritedWidget {
+class _ShellScope extends InheritedModel<int> {
   const _ShellScope({
     required this.index,
     required this.accountName,
@@ -606,14 +606,21 @@ class _ShellScope extends InheritedWidget {
   final String accountName;
   final int signalsFocusToken;
 
-  static _ShellScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_ShellScope>()!;
+  static _ShellScope of(BuildContext context, int tab) =>
+      InheritedModel.inheritFrom<_ShellScope>(context, aspect: tab)!;
 
   @override
   bool updateShouldNotify(_ShellScope old) =>
       old.index != index ||
       old.accountName != accountName ||
       old.signalsFocusToken != signalsFocusToken;
+
+  // Do not rebuild all previously visited roots on every tab switch.
+  @override
+  bool updateShouldNotifyDependent(_ShellScope old, Set<int> tabs) =>
+      (index != old.index && (tabs.contains(index) || tabs.contains(old.index))) ||
+      (tabs.contains(0) && old.signalsFocusToken != signalsFocusToken) ||
+      (tabs.contains(3) && old.accountName != accountName);
 }
 
 /// Reports every change to a tab navigator's stack.

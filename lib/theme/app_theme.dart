@@ -1826,4 +1826,12 @@ class _AyreCupertinoRoute<T> extends CupertinoPageRoute<T> {
   @override
   Duration get reverseTransitionDuration =>
       _routeDuration(navigator, duration ?? AppMotion.pageDismiss);
+
+  @override
+  bool didPop(T? result) {
+    // Reduce Motion can change while this page is open. Match the Material
+    // route's refresh of the controller without replacing the back gesture.
+    controller?.reverseDuration = reverseTransitionDuration;
+    return super.didPop(result);
+  }
 }

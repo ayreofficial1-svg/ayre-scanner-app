@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
-import '../widgets/ayre_charts.dart' show ChartDrawOn;
+import '../widgets/app_haptics.dart';
+import '../widgets/ayre_charts.dart' show ChartDrawOn, ChartReveal;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/figure.dart';
@@ -166,16 +167,15 @@ class LabDrawing extends StatelessWidget {
   Widget build(BuildContext context) {
     // Retain the drawing while the reveal advances. Only its clip moves,
     // and the controls above it stay outside the animated subtree.
-    final drawing = RepaintBoundary(child: CustomPaint(painter: painter));
+    final drawing = CustomPaint(painter: painter);
     return Stack(
       fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
           child: ChartDrawOn(
-            builder: (_, progress) => ClipRect(
-              clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
-              clipper: _DrawingClip(progress),
+            builder: (_, progress) => ChartReveal(
+              animation: progress,
               child: drawing,
             ),
           ),
@@ -184,19 +184,6 @@ class LabDrawing extends StatelessWidget {
       ],
     );
   }
-}
-
-class _DrawingClip extends CustomClipper<Rect> {
-  const _DrawingClip(this.progress);
-
-  final double progress;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width * progress, size.height);
-
-  @override
-  bool shouldReclip(_DrawingClip old) => old.progress != progress;
 }
 
 /// The chart remains scrollable outside its handles. Keyboard and screen
@@ -318,6 +305,11 @@ class _AyreSliderState extends State<AyreSlider> {
     void setValue(double next) {
       if (!active || (_lastTick ?? value) == next) return;
       if (_dragging) _lastTick = next;
+      // Only coarse, user-selected steps have tactile detents. Price
+      // scrubbing and illustration playback stay quiet at any speed.
+      if (widget.playback == null && divisions <= 8) {
+        AppHaptics.selection(context);
+      }
       widget.onChanged(next);
     }
 

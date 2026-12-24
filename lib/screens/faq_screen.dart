@@ -44,21 +44,16 @@ class _FaqTile extends StatefulWidget {
 
 class _FaqTileState extends State<_FaqTile> {
   bool _open = false;
+  bool _closing = false;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final answer = Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.gutterOf(context),
-        0,
-        AppSpace.gutterOf(context),
-        AppSpace.s13,
-      ),
-      child: AyreText(widget.entry.answer, style: AppTypo.reading(t)),
-    );
-    void toggle() => setState(() => _open = !_open);
+    void toggle() => setState(() {
+      _closing = _open && !reduced;
+      _open = !_open;
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,20 +98,35 @@ class _FaqTileState extends State<_FaqTile> {
             ),
           ),
         ),
-        if (reduced) ...[
-          if (_open) answer,
-        ] else
-          AnimatedCrossFade(
-            firstChild: const SizedBox(width: double.infinity),
-            secondChild: answer,
-            crossFadeState: _open
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: AppMotion.expand,
-            firstCurve: AppMotion.easeInOut,
-            secondCurve: AppMotion.easeInOut,
-            sizeCurve: AppMotion.easeInOut,
-            alignment: Alignment.topLeft,
+        // Keep long answers out of layout and semantics until first opened.
+        // A single height transition can reverse cleanly on a second tap.
+        if (_open || _closing)
+          ExcludeSemantics(
+            excluding: !_open,
+            child: ClipRect(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: _open ? 1 : 0),
+                duration: reduced ? Duration.zero : AppMotion.expand,
+                curve: AppMotion.easeInOut,
+                onEnd: () {
+                  if (_closing) setState(() => _closing = false);
+                },
+                builder: (_, factor, child) => Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: reduced ? (_open ? 1 : 0) : factor,
+                  child: child,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.gutterOf(context),
+                    0,
+                    AppSpace.gutterOf(context),
+                    AppSpace.s13,
+                  ),
+                  child: AyreText(widget.entry.answer, style: AppTypo.reading(t)),
+                ),
+              ),
+            ),
           ),
       ],
     );

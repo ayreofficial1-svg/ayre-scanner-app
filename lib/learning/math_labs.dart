@@ -64,7 +64,7 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
     final recovery = _curve[_loss.round()];
     final gain = _gainLabel(recovery);
     final limit = _loss <= 70 ? 70 : (_loss <= 90 ? 90 : 95);
-    final motion = !MediaQuery.disableAnimationsOf(context);
+
     return LabColumn(
       children: [
         RiskResult('How much you need to gain to get back to ₹100', recovery > 0 ? '↑ +$gain' : gain),
@@ -113,59 +113,45 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
             ),
           ],
         ),
-        for (final (i, preset) in [10.0, 20.0, 50.0, 75.0].indexed)
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: motion ? 0 : 1, end: 1),
-            duration: motion
-                ? Duration(milliseconds: 280 + 95 * i)
-                : Duration.zero,
-            curve: Curves.easeOutCubic,
-            builder: (_, t, child) => Opacity(
-              opacity: t,
-              child: Transform.translate(
-                offset: Offset(0, 10 * (1 - t)),
-                child: child,
-              ),
-            ),
-            child: Semantics(
-              button: true,
-              selected: _loss == preset,
-              label:
-                  'Try a ${_percent(preset)} loss. You’d need a gain of about '
-                  '${_gainLabel(_curve[preset.round()])} to get back.',
-              onTap: () => _change(preset),
-              excludeSemantics: true,
-              child: Material(
-                color: _loss == preset ? colors.sage : colors.surface,
+        for (final preset in [10.0, 20.0, 50.0, 75.0])
+          Semantics(
+            button: true,
+            selected: _loss == preset,
+            label:
+                'Try a ${_percent(preset)} loss. You’d need a gain of about '
+                '${_gainLabel(_curve[preset.round()])} to get back.',
+            onTap: () => _change(preset),
+            excludeSemantics: true,
+            child: Material(
+              color: _loss == preset ? colors.sage : colors.surface,
+              borderRadius: AppShape.field,
+              child: InkWell(
+                onTap: () => _change(preset),
                 borderRadius: AppShape.field,
-                child: InkWell(
-                  onTap: () => _change(preset),
-                  borderRadius: AppShape.field,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: AyreText(
-                            '↓ −${_percent(preset)}',
-                            style: colors.label.copyWith(color: colors.loss),
-                          ),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AyreText(
+                          '↓ −${_percent(preset)}',
+                          style: colors.label.copyWith(color: colors.loss),
                         ),
-                        Text('→', style: colors.label),
-                        Expanded(
-                          child: AyreText(
-                            '${preset == 10 ? '≈ ' : ''}↑ +'
-                            '${_gainLabel(_curve[preset.round()])}',
-                            textAlign: TextAlign.end,
-                            style: colors.label.copyWith(color: colors.gain),
-                          ),
+                      ),
+                      Text('→', style: colors.label),
+                      Expanded(
+                        child: AyreText(
+                          '${preset == 10 ? '≈ ' : ''}↑ +'
+                          '${_gainLabel(_curve[preset.round()])}',
+                          textAlign: TextAlign.end,
+                          style: colors.label.copyWith(color: colors.gain),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1146,8 +1132,8 @@ class _CompoundingLabState extends State<_CompoundingLab> {
       children: [
         RiskResult('Gain needed to recover after period 4', recovery > 0 ? '↑ +$regain' : regain),
         ChartDrawOn(
-          builder: (_, t) => RiskPlot(
-            reveal: t,
+          builder: (_, progress) => RiskPlot(
+            entrance: progress,
             series: [
               RiskSeries(
                 smooth,
@@ -1258,49 +1244,45 @@ class _DiversificationLabState extends State<_DiversificationLab> {
             children: [
               for (var i = 0; i < holdings; i++)
                 Expanded(
-                  child: SpringValue(
-                    value: i < affected ? 1 : 0,
-                    animateOnMount: !MediaQuery.disableAnimationsOf(context),
-                    builder: (_, t, _) {
-                      final fall = t.clamp(0.0, 1.0);
-                      return SizedBox(
-                        height: 128,
-                        child: Align(
-                          alignment: Alignment(0, 2 * fall - 1),
-                          child: Container(
-                            height: 100,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: i < affected ? context.tokens.negativeSoft : c.surface,
-                              borderRadius: AppShape.field,
-                              border: Border.all(
+                  child: SizedBox(
+                    height: 128,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: SpringValue(
+                        value: i < affected ? 1 : 0,
+                        animateOnMount: true,
+                        builder: (_, t, tile) => Transform.translate(
+                          offset: Offset(0, 28 * t.clamp(0.0, 1.0)),
+                          child: tile,
+                        ),
+                        child: Container(
+                          height: 100,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i < affected ? context.tokens.negativeSoft : c.surface,
+                            borderRadius: AppShape.field,
+                            border: Border.all(color: i < affected ? c.loss : c.muted),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                child: Text(
+                                  String.fromCharCode(65 + i),
+                                  style: c.sectionTitle,
+                                ),
+                              ),
+                              DirectionGlyph(
+                                up: false,
+                                flat: i >= affected,
                                 color: i < affected ? c.loss : c.muted,
+                                size: 20,
                               ),
-                            ),
-                            child: Opacity(
-                              opacity: 1 - .32 * fall,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  FittedBox(
-                                    child: Text(
-                                      String.fromCharCode(65 + i),
-                                      style: c.sectionTitle,
-                                    ),
-                                  ),
-                                  DirectionGlyph(
-                                    up: false,
-                                    flat: i >= affected,
-                                    color: i < affected ? c.loss : c.muted,
-                                    size: 20,
-                                  ),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
             ],

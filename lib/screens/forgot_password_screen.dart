@@ -30,7 +30,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _loading = false;
   bool _submitted = false;
   bool _sent = false;
-  int _cooldown = 0;
+  final _cooldown = ValueNotifier(0);
   String? _error;
 
   @override
@@ -42,21 +42,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _cooldown.dispose();
     _email.dispose();
     super.dispose();
   }
 
   void _startCooldown() {
     _timer?.cancel();
-    setState(() => _cooldown = _cooldownSeconds);
+    _cooldown.value = _cooldownSeconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() => _cooldown--);
-      if (_cooldown <= 0) timer.cancel();
+      _cooldown.value = (_cooldownSeconds - timer.tick).clamp(0, _cooldownSeconds);
+      if (_cooldown.value == 0) timer.cancel();
     });
   }
 
   Future<void> _send() async {
+    if (_loading || _cooldown.value > 0) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
@@ -87,7 +88,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final emailError = _submitted ? AuthValidators.email(_email.text) : null;
-    final canSend = !_loading && _cooldown <= 0;
 
     return AuthScaffold(
       showBack: true,
@@ -107,8 +107,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           textInputAction: TextInputAction.done,
           errorText: emailError,
           enabled: !_loading,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => canSend ? _send() : null,
+          onChanged: (_) {
+            if (_submitted) setState(() {});
+          },
+          onSubmitted: (_) => _send(),
         ),
         if (_sent) ...[
           const SizedBox(height: AppSpace.s13),
@@ -124,12 +126,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           AuthMessage(message: _error!),
         ],
         const SizedBox(height: AppSpace.s21),
-        AyreButton(
-          label: _cooldown > 0
-              ? 'Resend in ${_cooldown}s'
-              : (_sent ? 'Resend link' : 'Send reset link'),
-          busy: _loading,
-          onPressed: canSend ? _send : null,
+        ValueListenableBuilder(
+          valueListenable: _cooldown,
+          builder: (_, seconds, _) => AyreButton(
+            label: seconds > 0
+                ? 'Resend in ${seconds}s'
+                : (_sent ? 'Resend link' : 'Send reset link'),
+            busy: _loading,
+            onPressed: seconds == 0 ? _send : null,
+          ),
         ),
         const SizedBox(height: AppSpace.s13),
         AyreButton(

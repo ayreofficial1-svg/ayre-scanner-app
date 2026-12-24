@@ -3,6 +3,29 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'ayre_icons.dart';
 
+/// Keep a pending action the size of its original label, even when wrapped
+/// at a large text size. The button supplies the accessible progress label.
+class AyreActionContent extends StatelessWidget {
+  const AyreActionContent({super.key, required this.busy, required this.child});
+
+  final bool busy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!busy) return child;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 0, child: child),
+        const Positioned.fill(
+          child: Center(child: AyreBusyIndicator(size: 18, strokeWidth: 2)),
+        ),
+      ],
+    );
+  }
+}
+
 /// An indeterminate wait. Keep the announcement and footprint even when
 /// movement is disabled, without reporting a made-up percentage.
 class AyreBusyIndicator extends StatelessWidget {

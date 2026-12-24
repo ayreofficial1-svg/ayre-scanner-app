@@ -326,7 +326,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
         RiskResult('Result per unit at expiry', signedLabMoney(result)),
         ChartDrawOn(
           key: ValueKey(_type),
-          builder: (_, t) => RiskPlot(
+          builder: (_, progress) => RiskPlot(
             series: [
               RiskSeries(
                 prices,
@@ -343,7 +343,7 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
             square: Offset(_strike - _low, -_premium),
             diamond: Offset(breakEven - _low, 0),
             highlightLoss: true,
-            reveal: t,
+            entrance: progress,
             cursor: (_expiryPrice - _low) / (_high - _low),
             pointLabel: (index) =>
                 'Underlying price ${labMoney(_low + index)}. Result per unit',

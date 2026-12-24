@@ -136,7 +136,7 @@ class _DockItems extends StatelessWidget {
                 width: AyreNavMetrics.markerWidth,
                 height: AyreNavMetrics.markerHeight,
                 child: AnimatedSlide(
-                  key: ValueKey((slotWidth, direction)),
+                  key: ValueKey((slotWidth, direction, reduceMotion)),
                   offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
                   duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
                   curve: AppMotion.ease,
@@ -269,7 +269,7 @@ class AyreNavRail extends StatelessWidget {
                   width: AyreNavMetrics.markerHeight,
                   height: AyreNavMetrics.slotHeight,
                   child: AnimatedSlide(
-                    key: ValueKey(itemHeight),
+                    key: ValueKey((itemHeight, duration)),
                     duration: duration,
                     curve: AppMotion.ease,
                     offset: Offset(
