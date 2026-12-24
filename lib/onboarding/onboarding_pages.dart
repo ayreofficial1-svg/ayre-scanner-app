@@ -26,7 +26,7 @@ class OnboardingPage extends StatefulWidget {
 
 class _OnboardingPageState extends State<OnboardingPage>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
-  late final _reveal = AnimationController(vsync: this, duration: AppMotion.rangeDraw);
+  late final _reveal = AnimationController(vsync: this, duration: AppMotion.pageTransition);
 
   @override
   bool get wantKeepAlive => true;
@@ -40,11 +40,14 @@ class _OnboardingPageState extends State<OnboardingPage>
   @override
   void didUpdateWidget(OnboardingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) _revealWhenVisible();
+    if (widget.active != oldWidget.active) _revealWhenVisible();
   }
 
   void _revealWhenVisible() {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    // The page stays alive for back navigation. Finish an interrupted reveal
+    // once so a quick swipe cannot leave an offscreen animation running.
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (!widget.active && _reveal.isAnimating)) {
       _reveal.value = 1;
     } else if (widget.active && _reveal.isDismissed) {
       _reveal.forward();

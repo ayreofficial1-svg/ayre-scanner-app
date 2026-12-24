@@ -4,7 +4,10 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../theme/app_theme.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
+import 'busy_indicator.dart';
 import 'pressable_scale.dart';
+
+export 'busy_indicator.dart';
 
 /// What a data section is currently showing. Every data-driven surface in the
 /// app resolves to exactly one of these, and each section resolves its own —
@@ -150,6 +153,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -163,6 +167,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = true,
@@ -177,6 +182,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -190,6 +196,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -203,6 +210,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -217,6 +225,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -230,6 +239,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = true,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -243,6 +253,7 @@ class StatePanel extends StatelessWidget {
     this.glyph,
     this.compact = false,
     this.onRetry,
+    this.retrying = false,
     this.action,
     this.retryLabel,
     this.pullToRefreshHint = false,
@@ -266,6 +277,7 @@ class StatePanel extends StatelessWidget {
 
   /// An explicit action, for surfaces with no natural pull-to-refresh.
   final VoidCallback? onRetry;
+  final bool retrying;
 
   /// Overrides [StatePreset.action]. Use where the button genuinely does
   /// something other than what the preset implies.
@@ -335,6 +347,7 @@ class StatePanel extends StatelessWidget {
                     : AyreGlyph.refresh,
                 kind: AyreButtonKind.outline,
                 expand: false,
+                busy: retrying,
                 onPressed: onRetry,
               ),
             ] else if (pullToRefreshHint) ...[
@@ -375,6 +388,7 @@ class CalmStatePanel extends StatelessWidget {
     required this.message,
     this.preset = StatePreset.empty,
     this.onRetry,
+    this.retrying = false,
     this.illustration,
   });
 
@@ -384,6 +398,7 @@ class CalmStatePanel extends StatelessWidget {
     required this.headline,
     required this.message,
     this.onRetry,
+    this.retrying = false,
     this.illustration,
   }) : preset = StatePreset.empty;
 
@@ -393,6 +408,7 @@ class CalmStatePanel extends StatelessWidget {
     required this.headline,
     required this.message,
     this.onRetry,
+    this.retrying = false,
   }) : preset = StatePreset.failed,
        illustration = null;
 
@@ -403,6 +419,7 @@ class CalmStatePanel extends StatelessWidget {
 
   /// Shown as the circular refresh control when non-null.
   final VoidCallback? onRetry;
+  final bool retrying;
 
   @override
   Widget build(BuildContext context) {
@@ -446,12 +463,24 @@ class CalmStatePanel extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               const SizedBox(height: AppSpace.s13),
-              _RefreshDot(
-                label: preset == StatePreset.empty
-                    ? 'Refresh'
-                    : preset.action.label,
-                onTap: onRetry!,
-              ),
+              if (retrying)
+                const SizedBox.square(
+                  dimension: AppSpace.minTarget,
+                  child: Center(
+                    child: AyreBusyIndicator(
+                      semanticsLabel: 'Refreshing',
+                      size: 18,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              else
+                _RefreshDot(
+                  label: preset == StatePreset.empty
+                      ? 'Refresh'
+                      : preset.action.label,
+                  onTap: onRetry!,
+                ),
             ],
           ],
         ),

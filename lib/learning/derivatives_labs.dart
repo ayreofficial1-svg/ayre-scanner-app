@@ -451,6 +451,7 @@ class _TimeDecayLab extends StatelessWidget {
       LearnPlayback(
         autoPlay: true,
         duration: const Duration(seconds: 8),
+        steps: 30,
         builder: (context, t) {
           final elapsed = (30 * t).round();
           final left = 30 - elapsed;
@@ -464,6 +465,7 @@ class _TimeDecayLab extends StatelessWidget {
               RiskResult(
                 '$timeLabel · Time value per unit',
                 labMoney(_curve[elapsed], decimals: 2),
+                roll: false,
               ),
               ClipRRect(
                 borderRadius: AppShape.field,
@@ -610,20 +612,20 @@ class _LeverageLabState extends State<_LeverageLab> {
           ],
         ),
         if (_move != 0)
-          TweenAnimationBuilder<double>(
-            key: ValueKey(_pulse),
-            duration: MediaQuery.disableAnimationsOf(context) || _pulse == 0
-                ? Duration.zero
-                : AppMotion.chartDraw,
-            tween: Tween(begin: 0, end: 1),
-            builder: (_, t, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                RepaintBoundary(
-                  child: SizedBox(
-                    height: 56,
-                    child: CustomPaint(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              RepaintBoundary(
+                child: SizedBox(
+                  height: 56,
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(_pulse),
+                    duration: MediaQuery.disableAnimationsOf(context) || _pulse == 0
+                        ? Duration.zero
+                        : AppMotion.chartDraw,
+                    tween: Tween(begin: 0, end: 1),
+                    builder: (_, t, _) => CustomPaint(
                       painter: _Ripple(
                         t,
                         _move > 0 ? colors.gain : colors.loss,
@@ -632,16 +634,16 @@ class _LeverageLabState extends State<_LeverageLab> {
                     ),
                   ),
                 ),
-                Semantics(
-                  liveRegion: true,
-                  child: AyreText(
-                    '${_move < 0 ? 'Loss' : 'Gain'} ${signedLabMoney(_move * units)} · '
-                    '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
-                    style: colors.label,
-                  ),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: AyreText(
+                  '${_move < 0 ? 'Loss' : 'Gain'} ${signedLabMoney(_move * units)} · '
+                  '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
+                  style: colors.label,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         AyreSlider(
           title: 'Sample margin rate',

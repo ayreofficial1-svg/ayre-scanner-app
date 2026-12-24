@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
 import '../services/auth_validators.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
@@ -72,11 +72,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _loading = false;
         _sent = true;
       });
-      HapticFeedback.mediumImpact();
+      AppHaptics.success(context);
       _startCooldown();
     } on AuthFailure catch (e) {
       if (!mounted) return;
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
       setState(() {
         _loading = false;
         _error = e.message;

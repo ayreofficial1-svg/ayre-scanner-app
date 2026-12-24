@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/settings_store.dart';
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_sheet.dart';
 
@@ -43,6 +43,6 @@ Future<bool> confirmClearAlertHistory(BuildContext context) async {
   }
 
   await log.clear();
-  HapticFeedback.mediumImpact();
+  if (context.mounted) AppHaptics.success(context);
   return true;
 }

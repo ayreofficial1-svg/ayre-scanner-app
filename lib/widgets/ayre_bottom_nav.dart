@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_icons.dart';
 import 'ayre_nav_metrics.dart';
 
@@ -106,7 +107,9 @@ class _DockItems extends StatelessWidget {
               index: i,
               destination: kNavDestinations[i],
               selected: i == selectedIndex,
-              onTap: () => _handleTap(i, selectedIndex, onSelected, onReselected),
+              onTap: () => _handleTap(
+                context, i, selectedIndex, onSelected, onReselected,
+              ),
               labelHeight: labelHeight,
               vertical: false,
             ),
@@ -136,7 +139,7 @@ class _DockItems extends StatelessWidget {
                   key: ValueKey((slotWidth, direction)),
                   offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
                   duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
-                  curve: AppMotion.easeInOut,
+                  curve: AppMotion.ease,
                   child: ExcludeSemantics(
                     child: IgnorePointer(
                       child: Transform(
@@ -166,6 +169,7 @@ class _DockItems extends StatelessWidget {
 }
 
 void _handleTap(
+  BuildContext context,
   int index,
   int selectedIndex,
   ValueChanged<int> onSelected,
@@ -175,6 +179,7 @@ void _handleTap(
     onReselected?.call(index);
     return;
   }
+  AppHaptics.selection(context);
   onSelected(index);
 }
 
@@ -244,6 +249,7 @@ class AyreNavRail extends StatelessWidget {
                               destination: kNavDestinations[i],
                               selected: i == selectedIndex,
                               onTap: () => _handleTap(
+                                context,
                                 i,
                                 selectedIndex,
                                 onSelected,
@@ -265,7 +271,7 @@ class AyreNavRail extends StatelessWidget {
                   child: AnimatedSlide(
                     key: ValueKey(itemHeight),
                     duration: duration,
-                    curve: AppMotion.easeInOut,
+                    curve: AppMotion.ease,
                     offset: Offset(
                       0,
                       selectedIndex * (itemHeight + 2 * gap) /

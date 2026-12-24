@@ -43,8 +43,8 @@ class StoryChoice extends StatelessWidget {
               children: [
                 // Reserve the marker's width so toggling a choice doesn't
                 // push the next one to a new row under the learner's finger.
-                AnimatedOpacity(
-                  opacity: selected ? 1 : 0,
+                AnimatedScale(
+                  scale: selected ? 1 : 0,
                   duration: duration,
                   curve: AppMotion.ease,
                   child: Padding(

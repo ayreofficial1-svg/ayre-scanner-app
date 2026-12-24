@@ -297,6 +297,7 @@ class _ExpectancyLabState extends State<_ExpectancyLab> {
         ),
         LearnPlayback(
           key: ValueKey((_paths, _example)),
+          steps: length,
           autoPlay: true,
           duration: Duration(seconds: _example ? 4 : 6),
           builder: (context, t) {
@@ -677,6 +678,7 @@ class _CostDragLabState extends State<_CostDragLab> {
       children: [
         LearnPlayback(
           key: ValueKey((_editing, gross, amounts.join(','))),
+          steps: amounts.length,
           autoPlay: !_editing,
           duration: const Duration(milliseconds: 3200),
           builder: (context, t) => _CostWaterfall(
@@ -868,6 +870,7 @@ class _SmallSampleLabState extends State<_SmallSampleLab> {
       children: [
         LearnPlayback(
           key: ValueKey((_batches, _count)),
+          steps: _count,
           autoPlay: true,
           duration: Duration(seconds: _count == 10 ? 3 : 6),
           builder: (context, t) {

@@ -24,7 +24,7 @@ Future<void> showAppTutorial(
     barrierColor: AppTheme.transparent,
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : AppMotion.pageTransition,
+        : AppMotion.controlChange,
     pageBuilder: (_, _, _) => _Tutorial(shell: context, showTab: showTab),
   );
 }
@@ -98,11 +98,12 @@ class _TutorialState extends State<_Tutorial>
     with SingleTickerProviderStateMixin {
   late final _motion = AnimationController(
     vsync: this,
-    duration: AppMotion.pageTransition,
+    duration: AppMotion.expand,
     value: 1,
   );
   late final _in = _motion.drive(CurveTween(curve: AppMotion.ease));
   _Chapter _chapter = _Chapter.home;
+  _Chapter? _pending;
   Rect? _spot;
   Rect? _previous;
   (Size, MediaQueryData)? _viewport;
@@ -124,25 +125,50 @@ class _TutorialState extends State<_Tutorial>
   }
 
   void _go(int index) {
-    if (_closing || !_ready || index < 0 || !widget.shell.mounted) return;
+    if (_closing || !_ready || _pending != null || index < 0 || !widget.shell.mounted) {
+      return;
+    }
     if (index == _Chapter.values.length) {
       _close();
       return;
     }
     final next = _Chapter.values[index];
+    _pending = next;
     if (next.tab != _chapter.tab) widget.showTab(next.tab);
-    setState(() {
-      _previous = _spot;
-      _spot = null;
-      _chapter = next;
-    });
-    if (!MediaQuery.disableAnimationsOf(context)) _motion.forward(from: 0);
+    if (next.target == null) {
+      _commit(null);
+      return;
+    }
+    // Keep the current card and spotlight in place while the next target
+    // is measured. Moving within one tab might not schedule a frame itself.
     _measureAfterLayout();
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _commit(Rect? spot) {
+    final next = _pending;
+    final animate = next != null && !MediaQuery.disableAnimationsOf(context);
+    final current = _spot;
+    setState(() {
+      _previous = animate && current != null
+          ? _spotFrame(current, _previous, _in.value)
+          : null;
+      _spot = spot;
+      if (next != null) _chapter = next;
+      _pending = null;
+      _ready = true;
+    });
+    if (animate) {
+      _motion.forward(from: 0);
+    } else if (_motion.isAnimating) {
+      _motion.value = 1;
+    }
   }
 
   void _close() {
     if (_closing || ModalRoute.of(context)?.isCurrent != true) return;
     _closing = true;
+    _generation++;
     Navigator.of(context).pop();
   }
 
@@ -150,8 +176,7 @@ class _TutorialState extends State<_Tutorial>
   // A mast used only to determine height can carry the same key as the bell.
   void _measureAfterLayout() {
     final generation = ++_generation;
-    final key = _chapter.target;
-    _ready = key == null;
+    final key = (_pending ?? _chapter).target;
     if (key == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || generation != _generation) return;
@@ -176,7 +201,7 @@ class _TutorialState extends State<_Tutorial>
       widget.shell.visitChildElements(visit);
       final target = found;
       if (target == null) {
-        setState(() => _ready = true);
+        _commit(null);
         return;
       }
       // The side rail on short landscape windows can itself be scrolled.
@@ -198,10 +223,7 @@ class _TutorialState extends State<_Tutorial>
         );
         if (rect.isFinite && !rect.isEmpty) spot = rect.inflate(AppSpace.xxs);
       }
-      setState(() {
-        _spot = spot;
-        _ready = true;
-      });
+      _commit(spot);
     });
   }
 
@@ -230,6 +252,7 @@ class _TutorialState extends State<_Tutorial>
                 if (_viewport != (size, media)) {
                   _viewport = (size, media);
                   _previous = _spot = null;
+                  _ready = (_pending ?? _chapter).target == null;
                   _measureAfterLayout();
                 }
                 final safe = media.padding.deflateRect(
@@ -246,7 +269,7 @@ class _TutorialState extends State<_Tutorial>
                   fit: StackFit.expand,
                   children: [
                     CustomPaint(
-                      painter: _Spotlight(t, layout, _previous, _motion),
+                      painter: _Spotlight(t, layout, _previous, _in),
                     ),
                     // This proxy receives the tap inside the clear window.
                     // The equivalent named action in the panel is the single
@@ -274,7 +297,7 @@ class _TutorialState extends State<_Tutorial>
                             opacity: _in,
                             child: SlideTransition(
                               position: Tween(
-                                begin: layout.direction * -.05,
+                                begin: layout.direction * -.025,
                                 end: Offset.zero,
                               ).animate(_in),
                               child: _CoachCard(
@@ -405,8 +428,10 @@ class _CoachCard extends StatelessWidget {
                   flex: 2,
                   child: AspectRatio(
                     aspectRatio: 1.5,
-                    child: CustomPaint(
-                      painter: _Illustration(t, chapter, reveal),
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _Illustration(t, chapter, reveal),
+                      ),
                     ),
                   ),
                 ),
@@ -450,27 +475,21 @@ class _CoachCard extends StatelessWidget {
               child: Text(chapter.title, style: AppTypo.sectionTitle(t)),
             ),
             if (isAlert)
-              SlideTransition(
-                position: Tween(
-                  begin: const Offset(0, -.14),
-                  end: Offset.zero,
-                ).animate(reveal),
-                child: InkPanel(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s13,
-                    vertical: AppSpace.s8,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpace.xxs,
-                    children: [
-                      Text(
-                        'Fictional alert',
-                        style: AppTypo.fieldLabel(t, color: t.accentInk),
-                      ),
-                      AyreText(example, style: AppTypo.bodyStrong(t)),
-                    ],
-                  ),
+              InkPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s13,
+                  vertical: AppSpace.s8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpace.xxs,
+                  children: [
+                    Text(
+                      'Fictional alert',
+                      style: AppTypo.fieldLabel(t, color: t.accentInk),
+                    ),
+                    AyreText(example, style: AppTypo.bodyStrong(t)),
+                  ],
                 ),
               ),
             AyreText(chapter.body, style: AppTypo.reading(t)),
@@ -504,6 +523,15 @@ class _CoachCard extends StatelessWidget {
   }
 }
 
+// Use the same position when redirecting a moving spotlight. Across the
+// screen, reveal in place to avoid highlighting unrelated controls.
+Rect _spotFrame(Rect target, Rect? old, double v) {
+  if (old != null && (target.center - old.center).distance < 220) {
+    return Rect.lerp(old, target, v)!;
+  }
+  return target.deflate(6 * (1 - v));
+}
+
 class _Spotlight extends CustomPainter {
   _Spotlight(this.t, this.layout, this.previous, this.motion)
       : super(repaint: motion);
@@ -524,12 +552,7 @@ class _Spotlight extends CustomPainter {
       return;
     }
 
-    // Glide between adjacent destinations. Across the whole screen a fresh
-    // reveal avoids briefly highlighting unrelated content on the way.
-    final old = previous;
-    final v = AppMotion.ease.transform(motion.value);
-    final near = old != null && (target.center - old.center).distance < 220;
-    final rect = near ? Rect.lerp(old, target, v)! : target.deflate(6 * (1 - v));
+    final rect = _spotFrame(target, previous, motion.value);
     final opening = RRect.fromRectAndRadius(
       rect,
       const Radius.circular(AppRadius.control),
@@ -544,19 +567,10 @@ class _Spotlight extends CustomPainter {
       ..strokeWidth = 2.5
       ..color = t.highlight;
     canvas.drawRRect(opening, stroke);
-    if (v < 1) {
-      canvas.drawRRect(
-        opening.inflate(8 * v),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = t.highlight.withValues(alpha: .65 * (1 - v)),
-      );
-    }
     final dir = layout.direction;
     final normal = Offset(-dir.dy, dir.dx);
     final tip = rect.center + dir * (
-      (dir.dx == 0 ? rect.height : rect.width) / 2 + 8 + (1 - v) * 5
+      (dir.dx == 0 ? rect.height : rect.width) / 2 + 8
     );
     final tail = tip + dir * 6;
     canvas.drawLine(tail - normal * 6, tip, stroke);

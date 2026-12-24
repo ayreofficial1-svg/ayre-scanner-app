@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/account_session.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
@@ -50,10 +50,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     });
     try {
       await AccountSession.deleteAccount(password: _password.text);
-      HapticFeedback.heavyImpact();
+      if (mounted) AppHaptics.success(context);
     } on AuthFailure catch (e) {
       if (!mounted) return;
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
       setState(() {
         _busy = false;
         _error = e.message;

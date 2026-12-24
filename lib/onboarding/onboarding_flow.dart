@@ -40,12 +40,28 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   int get _total => _replay ? 3 : 4;
   int _index = 0;
   bool _accountOpen = false;
-  bool _moving = false;
+  int? _destination;
+  bool get _moving => _destination != null;
   bool _finished = false;
   bool _registering = false;
   bool _requestedOffer = false;
   bool _checkingOffer = true;
   double _drag = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) || !_pages.hasClients) return;
+    // Finish a button transition or settle a drag if the setting changes
+    // while the pages are in motion. Jump after PageView updates its physics.
+    final destination = _destination ?? _index;
+    if (!_moving && !_pages.position.isScrollingNotifier.value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pages.hasClients && MediaQuery.disableAnimationsOf(context)) {
+        _pages.jumpToPage(destination);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -78,21 +94,24 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   Future<void> _go(int page) async {
-    if (_moving ||
+    if (_destination == page ||
         _registering ||
         !_pages.hasClients ||
         _finished ||
         page < 0 ||
         page >= _total ||
-        page == _index) {
+        (page == _index && !_moving)) {
       return;
     }
     if (MediaQuery.disableAnimationsOf(context) || (_index - page).abs() > 1) {
       // Skip goes straight to plans without announcing extra pages.
+      _destination = null;
       _pages.jumpToPage(page);
       return;
     }
-    _moving = true;
+    // Back and Skip can redirect an in-flight transition. An interrupted
+    // animation completes its Future too, so only clear its own destination.
+    _destination = page;
     try {
       await _pages.animateToPage(
         page,
@@ -100,7 +119,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         curve: AppMotion.easeInOut,
       );
     } finally {
-      _moving = false;
+      if (_destination == page) _destination = null;
     }
   }
 
@@ -240,6 +259,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   _Navigation(
                     page: _index,
                     total: _total,
+                    pages: reduced ? null : _pages,
                     onBack: _back,
                     onAction: _index == 3
                         ? () => _finish()
@@ -301,12 +321,14 @@ class _Navigation extends StatelessWidget {
   const _Navigation({
     required this.page,
     required this.total,
+    required this.pages,
     required this.onBack,
     required this.onAction,
   });
 
   final int page;
   final int total;
+  final PageController? pages;
   final VoidCallback onBack;
   final VoidCallback onAction;
 
@@ -314,9 +336,6 @@ class _Navigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ink = t.mast.ink;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.controlChange;
     final action = page == 3
         ? 'Sign in'
         : total == 3
@@ -340,24 +359,13 @@ class _Navigation extends StatelessWidget {
               children: [
                 Semantics(
                   label: 'Step ${page + 1} of $total',
-                  child: Row(
-                    spacing: AppSpace.xxs,
-                    children: [
-                      for (var i = 0; i < total; i++)
-                        Expanded(
-                          child: AnimatedContainer(
-                            curve: AppMotion.ease,
-                            duration: duration,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: i == page
-                                  ? t.notch
-                                  : ink.withValues(alpha: i < page ? .88 : .24),
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                          ),
-                        ),
-                    ],
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: const Size.fromHeight(3),
+                      painter: _StepTrack(
+                        pages, page, total, t, Directionality.of(context),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
@@ -408,4 +416,48 @@ class _Navigation extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The notch follows the actual drag, including a reversal before release.
+/// Only this thin strip repaints. Semantics stays on the current whole page.
+class _StepTrack extends CustomPainter {
+  _StepTrack(this.pages, this.page, this.total, this.t, this.direction)
+      : super(repaint: pages);
+
+  final PageController? pages;
+  final int page;
+  final int total;
+  final AppThemeTokens t;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gap = AppSpace.xxs;
+    final width = (size.width - gap * (total - 1)) / total;
+    if (width <= 0) return;
+    final controller = pages;
+    final position = controller != null && controller.positions.length == 1
+        ? controller.page ?? page.toDouble()
+        : page.toDouble();
+    final done = t.mast.ink.withValues(alpha: .88);
+    final upcoming = t.mast.ink.withValues(alpha: .24);
+    final paint = Paint();
+    RRect segment(double index) {
+      final slot = direction == TextDirection.ltr ? index : total - 1.0 - index;
+      final rect = Rect.fromLTWH(slot * (width + gap), 0, width, size.height);
+      return RRect.fromRectAndRadius(rect, const Radius.circular(1.5));
+    }
+
+    // The travelling segment covers the background at each handoff.
+    for (var i = 0; i < total; i++) {
+      if (i == position) continue;
+      canvas.drawRRect(segment(i.toDouble()), paint..color = i < position ? done : upcoming);
+    }
+    canvas.drawRRect(segment(position), paint..color = t.notch);
+  }
+
+  @override
+  bool shouldRepaint(_StepTrack old) =>
+      pages != old.pages || page != old.page || total != old.total ||
+      t != old.t || direction != old.direction;
 }

@@ -494,8 +494,8 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                   ),
                   AppMotion.resize(
                     context,
-                    duration: const Duration(milliseconds: 210),
-                    curve: Curves.linear,
+                    duration: AppMotion.controlChange,
+                    curve: AppMotion.ease,
                     alignment: Alignment.topCenter,
                     child: _picked != i
                         ? const SizedBox.shrink()
@@ -1558,10 +1558,11 @@ class _TaxGuideState extends State<_TaxGuide> {
         ),
         Semantics(
           liveRegion: true,
-          child: AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+          child: AppMotion.resize(
+            context,
+            duration: AppMotion.controlChange,
+            curve: AppMotion.ease,
+            alignment: Alignment.topCenter,
             child: Column(
               key: ValueKey(_business),
               crossAxisAlignment: CrossAxisAlignment.stretch,

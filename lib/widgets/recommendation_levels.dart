@@ -493,7 +493,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                     ? _RiskRewardDetails(
                         rewardRatio: widget.rewardRatio,
                         gain: spokenGain,
-                        animate: widget.animateDial && !reduced,
+                        animate: open && widget.animateDial && !reduced,
                       )
                     : const SizedBox.shrink(),
               ),

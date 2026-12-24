@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../onboarding/plan_choice.dart';
 import '../services/subscription_config.dart' show kEntitlementResolveTimeout;
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
@@ -100,7 +100,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _confirm(String text) {
     if (_confirmation != null) return;
-    HapticFeedback.mediumImpact();
+    AppHaptics.success(context);
     setState(() => _confirmation = text);
     Future<void>.delayed(const Duration(milliseconds: 1400), () {
       if (mounted && ModalRoute.isCurrentOf(context) == true) {
@@ -156,7 +156,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.failed &&
         outcome.failure?.silent != true) {
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
       setState(() {
         _message =
             outcome.failure?.message ?? SubscriptionFailure.unknownMessage;
@@ -181,7 +181,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _message = restoreOutcomeMessage(outcome);
         });
       case SubscriptionOutcomeKind.failed:
-        if (outcome.failure?.silent != true) HapticFeedback.heavyImpact();
+        if (outcome.failure?.silent != true) AppHaptics.error(context);
         setState(() {
           _restoreIntent = false;
           if (outcome.failure?.silent != true) {

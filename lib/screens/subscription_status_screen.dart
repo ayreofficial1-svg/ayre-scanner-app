@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/subscription_config.dart';
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
@@ -71,10 +71,10 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
     final outcome = await _service.restore();
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
-      HapticFeedback.mediumImpact();
+      AppHaptics.success(context);
     } else if (outcome.kind == SubscriptionOutcomeKind.failed &&
         outcome.failure?.silent != true) {
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
     }
     final message = restoreOutcomeMessage(outcome);
     if (message != null) _toast(message);

@@ -379,7 +379,6 @@ class RiskResult extends StatelessWidget {
               fontSize: 30,
               fontWeight: FontWeight.w700,
             );
-            final width = singleLineTextWidth(context, value, style);
             return Figure(
               value,
               color: colors.ink,
@@ -387,8 +386,8 @@ class RiskResult extends StatelessWidget {
               fontSize: 30,
               roll:
                   roll &&
-                  width < constraints.maxWidth &&
-                  !MediaQuery.disableAnimationsOf(context),
+                  !MediaQuery.disableAnimationsOf(context) &&
+                  singleLineTextWidth(context, value, style) < constraints.maxWidth,
             );
           },
         ),

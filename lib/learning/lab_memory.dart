@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart' show AppMotion;
 import 'learning_repository.dart';
 
 /// Separate controls with the same name when a published page contains more
@@ -104,6 +105,7 @@ class _LabMemoryState extends State<LabMemory> with WidgetsBindingObserver {
             const SnackBar(
               content: Text('Couldn’t save the exercise on this device.'),
             ),
+            snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
           );
         }
       }),

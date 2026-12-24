@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/ayre_icons.dart';
 import 'learn_design.dart';
 import 'lesson_models.dart';
 
@@ -30,11 +31,13 @@ class QuestionPanel extends StatefulWidget {
 
 class _QuestionPanelState extends State<QuestionPanel> {
   final _answer = GlobalKey();
+  bool _answeredHere = false;
 
   @override
   void didUpdateWidget(QuestionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.response != null || widget.response == null) return;
+    _answeredHere = true;
     // With enlarged type the final option can be a full screen below the
     // prompt. Keep the feedback in view when it replaces the options.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,9 +121,33 @@ class _QuestionPanelState extends State<QuestionPanel> {
                       'Your answer · ${plainLessonText(q.options[choice])}',
                       style: c.meta,
                     ),
-                  AyreText(
-                    '$outcome · ${plainLessonText(q.options[q.answer])}',
-                    style: c.label.copyWith(color: c.forest),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(
+                          begin: _answeredHere ? .75 : 1,
+                          end: 1,
+                        ),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : AppMotion.buttonPress,
+                        curve: AppMotion.ease,
+                        builder: (_, scale, child) =>
+                            Transform.scale(scale: scale, child: child),
+                        child: AyreIcon(
+                          right ? AyreGlyph.check : AyreGlyph.insights,
+                          color: c.forest,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AyreText(
+                          '$outcome · ${plainLessonText(q.options[q.answer])}',
+                          style: c.label.copyWith(color: c.forest),
+                        ),
+                      ),
+                    ],
                   ),
                   AyreText(plainLessonText(q.explanation), style: c.reading),
                 ],

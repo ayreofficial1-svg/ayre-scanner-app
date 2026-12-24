@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show lerpDuration;
 import 'package:flutter/material.dart';
 
 import '../services/market_models.dart' show InsightNote;
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'finance_icons.dart';
 import 'responsive.dart';
@@ -21,13 +23,68 @@ class AyreInsightCarousel extends StatefulWidget {
   State<AyreInsightCarousel> createState() => _AyreInsightCarouselState();
 }
 
-class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
-  int _index = 0;
+class _AyreInsightCarouselState extends State<AyreInsightCarousel>
+    with SingleTickerProviderStateMixin {
+  // An unwrapped page number lets either edge lead directly to its neighbour.
+  // The same timeline drives the text and the page indicators.
+  late final _page = AnimationController.unbounded(vsync: this);
+  int _target = 0;
+  double? _dragPage;
+  bool _reduced = false;
 
-  int _resolved(int count) => _index < count ? _index : 0;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduced) _page.value = _target.toDouble();
+  }
 
-  void _step(int delta, int count) {
-    setState(() => _index = (_resolved(count) + delta + count) % count);
+  @override
+  void didUpdateWidget(AyreInsightCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.notes.length.clamp(1, AyreInsightCarousel.maxNotes).toInt();
+    final after = widget.notes.length.clamp(1, AyreInsightCarousel.maxNotes).toInt();
+    if (before == after) return;
+    _dragPage = null;
+    _target %= before;
+    if (_target >= after) _target = 0;
+    _page.value = _target.toDouble();
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  void _settle(int target) {
+    _dragPage = null;
+    if (_target != target) {
+      setState(() => _target = target);
+      AppHaptics.selection(context);
+    }
+    final end = _target.toDouble();
+    if (_reduced) {
+      _page.value = end;
+      return;
+    }
+    final distance = (end - _page.value).abs().clamp(0.0, 1.0).toDouble();
+    _page.animateTo(
+      end,
+      duration: lerpDuration(AppMotion.pressIn, AppMotion.expand, distance),
+      curve: AppMotion.ease,
+    );
+  }
+
+  void _finishDrag(double velocity) {
+    final page = _dragPage;
+    if (page == null) return;
+    final delta = page - _target;
+    // A slow, deliberate drag works too. Reversing a flick cancels the
+    // change instead of jumping across the current note to an unseen one.
+    final flick = velocity.abs() >= 300;
+    final commit = flick ? delta * velocity > 0 : delta.abs() >= .25;
+    _settle(_target + (commit ? delta.sign.toInt() : 0));
   }
 
   @override
@@ -43,19 +100,40 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
     // A card divider is too faint to serve as a small page indicator.
     final inactiveDot = t.fieldBorder;
     final count = notes.length;
-    final index = _resolved(count);
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.controlChange;
+    final index = _target % count;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final direction = rtl ? -1.0 : 1.0;
+    final inset = AppBreakpoints.isCompact(context) ? AppSpace.s13 : AppSpace.s21;
 
     return AyreCard(
       padding: EdgeInsets.zero,
       child: GestureDetector(
-        onHorizontalDragEnd: count < 2
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true, // Both actions have labelled buttons.
+        onHorizontalDragStart: count < 2
+            ? null
+            : (_) {
+                _page.stop();
+                _dragPage = _page.value;
+              },
+        onHorizontalDragUpdate: count < 2
             ? null
             : (details) {
-                final velocity = details.primaryVelocity ?? 0;
-                if (velocity.abs() > 200) _step(velocity < 0 ? 1 : -1, count);
+                final start = _dragPage;
+                if (start == null) return;
+                final width = (context.size?.width ?? 0) - 2 * inset + AppSpace.sm;
+                if (width <= 0) return;
+                final next = start - direction * details.delta.dx / width;
+                _dragPage = next.clamp(_target - 1.0, _target + 1.0).toDouble();
+                if (!_reduced) _page.value = _dragPage!;
+              },
+        onHorizontalDragEnd: count < 2
+            ? null
+            : (details) => _finishDrag(-direction * (details.primaryVelocity ?? 0)),
+        onHorizontalDragCancel: count < 2
+            ? null
+            : () {
+                if (_dragPage != null) _settle(_target);
               },
         child: Stack(
           children: [
@@ -71,36 +149,50 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
             ),
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: AppBreakpoints.isCompact(context)
-                    ? AppSpace.s13
-                    : AppSpace.s21,
+                horizontal: inset,
                 vertical: AppSpace.s21,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Stack(
-                    children: [
-                      for (var i = 0; i < count; i++)
-                        AnimatedOpacity(
-                          duration: duration,
-                          curve: AppMotion.easeInOut,
-                          opacity: i == index ? 1 : 0,
-                          child: ExcludeFocus(
-                            excluding: i != index,
-                            child: ExcludeSemantics(
-                              excluding: i != index,
-                              child: IgnorePointer(
-                                ignoring: i != index,
-                                child: _Page(
-                                  note: notes[i],
-                                  onReadMore: () => widget.onReadMore(notes[i]),
+                  // Size once to the tallest note, even at large text sizes.
+                  // During a drag only the transforms change, never the type.
+                  ClipRect(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) => Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          for (var i = 0; i < count; i++)
+                            AnimatedBuilder(
+                              animation: _page,
+                              builder: (_, child) {
+                                final dx = _distance(i, count, _page.value);
+                                final width = bounds.maxWidth + AppSpace.sm;
+                                return Opacity(
+                                  opacity: dx.abs() < 1 ? 1 : 0,
+                                  child: Transform.translate(
+                                    offset: Offset(dx * direction * width, 0),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: ExcludeFocus(
+                                excluding: i != index,
+                                child: ExcludeSemantics(
+                                  excluding: i != index,
+                                  child: IgnorePointer(
+                                    ignoring: i != index,
+                                    child: _Page(
+                                      note: notes[i],
+                                      onReadMore: () => widget.onReadMore(notes[i]),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                   if (count > 1) ...[
                     const SizedBox(height: AppSpace.s8),
@@ -112,25 +204,9 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                         Semantics(
                           liveRegion: true,
                           label: 'Note ${index + 1} of $count',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (var i = 0; i < count; i++)
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween<double>(end: i == index ? 1 : 0),
-                                  duration: duration,
-                                  curve: AppMotion.easeInOut,
-                                  builder: (_, selection, _) => Container(
-                                    width: 8 + 26 * selection,
-                                    height: 8,
-                                    margin: const EdgeInsetsDirectional.only(end: 5),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(4),
-                                      color: Color.lerp(inactiveDot, t.accent, selection),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          child: CustomPaint(
+                            size: Size(count * 13.0 + 26, 8),
+                            painter: _NoteDots(_page, count, rtl, inactiveDot, t.accent),
                           ),
                         ),
                         Row(
@@ -138,20 +214,21 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
                           children: [
                             IconButton(
                               tooltip: 'Previous note',
-                              onPressed: () => _step(-1, count),
+                              onPressed: () => _settle(_target - 1),
                               icon: FinanceIcon(
                                 FinanceGlyph.chevron,
                                 color: t.accentInk,
-                                quarterTurns: 2,
+                                quarterTurns: rtl ? 0 : 2,
                                 size: 20,
                               ),
                             ),
                             IconButton(
                               tooltip: 'Next note',
-                              onPressed: () => _step(1, count),
+                              onPressed: () => _settle(_target + 1),
                               icon: FinanceIcon(
                                 FinanceGlyph.chevron,
                                 color: t.accentInk,
+                                quarterTurns: rtl ? 2 : 0,
                                 size: 20,
                               ),
                             ),
@@ -168,6 +245,43 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel> {
       ),
     );
   }
+}
+
+/// Signed distance to the nearest copy of an item in the circular sequence.
+double _distance(int index, int count, double page) =>
+    (index - page + count / 2) % count - count / 2;
+
+class _NoteDots extends CustomPainter {
+  _NoteDots(this.page, this.count, this.rtl, this.idle, this.active)
+      : super(repaint: page);
+
+  final Animation<double> page;
+  final int count;
+  final bool rtl;
+  final Color idle;
+  final Color active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    var x = 0.0;
+    for (var i = 0; i < count; i++) {
+      final selected = (1 - _distance(i, count, page.value).abs())
+          .clamp(0.0, 1.0).toDouble();
+      final width = 8 + 26 * selected;
+      final rect = Rect.fromLTWH(rtl ? size.width - x - width : x, 0, width, 8);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+        paint..color = Color.lerp(idle, active, selected)!,
+      );
+      x += width + 5;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NoteDots old) =>
+      old.page != page || old.count != count || old.rtl != rtl ||
+      old.idle != idle || old.active != active;
 }
 
 class _Page extends StatelessWidget {

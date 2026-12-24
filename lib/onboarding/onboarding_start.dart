@@ -5,6 +5,7 @@ import '../screens/register_screen.dart';
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import 'onboarding_plans.dart';
 import 'plan_choice.dart';
@@ -50,6 +51,21 @@ class _OnboardingStartState extends State<OnboardingStart>
     if (oldWidget.accountOpen) _visitedAccount = true;
   }
 
+  void _select(PlanChoice? next) {
+    if (_choice == next) return;
+    AppHaptics.selection(context);
+    setState(() {
+      _choice = next;
+      if (next == null) _alerts = false;
+    });
+  }
+
+  void _setAlerts(bool value) {
+    if (_alerts == value) return;
+    AppHaptics.selection(context);
+    setState(() => _alerts = value);
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -74,6 +90,8 @@ class _OnboardingStartState extends State<OnboardingStart>
     };
     final changed = choice != null && selected == null;
     final canProceed = choice == null || (!changed && !loading);
+    final reveal = widget.accountOpen && !MediaQuery.disableAnimationsOf(context);
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
 
     // Do not build any fields until Continue. Retain the draft in memory
     // when the user returns to compare terms or reread a chapter.
@@ -81,26 +99,40 @@ class _OnboardingStartState extends State<OnboardingStart>
       index: widget.accountOpen ? 1 : 0,
       sizing: StackFit.expand,
       children: [
-        ExcludeFocus(
-          excluding: widget.accountOpen,
-          child: OnboardingPlans(
-            offers: offers,
-            selected: choice?.term,
-            changed: changed,
-            loading: loading,
-            preview: widget.preview,
-            onRetry: store?.loadPlans,
-            onSelected: (next) => setState(() {
-              _choice = next;
-              if (next == null) _alerts = false;
-            }),
-            onContinue: canProceed ? widget.onContinue : null,
+        TickerMode(
+          enabled: !widget.accountOpen,
+          child: ExcludeFocus(
+            excluding: widget.accountOpen,
+            child: OnboardingPlans(
+              offers: offers,
+              selected: choice?.term,
+              changed: changed,
+              loading: loading,
+              preview: widget.preview,
+              onRetry: store?.loadPlans,
+              onSelected: _select,
+              onContinue: canProceed ? widget.onContinue : null,
+            ),
           ),
         ),
         if (widget.accountOpen || _visitedAccount)
-          ExcludeFocus(
-            excluding: !widget.accountOpen,
-            child: _account(context, canProceed, selected),
+          TickerMode(
+            enabled: widget.accountOpen,
+            child: ExcludeFocus(
+              excluding: !widget.accountOpen,
+              // A small inset suggests the detail step without fading the
+              // form or retaining two visible, interactive layers.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 10, end: widget.accountOpen ? 0 : 10),
+                curve: AppMotion.ease,
+                duration: reveal ? AppMotion.controlChange : Duration.zero,
+                builder: (context, dx, child) => Transform.translate(
+                  offset: Offset(reveal ? direction * dx : 0, 0),
+                  child: child,
+                ),
+                child: _account(context, canProceed, selected),
+              ),
+            ),
           ),
       ],
     );
@@ -174,7 +206,7 @@ class _OnboardingStartState extends State<OnboardingStart>
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             excludeFromSemantics: true,
-                            onTap: busy ? null : () => setState(() => _alerts = !_alerts),
+                            onTap: busy ? null : () => _setAlerts(!_alerts),
                             child: Row(
                               children: [
                                 Expanded(
@@ -186,9 +218,7 @@ class _OnboardingStartState extends State<OnboardingStart>
                                 const SizedBox(width: AppSpace.sm),
                                 AyreSwitch(
                                   value: _alerts,
-                                  onChanged: busy
-                                      ? null
-                                      : (value) => setState(() => _alerts = value),
+                                  onChanged: busy ? null : _setAlerts,
                                 ),
                               ],
                             ),

@@ -17,9 +17,10 @@ class OnboardingProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.expand;
+    // Each coach card is keyed by chapter and enters as a unit. Its markers
+    // already appear at the right step, so they need no individual tickers.
+    final complete = Color.lerp(t.surface, t.accentInk, .72);
+    final upcoming = Color.lerp(t.hairline, t.fieldBorder, .56);
     return Semantics(
       container: true,
       label: 'Step ${page + 1} of $total',
@@ -28,23 +29,13 @@ class OnboardingProgress extends StatelessWidget {
         spacing: 6,
         children: [
           for (var i = 0; i < total; i++)
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: i == page ? 1 : 0),
-              duration: duration,
-              curve: AppMotion.easeInOut,
-              builder: (context, selection, _) {
-                final inactive = i < page
-                    ? Color.lerp(t.surface, t.accentInk, .72)
-                    : Color.lerp(t.hairline, t.fieldBorder, .56);
-                return Container(
-                  width: 14 + 22 * selection,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Color.lerp(inactive, t.progress, selection),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                );
-              },
+            Container(
+              width: i == page ? 36 : 14,
+              height: 5,
+              decoration: BoxDecoration(
+                color: i == page ? t.progress : (i < page ? complete : upcoming),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
             ),
         ],
       ),

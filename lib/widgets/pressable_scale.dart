@@ -34,19 +34,58 @@ class PressableScale extends StatefulWidget {
   State<PressableScale> createState() => _PressableScaleState();
 }
 
-class _PressableScaleState extends State<PressableScale> {
+class _PressableScaleState extends State<PressableScale>
+    with SingleTickerProviderStateMixin {
+  late final _amount = AnimationController(vsync: this);
+  bool _reduced = false;
   bool _pressed = false;
   bool _focused = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduced && _amount.isAnimating) _amount.value = _pressed ? 1 : 0;
+  }
+
+  @override
   void didUpdateWidget(PressableScale oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.onTap == null) _pressed = false;
+    if (widget.onTap == null && oldWidget.onTap != null) {
+      _pressed = false;
+      _amount.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
   }
 
   void _setPressed(bool value) {
     if (_pressed == value) return;
-    setState(() => _pressed = value);
+    _pressed = value;
+    if (_reduced) {
+      _amount.value = value ? 1 : 0;
+      return;
+    }
+    _amount.animateTo(
+      value ? 1 : 0,
+      duration: value ? AppMotion.pressIn : AppMotion.buttonPress,
+      curve: AppMotion.ease,
+    );
+  }
+
+  void _activate() {
+    // InkWell can resolve down and up in the same frame, particularly in
+    // a scrollable. Give committed short taps a visible release as well.
+    // Canceled drags never enter this path. Never delay the action.
+    if (!_reduced && _amount.value < 0.55) {
+      _amount.value = 0.55;
+      _amount.animateTo(0, duration: AppMotion.buttonPress, curve: AppMotion.ease);
+    }
+    widget.onTap?.call();
   }
 
   void _setFocused(bool value) {
@@ -59,8 +98,6 @@ class _PressableScaleState extends State<PressableScale> {
     final t = context.tokens;
     final radius = widget.shape ?? BorderRadius.circular(widget.borderRadius);
     final enabled = widget.onTap != null;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final pressed = enabled && _pressed;
 
     // The ring only shows for keyboard / switch-access focus, never after a
     // touch or mouse press.
@@ -69,16 +106,13 @@ class _PressableScaleState extends State<PressableScale> {
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
     final ink = widget.focusColor ?? t.accentInk;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: pressed ? 1 : 0),
-      duration: reduceMotion
-          ? Duration.zero
-          : (pressed ? AppMotion.pressIn : AppMotion.buttonPress),
-      curve: AppMotion.ease,
-      builder: (context, amount, child) {
+    return AnimatedBuilder(
+      animation: _amount,
+      builder: (context, child) {
+        final amount = _amount.value;
         // One timeline for tint and travel. The hit region stays full size.
         return Transform.scale(
-          scale: reduceMotion ? 1 : 1 - (1 - widget.scale) * amount,
+          scale: _reduced ? 1 : 1 - (1 - widget.scale) * amount,
           transformHitTests: false,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
@@ -94,11 +128,9 @@ class _PressableScaleState extends State<PressableScale> {
         );
       },
       child: Material(
-        color: AppTheme.transparent,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
-          onTap: widget.onTap,
+          onTap: enabled ? _activate : null,
           onHighlightChanged: enabled ? _setPressed : null,
           onFocusChange: _setFocused,
           borderRadius: radius,

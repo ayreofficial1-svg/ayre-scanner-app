@@ -7,6 +7,7 @@ import '../screens/privacy_policy_screen.dart';
 import '../screens/terms_screen.dart';
 import '../services/subscription_models.dart';
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'ayre_signals_section.dart';
@@ -155,7 +156,14 @@ class PlanOptions extends StatelessWidget {
             showTrial: sharedTrial == null,
             showTitle: plans.any((p) => p != plan && p.period == plan.period),
             saving: savingsVsMonthly(plan, baseline),
-            onTap: onSelect == null ? null : () => onSelect!(plan),
+            onTap: onSelect == null
+                ? null
+                : () {
+                    if (plan.selectionId != selected?.selectionId) {
+                      AppHaptics.selection(context);
+                    }
+                    onSelect!(plan);
+                  },
           ),
         ],
       ],
@@ -218,24 +226,7 @@ class _PlanOption extends StatelessWidget {
         radius: AppRadius.control,
         child: Row(
           children: [
-            AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : AppMotion.controlChange,
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? t.accent : AppTheme.transparent,
-                border: Border.all(
-                  color: selected ? t.accent : t.foregroundMuted,
-                  width: 1.5,
-                ),
-              ),
-              child: selected
-                  ? AyreIcon(AyreGlyph.check, size: 14, color: t.onAccent)
-                  : null,
-            ),
+            AyreSelectionMark(selected: selected),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(

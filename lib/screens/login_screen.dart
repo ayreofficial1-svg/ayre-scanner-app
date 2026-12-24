@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/auth_service.dart';
 import '../services/auth_validators.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_masthead.dart';
@@ -55,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
       TextInput.finishAutofillContext();
     } on AuthFailure catch (e) {
       if (!mounted) return;
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
       setState(() {
         _loading = false;
         _error = e.message;

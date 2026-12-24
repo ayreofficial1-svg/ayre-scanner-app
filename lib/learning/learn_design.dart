@@ -85,6 +85,31 @@ void showLearnPage(BuildContext context, Widget page) {
   Navigator.of(context).push(terminalRoute<void>(builder: (_) => page));
 }
 
+/// The fill changes on save. Only the glyph moves, keeping its tap target
+/// fixed. An already bookmarked item opens at rest.
+class LearnBookmarkIcon extends StatelessWidget {
+  const LearnBookmarkIcon({super.key, required this.saved, required this.color});
+
+  final bool saved;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = AyreIcon(AyreGlyph.bookmark, filled: saved, color: color);
+    if (MediaQuery.disableAnimationsOf(context)) return icon;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: saved ? 1 : 0),
+      duration: AppMotion.buttonPress,
+      curve: AppMotion.easeInOut,
+      builder: (_, t, child) => Transform.scale(
+        scale: 1 + .4 * t * (1 - t),
+        child: child,
+      ),
+      child: icon,
+    );
+  }
+}
+
 /// A compact forward action shared by lessons and flashcards. Keep the
 /// painted button small while retaining the full Material touch target.
 class LearnNextButton extends StatelessWidget {
@@ -484,6 +509,10 @@ class LearnBars extends StatelessWidget {
       scale ?? 0,
       (high, item) => math.max(high, item.value.abs()),
     );
+    final start = AlignmentDirectional.centerStart.resolve(Directionality.of(context));
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.controlChange;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -504,16 +533,13 @@ class LearnBars extends StatelessWidget {
               color: c.sunken,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(
-                  begin: 0,
                   end: maximum > 0 ? item.value.abs() / maximum : 0,
                 ),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 320),
-                curve: Curves.easeOutCubic,
-                builder: (_, fraction, bar) => FractionallySizedBox(
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: fraction,
+                duration: duration,
+                curve: AppMotion.ease,
+                builder: (_, fraction, bar) => Transform.scale(
+                  alignment: start,
+                  scaleX: fraction,
                   child: bar,
                 ),
                 child: ColoredBox(
@@ -537,12 +563,16 @@ class LearnPlayback extends StatefulWidget {
     required this.builder,
     this.duration = const Duration(seconds: 4),
     this.autoPlay = false,
+    this.steps,
     this.onComplete,
-  });
+  }) : assert(steps == null || steps > 0);
 
   final Widget Function(BuildContext, double) builder;
   final Duration duration;
   final bool autoPlay;
+  /// For charts that advance in whole trades, days, or flips. Continuous
+  /// illustrations leave this unset and still draw every frame.
+  final int? steps;
   final VoidCallback? onComplete;
 
   @override
@@ -552,6 +582,8 @@ class LearnPlayback extends StatefulWidget {
 class _LearnPlaybackState extends State<LearnPlayback>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock;
+  final _frame = ValueNotifier(1.0);
+  final _controls = ValueNotifier((playing: false, complete: true, percent: 100));
   bool _playWhenVisible = false;
   bool _playing = false;
 
@@ -564,7 +596,23 @@ class _LearnPlaybackState extends State<LearnPlayback>
       vsync: this,
       value: saved < 0 ? 1 : saved.clamp(0.0, 1.0),
       duration: widget.duration,
-    )..addStatusListener(_onStatus);
+    )
+      ..addListener(_syncProgress)
+      ..addStatusListener(_onStatus);
+    _syncProgress();
+  }
+
+  void _syncProgress() {
+    final t = _clock.value;
+    final steps = widget.steps;
+    // Redraw a discrete diagram only when its visible data changes. The
+    // scrubber paints from the clock directly, independent of these steps.
+    _frame.value = steps == null ? t : (t * steps).round() / steps;
+    _controls.value = (
+      playing: _playing && !_clock.isCompleted,
+      complete: _clock.isCompleted,
+      percent: (100 * t).round(),
+    );
   }
 
   void _remember() => LabMemory.save(context, LabMemory.playback, _clock.value);
@@ -598,6 +646,7 @@ class _LearnPlaybackState extends State<LearnPlayback>
     _playing = false;
     _playWhenVisible = resume;
     _clock.stop();
+    _syncProgress();
     _remember();
   }
 
@@ -624,46 +673,44 @@ class _LearnPlaybackState extends State<LearnPlayback>
   void didUpdateWidget(LearnPlayback oldWidget) {
     super.didUpdateWidget(oldWidget);
     _clock.duration = widget.duration;
+    if (oldWidget.steps != widget.steps) _syncProgress();
   }
 
   @override
   void dispose() {
     _clock.dispose();
+    _frame.dispose();
+    _controls.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return AnimatedBuilder(
-      animation: _clock,
-      builder: (context, _) {
-        final playing = _clock.isAnimating;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            widget.builder(context, _clock.value),
-            const SizedBox(height: 8),
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ValueListenableBuilder(
+          valueListenable: _frame,
+          builder: (context, t, _) => widget.builder(context, t),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder(
+          valueListenable: _controls,
+          builder: (context, controls, _) => Row(
               children: [
                 if (!reduceMotion)
                   IconButton(
-                    tooltip: playing
+                    tooltip: controls.playing
                         ? 'Pause'
-                        : _clock.isCompleted
+                        : controls.complete
                         ? 'Replay'
                         : 'Play',
-                    onPressed: () => setState(() {
-                      if (playing) {
-                        _pause();
-                      } else {
-                        _play();
-                      }
-                    }),
+                    onPressed: () => _playing ? _pause() : _play(),
                     icon: AyreIcon(
-                      playing
+                      controls.playing
                           ? AyreGlyph.pause
-                          : _clock.isCompleted
+                          : controls.complete
                           ? AyreGlyph.refresh
                           : AyreGlyph.play,
                     ),
@@ -675,7 +722,8 @@ class _LearnPlaybackState extends State<LearnPlayback>
                     min: 0,
                     max: 1,
                     step: .01,
-                    value: _clock.value,
+                    value: controls.percent / 100,
+                    playback: _clock.view,
                     format: (v) => '${(v * 100).round()}%',
                     onChanged: (value) {
                       _playing = _playWhenVisible = false;
@@ -685,10 +733,9 @@ class _LearnPlaybackState extends State<LearnPlayback>
                   ),
                 ),
               ],
-            ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }

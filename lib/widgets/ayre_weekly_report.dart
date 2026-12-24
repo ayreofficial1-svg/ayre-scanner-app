@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../learning/contextual_learning.dart';
 import '../services/market_models.dart';
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'finance_icons.dart';
@@ -43,6 +44,20 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
   bool _showAll = false;
   late final String? _firstWeek = widget.reports.firstOrNull?.id;
   bool _changedWeek = false;
+  int? _revealFrom;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.stale) _revealRows(0);
+  }
+
+  // Only rows laid out with the new content should enter. In particular,
+  // don't replay the stagger when scrolling back to a recycled card.
+  void _revealRows(int start) {
+    _revealFrom = start;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealFrom = null);
+  }
 
   int get _index {
     final i = widget.reports.indexWhere((report) => report.id == _selectedId);
@@ -62,6 +77,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     if (previousId != currentId) {
       _showAll = false;
       _changedWeek = true;
+      _revealFrom = null;
     }
   }
 
@@ -71,7 +87,9 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
       _selectedId = widget.reports[index].id;
       _showAll = false;
       _changedWeek = true;
+      _revealFrom = null;
     });
+    AppHaptics.selection(context);
   }
 
   Future<void> _openPicker() async {
@@ -95,26 +113,10 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     final report = reports[index];
     final stocks = report.stocks;
     final canExpand = stocks.length > widget.collapsedCount;
-    final visible = _showAll ? stocks : stocks.take(widget.collapsedCount);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final visible = _showAll ? stocks.length : math.min(stocks.length, widget.collapsedCount);
     final animate = !_changedWeek && report.id == _firstWeek && !widget.stale;
-    final stockList = Column(
-      key: ValueKey(report.id),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, stock) in visible.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSpace.cardGap),
-          Entrance(
-            index: i,
-            animate: animate && i < widget.collapsedCount,
-            child: WeeklyResultCard(stock: stock, report: report),
-          ),
-        ],
-      ],
-    );
 
     return AyreTabScroll(
-      eager: true,
       controller: widget.controller,
       onRefresh: widget.onRefresh,
       header: AyreMastScaffold(
@@ -129,58 +131,59 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
         ),
         overlapChild: _ReportSummary(stocks: stocks, animate: animate),
       ),
-      children: [
-        const SizedBox(height: AppSpace.s13),
-        if (reports.length > 1) const FirstUseTip.reports(),
-        const CardLessonLink.report(),
-        const SizedBox(height: AppSpace.s8),
-        if (widget.stale) ...[
-          Semantics(
-            liveRegion: true,
-            child: AyreCard(
-              radius: AppRadius.control,
-              color: context.tokens.neutralSoft,
-              padding: const EdgeInsets.all(AppSpace.s13),
-              child: Text(
-                'Showing the last available reports.',
-                style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpace.s13),
-        ],
-        if (reduceMotion)
-          stockList
-        else
-          AnimatedSize(
-            duration: AppMotion.expand,
-            curve: AppMotion.easeInOut,
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: AppMotion.expand,
-              switchInCurve: AppMotion.easeInOut,
-              switchOutCurve: AppMotion.easeInOut,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  for (final child in previous)
-                    ExcludeFocus(
-                      child: ExcludeSemantics(
-                        child: IgnorePointer(child: child),
-                      ),
+      leadingSlivers: (wrap) => [
+        SliverToBoxAdapter(
+          child: wrap(Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: AppSpace.s13),
+              if (reports.length > 1) const FirstUseTip.reports(),
+              const CardLessonLink.report(),
+              const SizedBox(height: AppSpace.s8),
+              if (widget.stale) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: AyreCard(
+                    radius: AppRadius.control,
+                    color: context.tokens.neutralSoft,
+                    padding: const EdgeInsets.all(AppSpace.s13),
+                    child: Text(
+                      'Showing the last available reports.',
+                      style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
                     ),
-                  ?current,
-                ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s13),
+              ],
+            ],
+          )),
+        ),
+        // Replace the old week immediately. Cross-fading full lists would
+        // retain old prices and lay out offscreen results on every step.
+        SliverList.builder(
+          key: ValueKey(report.id),
+          itemCount: visible,
+          itemBuilder: (context, i) {
+            final offset = i - (_revealFrom ?? visible);
+            return wrap(Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.cardGap),
+              child: Entrance(
+                index: math.max(0, offset),
+                animate: offset >= 0 && offset < 3,
+                child: WeeklyResultCard(stock: stocks[i], report: report),
               ),
-              child: stockList,
-            ),
-          ),
+            ));
+          },
+        ),
+      ],
+      children: [
         if (canExpand) ...[
           const SizedBox(height: AppSpace.s8),
           _ExpandToggle(
             expanded: _showAll,
             count: stocks.length,
             onTap: () {
+              if (!_showAll) _revealRows(widget.collapsedCount);
               setState(() => _showAll = !_showAll);
             },
           ),

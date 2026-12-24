@@ -106,19 +106,16 @@ class _SpringValueState extends State<SpringValue>
       vsync: this,
       value: widget.animateOnMount ? widget.from : widget.value,
     );
-    if (widget.animateOnMount) {
-      // MediaQuery isn't readable in initState — retarget on the next frame.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _retarget();
-      });
-    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.value = widget.value;
+    } else if (!_controller.isAnimating && _controller.value != widget.value) {
+      _retarget();
     }
   }
 
@@ -129,8 +126,8 @@ class _SpringValueState extends State<SpringValue>
   }
 
   void _retarget() {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.value = widget.value;
       return;
     }
@@ -140,6 +137,10 @@ class _SpringValueState extends State<SpringValue>
         _controller.value,
         widget.value,
         _controller.velocity,
+        // These springs describe fractions or scales. Stop sub-pixel
+        // movement promptly, then deliver the exact endpoint.
+        snapToEnd: true,
+        tolerance: const Tolerance(distance: 0.001, velocity: 0.025),
       ),
     );
   }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../learning/behavior_labs.dart';
@@ -23,10 +22,12 @@ import '../learning/math_labs.dart';
 import '../learning/mechanics_labs.dart';
 import '../learning/reading_illustrations.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart' show AyreButton;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/figure.dart' show formatDisplayDate;
+import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'grievance_screen.dart';
 import 'learning_library.dart';
 import 'practice_screen.dart';
@@ -257,13 +258,12 @@ class _LessonScreenState extends State<LessonScreen>
             const SnackBar(
               content: Text('Couldn’t save completion. Please try again.'),
             ),
+            snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
           );
           return;
         }
         _finishVisit = (reader: reader);
-        if (!completed && !MediaQuery.disableAnimationsOf(context)) {
-          unawaited(HapticFeedback.mediumImpact());
-        }
+        if (!completed) AppHaptics.success(context);
       }
       final next = reader == null
           ? _library.neighbour(lesson, 1)
@@ -388,6 +388,7 @@ class _LessonScreenState extends State<LessonScreen>
               'Couldn’t save your reading preference on this device.',
             ),
           ),
+          snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
         );
       }
     }
@@ -465,7 +466,7 @@ class _LessonScreenState extends State<LessonScreen>
     try {
       await controller.animateToPage(
         index,
-        duration: AppMotion.tabFade,
+        duration: AppMotion.controlChange,
         curve: AppMotion.ease,
       );
     } finally {
@@ -530,15 +531,18 @@ class _LessonScreenState extends State<LessonScreen>
 
   Future<void> _bookmark() async {
     if (_saving) return;
+    final reader = _library.reader;
     setState(() => _saving = true);
     try {
       await _library.toggleBookmark(widget.lesson.id);
+      if (mounted && reader == _library.reader) AppHaptics.selection(context);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Couldn’t update your library. Try again.'),
           ),
+          snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
         );
       }
     } finally {
@@ -574,9 +578,8 @@ class _LessonScreenState extends State<LessonScreen>
         IconButton(
           tooltip: saved ? 'Remove bookmark' : 'Save lesson',
           onPressed: _saving || _controller == null ? null : _bookmark,
-          icon: AyreIcon(
-            AyreGlyph.bookmark,
-            filled: saved,
+          icon: LearnBookmarkIcon(
+            saved: saved,
             color: _saving || _controller == null
                 ? context.tokens.textDisabled
                 : c.forest,
@@ -584,7 +587,9 @@ class _LessonScreenState extends State<LessonScreen>
         ),
       ],
       child: _controller == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: AyreBusyIndicator(semanticsLabel: 'Loading lesson'),
+            )
           : LabMemory(
               key: ValueKey((_library.reader, lesson.id)),
               lessonId: lesson.id,
@@ -1772,7 +1777,7 @@ class _NoteEditorState extends State<_NoteEditor> {
             style: c.meta,
           ),
           const SizedBox(height: 12),
-          AyreButton(label: 'Save note', onPressed: _busy ? null : _save),
+          AyreButton(label: 'Save note', busy: _busy, onPressed: _save),
         ],
       ),
     );
@@ -1793,6 +1798,7 @@ class _ReferenceLink extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Couldn’t open this source.')),
+        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
       );
     }
   }

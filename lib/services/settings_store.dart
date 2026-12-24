@@ -25,11 +25,16 @@ class SettingsStore extends ChangeNotifier {
   static const _kPush = 'alerts_push';
   static const _kDisplayName = 'profile_display_name';
   static const _kTextSize = 'appearance_text_size';
+  static const _kHaptics = 'interaction_haptics';
 
   bool _inAppAlerts = true;
   bool _newSignalAlerts = true;
   bool _pushEnabled = true;
   AppTextSize _textSize = AppTextSize.standard;
+  bool _haptics = true;
+
+  /// A device preference, independent of the visual motion setting.
+  bool get haptics => _haptics;
 
   /// The user's chosen text size. Applied as a text scale over the whole app, so
   /// it affects Material's own widgets too, not just our typography tokens.
@@ -52,6 +57,7 @@ class SettingsStore extends ChangeNotifier {
     _inAppAlerts = prefs.getBool(_kInAppAlerts) ?? true;
     _newSignalAlerts = prefs.getBool(_kNewSignals) ?? true;
     _pushEnabled = prefs.getBool(_kPush) ?? true;
+    _haptics = prefs.getBool(_kHaptics) ?? true;
     // Retired in Phase 3: the name now lives on the account, not the device.
     // Dropped rather than migrated, because it may belong to a previous
     // account that used this phone.
@@ -85,6 +91,9 @@ class SettingsStore extends ChangeNotifier {
 
   Future<void> setPushEnabled(bool value) =>
       _set(_kPush, value, () => _pushEnabled = value);
+
+  Future<void> setHaptics(bool value) =>
+      _set(_kHaptics, value, () => _haptics = value);
 
   Future<void> _set(String key, bool value, VoidCallback apply) async {
     apply();

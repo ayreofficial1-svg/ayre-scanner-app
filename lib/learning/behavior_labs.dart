@@ -125,7 +125,6 @@ class _StoryDeckState extends State<_StoryDeck> {
     final intro = widget.myths ? _myths[_index].$2 : _stories[_index].$2;
     final variant = _variants[_index] ?? 0;
     final c = LearnColors.of(context);
-    final reduced = MediaQuery.disableAnimationsOf(context);
     const scenes = [
       'gap_stop',
       'volume',
@@ -196,21 +195,11 @@ class _StoryDeckState extends State<_StoryDeck> {
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: AnimatedSwitcher(
-                        duration: reduced
-                            ? Duration.zero
-                            : const Duration(milliseconds: 180),
-                        transitionBuilder: (child, animation) =>
-                            ScaleTransition(
-                              scale: Tween(
-                                begin: .93,
-                                end: 1.0,
-                              ).animate(animation),
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
-                            ),
+                      child: AppMotion.resize(
+                        context,
+                        duration: AppMotion.controlChange,
+                        curve: AppMotion.ease,
+                        alignment: Alignment.topCenter,
                         child: Column(
                           key: ValueKey((_index, _revealed)),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,10 +267,11 @@ class _StoryDeckState extends State<_StoryDeck> {
                 const SizedBox(height: AppSpace.s13),
                 Semantics(
                   liveRegion: true,
-                  child: AnimatedSwitcher(
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
+                  child: AppMotion.resize(
+                    context,
+                    duration: AppMotion.controlChange,
+                    curve: AppMotion.ease,
+                    alignment: Alignment.topCenter,
                     child: _Consequences(
                       key: ValueKey(variant),
                       story: _index,

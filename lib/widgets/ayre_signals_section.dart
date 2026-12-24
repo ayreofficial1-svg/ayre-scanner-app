@@ -141,7 +141,9 @@ class _SignalsSectionState extends State<SignalsSection> {
 
   Future<void> _load() async {
     final request = ++_request;
-    if (_result?.stale == true) setState(() => _retrying = true);
+    if (!_retrying && (_result?.stale == true || _result?.isFailed == true)) {
+      setState(() => _retrying = true);
+    }
     final source = _visible != null
         ? widget.marketData
         : widget.marketData.withPreview<List<Signal>>((saved) {
@@ -167,6 +169,11 @@ class _SignalsSectionState extends State<SignalsSection> {
           !incoming.isFailed;
       _hasShownRecommendations = _hasShownRecommendations || hasRecommendations;
     });
+    if (_animateFirstList && widget.sliverWrap != null) {
+      // Existing rows keep their entrance. Rows created later by scrolling
+      // (including recycled first rows) should be immediately readable.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _animateFirstList = false);
+    }
     // A5: no completion haptic after a refresh.
 
     // A successful empty board establishes a baseline too. Never record a
@@ -246,6 +253,7 @@ class _SignalsSectionState extends State<SignalsSection> {
               ? 'Open the link in your email to see recommendations.'
               : 'Use the latest version of Investee and try again.',
           onRetry: _load,
+          retrying: _retrying,
         ),
       ];
     }
@@ -255,6 +263,7 @@ class _SignalsSectionState extends State<SignalsSection> {
           headline: 'Couldn’t load recommendations',
           message: 'Check your connection and pull down to try again.',
           onRetry: _load,
+          retrying: _retrying,
         ),
       ];
     }

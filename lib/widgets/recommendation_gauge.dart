@@ -33,33 +33,25 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
 
   late final _controller = AnimationController(
     vsync: this,
-    duration: AppMotion.rangeDraw + AppMotion.controlChange,
+    duration: AppMotion.rangeDraw,
   );
-  late final _labelOpacity = _controller.drive(
-    CurveTween(curve: const Interval(0.42, 1, curve: AppMotion.ease)),
-  );
-  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    if (!_started) {
-      _started = true;
-      if (widget.animate && !reduced) {
-        _controller.forward();
-        return;
-      }
-    }
-    if (reduced || !widget.animate || !_controller.isAnimating) {
+    if (MediaQuery.disableAnimationsOf(context) || !widget.animate) {
       _controller.value = 1;
+    } else if (_controller.isDismissed) {
+      _controller.forward();
     }
   }
 
   @override
   void didUpdateWidget(RecommendationRangeGauge oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.animate && oldWidget.animate) _controller.value = 1;
+    if ((!widget.animate && oldWidget.animate) || widget.position != oldWidget.position) {
+      _controller.value = 1;
+    }
   }
 
   @override
@@ -132,33 +124,30 @@ class _RangeGaugeState extends State<RecommendationRangeGauge>
                     ),
                   ),
                   const SizedBox(height: AppSpace.s8),
-                  FadeTransition(
-                    opacity: _labelOpacity,
-                    child: Column(
-                      children: [
-                        if (!inlineEntry)
-                          Text(
-                            _entryLabel,
-                            style: labelStyle,
-                            textAlign: TextAlign.center,
-                          ),
-                        Row(
-                          textDirection: TextDirection.ltr,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            caption(
-                              compact ? 'Stop' : _stopLabel,
-                              t.negativeText,
-                              labelWidth,
-                            ),
-                            if (inlineEntry)
-                              caption(_entryLabel, t.textPrimary, entryWidth),
-                            caption(_targetLabel, t.positiveText, labelWidth),
-                          ],
+                  Column(
+                    children: [
+                      if (!inlineEntry)
+                        Text(
+                          _entryLabel,
+                          style: labelStyle,
+                          textAlign: TextAlign.center,
                         ),
-                      ],
-                    ),
+                      Row(
+                        textDirection: TextDirection.ltr,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          caption(
+                            compact ? 'Stop' : _stopLabel,
+                            t.negativeText,
+                            labelWidth,
+                          ),
+                          if (inlineEntry)
+                            caption(_entryLabel, t.textPrimary, entryWidth),
+                          caption(_targetLabel, t.positiveText, labelWidth),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -181,8 +170,7 @@ class _RangeGaugePainter extends CustomPainter {
 
   static const stroke = 10.0;
   static const _arcCurve = Interval(0, 0.78, curve: AppMotion.ease);
-  static const _needleCurve = Interval(0.18, 1, curve: AppMotion.easeInOut);
-  static const _needleFade = Interval(0.18, 0.48, curve: AppMotion.ease);
+  static const _needleCurve = Interval(0.50, 1, curve: AppMotion.ease);
 
   final double position;
   final Animation<double> animation;
@@ -190,51 +178,26 @@ class _RangeGaugePainter extends CustomPainter {
   final Color riskColor;
   final Color rewardColor;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    const sweep = math.pi;
-    final center = Offset(size.width / 2, size.height - stroke / 2);
-    final radius = size.height - stroke;
-    if (radius <= 0) return;
+  // These shaders depend on the dial bounds and palette, never on progress.
+  // A theme change supplies a new painter, a resize updates the bounds.
+  Rect? _bounds;
+  late Paint _interior;
+  late Paint _riskShadow;
+  late Paint _rewardShadow;
 
-    final arc = Rect.fromCircle(center: center, radius: radius);
+  void _prepareShading(Rect arc) {
+    if (_bounds == arc) return;
+    _bounds = arc;
     final dark = tokens.isDark;
     if (dark) {
-      // Warm the centre behind the needle. The outside blends into the card.
-      final interior = RadialGradient(
-        colors: [tokens.surfaceRaised, tokens.surface],
-      ).createShader(arc);
-      canvas.drawArc(arc, math.pi, sweep, true, Paint()..shader = interior);
+      _interior = Paint()
+        ..shader = RadialGradient(
+          colors: [tokens.surfaceRaised, tokens.surface],
+        ).createShader(arc);
     }
-
-    final reveal = _arcCurve.transform(animation.value);
-    final split = sweep * position;
-    final gap = math.min(1.5 / radius, math.min(split, sweep - split) / 2);
-    final cap = stroke / 2 / radius;
-    // Anchor the contact shadow at the inner edge of the stroke. Keeping
-    // it inside each sector leaves the split and the needle unobscured.
-    final shadowBounds = arc.deflate(math.min(stroke / 2, radius / 2));
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(
-      arc,
-      math.pi,
-      sweep,
-      false,
-      paint..color = tokens.surfaceRaised,
-    );
-
-    void drawSegment(double from, double to, Color color) {
-      final end = math.min(to, sweep * reveal);
-      final span = end - from;
-      if (span <= 0) return;
-
-      // On charcoal, fade the tint smoothly from the arc without a black
-      // band at the rim. Keep the deeper contact shadow on the light dial.
-      final shadow = RadialGradient(
+    final shadowBounds = arc.deflate(math.min(stroke / 2, arc.width / 4));
+    Paint shadow(Color color) => Paint()
+      ..shader = RadialGradient(
         colors: [
           color.withValues(alpha: 0),
           color.withValues(alpha: dark ? .018 : .065),
@@ -248,7 +211,47 @@ class _RangeGaugePainter extends CustomPainter {
             ? const [.62, .74, .86, .95, 1]
             : const [.54, .70, .89, .96, 1],
       ).createShader(shadowBounds);
-      canvas.drawArc(arc, math.pi + from, span, true, Paint()..shader = shadow);
+    _riskShadow = shadow(riskColor);
+    _rewardShadow = shadow(rewardColor);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const sweep = math.pi;
+    final center = Offset(size.width / 2, size.height - stroke / 2);
+    final radius = size.height - stroke;
+    if (radius <= 0) return;
+
+    final arc = Rect.fromCircle(center: center, radius: radius);
+    final dark = tokens.isDark;
+    _prepareShading(arc);
+    if (dark) {
+      canvas.drawArc(arc, math.pi, sweep, true, _interior);
+    }
+
+    final reveal = _arcCurve.transform(animation.value);
+    final split = sweep * position;
+    final gap = math.min(1.5 / radius, math.min(split, sweep - split) / 2);
+    final cap = stroke / 2 / radius;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(
+      arc,
+      math.pi,
+      sweep,
+      false,
+      paint..color = tokens.surfaceRaised,
+    );
+
+    void drawSegment(double from, double to, Color color, Paint shadow) {
+      final end = math.min(to, sweep * reveal);
+      final span = end - from;
+      if (span <= 0) return;
+
+      canvas.drawArc(arc, math.pi + from, span, true, shadow);
 
       final round = span > 2 * cap;
       final startInset = round && from > 0 ? cap : 0.0;
@@ -264,8 +267,8 @@ class _RangeGaugePainter extends CustomPainter {
       );
     }
 
-    drawSegment(0, split - gap, riskColor);
-    drawSegment(split + gap, sweep, rewardColor);
+    drawSegment(0, split - gap, riskColor, _riskShadow);
+    drawSegment(split + gap, sweep, rewardColor, _rewardShadow);
 
     // Reveal the ivory divider in the gap, without shifting either endpoint.
     final divider = math.min(2 * gap, sweep * reveal - (split - gap));
@@ -281,13 +284,14 @@ class _RangeGaugePainter extends CustomPainter {
       );
     }
 
+    // Reveal along the actual entry angle. A sweep would briefly indicate
+    // different risk ratios on its way to the published value.
     final needleProgress = _needleCurve.transform(animation.value);
-    final needleColor = tokens.textPrimary.withValues(
-      alpha: _needleFade.transform(animation.value),
-    );
-    final angle = math.pi + split * needleProgress;
+    if (needleProgress == 0) return;
+    final needleColor = tokens.textPrimary.withValues(alpha: needleProgress);
+    final angle = math.pi + split;
     final direction = Offset(math.cos(angle), math.sin(angle));
-    final length = math.min(20.0, radius * 0.25);
+    final length = math.min(20.0, radius * 0.25) * (.75 + .25 * needleProgress);
     final tip = center + direction * (length * 1.4);
     final base = tip - direction * length;
     final wing = Offset(-direction.dy, direction.dx) * (length * 0.25);

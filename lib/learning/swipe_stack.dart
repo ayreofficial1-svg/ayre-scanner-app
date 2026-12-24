@@ -30,49 +30,79 @@ class _SwipeStackState extends State<SwipeStack>
   double _delta = 0;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) return;
+    // Finish a committed turn if motion is disabled during the exit.
+    if (_offset.isAnimating) _offset.stop(canceled: false);
+    if (_offset.value != 0) _offset.value = 0;
+  }
+
+  @override
   void dispose() {
     _offset.dispose();
     super.dispose();
   }
 
-  void _reset() {
+  void _reset([double velocity = 0]) {
     if (_offset.value == 0 && !_offset.isAnimating) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _offset.value = 0;
       return;
     }
     _offset.animateWith(
-      SpringSimulation(AppSpring.toggleKnob, _offset.value, 0, 0),
+      SpringSimulation(
+        AppSpring.snappy,
+        _offset.value,
+        0,
+        velocity.clamp(-1.5, 1.5),
+        snapToEnd: true,
+        tolerance: const Tolerance(distance: .001, velocity: .025),
+      ),
     );
   }
 
-  Future<void> _release(double velocity, double width) async {
-    if (_leaving) return;
-    final displacement = velocity.abs() > 620 ? velocity : _delta;
+  VoidCallback? _turnFor(double direction) {
     final forward =
-        (displacement < 0) == (Directionality.of(context) == TextDirection.ltr);
-    final turn = forward ? widget.onNext : widget.onPrevious;
-    if (turn == null || (_delta.abs() < width * .18 && velocity.abs() < 620)) {
-      _reset();
+        (direction < 0) == (Directionality.of(context) == TextDirection.ltr);
+    return forward ? widget.onNext : widget.onPrevious;
+  }
+
+  Future<void> _release(double velocity, double width) async {
+    if (_leaving || width <= 0) return;
+    final fling = velocity.abs() >= 620;
+    final direction = (fling ? velocity : _delta).sign;
+    final turn = _turnFor(direction);
+    // Flicking a partially dragged card back toward the start cancels.
+    if (turn == null ||
+        (fling && _delta * velocity < 0) ||
+        (!fling && _delta.abs() < width * .18)) {
+      _reset(velocity / width);
       return;
     }
-    if (!MediaQuery.disableAnimationsOf(context)) {
+    const exit = 1.15;
+    final remaining = exit - _offset.value.abs();
+    if (!MediaQuery.disableAnimationsOf(context) && remaining > .02) {
+      // A quick flick keeps its momentum. Only animate the part of the
+      // journey left after the drag, measured in card widths.
+      final speed = velocity.abs() / width;
+      final ms = (remaining * (180 - speed * 14)).round().clamp(65, 200);
       setState(() => _leaving = true);
       try {
         await _offset
             .animateTo(
-              displacement.sign * 1.32,
-              duration: const Duration(milliseconds: 205),
-              curve: Curves.easeInCubic,
+              direction * exit,
+              duration: Duration(milliseconds: ms),
+              curve: fling ? Curves.linear : Curves.easeInQuad,
             )
             .orCancel;
       } on TickerCanceled {
         return;
       }
       if (!mounted) return;
-      _offset.value = 0;
       setState(() => _leaving = false);
     }
+    _offset.value = 0;
     turn();
   }
 
@@ -98,7 +128,12 @@ class _SwipeStackState extends State<SwipeStack>
             onHorizontalDragUpdate: paged ? null : (details) {
               _delta += details.delta.dx;
               if (!reduced && width > 0) {
-                final next = (_delta / width).clamp(-1.15, 1.15);
+                final drag = _delta / width;
+                // Resist at the end of the deck so an unavailable card
+                // can't be dragged fully into view.
+                final next = _turnFor(drag) == null
+                    ? drag / (1 + 10 * drag.abs())
+                    : drag.clamp(-1.15, 1.15);
                 if (_offset.value != next) _offset.value = next;
               }
             },

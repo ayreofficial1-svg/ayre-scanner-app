@@ -573,48 +573,48 @@ abstract final class AppMotion {
   /// A soft start and finish for changes between two visible states.
   static const Curve easeInOut = Curves.easeInOutSine;
 
-  static const Duration pressIn = Duration(milliseconds: 85);
-  static const Duration buttonPress = Duration(milliseconds: 160);
-  static const Duration controlChange = Duration(milliseconds: 200);
-  static const Duration pageTransition = Duration(milliseconds: 330);
-  static const Duration pageDismiss = Duration(milliseconds: 300);
+  // Small changes finish before a page change. Dismissal is faster than
+  // entry so returning to an already familiar screen never waits on it.
+  static const Duration pressIn = Duration(milliseconds: 72);
+  static const Duration buttonPress = Duration(milliseconds: 140);
+  static const Duration controlChange = Duration(milliseconds: 170);
+  static const Duration pageTransition = Duration(milliseconds: 280);
+  static const Duration pageDismiss = Duration(milliseconds: 230);
 
   /// Tab-to-tab content fade in the shell.
-  static const Duration tabFade = Duration(milliseconds: 200);
+  static const Duration tabFade = Duration(milliseconds: 160);
 
   /// Opening a sheet or modal.
-  static const Duration overlaySlide = Duration(milliseconds: 310);
+  static const Duration overlaySlide = Duration(milliseconds: 260);
 
   /// Card entrance: [entranceRise] px up + fade.
-  static const Duration cardEntrance = Duration(milliseconds: 330);
-  static const double entranceRise = 7;
-  static const Duration entranceStagger = Duration(milliseconds: 35);
-  static const Duration entranceDelay = Duration(milliseconds: 30);
+  static const Duration cardEntrance = Duration(milliseconds: 220);
+  static const double entranceRise = 5;
+  static const Duration entranceStagger = Duration(milliseconds: 24);
 
   /// Count-up on first real data only.
-  static const Duration countUp = Duration(milliseconds: 460);
-  static const Duration refreshRotation = Duration(milliseconds: 900);
+  static const Duration countUp = Duration(milliseconds: 400);
 
   /// The selected-destination marker glides between item centres.
-  static const Duration navMarker = Duration(milliseconds: 230);
+  static const Duration navMarker = Duration(milliseconds: 190);
 
   /// Switch all theme-dependent surfaces together without interpolating frames.
   static const Duration themeSwitch = Duration.zero;
 
   /// Recommendation range reveal, once per new valid content.
-  static const Duration rangeDraw = Duration(milliseconds: 430);
+  static const Duration rangeDraw = Duration(milliseconds: 380);
 
   /// Chart draw-on; shares the range timing.
   static const Duration chartDraw = rangeDraw;
 
   /// Expand, collapse, and filter size changes.
-  static const Duration expand = Duration(milliseconds: 240);
+  static const Duration expand = Duration(milliseconds: 210);
 
   /// Generic fallback for call sites not yet reconciled.
   static const Duration slow = Duration(milliseconds: 400);
 
   /// Retained for the one existing digit-settle call site.
-  static const Duration digitRoll = Duration(milliseconds: 340);
+  static const Duration digitRoll = Duration(milliseconds: 260);
 
   // Retained aliases for components not yet migrated.
   static const Duration fast = buttonPress;
@@ -1734,53 +1734,27 @@ class TerminalPageTransitions extends PageTransitionsBuilder {
   ) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
 
-    final curve = CurveTween(curve: AppMotion.easeInOut);
-    final incoming = animation.drive(curve);
-    final outgoing = secondaryAnimation.drive(curve);
-    final direction = Directionality.of(context);
-
-    return SlideTransition(
-      textDirection: direction,
-      position: Tween<Offset>(
-        begin: Offset.zero,
-        end: const Offset(-0.025, 0),
-      ).animate(outgoing),
-      child: FadeTransition(
-        opacity: incoming,
-        child: SlideTransition(
-          textDirection: direction,
-          position: Tween<Offset>(
-            begin: const Offset(0.06, 0),
-            end: Offset.zero,
-          ).animate(incoming),
-          child: child,
-        ),
+    // Keep the previous page still. A dialog rises, while drilling into a
+    // detail follows the reading direction. Pop retraces the same path.
+    final incoming = animation.drive(CurveTween(curve: AppMotion.easeInOut));
+    return FadeTransition(
+      opacity: incoming,
+      child: SlideTransition(
+        textDirection: Directionality.of(context),
+        position: Tween<Offset>(
+          begin: route?.fullscreenDialog == true
+              ? const Offset(0, 0.035)
+              : const Offset(0.05, 0),
+          end: Offset.zero,
+        ).animate(incoming),
+        child: child,
       ),
     );
   }
 }
 
-/// Phase 2C primitive: a push that keeps iOS's native swipe-to-go-back
-/// gesture on iOS/macOS, where `TerminalPageTransitions` (installed as the
-/// app-wide `PageTransitionsTheme` builder) otherwise loses it — a plain
-/// `PageTransitionsBuilder` carries no pop-gesture recognizer unless it is
-/// `CupertinoPageTransitionsBuilder`/`CupertinoRouteTransitionMixin`
-/// specifically. On iOS/macOS this pushes a real `CupertinoPageRoute`,
-/// which supplies the swipe gesture along with Cupertino's own parallax
-/// transition (not `TerminalPageTransitions`'s slide+fade curve — the two
-/// are not reconcilable without forking Cupertino's private back-gesture
-/// detector, which is out of this phase's scope). Elsewhere this pushes a
-/// plain `MaterialPageRoute`, unchanged, which keeps `TerminalPageTransitions`
-/// via the theme as before.
-///
-/// Introduced as the reusable primitive this phase's finding calls for;
-/// call sites in `lib/screens/*.dart` still use bare
-/// `Navigator.push(MaterialPageRoute(...))` and were not individually
-/// rewired onto this — those files are outside Phase 2's listed scope
-/// (`app_theme.dart`, `home_shell.dart`, `ayre_bottom_nav.dart`, the tab
-/// screens' breakpoint/`ContentWidth` usage), and rewiring every push site
-/// app-wide is flagged here as follow-up work rather than done silently
-/// alongside it.
+/// Use Cupertino's interactive back gesture on Apple platforms and the
+/// app's directional transitions elsewhere.
 Route<T> terminalRoute<T>({
   required WidgetBuilder builder,
   RouteSettings? settings,

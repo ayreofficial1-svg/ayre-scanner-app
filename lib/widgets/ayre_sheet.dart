@@ -21,7 +21,7 @@ Future<T?> showAyreSheet<T>({
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : const AnimationStyle(
-            curve: AppMotion.easeInOut,
+            curve: AppMotion.ease,
             duration: AppMotion.overlaySlide,
             reverseCurve: AppMotion.easeInOut,
             reverseDuration: AppMotion.expand,

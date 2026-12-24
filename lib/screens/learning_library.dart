@@ -18,6 +18,7 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/responsive.dart';
+import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'lesson_screen.dart';
 import 'practice_screen.dart';
 
@@ -219,7 +220,9 @@ class SubjectScreen extends StatelessWidget {
     if (!library.hydrated) {
       return LearnPage(
         title: subject.title,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+          child: AyreBusyIndicator(semanticsLabel: 'Loading lessons'),
+        ),
       );
     }
     final lessons = library.inSubject(subject);

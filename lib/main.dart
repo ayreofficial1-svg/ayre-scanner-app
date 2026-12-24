@@ -46,12 +46,13 @@ class AyreScannerApp extends StatefulWidget {
 
 enum _AccountState { preparing, ready, failed }
 
-class _AyreScannerAppState extends State<AyreScannerApp> {
+class _AyreScannerAppState extends State<AyreScannerApp>
+    with WidgetsBindingObserver {
   static const _themeModeKey = 'theme_mode';
 
   // Match the native launch surface until a saved preference is available.
   ThemeMode _themeMode = ThemeMode.system;
-  bool _splashComplete = false;
+  bool _reduceMotion = false;
   AuthPhase? _lastPhase;
   Future<void> _accountWork = Future<void>.value();
   final _accountState = ValueNotifier(_AccountState.preparing);
@@ -60,6 +61,8 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _reduceMotion = _platformReduceMotion;
     // Sign-in, sign-out and a session ended elsewhere all arrive here; the
     // gate below swaps screens by itself, so nothing pushes a login by hand.
     AuthService.instance.phase.addListener(_onAuthPhase);
@@ -84,6 +87,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     AuthService.instance.phase.removeListener(_onAuthPhase);
     _accountState.dispose();
     ApiService.onReachabilityChanged = null;
@@ -203,8 +207,15 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
     await prefs.setString(_themeModeKey, mode.name);
   }
 
-  void _onSplashComplete() {
-    if (mounted) setState(() => _splashComplete = true);
+  // On iOS Reduce Motion is separate from MediaQuery.disableAnimations.
+  // A change to that flag alone need not cause a MediaQuery rebuild.
+  bool get _platformReduceMotion =>
+      WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.reduceMotion;
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    final reduced = _platformReduceMotion;
+    if (reduced != _reduceMotion) setState(() => _reduceMotion = reduced);
   }
 
   @override
@@ -253,6 +264,7 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
                 ),
                 child: MediaQuery(
                   data: media.copyWith(
+                    disableAnimations: media.disableAnimations || _reduceMotion,
                     textScaler: AppTextScaler(media.textScaler, settings.textSize),
                   ),
                   child: Column(
@@ -278,8 +290,6 @@ class _AyreScannerAppState extends State<AyreScannerApp> {
           );
         },
         home: _StartupGate(
-          onSplashComplete: _onSplashComplete,
-          splashComplete: _splashComplete,
           accountState: _accountState,
           retryAccount: _retryAccount,
         ),
@@ -387,22 +397,18 @@ class AuthUnavailableScreen extends StatelessWidget {
   }
 }
 
-/// Runs the splash, then shows whichever screen the auth state calls for:
+/// Keep the launch surface only while startup actually has work to do.
 /// initialising → splash, unavailable → blocking error, signed out → the
 /// introduction, then registration or sign-in,
 /// signed in → the app. A cached signed-in user enters the app even offline.
 class _StartupGate extends StatelessWidget {
   const _StartupGate({
-    required this.onSplashComplete,
-    required this.splashComplete,
     required this.accountState,
     required this.retryAccount,
   });
 
   final ValueNotifier<_AccountState> accountState;
   final VoidCallback retryAccount;
-  final VoidCallback onSplashComplete;
-  final bool splashComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -410,13 +416,8 @@ class _StartupGate extends StatelessWidget {
     return ValueListenableBuilder<AuthPhase>(
       valueListenable: AuthService.instance.phase,
       builder: (context, phase, _) {
-        if (!splashComplete) {
-          return AyreSplashScreen(onFinished: onSplashComplete);
-        }
         return switch (phase) {
-          AuthPhase.initializing => AyreSplashScreen(
-            onFinished: onSplashComplete,
-          ),
+          AuthPhase.initializing => const AyreSplashScreen(),
           AuthPhase.unavailable => AuthUnavailableScreen(
             onRetry: () => unawaited(AuthService.instance.init()),
           ),
@@ -426,7 +427,7 @@ class _StartupGate extends StatelessWidget {
             listenable: store,
             builder: (context, _) {
               if (!store.loaded) {
-                return Scaffold(backgroundColor: context.tokens.background);
+                return const AyreSplashScreen();
               }
               return _SignedOutFlow(
                 introduce: shouldShowOnboarding(
@@ -440,9 +441,7 @@ class _StartupGate extends StatelessWidget {
           AuthPhase.signedIn => ValueListenableBuilder<_AccountState>(
             valueListenable: accountState,
             builder: (context, state, _) => switch (state) {
-              _AccountState.preparing => const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              ),
+              _AccountState.preparing => const AyreSplashScreen(),
               _AccountState.failed => AuthUnavailableScreen(
                 onRetry: retryAccount,
                 localDataError: true,

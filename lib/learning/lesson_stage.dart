@@ -266,6 +266,7 @@ class AyreSlider extends StatefulWidget {
     this.format = labMoney,
     this.step = 1,
     this.compact = false,
+    this.playback,
   }) : assert(min <= max),
        assert(step > 0);
 
@@ -277,6 +278,9 @@ class AyreSlider extends StatefulWidget {
   final ValueChanged<double> onChanged;
   final double step;
   final bool compact;
+  /// A normalized animation can move the thumb between discrete percentages
+  /// without rebuilding the gesture, keyboard, and semantics widgets.
+  final Animation<double>? playback;
 
   @override
   State<AyreSlider> createState() => _AyreSliderState();
@@ -289,7 +293,7 @@ class _AyreSliderState extends State<AyreSlider> {
 
   void _release() {
     _lastTick = null;
-    setState(() => _dragging = false);
+    if (_dragging) setState(() => _dragging = false);
   }
 
   @override
@@ -420,6 +424,7 @@ class _AyreSliderState extends State<AyreSlider> {
                                   scale,
                                   _focused,
                                   c,
+                                  widget.playback,
                                 ),
                               ),
                             ),
@@ -454,14 +459,15 @@ class _AyreSliderState extends State<AyreSlider> {
 }
 
 class _SliderTrack extends CustomPainter {
-  const _SliderTrack(
+  _SliderTrack(
     this.fraction,
     this.divisions,
     this.rtl,
     this.scale,
     this.focused,
     this.colors,
-  );
+    this.playback,
+  ) : super(repaint: playback);
 
   final double fraction;
   final int divisions;
@@ -469,6 +475,7 @@ class _SliderTrack extends CustomPainter {
   final double scale;
   final bool focused;
   final LearnColors colors;
+  final Animation<double>? playback;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -479,7 +486,8 @@ class _SliderTrack extends CustomPainter {
     }
     final left = Offset(18, size.height / 2);
     final right = Offset(size.width - 18, left.dy);
-    final thumb = Offset.lerp(left, right, fraction)!;
+    final progress = playback?.value ?? fraction;
+    final thumb = Offset.lerp(left, right, progress)!;
     final pen = Paint()
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
@@ -504,7 +512,7 @@ class _SliderTrack extends CustomPainter {
         canvas.drawCircle(
           Offset.lerp(left, right, part)!,
           1.4,
-          pen..color = part <= fraction ? colors.onAccent : inactiveTick,
+          pen..color = part <= progress ? colors.onAccent : inactiveTick,
         );
       }
     }
@@ -531,7 +539,8 @@ class _SliderTrack extends CustomPainter {
 
   @override
   bool shouldRepaint(_SliderTrack old) =>
-      old.fraction != fraction ||
+      old.playback != playback ||
+      (playback == null && old.fraction != fraction) ||
       old.divisions != divisions ||
       old.rtl != rtl ||
       old.scale != scale ||

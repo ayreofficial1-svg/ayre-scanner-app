@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/account_session.dart';
 import '../services/auth_service.dart';
@@ -7,12 +6,14 @@ import '../services/email_verification.dart';
 import '../services/market_data_service.dart';
 import '../services/settings_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_avatar.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/ayre_tab_scroll.dart';
+import '../widgets/busy_indicator.dart';
 import '../widgets/verification_banner.dart'
     show resendVerification, checkVerification, verifiedEmailLabel;
 import 'edit_profile_screen.dart';
@@ -74,7 +75,7 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
     );
     if (updated == null || !mounted) return;
-    HapticFeedback.mediumImpact();
+    AppHaptics.success(context);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profile updated')),
       snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
@@ -256,12 +257,10 @@ class _ProfileTabState extends State<ProfileTab> {
               title: 'Sign out',
               enabled: !_signingOut,
               trailing: _signingOut
-                  ? SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: t.progress,
-                      ),
+                  ? const AyreBusyIndicator(
+                      semanticsLabel: 'Signing out',
+                      size: 16,
+                      strokeWidth: 2,
                     )
                   : null,
               onTap: _signingOut ? null : _confirmSignOut,

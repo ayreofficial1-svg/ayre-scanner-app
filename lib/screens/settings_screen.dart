@@ -11,6 +11,7 @@ import '../services/settings_store.dart';
 import '../services/subscription_models.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
@@ -57,10 +58,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final outcome = await service.restore();
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
-      HapticFeedback.mediumImpact();
+      AppHaptics.success(context);
     } else if (outcome.kind == SubscriptionOutcomeKind.failed &&
         outcome.failure?.silent != true) {
-      HapticFeedback.heavyImpact();
+      AppHaptics.error(context);
     }
     final message = restoreOutcomeMessage(outcome);
     if (message != null) _toast(message);
@@ -200,6 +201,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+
+          if (AppHaptics.supported) ...[
+            const SizedBox(height: AppSpace.sectionGap),
+            const _SettingsGroupLabel('Interactions'),
+            RowGroup(
+              children: [
+                _SwitchRow(
+                  glyph: AyreGlyph.sliders,
+                  title: 'Haptic feedback',
+                  subtitle: 'Feel taps for selections and action results.',
+                  value: settings.haptics,
+                  onChanged: settings.setHaptics,
+                ),
+              ],
+            ),
+          ],
 
           // ── Notifications ────────────────────────────────────────────
           const SizedBox(height: AppSpace.sectionGap),
@@ -510,7 +527,13 @@ class _SwitchRow extends StatelessWidget {
       subtitle: subtitle,
       enabled: enabled,
       toggled: value && enabled,
-      onTap: enabled ? () => onChanged(!value) : null,
+      onTap: enabled
+          ? () {
+              onChanged(!value);
+              // Read the new preference so turning feedback off is silent.
+              AppHaptics.selection(context);
+            }
+          : null,
       trailing: ExcludeFocus(
         child: IgnorePointer(
           child: AyreSwitch(

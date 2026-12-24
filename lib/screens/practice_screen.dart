@@ -6,8 +6,10 @@ import '../learning/learn_design.dart';
 import '../learning/learning_repository.dart';
 import '../learning/lesson_models.dart';
 import '../learning/question_panel.dart';
-import '../theme/app_text.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
+import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'learning_library.dart';
 
 int _day() {
@@ -43,7 +45,9 @@ class PracticeScreen extends StatelessWidget {
     if (!library.hydrated) {
       return const LearnPage(
         title: 'Flashcards',
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(
+          child: AyreBusyIndicator(semanticsLabel: 'Loading flashcards'),
+        ),
       );
     }
 
@@ -243,6 +247,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
         _saveFailed = true;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Couldn’t save this card’s review date.')),
+          snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
         );
       }
       if (!mounted) return;
@@ -254,6 +259,9 @@ class _PracticeDeckState extends State<_PracticeDeck> {
       _saving = false;
       _index++;
     });
+    if (_index == _session.length && !_saveFailed) {
+      AppHaptics.success(context);
+    }
   }
 
   void _repeat() {

@@ -21,6 +21,7 @@ class OnboardingArt extends StatelessWidget {
       _ => (_calendar, _results),
     };
     const stock = OnboardingSamples.recommendation;
+    final settle = reveal.drive(CurveTween(curve: AppMotion.ease));
     return ExcludeSemantics(
       child: SizedBox.expand(
         child: FittedBox(
@@ -32,31 +33,33 @@ class OnboardingArt extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 _drawing(paper),
-                FadeTransition(
-                  opacity: reveal.drive(
-                    Tween(begin: .35, end: 1.0).chain(CurveTween(curve: AppMotion.ease)),
+                if (index == 0)
+                  SlideTransition(
+                    position: Tween(
+                      begin: const Offset(.035, 0),
+                      end: Offset.zero,
+                    ).animate(settle),
+                    child: _drawing(detail),
+                  )
+                else
+                  ClipRect(
+                    clipper: index == 1 ? _Trace(settle, 145, 235) : _Trace(settle, 68, 294),
+                    child: _drawing(detail),
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _drawing(detail),
-                      if (index == 1) ...[
-                        _label('₹${stock.exitPrice}', 280, 33),
-                        _label('₹${stock.entry}', 280, 129),
-                        _label('₹${stock.stop}', 280, 177),
-                      ],
-                      if (index == 2)
-                        for (final (i, day) in const [
-                          'Mon',
-                          'Tue',
-                          'Wed',
-                          'Thu',
-                          'Fri',
-                        ].indexed)
-                          _label(day, 49.0 + i * 48, 54, width: 44, size: 13),
-                    ],
-                  ),
-                ),
+                if (index == 1) ...[
+                  _label('₹${stock.exitPrice}', 280, 33),
+                  _label('₹${stock.entry}', 280, 129),
+                  _label('₹${stock.stop}', 280, 177),
+                ],
+                if (index == 2)
+                  for (final (i, day) in const [
+                    'Mon',
+                    'Tue',
+                    'Wed',
+                    'Thu',
+                    'Fri',
+                  ].indexed)
+                    _label(day, 49.0 + i * 48, 54, width: 44, size: 13),
               ],
             ),
           ),
@@ -85,6 +88,25 @@ class OnboardingArt extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Reveal just the paths, leaving prices and day labels readable throughout.
+/// Coordinates are in the fixed 360 × 210 SVG viewport. Reclip at paint time.
+class _Trace extends CustomClipper<Rect> {
+  _Trace(this.progress, this.start, this.end) : super(reclip: progress);
+
+  final Animation<double> progress;
+  final double start;
+  final double end;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    0, 0, start + (end - start) * progress.value, size.height,
+  );
+
+  @override
+  bool shouldReclip(_Trace old) =>
+      old.progress != progress || old.start != start || old.end != end;
 }
 
 class PlanIllustration extends StatelessWidget {
@@ -167,6 +189,14 @@ const _zones = '''
 <path d="M52 102V148M88 77V109M124 82V128"/>
 <path d="M48 109H56V130H48ZM84 85H92V98H84ZM120 93H128V114H120Z" fill="#174634"/>
 </g>
+<path fill="#A7E4B9" d="M241 33L254 15H330Q341 15 341 26V40Q341 51 330 51H254Z"/>
+<path fill="#FFBE5F" d="M241 129L254 111H330Q341 111 341 122V136Q341 147 330 147H254Z"/>
+<path fill="#FFB9A3" d="M241 177L254 159H330Q341 159 341 170V184Q341 195 330 195H254Z"/>
+<g stroke="#0F3D2E" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+<circle cx="267" cy="33" r="9"/><circle cx="267" cy="33" r="4"/>
+<path d="M270 120H276V138H270M257 129H269M264 124L269 129L264 134"/>
+<path d="M267 167L275 170Q276 181 267 187Q258 181 259 170ZM264 176H270"/>
+</g>
 ''';
 
 const _levels = '''
@@ -176,14 +206,6 @@ const _levels = '''
 <path d="M220 171H232V183H220Z" fill="#153E31" stroke="#FFB39D" stroke-width="3"/>
 <circle cx="159" cy="129" r="14" fill="#FFB449" opacity=".28"/>
 <circle cx="159" cy="129" r="8.5" fill="#FFA139" stroke="#FFF4DC" stroke-width="3"/>
-<path fill="#A7E4B9" d="M241 33L254 15H330Q341 15 341 26V40Q341 51 330 51H254Z"/>
-<path fill="#FFBE5F" d="M241 129L254 111H330Q341 111 341 122V136Q341 147 330 147H254Z"/>
-<path fill="#FFB9A3" d="M241 177L254 159H330Q341 159 341 170V184Q341 195 330 195H254Z"/>
-<g stroke="#0F3D2E" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
-<circle cx="267" cy="33" r="9"/><circle cx="267" cy="33" r="4"/>
-<path d="M270 120H276V138H270M257 129H269M264 124L269 129L264 134"/>
-<path d="M267 167L275 170Q276 181 267 187Q258 181 259 170ZM264 176H270"/>
-</g>
 ''';
 
 const _calendar = '''

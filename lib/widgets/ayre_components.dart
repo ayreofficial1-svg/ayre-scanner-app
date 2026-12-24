@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../legal/legal_content.dart' show kResearchNotice;
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_icons.dart';
+import 'busy_indicator.dart';
 import 'finance_icons.dart';
 import 'ayre_sheet.dart';
 import 'figure.dart';
@@ -551,6 +553,7 @@ class AyreButton extends StatelessWidget {
 
     return Semantics(
       label: busy ? '$label, in progress' : label,
+      liveRegion: busy,
       enabled: enabled,
       button: true,
       onTap: enabled ? onPressed : null,
@@ -574,33 +577,81 @@ class AyreButton extends StatelessWidget {
             borderRadius: AppShape.button,
             border: Border.all(color: edge, width: edgeWidth),
           ),
-          child: Row(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+          // Retain the label's footprint for compact buttons and wrapped
+          // labels. Only the indicator paints while a request is pending.
+          child: Stack(
+            alignment: Alignment.center,
             children: [
+              Opacity(
+                opacity: busy ? 0 : 1,
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (glyph != null) ...[
+                      AyreIcon(glyph!, size: 18, color: fg),
+                      const SizedBox(width: AppSpace.sm),
+                    ],
+                    Flexible(
+                      child: AyreText(
+                        label,
+                        style: AppTypo.button(t, color: fg),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               if (busy)
-                SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: t.progress,
-                  ),
-                )
-              else ...[
-                if (glyph != null) ...[
-                  AyreIcon(glyph!, size: 18, color: fg),
-                  const SizedBox(width: AppSpace.sm),
-                ],
-                Flexible(
-                  child: AyreText(
-                    label,
-                    style: AppTypo.button(t, color: fg),
-                    textAlign: TextAlign.center,
+                const Positioned.fill(
+                  child: Center(
+                    child: AyreBusyIndicator(size: 18, strokeWidth: 2),
                   ),
                 ),
-              ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The same selection cue on both plan pickers. The outer ring stays put
+/// while the check and its contrasting fill arrive together.
+class AyreSelectionMark extends StatelessWidget {
+  const AyreSelectionMark({
+    super.key,
+    required this.selected,
+    this.inactiveBorder,
+  });
+
+  final bool selected;
+  final Color? inactiveBorder;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox.square(
+      dimension: 22,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? t.accent : inactiveBorder ?? t.foregroundMuted,
+            width: 1.5,
+          ),
+        ),
+        child: AnimatedScale(
+          scale: selected ? 1 : 0,
+          curve: AppMotion.ease,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.buttonPress,
+          child: DecoratedBox(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: t.accent),
+            child: Center(
+              child: AyreIcon(AyreGlyph.check, size: 14, color: t.onAccent),
+            ),
           ),
         ),
       ),
@@ -638,9 +689,12 @@ class _AyreSwitchState extends State<AyreSwitch> {
     final t = context.tokens;
     final enabled = widget.onChanged != null;
     final value = widget.value;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.controlChange;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    const travel = AppShape.switchWidth -
+        2 * AppShape.switchInset -
+        AppShape.switchThumb;
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    final on = enabled && value;
 
     return Semantics(
       label: widget.semanticLabel,
@@ -676,37 +730,36 @@ class _AyreSwitchState extends State<AyreSwitch> {
                         border: Border.all(color: t.focusRing, width: 2),
                       )
                     : null,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: value ? 1 : 0),
-                  duration: duration,
-                  curve: AppMotion.easeInOut,
-                  builder: (context, position, _) {
-                    // Only the position is animated. Resolve both colours
-                    // from the live theme, even mid-transition.
-                    final on = enabled && position >= 0.5;
-                    final track = on ? t.switchTrack : t.switchOffTrack;
-                    final thumb = !enabled
-                        ? t.textDisabled
-                        : (on ? t.switchThumb : t.foregroundMuted);
-                    return Container(
-                      width: AppShape.switchWidth,
-                      height: AppShape.switchHeight,
-                      padding: const EdgeInsets.all(AppShape.switchInset),
-                      alignment: AlignmentDirectional(position * 2 - 1, 0),
+                // Resolve the contrasting pair immediately. Translate the
+                // thumb in paint without laying out the track every frame.
+                child: Container(
+                  width: AppShape.switchWidth,
+                  height: AppShape.switchHeight,
+                  padding: const EdgeInsets.all(AppShape.switchInset),
+                  alignment: AlignmentDirectional.centerStart,
+                  decoration: BoxDecoration(
+                    color: on ? t.switchTrack : t.switchOffTrack,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  ),
+                  child: AnimatedSlide(
+                    key: ValueKey((direction, reduced)),
+                    offset: Offset(
+                      value ? direction * travel / AppShape.switchThumb : 0,
+                      0,
+                    ),
+                    duration: reduced ? Duration.zero : AppMotion.buttonPress,
+                    curve: AppMotion.ease,
+                    child: Container(
+                      width: AppShape.switchThumb,
+                      height: AppShape.switchThumb,
                       decoration: BoxDecoration(
-                        color: track,
-                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        color: !enabled
+                            ? t.textDisabled
+                            : (on ? t.switchThumb : t.foregroundMuted),
+                        shape: BoxShape.circle,
                       ),
-                      child: Container(
-                        width: AppShape.switchThumb,
-                        height: AppShape.switchThumb,
-                        decoration: BoxDecoration(
-                          color: thumb,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -760,7 +813,11 @@ class AyreSegmented<T> extends StatelessWidget {
           segment: segment,
           selected: segment.value == value,
           compact: compact,
-          onTap: () => onChanged(segment.value),
+          onTap: () {
+            if (segment.value == value) return;
+            AppHaptics.selection(context);
+            onChanged(segment.value);
+          },
         ),
     ];
     return Container(
@@ -1246,7 +1303,8 @@ class ProgressRule extends StatelessWidget {
 
 // ─── Skeletons ─────────────────────────────────────────────────────────────
 
-/// One ticker per loading group, disposed as soon as the group leaves.
+/// Show the layout immediately. Fast responses skip motion entirely, and a
+/// slow connection gets two quiet pulses before settling back to static.
 class SkeletonGroup extends StatefulWidget {
   const SkeletonGroup({super.key, required this.child});
   final Widget child;
@@ -1259,29 +1317,40 @@ class _SkeletonGroupState extends State<SkeletonGroup>
     with SingleTickerProviderStateMixin {
   late final _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 720),
   );
+  Timer? _delay;
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.stop();
-    } else if (!_motion.isAnimating) {
-      _motion.repeat();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _delay?.cancel();
+      _started = true;
+      if (_motion.isAnimating) _motion.value = 0;
+    } else if (!_started) {
+      _started = true;
+      _delay = Timer(const Duration(milliseconds: 320), () {
+        _motion.repeat(reverse: true, count: 4);
+      });
     }
   }
 
   @override
   void dispose() {
+    _delay?.cancel();
     _motion.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _SkeletonMotion(
-    motion: _motion.isAnimating ? _motion : null,
-    child: widget.child,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: _SkeletonMotion(
+      motion: _motion,
+      child: widget.child,
+    ),
   );
 }
 
@@ -1293,7 +1362,7 @@ class _SkeletonMotion extends InheritedWidget {
   bool updateShouldNotify(_SkeletonMotion oldWidget) => motion != oldWidget.motion;
 }
 
-/// Standalone placeholders stay still. Grouped bars share one shimmer.
+/// Standalone placeholders stay still. Grouped bars share one timeline.
 class SkeletonBlock extends StatelessWidget {
   const SkeletonBlock({
     super.key,
@@ -1309,24 +1378,19 @@ class SkeletonBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: _SkeletonPainter(
-          motion: context.dependOnInheritedWidgetOfExactType<_SkeletonMotion>()?.motion,
-          base: t.skeleton,
-          highlight: t.surfaceOverlay,
-          radius: radius,
-        ),
-        child: SizedBox(
-          width: width ?? double.infinity,
-          height: height,
-        ),
+    return CustomPaint(
+      painter: _SkeletonPainter(
+        motion: context.dependOnInheritedWidgetOfExactType<_SkeletonMotion>()?.motion,
+        base: t.skeleton,
+        highlight: Color.lerp(t.skeleton, t.surfaceOverlay, 0.58)!,
+        radius: radius,
       ),
+      child: SizedBox(width: width ?? double.infinity, height: height),
     );
   }
 }
 
-/// A loading list can have dozens of bars. Only the shader moves each frame.
+/// A solid fill avoids allocating a gradient shader per bar on each frame.
 class _SkeletonPainter extends CustomPainter {
   _SkeletonPainter({
     required this.motion,
@@ -1344,16 +1408,11 @@ class _SkeletonPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
-    final paint = Paint()..color = base;
-    final progress = motion?.value;
-    if (progress != null) {
-      final x = progress * 4 - 2;
-      paint.shader = LinearGradient(
-        begin: Alignment(x - 1, 0),
-        end: Alignment(x + 1, 0),
-        colors: [base, highlight, base],
-      ).createShader(rect);
-    }
+    final progress = motion?.value ?? 0;
+    final paint = Paint()
+      ..color = progress == 0
+          ? base
+          : Color.lerp(base, highlight, AppMotion.easeInOut.transform(progress))!;
     canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)), paint);
   }
 
@@ -1438,13 +1497,15 @@ class Entrance extends StatefulWidget {
 class _EntranceState extends State<Entrance>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
-  Timer? _delay;
+  late final Animation<double> _progress;
   bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!widget.animate || MediaQuery.disableAnimationsOf(context)) {
+    if (!widget.animate ||
+        MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       _finish();
     } else if (!_started) {
       _start();
@@ -1459,34 +1520,30 @@ class _EntranceState extends State<Entrance>
 
   void _finish() {
     _started = true;
-    _delay?.cancel();
-    _controller?.value = 1;
+    if (_controller?.isAnimating == true) _controller!.value = 1;
   }
 
   void _start() {
     _started = true;
-    final controller = AnimationController(
-      vsync: this,
-      duration: AppMotion.entrance,
+    // Keep the stagger inside the ticker so interruption and offstage
+    // handling apply to the entire entrance, including its initial delay.
+    final delay = AppMotion.entranceStagger * widget.index.clamp(0, 2);
+    final total = AppMotion.cardEntrance + delay;
+    final controller = AnimationController(vsync: this, duration: total);
+    _progress = controller.drive(
+      CurveTween(
+        curve: Interval(
+          delay.inMicroseconds / total.inMicroseconds,
+          1,
+          curve: AppMotion.ease,
+        ),
+      ),
     );
-    _controller = controller;
-    // Cap the stagger budget so the last element in a long list still starts
-    // promptly instead of trickling in.
-    final delay = AppMotion.stagger * widget.index.clamp(0, 4);
-    if (delay == Duration.zero) {
-      controller.forward();
-    } else {
-      // A cancellable Timer rather than Future.delayed: the stagger must not
-      // outlive the widget, or it leaks past disposal.
-      _delay = Timer(delay, () {
-        if (mounted) controller.forward();
-      });
-    }
+    _controller = controller..forward();
   }
 
   @override
   void dispose() {
-    _delay?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -1495,22 +1552,16 @@ class _EntranceState extends State<Entrance>
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) return widget.child;
-    return AnimatedBuilder(
-      animation: controller,
-      child: widget.child,
-      builder: (context, child) {
-        final t = AppMotion.ease.transform(controller.value);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(
-              widget.offset.dx * (1 - t),
-              widget.offset.dy * (1 - t),
-            ),
-            child: child,
-          ),
-        );
-      },
+    return FadeTransition(
+      opacity: _progress,
+      child: AnimatedBuilder(
+        animation: _progress,
+        child: widget.child,
+        builder: (_, child) => Transform.translate(
+          offset: widget.offset * (1 - _progress.value),
+          child: child,
+        ),
+      ),
     );
   }
 }

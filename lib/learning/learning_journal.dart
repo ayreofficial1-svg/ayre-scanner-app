@@ -1,16 +1,17 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../screens/learning_library.dart' show openLesson;
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/figure.dart' show formatDisplayDate;
+import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_repository.dart';
@@ -41,9 +42,10 @@ Future<void> saveLessonTakeaway(
   final uid = AuthService.instance.currentUser?.uid;
   void notice(String text) {
     if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(text)),
+      snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
+    );
   }
 
   if (uid == null || !_JournalStore.isActiveAccount(uid)) {
@@ -66,9 +68,7 @@ Future<void> saveLessonTakeaway(
       (entries) => _JournalStore.prepend(entries, draft),
     );
     if (_JournalStore.isActiveAccount(uid)) {
-      if (context.mounted && !MediaQuery.disableAnimationsOf(context)) {
-        HapticFeedback.lightImpact();
-      }
+      if (context.mounted) AppHaptics.success(context);
       notice('Saved in your journal on this device');
     }
   } catch (_) {
@@ -185,6 +185,7 @@ class _AccountJournalState extends State<_AccountJournal> {
         return _JournalStore.prepend(entries, draft);
       });
       if (_isCurrent) {
+        AppHaptics.success(context);
         setState(() {
           _entries = entries;
           _search.clear();
@@ -254,7 +255,7 @@ class _AccountJournalState extends State<_AccountJournal> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpace.s13),
-          child: CircularProgressIndicator(semanticsLabel: 'Loading journal'),
+          child: AyreBusyIndicator(semanticsLabel: 'Loading journal'),
         ),
       );
     }
@@ -528,10 +529,11 @@ class _EntryEditorState extends State<_EntryEditor> {
           children: [
             Semantics(
               liveRegion: true,
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
+              child: AppMotion.resize(
+                context,
+                duration: AppMotion.controlChange,
+                curve: AppMotion.ease,
+                alignment: Alignment.topCenter,
                 child: AyreText(
                   _prompts[_prompt],
                   key: ValueKey(_prompt),
@@ -912,7 +914,10 @@ class _AccountChecklistState extends State<_AccountChecklist> {
         widget.uid,
         (entries) => _JournalStore.prepend(entries, draft),
       );
-      if (mounted) setState(() => _message = 'Copy saved in your journal');
+      if (mounted && _JournalStore.isActiveAccount(widget.uid)) {
+        AppHaptics.success(context);
+        setState(() => _message = 'Copy saved in your journal');
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _message = 'Couldn’t add this to your journal.');
@@ -928,7 +933,9 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     final c = LearnColors.of(context);
     if (marks == null) {
       return _message == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: AyreBusyIndicator(semanticsLabel: 'Loading checklist'),
+            )
           : AyreButton(label: 'Reload checklist', onPressed: _load);
     }
     final considered = marks.where((m) => m == _states.first).length;

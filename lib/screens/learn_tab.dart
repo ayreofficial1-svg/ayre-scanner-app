@@ -13,12 +13,14 @@ import '../legal/legal_content.dart'
     show kMarketRiskStatement, kSebiRegistrationDisclaimer;
 import '../services/app_lifecycle.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/first_use_tip.dart';
 import '../widgets/responsive.dart';
+import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'daily_concept_screen.dart';
 import 'learning_library.dart';
 import 'practice_screen.dart';
@@ -138,7 +140,11 @@ class _LearnTabState extends State<LearnTab> {
         ),
         overlapChild: _SectionPicker(
           selected: _section,
-          onSelect: (section) => setState(() => _section = section),
+          onSelect: (section) {
+            if (_section == section) return;
+            AppHaptics.selection(context);
+            setState(() => _section = section);
+          },
         ),
       ),
       children: [
@@ -150,7 +156,7 @@ class _LearnTabState extends State<LearnTab> {
           ),
         if (_section == _Section.paths) ...[
           if (!library.hydrated)
-            LinearProgressIndicator(
+            AyreBusyIndicator.linear(
               color: c.progress,
               semanticsLabel: 'Loading your progress',
             )
@@ -605,6 +611,7 @@ class _AboutLearn extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Couldn’t open this source.')),
+        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
       );
     }
   }

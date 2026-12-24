@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
 import '../services/email_verification.dart';
 import '../theme/app_theme.dart';
+import 'app_haptics.dart';
 import 'ayre_icons.dart';
 
 const verifiedEmailLabel = 'I’ve verified my email';
@@ -72,9 +72,9 @@ Future<void> resendVerification(BuildContext context) async {
   final failure = await service.resend();
   if (!context.mounted) return;
   if (failure == null) {
-    HapticFeedback.mediumImpact();
+    AppHaptics.success(context);
   } else {
-    HapticFeedback.heavyImpact();
+    AppHaptics.error(context);
   }
   _toast(
     context,
@@ -90,8 +90,8 @@ Future<void> checkVerification(BuildContext context) async {
   if (service.checking) return;
   final result = await service.recheck();
   if (!context.mounted) return;
-  if (result == VerifyCheck.verified) HapticFeedback.mediumImpact();
-  if (result == VerifyCheck.failed) HapticFeedback.heavyImpact();
+  if (result == VerifyCheck.verified) AppHaptics.success(context);
+  if (result == VerifyCheck.failed) AppHaptics.error(context);
   _toast(context, switch (result) {
     VerifyCheck.verified => 'Your email is verified. Thank you.',
     VerifyCheck.notYet =>

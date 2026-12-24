@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../services/subscription_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_icons.dart';
 import '../widgets/figure.dart' show formatPrice;
 import '../widgets/pressable_scale.dart';
 import 'onboarding_art.dart';
@@ -488,29 +487,9 @@ class _Option extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: checked ? t.accent : null,
-                  border: Border.all(
-                    color: checked
-                        ? t.accent
-                        : enabled
-                        ? t.fieldBorder
-                        : t.hairline,
-                    width: 1.5,
-                  ),
-                ),
-                child: checked
-                    ? AyreIcon(
-                        AyreGlyph.check,
-                        color: t.onAccent,
-                        size: 16,
-                        strokeWidth: 2.3,
-                      )
-                    : null,
+              AyreSelectionMark(
+                selected: checked,
+                inactiveBorder: enabled ? t.fieldBorder : t.hairline,
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/lesson_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_haptics.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import 'learn_art.dart';
@@ -1483,15 +1484,20 @@ class _TermBookmarkState extends State<_TermBookmark> {
 
   Future<void> _toggle() async {
     if (_busy) return;
+    final reader = widget.library.reader;
     setState(() => _busy = true);
     try {
       await widget.library.toggleTerm(widget.term.name);
+      if (mounted && reader == widget.library.reader) {
+        AppHaptics.selection(context);
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("We couldn’t save that change. Please try again."),
           ),
+          snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
         );
       }
     } finally {
@@ -1516,10 +1522,9 @@ class _TermBookmarkState extends State<_TermBookmark> {
         ),
         onPressed: _busy ? null : _toggle,
         color: LearnColors.of(context).forest,
-        icon: AyreIcon(
-          AyreGlyph.bookmark,
+        icon: LearnBookmarkIcon(
+          saved: saved,
           color: LearnColors.of(context).forest,
-          filled: saved,
         ),
       );
     },

@@ -160,6 +160,9 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _load() async {
     final request = ++_notesRequest;
+    if (!_loading && _notes?.isFailed == true) {
+      setState(() => _loading = true);
+    }
     final source = _notes != null
         ? widget.marketData
         : widget.marketData.withPreview<List<InsightNote>>((saved) {
@@ -245,14 +248,13 @@ class _HomeTabState extends State<HomeTab> {
         // in a hole; loading and failed still show their own states.
         if (_showsInsights) ...[
           const SizedBox(height: AppSpace.sectionGap),
-          Entrance(
-            index: 2,
-            child: _InsightSection(
-              result: _notes,
-              showSaved: !_loading && _notes?.stale == true,
-              onReadMore: _openInsight,
-              onRetry: _load,
-            ),
+          // This lazy row can remount on every visit to the bottom of Home.
+          // Keep it steady while scrolling, including the loading placeholder.
+          _InsightSection(
+            result: _notes,
+            loading: _loading,
+            onReadMore: _openInsight,
+            onRetry: _load,
           ),
         ],
       ],
@@ -468,13 +470,13 @@ class _AccountControl extends StatelessWidget {
 class _InsightSection extends StatelessWidget {
   const _InsightSection({
     required this.result,
-    required this.showSaved,
+    required this.loading,
     required this.onReadMore,
     required this.onRetry,
   });
 
   final DataResult<List<InsightNote>>? result;
-  final bool showSaved;
+  final bool loading;
   final ValueChanged<InsightNote> onReadMore;
   final Future<void> Function() onRetry;
 
@@ -482,11 +484,15 @@ class _InsightSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = result;
     if (r == null) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionLabel(label: 'Market insight'),
-          AyreInsightSkeleton(),
+          const SectionLabel(label: 'Market insight'),
+          Semantics(
+            label: 'Loading market insights',
+            liveRegion: true,
+            child: const AyreInsightSkeleton(),
+          ),
         ],
       );
     }
@@ -497,6 +503,7 @@ class _InsightSection extends StatelessWidget {
         message: 'Pull down to try again.',
         compact: true,
         onRetry: onRetry,
+        retrying: loading,
       );
     }
 
@@ -506,7 +513,7 @@ class _InsightSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionLabel(label: 'Market insight'),
-        if (showSaved) ...[
+        if (!loading && r.stale) ...[
           Text(
             'Showing saved insights. Pull down to refresh.',
             style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),

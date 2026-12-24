@@ -74,6 +74,9 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
 
   Future<void> _load() async {
     final request = ++_request;
+    if (!_loading && _result?.isFailed == true) {
+      setState(() => _loading = true);
+    }
     final source = _result != null
         ? widget.marketData
         : widget.marketData.withPreview<List<WeeklyReport>>((saved) {
@@ -107,7 +110,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
     return AyreTabScroll(
       controller: widget.scrollController,
       onRefresh: _load,
-      header: _loading
+      header: result == null
           ? const AyreMastScaffold(
               mast: WeeklyReportMast(hasSummary: true),
               overlapChild: WeeklyReportSummarySkeleton(),
@@ -115,17 +118,18 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
           : const WeeklyReportMast(),
       children: [
         const SizedBox(height: AppSpace.s13),
-        if (_loading)
+        if (result == null)
           Semantics(
             label: 'Loading weekly reports',
             liveRegion: true,
             child: const WeeklyReportSkeleton(),
           )
-        else if (result?.isFailed == true)
+        else if (result.isFailed)
           StatePanel.failed(
             headline: 'Weekly report didn’t load',
             message: 'Pull down or try again in a moment.',
             onRetry: _load,
+            retrying: _loading,
           )
         else
           const StatePanel.empty(
