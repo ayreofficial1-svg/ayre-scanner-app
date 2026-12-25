@@ -65,7 +65,8 @@ class _OnboardingPageState extends State<OnboardingPage>
     super.build(context);
     final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
-    final largeType = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final largeType = scale > 1.25;
     return LayoutBuilder(
       builder: (context, viewport) {
         final compact = viewport.maxHeight < 570 || largeType;
@@ -74,8 +75,8 @@ class _OnboardingPageState extends State<OnboardingPage>
           1 => .33,
           _ => .35,
         };
-        final height = (viewport.maxHeight * fraction)
-            .clamp(150.0, compact ? 210.0 : 356.0)
+        final height = (viewport.maxHeight * fraction / scale.clamp(1.0, 2.0))
+            .clamp(96.0, compact ? 210.0 : 356.0)
             .toDouble();
         final story = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,7 +131,9 @@ class _OnboardingPageState extends State<OnboardingPage>
             ),
           ],
         );
-        if (compact) {
+        // Keep the past-performance note ahead of Compare plans even if
+        // the two sample outcomes need more space than the viewport.
+        if (compact || widget.index == 2) {
           return SingleChildScrollView(
             primary: false,
             child: ConstrainedBox(
@@ -189,13 +192,20 @@ class _Introduction extends StatelessWidget {
             TextSpan(
               style: title,
               children: [
-                const TextSpan(text: 'What’s behind\na stock '),
+                const TextSpan(text: 'What’s behind a stock '),
                 WidgetSpan(
+                  style: title,
                   alignment: PlaceholderAlignment.baseline,
                   baseline: TextBaseline.alphabetic,
-                  child: CustomPaint(
-                    painter: _BrushStroke(t.notch),
-                    child: Text('pick?', style: title.copyWith(color: t.notch)),
+                  // WidgetSpan already applies this run's scaled font size.
+                  child: MediaQuery.withNoTextScaling(
+                    child: CustomPaint(
+                      painter: _BrushStroke(t.notch),
+                      child: Text(
+                        'pick?',
+                        style: title.copyWith(color: t.notch),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -352,8 +362,8 @@ class _WeeklyOverview extends StatelessWidget {
         ],
         const SizedBox(height: AppSpace.sm),
         Text(
-          'Past results are not an indication of future performance.',
-          style: AppTypo.meta(t),
+          'Past results don’t guarantee future performance.',
+          style: AppTypo.bodyStrong(t),
         ),
       ],
     );
@@ -378,7 +388,9 @@ class _ExampleLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final stacked = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(16) > 21 ||
+        MediaQuery.sizeOf(context).width < 340;
     final value = Text(
       amount,
       style: AppTypo.num(
@@ -401,8 +413,9 @@ class _ExampleLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: AppTypo.rowLabel(t)),
-                  Text(detail, style: AppTypo.hint(t)),
                   if (stacked) value,
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(detail, style: AppTypo.hint(t)),
                 ],
               ),
             ),

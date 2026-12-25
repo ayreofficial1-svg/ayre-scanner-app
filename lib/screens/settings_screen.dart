@@ -16,13 +16,14 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
 import '../widgets/clear_alert_history.dart';
+import '../widgets/figure.dart' show formatDisplayDate;
 import '../widgets/paywall_widgets.dart' show restoreOutcomeMessage;
 import 'change_password_screen.dart';
 import 'credits_screen.dart';
+import 'daily_concept_screen.dart' show showDailyLessonReminder;
 import 'delete_account_screen.dart';
 import 'paywall_screen.dart';
 import 'subscription_status_screen.dart';
-// TEMPORARY (paywall test toggle) — remove before production
 import 'testing/paywall_toggle_row.dart';
 
 /// Appearance, notification preferences, account, subscription and credits.
@@ -34,6 +35,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  String? _restoreError;
+  String? _settingsError;
+
   AuthUser? get _user => AuthService.instance.currentUser;
 
   void _toast(String message) {
@@ -55,6 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _restorePurchases() async {
     final service = SubscriptionService.instance;
     if (service.busy) return;
+    setState(() => _restoreError = null);
     final outcome = await service.restore();
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
@@ -64,7 +69,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       AppHaptics.error(context);
     }
     final message = restoreOutcomeMessage(outcome);
-    if (message != null) _toast(message);
+    if (outcome.kind == SubscriptionOutcomeKind.failed) {
+      setState(() => _restoreError = message);
+    } else if (message != null) {
+      _toast(message);
+    }
   }
 
   Future<void> _clearAlertHistory() async {
@@ -74,6 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _openNotificationSettings() async {
+    setState(() => _settingsError = null);
     try {
       final opened = await DeviceInfo.channel.invokeMethod<bool>(
         'openNotificationSettings',
@@ -87,7 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Older host builds may not register the channel.
     }
     if (mounted) {
-      _toast('Turn on notifications in your phone’s Settings.');
+      setState(
+        () => _settingsError =
+            'Open your phone’s Settings to manage notifications.',
+      );
     }
   }
 
@@ -154,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Theme', style: AppTypo.rowLabel(t)),
-                const SizedBox(height: AppSpace.sm),
+                const SizedBox(height: AppSpace.xs),
                 AyreSegmented<ThemeMode>(
                   segments: const [
                     AyreSegment(value: ThemeMode.system, label: 'System'),
@@ -195,7 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: AppSpace.sm),
                 Text(
-                  'Changes apply immediately.',
+                  'Default follows your phone’s text size.',
                   style: AppTypo.caption(t),
                 ),
               ],
@@ -219,8 +232,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
 
           // ── Notifications ────────────────────────────────────────────
-          const SizedBox(height: AppSpace.sectionGap),
-          const _SettingsGroupLabel('Notifications'),
           ListenableBuilder(
             // Push availability and permission can change after this
             // screen opens (the OS prompt resolves asynchronously), and
@@ -233,67 +244,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
             builder: (context, _) {
               final push = PushService.instance;
               final saved = NotificationLog.instance.entries.length;
-              final pushBlocked =
-                  push.permissionDenied && settings.pushEnabled;
+              final pushBlocked = push.permissionDenied && settings.pushEnabled;
               final anyChannel =
                   settings.inAppAlerts ||
-                  (push.available && settings.pushEnabled);
+                  (push.available && settings.pushEnabled && !pushBlocked);
               // Recommendation alerts are part of the subscription. The stored
               // choice is kept and comes back when recommendations unlock.
-              final recommendationsLocked =
-                  RecommendationAccess.instance.isLocked;
+              final access = RecommendationAccess.instance;
+              final recommendationsLocked = !access.isUnlocked;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (push.available ||
+                      push.dailyReminderAvailable ||
+                      (kDebugMode && push.debugToken != null)) ...[
+                    const SizedBox(height: AppSpace.sectionGap),
+                    const _SettingsGroupLabel('Notifications'),
+                    RowGroup(
+                      children: [
+                        if (push.available)
+                          _SwitchRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Push notifications',
+                            subtitle: pushBlocked
+                                ? 'Blocked in your phone’s settings.'
+                                : push.status,
+                            value: settings.pushEnabled,
+                            onChanged: push.setEnabledFromSettings,
+                          ),
+                        if (push.available && push.canRetry)
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Retry push notifications',
+                            onTap: push.retry,
+                          ),
+                        if (push.available && (pushBlocked || push.quiet))
+                          SettingRow(
+                            glyph: AyreGlyph.sliders,
+                            title: 'Open device settings',
+                            subtitle:
+                                _settingsError ??
+                                'Manage permission on this phone.',
+                            onTap: _openNotificationSettings,
+                          ),
+                        if (kDebugMode && push.debugToken != null)
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Show Firebase test token',
+                            subtitle: 'For private single-device testing only.',
+                            onTap: _showDebugToken,
+                          ),
+                        if (push.dailyReminderAvailable)
+                          const _DailyReminderRow(),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.sectionGap),
+                  const _SettingsGroupLabel('Saved alerts'),
                   RowGroup(
                     children: [
-                      if (push.available)
-                        _SwitchRow(
-                          glyph: AyreGlyph.bell,
-                          title: 'Push notifications',
-                          subtitle: push.status,
-                          value: settings.pushEnabled,
-                          onChanged: push.setEnabledFromSettings,
-                        ),
-                      if (push.available && push.canRetry)
-                        SettingRow(
-                          glyph: AyreGlyph.bell,
-                          title: 'Try again',
-                          onTap: push.retry,
-                        ),
-                      if (push.available && (pushBlocked || push.quiet))
-                        SettingRow(
-                          glyph: AyreGlyph.sliders,
-                          title: 'Open device settings',
-                          subtitle:
-                              'Come back to the app after changing this.',
-                          onTap: _openNotificationSettings,
-                        ),
-                      if (kDebugMode && push.debugToken != null)
-                        SettingRow(
-                          glyph: AyreGlyph.bell,
-                          title: 'Show Firebase test token',
-                          subtitle: 'For private single-device testing only.',
-                          onTap: _showDebugToken,
-                        ),
                       _SwitchRow(
                         glyph: AyreGlyph.alerts,
                         title: 'Alert history',
-                        subtitle: 'Keep a list of alerts in the app.',
+                        subtitle: 'Save alerts on this device, even when push is off.',
                         value: settings.inAppAlerts,
                         onChanged: settings.setInAppAlerts,
-                      ),
-                      _SwitchRow(
-                        glyph: AyreGlyph.trendUp,
-                        title: 'Recommendation alerts',
-                        subtitle: recommendationsLocked
-                            ? 'Available with a subscription.'
-                            : 'New and revised recommendations.',
-                        value: settings.newSignalAlerts,
-                        // Governs both the in-app list and push, so it
-                        // stays usable while either of them is on.
-                        enabled: anyChannel && !recommendationsLocked,
-                        onChanged: settings.setNewSignalAlerts,
                       ),
                       SettingRow(
                         glyph: AyreGlyph.trash,
@@ -308,7 +323,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  if (push.registered && settings.pushEnabled &&
+                  const SizedBox(height: AppSpace.sectionGap),
+                  const _SettingsGroupLabel('Subscription alerts'),
+                  RowGroup(
+                    children: [
+                      _SwitchRow(
+                        glyph: AyreGlyph.trendUp,
+                        title: 'Recommendation alerts',
+                        subtitle: access.isResolving
+                            ? 'Checking subscription access…'
+                            : recommendationsLocked
+                            ? 'Requires a subscription.'
+                            : !anyChannel
+                            ? 'Turn on push notifications or alert history first.'
+                            : 'Notify me about new and revised stock picks.',
+                        value: settings.newSignalAlerts,
+                        enabled: anyChannel && !recommendationsLocked,
+                        onChanged: settings.setNewSignalAlerts,
+                      ),
+                    ],
+                  ),
+                  if (push.registered &&
+                      settings.pushEnabled &&
                       RecommendationAccess.instance.isUnlocked)
                     const _GroupNote(
                       'You’ll still get exit updates and messages from our team.',
@@ -361,10 +397,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const PlanStatusRow.settings(),
                   SettingRow(
                     glyph: AyreGlyph.refresh,
-                    title: 'Restore purchases',
+                    title: _restoreError == null
+                        ? 'Restore purchases'
+                        : 'Retry restore',
                     subtitle: restoring
                         ? 'Restoring…'
-                        : 'Get back a subscription you already bought.',
+                        : _restoreError ??
+                              'Get back a subscription you already bought.',
                     enabled: !service.busy,
                     onTap: service.busy ? null : _restorePurchases,
                   ),
@@ -373,7 +412,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
 
-          // TEMPORARY (paywall test toggle) — remove before production
           const PaywallTestingGroup(),
 
           // ── About ────────────────────────────────────────────────────
@@ -384,7 +422,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingRow(
                 glyph: AyreGlyph.about,
                 title: 'Version',
-                subtitle: 'Include this when you contact support.',
+                subtitle: DeviceInfo.version == null
+                    ? null
+                    : 'Include this when you contact support.',
                 trailing: AyreText(
                   DeviceInfo.versionLabel,
                   style: AppTypo.num(
@@ -410,7 +450,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// Show the actual store entitlement even when the testing toggle is off.
+/// The lesson reminder uses the local device schedule independently of stock alerts.
+class _DailyReminderRow extends StatefulWidget {
+  const _DailyReminderRow();
+
+  @override
+  State<_DailyReminderRow> createState() => _DailyReminderRowState();
+}
+
+class _DailyReminderRowState extends State<_DailyReminderRow>
+    with WidgetsBindingObserver {
+  late Future<TimeOfDay?> _time;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _time = PushService.instance.getDailyReminderTime();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    final schedule = PushService.instance.getDailyReminderTime();
+    setState(() {
+      _time = schedule;
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<TimeOfDay?>(
+    future: _time,
+    builder: (context, snapshot) {
+      final time = snapshot.data;
+      return SettingRow(
+        glyph: AyreGlyph.learn,
+        title: 'Daily lesson reminder',
+        subtitle: snapshot.connectionState != ConnectionState.done
+            ? 'Checking schedule…'
+            : time == null
+            ? 'Off · Choose a time on this device'
+            : 'On · ${time.format(context)} local time',
+        onTap: () async {
+          await showDailyLessonReminder(context);
+          _refresh();
+        },
+      );
+    },
+  );
+}
+
+/// Profile and Settings read the same live store status.
 class PlanStatusRow extends StatelessWidget {
   const PlanStatusRow.profile({super.key}) : _profile = true;
   const PlanStatusRow.settings({super.key}) : _profile = false;
@@ -424,13 +524,16 @@ class PlanStatusRow extends StatelessWidget {
       listenable: service,
       builder: (context, _) {
         final status = switch (service.entitlement) {
-          EntitlementState.active => 'Active',
+          EntitlementState.active => service.activePlanName ?? 'Active',
           EntitlementState.pending => 'Purchase pending',
           EntitlementState.unknown => 'Checking…',
-          EntitlementState.inactive => 'Free',
+          EntitlementState.inactive =>
+            service.statusUnconfirmed ? 'Status unavailable' : 'Free',
         };
         final t = context.tokens;
-        final free = t.isDark && service.entitlement == EntitlementState.inactive;
+        final expires = service.entitlement == EntitlementState.active
+            ? service.expiresAt?.toLocal()
+            : null;
         final pending = service.entitlement == EntitlementState.pending;
         return SettingRow(
           glyph: AyreGlyph.lock,
@@ -439,14 +542,16 @@ class PlanStatusRow extends StatelessWidget {
               : _profile ? 'Plan: $status' : 'Subscription',
           subtitle: pending
               ? 'Your store is still approving this purchase.'
+              : expires != null
+              ? 'Current period ends ${formatDisplayDate(expires)}'
               : null,
-          titleColor: free && _profile ? t.highlight : null,
+          titleColor: pending ? t.warningInk : null,
           status: _profile || pending ? null : status,
           trailing: _profile || pending
               ? null
               : AyreText(
                   status,
-                  style: AppTypo.hint(t, color: free ? t.highlight : null),
+                  style: AppTypo.hint(t),
                   textAlign: TextAlign.end,
                 ),
           onTap: () {

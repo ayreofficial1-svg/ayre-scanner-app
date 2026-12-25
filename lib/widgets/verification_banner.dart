@@ -4,7 +4,9 @@ import '../services/auth_service.dart';
 import '../services/email_verification.dart';
 import '../theme/app_theme.dart';
 import 'app_haptics.dart';
+import 'ayre_components.dart';
 import 'ayre_icons.dart';
+import 'ayre_sheet.dart';
 
 const verifiedEmailLabel = 'I’ve verified my email';
 
@@ -31,7 +33,7 @@ class VerificationBannerHost extends StatelessWidget {
               if (visible)
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight / 2,
+                    maxHeight: constraints.maxHeight * .32,
                   ),
                   child: SafeArea(
                     bottom: false,
@@ -56,49 +58,127 @@ class VerificationBannerHost extends StatelessWidget {
   }
 }
 
-void _toast(BuildContext context, String message) {
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(message)),
-      snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-    );
-}
-
-/// Runs "Resend" with the shared cooldown and tells the user what happened.
-Future<void> resendVerification(BuildContext context) async {
-  final service = EmailVerificationService.instance;
-  if (!service.canResend) return;
-  final failure = await service.resend();
-  if (!context.mounted) return;
-  if (failure == null) {
-    AppHaptics.success(context);
-  } else {
-    AppHaptics.error(context);
-  }
-  _toast(
-    context,
-    failure == null
-        ? 'Verification email sent. Check your inbox and spam folder.'
-        : failure.message,
+/// Profile uses the same sheet if the reminder has already been dismissed.
+Future<void> showVerificationActions(BuildContext context) async {
+  await showAyreSheet<void>(
+    context: context,
+    builder: (_) => const _VerificationActions(),
   );
 }
 
-/// Runs "I've verified" and tells the user what happened.
-Future<void> checkVerification(BuildContext context) async {
+class _VerificationActions extends StatefulWidget {
+  const _VerificationActions();
+
+  @override
+  State<_VerificationActions> createState() => _VerificationActionsState();
+}
+
+class _VerificationActionsState extends State<_VerificationActions> {
   final service = EmailVerificationService.instance;
-  if (service.checking) return;
-  final result = await service.recheck();
-  if (!context.mounted) return;
-  if (result == VerifyCheck.verified) AppHaptics.success(context);
-  if (result == VerifyCheck.failed) AppHaptics.error(context);
-  _toast(context, switch (result) {
-    VerifyCheck.verified => 'Your email is verified. Thank you.',
-    VerifyCheck.notYet =>
-      "Not verified yet. Open the link in the email, then try again.",
-    VerifyCheck.failed =>
-      "Couldn’t check right now. Check your connection and try again.",
-  });
+  String? _feedback;
+  bool _failed = false;
+
+  Future<void> _resend() async {
+    if (!service.canResend || service.checking) return;
+    setState(() => _feedback = null);
+    final failure = await service.resend();
+    if (!mounted) return;
+    if (failure == null) {
+      AppHaptics.success(context);
+    } else {
+      AppHaptics.error(context);
+    }
+    setState(() {
+      _failed = failure != null;
+      _feedback =
+          failure?.message ?? 'Email sent. Check your inbox and spam folder.';
+    });
+  }
+
+  Future<void> _check() async {
+    if (service.checking || service.sending) return;
+    setState(() => _feedback = null);
+    final result = await service.recheck();
+    if (!mounted) return;
+    if (result == VerifyCheck.verified && !service.isRequired) {
+      AppHaptics.success(context);
+      if (ModalRoute.isCurrentOf(context) == true) Navigator.of(context).pop();
+      return;
+    }
+    if (result == VerifyCheck.failed) AppHaptics.error(context);
+    setState(() {
+      _failed = result == VerifyCheck.failed;
+      _feedback = _failed
+          ? 'Couldn’t check your email. Check your connection and try again.'
+          : 'Open the link in your email, then check again.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) {
+        final user = AuthService.instance.currentUser;
+        final email = user?.email ?? '';
+        final verified = user?.emailVerified == true && !service.isRequired;
+        return AyreSheet(
+          title: verified ? 'Email verified' : 'Verify your email',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (verified)
+                AyreButton(
+                  label: 'Done',
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              else ...[
+                Text(
+                  email.isEmpty
+                      ? 'Open the link in your inbox.'
+                      : 'Open the link sent to $email',
+                  style: AppTypo.body(t),
+                ),
+                if (_feedback != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _feedback!,
+                      style: AppTypo.body(
+                        t,
+                        color: _failed ? t.negativeText : t.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpace.s21),
+                AyreButton(
+                  label: verifiedEmailLabel,
+                  busy: service.checking,
+                  onPressed: service.checking || service.sending
+                      ? null
+                      : _check,
+                ),
+                const SizedBox(height: AppSpace.s8),
+                AyreButton(
+                  label: service.cooldown > 0
+                      ? 'Resend in ${service.cooldown}s'
+                      : 'Resend email',
+                  kind: AyreButtonKind.outline,
+                  busy: service.sending,
+                  onPressed: service.canResend && !service.checking
+                      ? _resend
+                      : null,
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _VerificationBanner extends StatelessWidget {
@@ -109,30 +189,10 @@ class _VerificationBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final email = AuthService.instance.currentUser?.email ?? '';
-    final isRequired = service.isRequired;
-
-    final resendLabel = service.sending
-        ? 'Sending…'
-        : (service.cooldown > 0
-              ? 'Resend in ${service.cooldown}s'
-              : 'Resend email');
-
-    // Reserve space for the longest label, including at larger text sizes.
-    Widget stableLabel(String current, String longest) => Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(opacity: 0, child: AyreText(longest)),
-        AyreText(current),
-      ],
-    );
-
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.gutterOf(context),
-        AppSpace.xs,
-        AppSpace.gutterOf(context),
-        AppSpace.xs,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.gutterOf(context),
+        vertical: AppSpace.xs,
       ),
       child: Material(
         color: t.surfaceRaised,
@@ -140,79 +200,41 @@ class _VerificationBanner extends StatelessWidget {
           borderRadius: AppShape.card,
           side: BorderSide(color: t.hairline),
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.md,
-            AppSpace.sm,
-            AppSpace.xs,
-            AppSpace.xs,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: AyreIcon(
-                  AyreGlyph.mail,
+        child: Row(
+          children: [
+            Expanded(
+              child: TextButton.icon(
+                icon: AyreIcon(AyreGlyph.mail, size: 18, color: t.link),
+                style: TextButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                  minimumSize: const Size.square(AppSpace.minTarget),
+                ),
+                onPressed: () => showVerificationActions(context),
+                label: Text(
+                  service.isRequired
+                      ? 'Email verification required'
+                      : 'Verify your email',
+                  style: AppTypo.bodyStrong(
+                    t,
+                    color: t.link,
+                  ).copyWith(decoration: TextDecoration.underline),
+                ),
+              ),
+            ),
+            if (!service.isRequired)
+              IconButton(
+                tooltip: 'Dismiss email verification reminder',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(AppSpace.minTarget),
+                ),
+                icon: AyreIcon(
+                  AyreGlyph.close,
                   size: 16,
-                  color: isRequired ? t.neutralText : t.accentInk,
+                  color: t.foregroundMuted,
                 ),
+                onPressed: service.dismiss,
               ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Please verify your email',
-                      style: AppTypo.bodyStrong(t, color: t.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpace.xxs),
-                    AyreText(
-                      email.isEmpty
-                          ? 'Open the link we emailed you.'
-                          : email.length > 24
-                              ? 'Open the link we emailed to\n$email.'
-                              : 'Open the link we emailed to $email.',
-                      style: AppTypo.body(t, color: t.foregroundMuted),
-                    ),
-                    Wrap(
-                      children: [
-                        TextButton(
-                          onPressed: service.canResend
-                              ? () => resendVerification(context)
-                              : null,
-                          child: stableLabel(
-                            resendLabel,
-                            'Resend in ${EmailVerificationService.cooldownSeconds}s',
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: service.checking
-                              ? null
-                              : () => checkVerification(context),
-                          child: stableLabel(
-                            service.checking ? 'Checking…' : verifiedEmailLabel,
-                            verifiedEmailLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (!isRequired)
-                IconButton(
-                  tooltip: 'Dismiss email verification reminder',
-                  icon: AyreIcon(
-                    AyreGlyph.close,
-                    size: 16,
-                    color: t.foregroundMuted,
-                  ),
-                  onPressed: service.dismiss,
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );

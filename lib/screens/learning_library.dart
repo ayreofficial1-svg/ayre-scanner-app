@@ -74,7 +74,7 @@ class LessonEntryCard extends StatelessWidget {
     ].join(' · ');
     return AyreCard(
       radius: AppRadius.control,
-      color: c.dark ? c.raised : c.accent,
+      color: c.dark ? context.tokens.mastLearn.fill : c.accent,
       borderColor: c.dark ? context.tokens.featuredBorder : c.accent,
       padding: const EdgeInsets.all(16),
       onTap: () => openLesson(context, lesson, resume: true),
@@ -86,14 +86,16 @@ class LessonEntryCard extends StatelessWidget {
               children: [
                 AyreText(
                   step > 0
-                      ? '$action · Step $step of ${lesson.pages.length}'
+                      ? 'Resume at step $step of ${lesson.pages.length}'
                       : action,
-                  style: c.kicker.copyWith(color: c.dark ? c.forest : c.onAccent),
+                  style: c.kicker.copyWith(color: c.dark ? c.ink : c.onAccent),
                 ),
                 const SizedBox(height: 6),
                 AyreText(
                   lesson.title,
-                  style: c.dark ? c.label : c.label.copyWith(color: c.onAccent),
+                  style: c.sectionTitle.copyWith(
+                    color: c.dark ? c.ink : c.onAccent,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 AyreText(
@@ -104,24 +106,21 @@ class LessonEntryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          if (step > 0 && MediaQuery.textScalerOf(context).scale(16) <= 20)
-            ExcludeSemantics(
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: ProgressRing(
-                  value: library.fractionOf(lesson),
-                  size: 38,
-                  thickness: 3,
-                  label: AyreIcon(AyreGlyph.play, color: c.forest, size: 16),
-                ),
+          ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: c.surface,
+                shape: BoxShape.circle,
               ),
-            )
-          else
-            AyreIcon(AyreGlyph.forward, color: c.dark ? c.link : c.onAccent),
+              child: ProgressRing(
+                value: library.fractionOf(lesson),
+                size: 40,
+                thickness: 3,
+                label: AyreIcon(AyreGlyph.play, color: c.forest, size: 20),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -166,12 +165,17 @@ class LessonRow extends StatelessWidget {
         'Complete'
       else if (step > 0)
         'Step $step of ${lesson.pages.length}',
-      if (lesson.number case final number?) 'Lesson $number',
+      if (lesson.number case final number?)
+        'Lesson $number'
+      else if (showSubject)
+        'Lesson',
       if (showSubject) lesson.subject.title,
       if (activity == null) '${lesson.minutes} min',
     ].join(' · ');
     return LearnRow(
-      title: activity != null && lesson.usesGuide ? activity.label : lesson.title,
+      title: activity != null && lesson.usesGuide
+          ? activity.label
+          : lesson.title,
       subtitle: note ?? metadata,
       leading: MediaQuery.textScalerOf(context).scale(16) > 20
           ? null
@@ -261,11 +265,14 @@ class SubjectScreen extends StatelessWidget {
                     final scaled = MediaQuery.textScalerOf(context).scale(16);
                     // Give whole words priority over the optional artwork.
                     var heading = c.pageTitle;
-                    final wordWidth = c.dark
-                        ? widestWordWidth(context, subject.title, heading)
-                        : 0.0;
+                    final wordWidth = widestWordWidth(
+                      context,
+                      subject.title,
+                      heading,
+                    );
                     final showArt =
-                        bounds.maxWidth >= 102 + math.max(12 * scaled, wordWidth);
+                        bounds.maxWidth >=
+                        102 + math.max(12 * scaled, wordWidth);
                     if (wordWidth > bounds.maxWidth) {
                       heading = heading.copyWith(
                         fontSize: math.max(
@@ -324,7 +331,10 @@ class SubjectScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  AyreText('$done of ${lessons.length} complete', style: c.meta),
+                  AyreText(
+                    '$done of ${lessons.length} ${lessons.length == 1 ? 'lesson' : 'lessons'} complete',
+                    style: c.meta,
+                  ),
                 ],
               ],
             ),
@@ -413,10 +423,12 @@ class _TrailStop extends StatelessWidget {
       subtitle: [
         if (done)
           'Complete'
-        else if (step > 0)
-          'Step $step of ${lesson.pages.length}'
+        else if (current && step > 0)
+          'Resume at step $step of ${lesson.pages.length}'
         else if (current)
-          _pathAction(library, lesson),
+          'Up next'
+        else if (step > 0)
+          'Step $step of ${lesson.pages.length}',
         '${lesson.minutes} min',
         if (saved) 'Saved',
       ].join(' · '),
@@ -599,7 +611,7 @@ class _BrowseLessonsState extends State<BrowseLessons> {
       ],
       child: Column(
         children: [
-          if (groups.length > 1 && !widget.calculators)
+          if (groups.length > 1)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: AppSpace.gutterOf(context)),
               child: LearnRow(
@@ -631,8 +643,13 @@ class ReflectionTool extends StatelessWidget {
           : 'Review checklist',
       child: LearnList(
         children: [
-          AyreText(lesson.course.body, style: LearnColors.of(context).reading),
-          const SizedBox(height: 20),
+          if (lesson.key != 'trade_journal') ...[
+            AyreText(
+              lesson.course.body,
+              style: LearnColors.of(context).reading,
+            ),
+            const SizedBox(height: 20),
+          ],
           buildBehaviorLab(lesson.key)!,
           const LearnHeading('Related reading'),
           LessonRow(lesson: lesson),
@@ -692,17 +709,28 @@ class _SavedLibraryState extends State<SavedLibrary> {
             _Shelf.lessons;
     final items = <Widget>[
       if (!widget.notesOnly)
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final section in _Shelf.values)
-              AyreFilterChip(
-                label: '${section.label}  ${counts[section]}',
-                selected: section == shelf,
-                onTap: () => setState(() => _selected = section),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final scale = MediaQuery.textScalerOf(context);
+            final single = scale.scale(14) > 18 || bounds.maxWidth < 292;
+            final width = single ? bounds.maxWidth : (bounds.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final section in _Shelf.values)
+                  SizedBox(
+                    width: width,
+                    child: AyreFilterChip(
+                      label: section.label,
+                      count: counts[section],
+                      selected: section == shelf,
+                      onTap: () => setState(() => _selected = section),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       LearnHeading(switch (shelf) {
         _Shelf.lessons => 'Saved lessons',

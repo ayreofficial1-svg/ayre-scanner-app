@@ -10,7 +10,7 @@ import 'ayre_logo.dart';
 import 'ayre_masthead.dart';
 import 'finance_icons.dart';
 
-/// A labelled text field for the sign-in flow: 12/700 label, a 6 gap, then a
+/// A labelled text field for the sign-in flow: persistent label, a 6 gap, then a
 /// card-filled 55-high field with a 1px line, radius 13, a 20 leading glyph and
 /// 15/600 content. Password fields are obscured by default with a show/hide
 /// toggle and never autocorrect. Focus is a 2px brand outline; an error is a
@@ -77,7 +77,13 @@ class _AuthFieldState extends State<AuthField> {
     final hasError = widget.errorText != null;
     final iconColor = !widget.enabled
         ? t.textDisabled
-        : hasError ? t.warningInk : t.foregroundMuted;
+        : hasError
+        ? t.negativeText
+        : t.foregroundMuted;
+    final compact =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.sizeOf(context).height < 740 ||
+        MediaQuery.textScalerOf(context).scale(16) > 18;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,10 +117,11 @@ class _AuthFieldState extends State<AuthField> {
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
               labelText: widget.floatingLabel ? widget.label : null,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
               labelStyle: widget.floatingLabel
                   ? AppTypo.fieldValue(t, color: t.foregroundMuted)
                   : null,
-              hintText: widget.hint,
+              hintText: compact || widget.password ? null : widget.hint,
               hintMaxLines: 4,
               hintStyle: AppTypo.fieldValue(t, color: t.foregroundSubtle),
               error: hasError
@@ -123,12 +130,16 @@ class _AuthFieldState extends State<AuthField> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.error_outline, size: 16, color: t.warningInk),
+                          Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: t.negativeText,
+                          ),
                           const SizedBox(width: AppSpace.s8),
                           Expanded(
                             child: AyreText(
                               widget.errorText!,
-                              style: AppTypo.meta(t, color: t.warningInk),
+                              style: AppTypo.hint(t, color: t.negativeText),
                             ),
                           ),
                         ],
@@ -154,6 +165,9 @@ class _AuthFieldState extends State<AuthField> {
               ),
               suffixIcon: widget.password
                   ? IconButton(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppSpace.minTarget),
+                      ),
                       tooltip: _hidden ? 'Show password' : 'Hide password',
                       icon: FinanceIcon(
                         _hidden ? FinanceGlyph.eye : FinanceGlyph.eyeOff,
@@ -194,7 +208,9 @@ class AuthMessage extends StatelessWidget {
         decoration: BoxDecoration(
           color: success
               ? t.positiveSoft
-              : glyph != null || notice ? t.surfaceRaised : t.warningSoft,
+              : glyph != null || notice
+              ? t.surfaceRaised
+              : t.negativeSoft,
           border: Border.all(color: t.hairline),
           borderRadius: AppShape.field,
         ),
@@ -210,7 +226,7 @@ class AuthMessage extends StatelessWidget {
                     : Icon(
                         notice ? Icons.info_outline : Icons.error_outline,
                         size: 18,
-                        color: notice ? t.foregroundMuted : t.warningInk,
+                        color: notice ? t.foregroundMuted : t.negativeText,
                       ),
               ),
             ),
@@ -230,25 +246,48 @@ class AuthMessage extends StatelessWidget {
 
 /// Live password checklist with ticks.
 class PasswordChecklist extends StatelessWidget {
-  const PasswordChecklist({super.key, required this.check});
+  const PasswordChecklist({
+    super.key,
+    required this.check,
+    required this.hasPassword,
+    required this.canCompareEmail,
+  });
 
   final PasswordCheck check;
+  final bool hasPassword;
+  final bool canCompareEmail;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text('Required', style: AppTypo.fieldLabel(context.tokens)),
         _Row(
-          ok: check.length,
+          ok: hasPassword ? check.length : null,
           text:
               '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters',
         ),
-        _Row(ok: check.upper, text: 'One uppercase letter'),
-        _Row(ok: check.lower, text: 'One lowercase letter'),
-        _Row(ok: check.number, text: 'One number'),
-        _Row(ok: check.notEmail, text: 'Different from your email'),
-        _Row(ok: check.special, text: 'A special character (recommended)'),
+        _Row(
+          ok: hasPassword ? check.upper : null,
+          text: 'One uppercase letter',
+        ),
+        _Row(
+          ok: hasPassword ? check.lower : null,
+          text: 'One lowercase letter',
+        ),
+        _Row(ok: hasPassword ? check.number : null, text: 'One number'),
+        _Row(
+          ok: canCompareEmail && check.length ? check.notEmail : null,
+          text: 'Different from your email',
+        ),
+        if (!check.special) ...[
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            'Optional tip · Add a special character.',
+            style: AppTypo.hint(context.tokens),
+          ),
+        ],
       ],
     );
   }
@@ -257,19 +296,19 @@ class PasswordChecklist extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({required this.ok, required this.text});
 
-  final bool ok;
+  final bool? ok;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = AppTypo.caption(
+    final style = AppTypo.hint(
       t,
-      color: ok ? t.textPrimary : t.foregroundMuted,
+      color: ok == true ? t.textPrimary : t.foregroundMuted,
     );
     final firstLineHeight =
         MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
-    final indicator = ok
+    final indicator = ok == true
         ? FinanceIcon(
             FinanceGlyph.check,
             size: 14,
@@ -287,7 +326,7 @@ class _Row extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xxs + 1),
       child: Semantics(
-        label: '$text, ${ok ? 'met' : 'not met'}',
+        label: ok == null ? text : '$text, ${ok == true ? 'met' : 'not met'}',
         excludeSemantics: true,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,11 +385,16 @@ class AuthTextLink extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               child: AyreText(
                 label,
-                style: AppTypo.ui(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: onTap == null ? t.textDisabled : t.link,
-                ),
+                style:
+                    AppTypo.ui(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: onTap == null ? t.textDisabled : t.link,
+                    ).copyWith(
+                      decoration: onTap == null
+                          ? null
+                          : TextDecoration.underline,
+                    ),
               ),
             ),
           ),
@@ -407,10 +451,17 @@ class AuthScaffold extends StatelessWidget {
     final gutter = AppSpace.gutterOf(context);
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom > 0;
-    final compactMast = keyboard || media.size.height < 600;
-    final height = compactMast ? 0.0 : mastHeight;
-    final gap = compactMast ? AppSpace.s21 : titleGap;
-    final titleStyle = largeTitle
+    final room = keyboard || media.textScaler.scale(16) > 19
+        ? 0.0
+        : ((media.size.height - 780) / 120).clamp(0.0, 1.0).toDouble();
+    final compactMast = room == 0;
+    final minimum = keyboard
+        ? 120.0
+        : (media.size.height * .21).clamp(120.0, 168.0).toDouble();
+    final height = minimum + (mastHeight - minimum) * room;
+    final gap = AppSpace.s8 + (titleGap - AppSpace.s8) * room;
+    final regularTop = math.max(AppSpace.s13, 55 - media.padding.top);
+    final titleStyle = largeTitle && !compactMast
         ? AppTypo.signInTitle(t, color: p.ink)
         : AppTypo.pageTitle(t, color: p.ink);
 
@@ -459,9 +510,7 @@ class AuthScaffold extends StatelessWidget {
               height: height,
               padding: EdgeInsetsDirectional.fromSTEB(
                 gutter,
-                (55 - media.padding.top) < AppSpace.s13
-                    ? AppSpace.s13
-                    : 55 - media.padding.top,
+                AppSpace.s8 + (regularTop - AppSpace.s8) * room,
                 gutter,
                 0,
               ),
@@ -476,7 +525,7 @@ class AuthScaffold extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       gutter,
-                      bodyTop,
+                      compactMast ? AppSpace.s8 : bodyTop,
                       gutter,
                       AppSpace.s34 + media.padding.bottom,
                     ),

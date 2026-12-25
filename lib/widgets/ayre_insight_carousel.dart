@@ -212,9 +212,26 @@ class _AyreInsightCarouselState extends State<AyreInsightCarousel>
                         Semantics(
                           liveRegion: true,
                           label: 'Note ${index + 1} of $count',
-                          child: CustomPaint(
-                            size: Size(count * 13.0 + 21, 8),
-                            painter: _NoteDots(_page, count, rtl, inactiveDot, t.accent),
+                          excludeSemantics: true,
+                          child: Wrap(
+                            spacing: AppSpace.s8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              CustomPaint(
+                                size: Size(count * 13.0 + 21, 8),
+                                painter: _NoteDots(
+                                  _page,
+                                  count,
+                                  rtl,
+                                  inactiveDot,
+                                  t.accent,
+                                ),
+                              ),
+                              Text(
+                                '${index + 1} of $count',
+                                style: AppTypo.meta(t),
+                              ),
+                            ],
                           ),
                         ),
                         Row(
@@ -302,6 +319,7 @@ class _Page extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final body = note.body.trim();
+    final preview = textPreview(body, words: 26);
     final category = note.category?.trim() ?? '';
 
     return Column(
@@ -314,14 +332,26 @@ class _Page extends StatelessWidget {
         AyreText(note.title, style: AppTypo.sectionTitle(t)),
         if (body.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s8),
-          AyreText(textPreview(body, words: 26), style: AppTypo.body(t)),
+          AyreText(preview, style: AppTypo.body(t)),
           const SizedBox(height: AppSpace.s13),
-          AyreButton(
-            label: 'Read more',
-            onPressed: onReadMore,
-            expand: false,
-            kind: AyreButtonKind.outline,
-          ),
+          if (preview != body)
+            AyreButton(
+              label: 'Read more',
+              onPressed: onReadMore,
+              expand: false,
+              kind: AyreButtonKind.outline,
+            )
+          else
+            TextButton(
+              onPressed: onReadMore,
+              child: Text(
+                'Open note',
+                style: AppTypo.bodyStrong(
+                  t,
+                  color: t.link,
+                ).copyWith(decoration: TextDecoration.underline),
+              ),
+            ),
         ],
       ],
     );

@@ -70,10 +70,11 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
         RiskResult('How much you need to gain to get back to ₹100', recovery > 0 ? '↑ +$gain' : gain),
         LearnBars(
           scale: 100,
+          signed: true,
           items: [
             (
               label: 'Lost from ₹100',
-              value: _loss,
+              value: -_loss,
               display: _loss > 0 ? '↓ −${_percent(_loss)}' : '0%',
               color: colors.loss,
             ),
@@ -463,7 +464,11 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
 
     return LabColumn(
       children: [
-        RiskResult('Whole shares that fit within both limits', '$shares'),
+        RiskResult(
+          'Whole shares that fit within both limits',
+          '$shares',
+          roll: false,
+        ),
         AyreText(
           '${labMoney(budgetPaise / 100)} risk budget ÷ '
           '${labMoney(riskPaise / 100)} planned loss per share',
@@ -477,13 +482,17 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           fraction: budgetPaise == 0 ? 0 : shares * riskPaise / budgetPaise,
           shares: shares,
         ),
+        if (shares > 0)
+          AyreText(
+            'Possible loss at the stop · ${labMoney(atRisk)}',
+            style: colors.label.copyWith(color: colors.loss),
+          ),
         AyreText(
           shares == 0
               ? 'Your risk budget is smaller than the planned loss on even '
                     'one share.'
               : 'Each slice of the bar stands for '
                     '${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
-                    'Your planned loss is ${labMoney(atRisk)}. '
                     '${labMoney(budgetPaise / 100 - atRisk)} of your risk '
                     'budget is left over.',
           style: colors.meta,
@@ -573,13 +582,9 @@ class _BudgetBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: RepaintBoundary(
-        child: SpringValue(
-          value: fraction,
-          animateOnMount: !MediaQuery.disableAnimationsOf(context),
-          builder: (_, f, _) => CustomPaint(
-            size: const Size(double.infinity, 44),
-            painter: _Slices(f.clamp(0.0, 1.0), shares, c),
-          ),
+        child: CustomPaint(
+          size: const Size(double.infinity, 44),
+          painter: _Slices(fraction.clamp(0.0, 1.0).toDouble(), shares, c),
         ),
       ),
     );
@@ -601,7 +606,7 @@ class _Slices extends CustomPainter {
     final end = size.width * fraction;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, end, size.height),
-      pen..color = colors.loss,
+      pen..color = colors.forest,
     );
     final group = (shares / 40).ceil();
     for (var i = group; i < shares; i += group) {
@@ -643,6 +648,7 @@ class _CostDragLab extends StatefulWidget {
 class _CostDragLabState extends State<_CostDragLab> {
   late final Map<_SampleCost, double> _charges;
   bool _editing = false;
+  _SampleCost? _selectedCost;
   late double _expectedExit;
 
   @override
@@ -660,8 +666,52 @@ class _CostDragLabState extends State<_CostDragLab> {
     final c = LearnColors.of(context);
     final amounts = _charges.values.toList();
     final gross = 10 * (_expectedExit - 100);
+    final selected = _selectedCost;
     return LabColumn(
       children: [
+        AyreText(
+          'You bought ten shares at ₹100 each. If you sell at your target of '
+          '${labMoney(_expectedExit)}, you’d gain ${labMoney(gross)} before '
+          'costs. Each slice below shows one cost.',
+          style: c.reading,
+        ),
+        Wrap(
+          spacing: AppSpace.s8,
+          runSpacing: AppSpace.xxs,
+          children: [
+            AyreFilterChip(
+              label: 'Target',
+              selected: selected == null,
+              onTap: () => setState(() => _selectedCost = null),
+            ),
+            for (final cost in _SampleCost.values)
+              AyreFilterChip(
+                label: cost.label,
+                selected: selected == cost,
+                onTap: () => setState(() => _selectedCost = cost),
+              ),
+          ],
+        ),
+        AyreSlider(
+          key: ValueKey(selected),
+          title: selected?.label ?? 'Target',
+          min: selected == null ? 100 : 0,
+          max: selected == null ? 110 : 20,
+          value: selected == null ? _expectedExit : _charges[selected]!,
+          onChanged: (value) {
+            setState(() {
+              _editing = true;
+              if (selected == null) {
+                _expectedExit = value;
+              } else {
+                _charges[selected] = value;
+              }
+            });
+            LabMemory.save(context, selected?.name ?? 'expectedExit', value);
+            // Edits show the full effect, even after pausing mid-breakdown.
+            LabMemory.save(context, LabMemory.playback, 1.0);
+          },
+        ),
         LearnPlayback(
           key: ValueKey((_editing, gross, amounts.join(','))),
           steps: amounts.length,
@@ -673,39 +723,6 @@ class _CostDragLabState extends State<_CostDragLab> {
             count: (t * amounts.length).round(),
           ),
         ),
-        AyreText(
-          'You bought ten shares at ₹100 each. If you sell at your target of '
-          '${labMoney(_expectedExit)}, you’d gain ${labMoney(gross)} before '
-          'costs. Each slice below takes a bit of that away from what you keep.',
-          style: c.reading,
-        ),
-        AyreSlider(
-          title: 'Target',
-          min: 100,
-          max: 110,
-          value: _expectedExit,
-          onChanged: (value) {
-            setState(() {
-              _editing = true;
-              _expectedExit = value;
-            });
-            LabMemory.save(context, 'expectedExit', value);
-          },
-        ),
-        for (final cost in _SampleCost.values)
-          AyreSlider(
-            title: cost.label,
-            value: _charges[cost]!,
-            min: 0,
-            max: 20,
-            onChanged: (value) {
-              setState(() {
-                _editing = true;
-                _charges[cost] = value;
-              });
-              LabMemory.save(context, cost.name, value);
-            },
-          ),
         AyreText(
           'Slippage means you sold at a price lower than the one you '
           'expected, in this example. Each amount covers all ten shares '
@@ -749,8 +766,13 @@ class _CostWaterfall extends StatelessWidget {
         RiskResult(
           count == amounts.length ? 'Final result after costs' : 'Result so far',
           signedLabMoney(net),
+          roll: false,
         ),
-        AyreText('Profit before costs · ${signedLabMoney(gross)}', style: c.label),
+        AyreText(
+          '${labMoney(gross)} − ${labMoney(deducted)} = ${labMoney(net)}',
+          style: c.label,
+        ),
+        Text('Profit before costs − costs applied = result', style: c.meta),
         LayoutBuilder(
           builder: (context, constraints) {
             final unit = constraints.maxWidth / scale;
@@ -809,7 +831,8 @@ class _CostWaterfall extends StatelessWidget {
           children: [
             for (final (i, cost) in _SampleCost.values.indexed)
               AyreText(
-                '${i < count ? '■' : '□'} ${cost.label} ${labMoney(amounts[i])}',
+                '${i < count ? '■' : '□'} ${cost.label} ${labMoney(amounts[i])}'
+                '${i < count ? '' : ' · pending'}',
                 style: c.meta.copyWith(color: i < count ? shades[i] : c.muted),
               ),
           ],

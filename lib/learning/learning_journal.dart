@@ -272,9 +272,21 @@ class _AccountJournalState extends State<_AccountJournal> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Your notes are saved on this device, for this account only. Please leave out account numbers, passwords and any other sensitive details.',
+          'Record a decision and what you learned. Entries stay on this device for your account. Leave out sensitive details.',
           style: AppTypo.reading(t),
         ),
+        if (entries != null) ...[
+          const SizedBox(height: 12),
+          AyreButton(
+            label: 'New entry',
+            onPressed: _editing ? null : () => _edit(),
+          ),
+          TextButton.icon(
+            icon: const AyreIcon(AyreGlyph.history),
+            onPressed: _editing ? null : () => _edit(weekly: true),
+            label: const Text('Reflect on this week'),
+          ),
+        ],
         LearnDisclosure(
           title: 'Where notes are kept',
           subtitle: 'Saved on this device for this account',
@@ -297,16 +309,6 @@ class _AccountJournalState extends State<_AccountJournal> {
             },
           )
         else ...[
-          AyreButton(
-            label: 'New entry',
-            onPressed: _editing ? null : () => _edit(),
-          ),
-          TextButton.icon(
-            icon: const AyreIcon(AyreGlyph.history),
-            onPressed: _editing ? null : () => _edit(weekly: true),
-            label: const Text('Reflect on this week'),
-          ),
-          const SizedBox(height: AppSpace.s13),
           if (entries.isEmpty) ...[
             const SizedBox(
               height: 115,
@@ -1073,11 +1075,17 @@ class _CheckRow extends StatelessWidget {
                       backgroundColor: mark == value ? c.accent : idle,
                       foregroundColor: mark == value ? c.onAccent : c.ink,
                     ).copyWith(side: c.optionFocus(selected: mark == value)),
-                    icon: AyreIcon(
-                      index == 0 ? AyreGlyph.check : AyreGlyph.flag,
-                      size: 16,
-                      color: mark == value ? c.onAccent : c.muted,
-                    ),
+                    icon: mark == value
+                        ? AyreIcon(
+                            index == 0 ? AyreGlyph.check : AyreGlyph.flag,
+                            size: 18,
+                            color: c.onAccent,
+                          )
+                        : Icon(
+                            Icons.radio_button_unchecked,
+                            size: 18,
+                            color: c.muted,
+                          ),
                     label: Text(value),
                   ),
                 ),

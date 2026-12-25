@@ -47,7 +47,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
       if (anchor == null || box == null || !box.attached) return;
       Scrollable.maybeOf(anchor, axis: Axis.vertical)?.position.ensureVisible(
         box,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        alignment: .12,
         duration: MediaQuery.disableAnimationsOf(anchor)
             ? Duration.zero
             : AppMotion.controlChange,
@@ -120,7 +120,7 @@ class _QuestionPanelState extends State<QuestionPanel> {
                   if (choice != null && !right)
                     AyreText(
                       'Your answer · ${plainLessonText(q.options[choice])}',
-                      style: c.meta,
+                      style: c.reading,
                     ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

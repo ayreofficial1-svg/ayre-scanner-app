@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -17,8 +19,32 @@ TextStyle _taglineStyle(AppThemeTokens t) => AppTypo.ui(
 ///
 /// Keep the mark visible for the whole startup. The gate can replace this
 /// screen as soon as the account is ready, even midway through the sweep.
-class AyreSplashScreen extends StatelessWidget {
-  const AyreSplashScreen({super.key});
+class AyreSplashScreen extends StatefulWidget {
+  const AyreSplashScreen({super.key, this.status = 'Starting sign-in…'});
+
+  final String status;
+
+  @override
+  State<AyreSplashScreen> createState() => _AyreSplashScreenState();
+}
+
+class _AyreSplashScreenState extends State<AyreSplashScreen> {
+  late final Timer _delay;
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _delay = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _waiting = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _delay.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +52,8 @@ class AyreSplashScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: t.background,
       body: Semantics(
-        label: 'Starting Investee',
+        label: _waiting ? widget.status : 'Starting Investee',
+        liveRegion: _waiting,
         excludeSemantics: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -57,10 +84,25 @@ class AyreSplashScreen extends StatelessWidget {
                   child: SingleChildScrollView(
                     padding: EdgeInsets.symmetric(horizontal: gutter),
                     clipBehavior: Clip.none,
-                    child: const _SplashMark(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const _SplashMark(),
+                        if (_waiting) ...[
+                          const SizedBox(height: AppSpace.s21),
+                          const _SplashTrack(),
+                          const SizedBox(height: AppSpace.s8),
+                          Text(
+                            widget.status,
+                            textAlign: TextAlign.center,
+                            style: AppTypo.hint(t),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-                if (spaceBelow >= trackBottom + AppSpace.s13)
+                if (!_waiting && spaceBelow >= trackBottom + AppSpace.s13)
                   Positioned(
                     left: 0,
                     right: 0,
@@ -93,51 +135,28 @@ class _SplashMark extends StatelessWidget {
   }
 }
 
-/// Only the 21×4 saffron segment moves. Its track and the logo stay laid out.
+/// A continuous indeterminate sweep, or a single accent with reduced motion.
 class _SplashTrack extends StatelessWidget {
   const _SplashTrack();
 
   static const double _width = 55;
-  static const double _segment = 21;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final segment = SizedBox(
-      width: _segment,
-      height: 4,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: t.highlight,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-
     return RepaintBoundary(
-      child: Container(
+      child: SizedBox(
         width: _width,
         height: 4,
-        alignment: AlignmentDirectional.centerStart,
-        decoration: BoxDecoration(
-          color: t.splashTrack,
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(2),
-        ),
-        child: MediaQuery.disableAnimationsOf(context)
-            ? segment
-            : TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 720),
-                curve: AppMotion.easeInOut,
-                tween: Tween(begin: 0, end: _width - _segment),
-                child: segment,
-                builder: (context, dx, child) => Transform.translate(
-                  offset: Offset(
-                    Directionality.of(context) == TextDirection.ltr ? dx : -dx,
-                    0,
-                  ),
-                  child: child,
+          child: MediaQuery.disableAnimationsOf(context)
+              ? ColoredBox(color: t.highlight)
+              : LinearProgressIndicator(
+                  color: t.highlight,
+                  backgroundColor: t.splashTrack,
                 ),
-              ),
+        ),
       ),
     );
   }

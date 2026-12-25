@@ -13,6 +13,7 @@ import 'ayre_instrument_tile.dart';
 import 'ayre_masthead.dart';
 import 'ayre_sheet.dart';
 import 'ayre_tab_scroll.dart';
+import 'busy_indicator.dart';
 import 'figure.dart';
 import 'first_use_tip.dart';
 import 'pressable_scale.dart';
@@ -27,6 +28,7 @@ class WeeklyReportCard extends StatefulWidget {
     this.controller,
     this.onRefresh,
     this.stale = false,
+    this.checking = false,
   });
 
   final List<WeeklyReport> reports;
@@ -34,6 +36,7 @@ class WeeklyReportCard extends StatefulWidget {
   final ScrollController? controller;
   final Future<void> Function()? onRefresh;
   final bool stale;
+  final bool checking;
 
   @override
   State<WeeklyReportCard> createState() => _WeeklyReportCardState();
@@ -42,8 +45,6 @@ class WeeklyReportCard extends StatefulWidget {
 class _WeeklyReportCardState extends State<WeeklyReportCard> {
   String? _selectedId;
   bool _showAll = false;
-  late final String? _firstWeek = widget.reports.firstOrNull?.id;
-  bool _changedWeek = false;
   int? _revealFrom;
 
   @override
@@ -76,7 +77,6 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     final currentId = widget.reports.isEmpty ? null : widget.reports[_index].id;
     if (previousId != currentId) {
       _showAll = false;
-      _changedWeek = true;
       _revealFrom = null;
     }
   }
@@ -86,7 +86,6 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     setState(() {
       _selectedId = widget.reports[index].id;
       _showAll = false;
-      _changedWeek = true;
       _revealFrom = null;
     });
     AppHaptics.selection(context);
@@ -113,8 +112,9 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     final report = reports[index];
     final stocks = report.stocks;
     final canExpand = stocks.length > widget.collapsedCount;
-    final visible = _showAll ? stocks.length : math.min(stocks.length, widget.collapsedCount);
-    final animate = !_changedWeek && report.id == _firstWeek && !widget.stale;
+    final visible = _showAll
+        ? stocks.length
+        : math.min(stocks.length, widget.collapsedCount);
 
     return AyreTabScroll(
       controller: widget.controller,
@@ -129,34 +129,66 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           onNewer: index > 0 ? () => _select(index - 1) : null,
           onPick: reports.length > 1 ? _openPicker : null,
         ),
-        overlapChild: _ReportSummary(stocks: stocks, animate: animate),
+        overlapChild: _ReportSummary(stocks: stocks),
       ),
       leadingSlivers: (wrap) => [
         SliverToBoxAdapter(
-          child: wrap(Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: AppSpace.s13),
-              if (reports.length > 1) const FirstUseTip.reports(),
-              const CardLessonLink.report(),
-              const SizedBox(height: AppSpace.s8),
-              if (widget.stale) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: AyreCard(
-                    radius: AppRadius.control,
-                    color: context.tokens.neutralSoft,
-                    padding: const EdgeInsets.all(AppSpace.s13),
-                    child: Text(
-                      'Showing the last available reports.',
-                      style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
+          child: wrap(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpace.s13),
+                if (widget.stale) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: AyreCard(
+                      radius: AppRadius.control,
+                      color: context.tokens.neutralSoft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s13,
+                        vertical: AppSpace.s8,
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpace.s8,
+                        children: [
+                          Text(
+                            widget.checking
+                                ? 'Saved report · checking for updates…'
+                                : 'Saved report · couldn’t check for updates',
+                            style: AppTypo.hint(
+                              context.tokens,
+                              color: context.tokens.neutralText,
+                            ),
+                          ),
+                          if (widget.onRefresh != null)
+                            TextButton(
+                              onPressed: widget.checking
+                                  ? null
+                                  : widget.onRefresh,
+                              child: AyreActionContent(
+                                busy: widget.checking,
+                                child: const Text('Retry'),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpace.s13),
+                  const SizedBox(height: AppSpace.s13),
+                ],
+                if (reports.length > 1) const FirstUseTip.reports(),
+                if (visible < stocks.length) ...[
+                  Text(
+                    'Showing $visible of ${stocks.length} stocks',
+                    style: AppTypo.meta(context.tokens),
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                ],
               ],
-            ],
-          )),
+            ),
+          ),
         ),
         // Replace the old week immediately. Cross-fading full lists would
         // retain old prices and lay out offscreen results on every step.
@@ -471,10 +503,9 @@ class _WeekDates extends StatelessWidget {
 }
 
 class _ReportSummary extends StatelessWidget {
-  const _ReportSummary({required this.stocks, required this.animate});
+  const _ReportSummary({required this.stocks});
 
   final List<WeeklyReportStock> stocks;
-  final bool animate;
 
   @override
   Widget build(BuildContext context) {
@@ -484,7 +515,7 @@ class _ReportSummary extends StatelessWidget {
       (stocks.length, 'Recommendations'),
       (stocks.where((stock) => stock.targetHit).length, 'Target hit'),
       (stocks.where((stock) => stock.stopLossHit).length, 'Stop loss hit'),
-      if (unknown > 0) (unknown, 'Result unavailable'),
+      if (unknown > 0) (unknown, 'Unclassified'),
     ];
     const valueSize = 21.0;
     const valueWeight = FontWeight.w800;
@@ -496,10 +527,8 @@ class _ReportSummary extends StatelessWidget {
     final labelStyle = AppTypo.meta(t);
 
     Widget metric(int value, String label, {required bool stacked}) {
-      final figure = CountUpFigure(
-        value: value.toDouble(),
-        from: animate ? 0 : value.toDouble(),
-        format: (number) => number.round().toString(),
+      final figure = Figure.static(
+        value.toString(),
         fontSize: valueSize,
         fontWeight: valueWeight,
         textAlign: stacked ? TextAlign.end : TextAlign.center,
@@ -667,6 +696,17 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
             ],
           ),
           const SizedBox(height: AppSpace.xs),
+          for (final (label, report) in [
+            ('Selected', selected),
+            ('Latest', widget.reports.first),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.s8),
+              child: AyreText(
+                '$label · ${formatWeekRange(report.weekStart, report.weekEnd, abbreviated: true)}',
+                style: AppTypo.body(t),
+              ),
+            ),
           if (months.length > 1)
             DecoratedBox(
               decoration: BoxDecoration(
@@ -855,26 +895,32 @@ class WeeklyResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final loss = t.isDark ? t.negative : t.negativeText;
+    final pct = stock.profitPct?.isFinite == true ? stock.profitPct : null;
+    final pnl = stock.pnlAmount?.isFinite == true ? stock.pnlAmount : null;
     final (outcome, outcomeColor) = switch (stock.outcome) {
       'target' => ('Target hit', t.positiveText),
       'stop_loss' => ('Stop loss hit', loss),
+      _ when pct != null || pnl != null => (
+        'Outcome unclassified',
+        t.foregroundMuted,
+      ),
       _ => ('Result unavailable', t.foregroundMuted),
     };
     final name = stock.name?.trim() ?? '';
     final hasName =
         name.isNotEmpty && name.toUpperCase() != stock.symbol.toUpperCase();
-    final pct = stock.profitPct;
-    final pnl = stock.pnlAmount;
-    final returnText = pct != null && pct.isFinite ? formatDelta(pct) : '—';
-    final profitText = pnl != null && pnl.isFinite
-        ? _formatSignedRupees(pnl)
-        : null;
+    final returnText = pct == null ? 'Return unavailable' : _reportPercent(pct);
+    final profitText = pnl == null ? null : _formatSignedRupees(pnl);
     final entry = stock.entryPrice;
     final exit = stock.exitPrice;
     final entryPrice = entry != null && entry.isFinite ? entry : null;
     final exitPrice = exit != null && exit.isFinite ? exit : null;
-    final entryValue = entryPrice == null ? '—' : '₹${formatPrice(entryPrice)}';
-    final exitValue = exitPrice == null ? '—' : '₹${formatPrice(exitPrice)}';
+    final entryValue = entryPrice == null
+        ? 'Unavailable'
+        : '₹${formatPrice(entryPrice)}';
+    final exitValue = exitPrice == null
+        ? 'Unavailable'
+        : '₹${formatPrice(exitPrice)}';
     final movement = entryPrice != null && exitPrice != null
         ? '${_compactRupees(entryPrice)} → ${_compactRupees(exitPrice)}'
         : null;
@@ -882,15 +928,13 @@ class WeeklyResultCard extends StatelessWidget {
     String tradeDate(DateTime date) =>
         formatDisplayDate(date, includeYear: date.year != report.weekEnd.year);
 
-    final entryLabel = entryPrice != null && stock.dateOfRecommendation == null
-        ? 'Price at week start'
-        : 'Entry price';
-    final entryDate = entryPrice == null
-        ? null
-        : tradeDate(stock.dateOfRecommendation ?? report.weekStart);
-    final exitDate = exitPrice == null
-        ? null
-        : tradeDate(stock.exitDate ?? report.weekEnd);
+    const entryLabel = 'Entry price';
+    final entryDate = stock.dateOfRecommendation == null
+        ? 'Entry date unavailable'
+        : tradeDate(stock.dateOfRecommendation!);
+    final exitDate = stock.exitDate == null
+        ? 'Exit date unavailable'
+        : tradeDate(stock.exitDate!);
 
     final gain = t.isDark ? t.positive : t.positiveText;
     Color signedTone(num value) => !value.isFinite || value == 0
@@ -910,7 +954,7 @@ class WeeklyResultCard extends StatelessWidget {
     );
     final secondaryStyle = AppTypo.meta(t);
     final profitStyle = AppTypo.ticker(
-      fontSize: 12,
+      fontSize: 14,
       height: 1.4,
       color: pnl == null ? t.foregroundMuted : signedTone(pnl),
     );
@@ -942,8 +986,12 @@ class WeeklyResultCard extends StatelessWidget {
       children: [
         AyreText(returnText, style: returnStyle, textAlign: TextAlign.end),
         if (profitPerShare != null) ...[
-          const SizedBox(height: 2),
-          AyreText(profitPerShare, style: profitStyle, textAlign: TextAlign.end),
+          const SizedBox(height: AppSpace.xxs),
+          AyreText(
+            profitPerShare,
+            style: profitStyle,
+            textAlign: TextAlign.end,
+          ),
         ],
       ],
     );
@@ -995,30 +1043,36 @@ class WeeklyResultCard extends StatelessWidget {
     ) ?? identity;
     final result = marker?.call(ReportField.returns, returns) ?? returns;
     String changeLabel(num value) =>
-        value > 0 ? 'Gain' : (value < 0 ? 'Loss' : 'Change');
+        value > 0 ? 'Gain' : (value < 0 ? 'Loss' : 'No change');
 
     final frame = _ReportStockFrame(
-      summary: marker != null ? null : [
-        stock.symbol,
-        if (hasName) name,
-        if (pct != null && pct.isFinite)
-          '${changeLabel(pct)} ${pct.abs().toStringAsFixed(2)} percent',
-        if (pnl != null && pnl.isFinite)
-          '${changeLabel(pnl)} per share ${_compactRupees(pnl.abs())}',
-        if (entryPrice == null)
-          'Entry price unavailable'
-        else
-          '$entryLabel, $entryValue, $entryDate',
-        outcome,
-        if (exitPrice == null)
-          'Exit price unavailable'
-        else
-          'Exit price, $exitValue, $exitDate',
-      ].join(', '),
+      summary: marker != null
+          ? null
+          : [
+              stock.symbol,
+              if (hasName) name,
+              if (pct != null)
+                '${changeLabel(pct)} ${_absoluteDelta(pct, percent: true)}'
+              else
+                'Return unavailable',
+              if (pnl != null)
+                '${changeLabel(pnl)} per share ${_absoluteDelta(pnl, percent: false)}',
+              if (entryPrice == null)
+                'Entry price unavailable, $entryDate'
+              else
+                '$entryLabel, $entryValue, $entryDate',
+              outcome,
+              if (exitPrice == null)
+                'Exit price unavailable, $exitDate'
+              else
+                'Exit price, $exitValue, $exitDate',
+            ].join(', '),
       outcomeColor: outcomeColor,
+      showGuide: marker == null,
       header: LayoutBuilder(
         builder: (context, constraints) {
-          final identityWidth = AyreInstrumentTile.defaultSize +
+          final identityWidth =
+              AyreInstrumentTile.defaultSize +
               AppSpace.sm +
               math.max(
                 singleLineTextWidth(context, stock.symbol, symbolStyle),
@@ -1032,8 +1086,11 @@ class WeeklyResultCard extends StatelessWidget {
                 ? 0.0
                 : singleLineTextWidth(context, profitPerShare, profitStyle),
           );
-          if (identityWidth + AppSpace.s8 + returnWidth <=
-              constraints.maxWidth) {
+          // A guided field includes its explanation and needs the whole line.
+          if (marker == null &&
+              !AppBreakpoints.isCompact(context) &&
+              identityWidth + AppSpace.s8 + returnWidth <=
+                  constraints.maxWidth) {
             return Row(
               children: [
                 Expanded(child: header),
@@ -1047,19 +1104,7 @@ class WeeklyResultCard extends StatelessWidget {
             children: [
               header,
               const SizedBox(height: AppSpace.xs),
-              if (marker != null)
-                result
-              else
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpace.xs,
-                  children: [
-                    AyreText(returnText, style: returnStyle),
-                    if (profitPerShare != null)
-                      AyreText(profitPerShare, style: profitStyle),
-                  ],
-                ),
+              result,
             ],
           );
         },
@@ -1088,12 +1133,14 @@ class _ReportStockFrame extends StatelessWidget {
     this.details,
     this.outcomeColor,
     this.summary,
+    this.showGuide = false,
   });
 
   final Widget header;
   final Widget? details;
   final Color? outcomeColor;
   final String? summary;
+  final bool showGuide;
 
   static const double _stripeWidth = 3;
   static const double _contentStart = AppSpace.md + _stripeWidth + AppSpace.xs;
@@ -1113,6 +1160,16 @@ class _ReportStockFrame extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (showGuide)
+            const Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpace.md,
+                AppSpace.s8,
+                AppSpace.md,
+                0,
+              ),
+              child: CardLessonLink.report(),
+            ),
           Stack(
             children: [
               Padding(
@@ -1144,7 +1201,7 @@ class _ReportStockFrame extends StatelessWidget {
           if (details case final body?) ...[
             const HairlineDivider(),
             ColoredBox(
-              color: t.isDark ? t.surfaceRaised : t.positiveSoft,
+              color: t.isDark ? t.surfaceRaised : t.background,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpace.md,
@@ -1171,7 +1228,7 @@ class _StockDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final labelStyle = AppTypo.fieldLabel(t, color: t.foregroundMuted);
-    final valueStyle = AppTypo.ticker(fontSize: 16, height: 1.3);
+    final valueStyle = AppTypo.ticker(fontSize: 17, height: 1.3);
     final dateStyle = AppTypo.valueSmall(t).copyWith(height: 1.4);
     const gap = AppSpace.xs;
 
@@ -1194,17 +1251,19 @@ class _StockDetails extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = (constraints.maxWidth - width(1) - 2 * gap) / 2;
-        final columns = math.max(width(0), width(2)) <= side;
-        final inline = !columns && fields.indexed.every((item) {
-          final (i, _) = item;
-          return captionWidths[i] + gap + valueWidths[i] <= constraints.maxWidth;
-        });
+        final columns = marker == null && math.max(width(0), width(2)) <= side;
+        final inline =
+            !columns &&
+            fields.indexed.every((item) {
+              final (i, _) = item;
+              return captionWidths[i] + gap + valueWidths[i] <=
+                  constraints.maxWidth;
+            });
 
         Widget detail(int i) {
           final field = fields[i];
           final align = switch (i) {
             _ when !columns => TextAlign.start,
-            _ when marker != null => TextAlign.center,
             0 => TextAlign.start,
             1 => TextAlign.center,
             _ => TextAlign.end,
@@ -1301,7 +1360,7 @@ class _ExpandToggle extends StatelessWidget {
                   fontSize: AppTextScale.body,
                   fontWeight: FontWeight.w700,
                   color: t.link,
-                ),
+                ).copyWith(decoration: TextDecoration.underline),
               ),
             ),
           ),
@@ -1450,10 +1509,29 @@ String _compactRupees(num value) {
   return '₹${formatPrice(value, decimals: decimals)}';
 }
 
+String _absoluteDelta(num value, {required bool percent}) {
+  if (value != 0 && value.abs() < 0.01) {
+    return percent ? 'less than 0.01%' : 'less than ₹0.01';
+  }
+  return percent
+      ? '${value.abs().toStringAsFixed(2)}%'
+      : _compactRupees(value.abs());
+}
+
+String _reportPercent(num value) {
+  if (value != 0 && value.abs() < 0.01) {
+    return value > 0 ? 'Gain <0.01%' : 'Loss <0.01%';
+  }
+  return formatDelta(value);
+}
+
 /// A signed rupee amount — "+₹4,200" / "−₹700". Whole-rupee amounts render
 /// without decimals; anything with a fractional part keeps two, same
 /// rounding [formatPrice] itself uses everywhere else.
 String _formatSignedRupees(num value) {
+  if (value != 0 && value.abs() < 0.01) {
+    return value > 0 ? 'Gain <₹0.01' : 'Loss <₹0.01';
+  }
   final sign = value > 0 ? '+' : (value < 0 ? '−' : '');
   return '$sign${_compactRupees(value.abs())}';
 }

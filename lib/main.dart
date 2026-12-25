@@ -111,6 +111,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
     }
     if (phase == AuthPhase.signedOut) {
       OnboardingStore.instance.takePlanChoice();
+      OnboardingStore.instance.takeRestoreRequest();
       unawaited(PushService.instance.signedOut());
       if (previous == AuthPhase.signedIn) {
         _accountWork = _accountWork.then(
@@ -427,7 +428,9 @@ class _StartupGate extends StatelessWidget {
             listenable: store,
             builder: (context, _) {
               if (!store.loaded) {
-                return const AyreSplashScreen();
+                return const AyreSplashScreen(
+                  status: 'Loading your preferences…',
+                );
               }
               return _SignedOutFlow(
                 introduce: shouldShowOnboarding(
@@ -441,7 +444,9 @@ class _StartupGate extends StatelessWidget {
           AuthPhase.signedIn => ValueListenableBuilder<_AccountState>(
             valueListenable: accountState,
             builder: (context, state, _) => switch (state) {
-              _AccountState.preparing => const AyreSplashScreen(),
+              _AccountState.preparing => const AyreSplashScreen(
+                status: 'Opening your account…',
+              ),
               _AccountState.failed => AuthUnavailableScreen(
                 onRetry: retryAccount,
                 localDataError: true,
@@ -476,7 +481,8 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
       (Object _) => debugPrint('Could not save the notification preference.'),
     ));
     final store = OnboardingStore.instance;
-    if (exit == OnboardingExit.signIn) {
+    if (exit == OnboardingExit.signIn || exit == OnboardingExit.restore) {
+      if (exit == OnboardingExit.restore) store.requestRestore();
       setState(() => _entry = exit);
       unawaited(store.markCompleted(notificationsIntent: notificationsIntent));
     } else {
@@ -498,9 +504,13 @@ class _SignedOutFlowState extends State<_SignedOutFlow> {
       );
     }
     return LoginScreen(
+      restoring: _entry == OnboardingExit.restore,
       onCreateAccount: _entry == null
           ? null
-          : () => setState(() => _entry = OnboardingExit.createAccount),
+          : () {
+              OnboardingStore.instance.takeRestoreRequest();
+              setState(() => _entry = OnboardingExit.createAccount);
+            },
     );
   }
 }

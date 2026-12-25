@@ -31,7 +31,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _submitted = false;
   bool _sent = false;
   final _cooldown = ValueNotifier(0);
-  String? _error;
+  AuthFailure? _error;
 
   @override
   void initState() {
@@ -65,7 +65,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
     if (AuthValidators.email(_email.text) != null) return;
 
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _sent = false;
+    });
     try {
       await AuthService.instance.sendPasswordReset(_email.text);
       if (!mounted) return;
@@ -80,20 +83,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       AppHaptics.error(context);
       setState(() {
         _loading = false;
-        _error = e.message;
+        _error = e;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final emailError = _submitted ? AuthValidators.email(_email.text) : null;
+    final emailError = _error?.kind == AuthFailureKind.invalidEmail
+        ? _error?.message
+        : _submitted
+        ? AuthValidators.email(_email.text)
+        : null;
 
     return AuthScaffold(
       showBack: true,
       title: 'Forgot password',
-      subtitle:
-          "Enter your email and we’ll send you a link to set a new password.",
+      subtitle: _sent ? null : 'Enter your email to request a reset link.',
       tone: AyreMastTone.standard,
       mastHeight: AppShape.mastRegister,
       bodyTop: AppSpace.s21,
@@ -108,22 +114,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           errorText: emailError,
           enabled: !_loading,
           onChanged: (_) {
-            if (_submitted) setState(() {});
+            setState(() {
+              _sent = false;
+              _error = null;
+            });
           },
           onSubmitted: (_) => _send(),
         ),
         if (_sent) ...[
           const SizedBox(height: AppSpace.s13),
-          const AuthMessage(
+          AuthMessage(
             glyph: AyreGlyph.check,
             message:
-                "If an account exists for this email, we’ve sent a reset link. "
-                'Check your inbox and spam folder.',
+                'Email sent if an account exists for ${_email.text.trim()}. '
+                'Check your inbox and spam folder for the reset link.',
           ),
         ],
-        if (_error != null) ...[
+        if (_error != null && emailError == null) ...[
           const SizedBox(height: AppSpace.s13),
-          AuthMessage(message: _error!),
+          AuthMessage(message: _error!.message),
         ],
         const SizedBox(height: AppSpace.s21),
         ValueListenableBuilder(

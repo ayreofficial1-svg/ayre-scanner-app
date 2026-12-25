@@ -678,10 +678,9 @@ class PushService extends ChangeNotifier {
       case _typeSignal:
       case _typeRevised:
         if (symbol.isEmpty) return null;
-        final name = data['stock_name']?.toString().trim() ?? '';
         final id = data['signal_id']?.toString().trim() ?? '';
         final fallback = NotificationCopy.signal(
-          stock: name.isEmpty ? symbol : name,
+          stock: symbol,
           revised: type == _typeRevised,
           potentialReturnPct: NotificationCopy.parseAmount(
             data['potential_return_pct'],
@@ -690,7 +689,7 @@ class PushService extends ChangeNotifier {
         return Notice(
           kind: type == _typeSignal ? NoticeKind.signal : NoticeKind.revised,
           signalKey: id.isEmpty ? symbol : 'id:$id',
-          title: title.isNotEmpty ? title : fallback.title,
+          title: fallback.title,
           body: body.isNotEmpty ? body : fallback.body,
           at: _sentAt(message),
         );

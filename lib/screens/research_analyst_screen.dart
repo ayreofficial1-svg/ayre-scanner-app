@@ -53,7 +53,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
     final result = await source.getComplianceInfo();
     if (!mounted || request != _request) return;
     setState(() {
-      _result = result;
+      _result = result.keepingLastGood(_result);
       _loading = false;
     });
   }
@@ -62,16 +62,12 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final info = _result?.value;
+    final saved = _loading || _result?.stale == true;
 
     return AyrePageScaffold(
       title: 'Research Analyst information',
       children: [
-        Text(
-          'The registration details for the SEBI-registered Research '
-          'Analyst behind this app (SEBI is India’s market regulator).',
-          style: AppTypo.reading(t),
-        ),
-        const SizedBox(height: AppSpace.xl),
+        const SectionLabel(label: 'Registration record', eyebrow: true),
         if (_loading && info == null)
           Semantics(
             label: 'Loading registration details',
@@ -108,10 +104,18 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_result?.stale == true) ...[
-                  Text('Showing saved registration details.', style: AppTypo.hint(t)),
-                  const SizedBox(height: AppSpace.s8),
-                ],
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _loading
+                        ? 'Saved copy · Checking for updates…'
+                        : saved
+                        ? 'Saved copy · Couldn’t check for updates'
+                        : 'Latest record from the research service',
+                    style: AppTypo.hint(t, color: saved ? t.warningInk : null),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s13),
                 Text('Registration number', style: AppTypo.meta(t)),
                 const SizedBox(height: AppSpace.s8),
                 AyreText(
@@ -119,16 +123,32 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
                   selectable: true,
                   style: AppTypo.sectionTitle(t),
                 ),
+                const SizedBox(height: AppSpace.s13),
+                AyreText(
+                  info.disclaimer,
+                  selectable: true,
+                  style: AppTypo.reading(t),
+                ),
+                if (saved) ...[
+                  const SizedBox(height: AppSpace.s13),
+                  AyreButton(
+                    label: 'Retry',
+                    kind: AyreButtonKind.outline,
+                    busy: _loading,
+                    onPressed: _loading ? null : _load,
+                  ),
+                ],
               ],
             ),
           ),
         const ContextualLearning(LearnContext.registration),
-        if (info != null) ...[
-          const SizedBox(height: AppSpace.xl),
-          AyreText(info.disclaimer, selectable: true, style: AppTypo.reading(t)),
-        ],
         const SizedBox(height: AppSpace.xl),
         const HairlineDivider(),
+        const SizedBox(height: AppSpace.xl),
+        const SectionLabel(
+          label: 'Disclosures saved with the app',
+          subtitle: 'These statements are available offline and may be older than the registration record.',
+        ),
         LegalDocumentBody(document: kDisclosuresDocument),
       ],
     );

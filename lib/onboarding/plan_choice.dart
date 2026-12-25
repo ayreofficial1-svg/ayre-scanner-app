@@ -11,9 +11,9 @@ typedef PlanChoice = ({
 });
 
 enum PlanTerm {
-  monthly(1, '1 Month', 'Monthly', 999),
-  quarterly(3, '3 Months', 'Quarterly', 2499),
-  yearly(12, 'Yearly', 'Annual', 8999);
+  monthly(1, '1 month', 'Monthly', 999),
+  quarterly(3, '3 months', 'Quarterly', 2499),
+  yearly(12, '1 year', 'Annual', 8999);
 
   const PlanTerm(this.months, this.title, this.frequency, this.inrListPrice);
   final int months;

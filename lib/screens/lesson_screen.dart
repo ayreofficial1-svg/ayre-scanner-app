@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../learning/behavior_labs.dart';
 import '../learning/contextual_learning.dart' show LearnContext;
@@ -26,6 +25,7 @@ import '../widgets/app_haptics.dart';
 import '../widgets/ayre_components.dart' show AyreButton;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
+import '../widgets/device_action.dart';
 import '../widgets/figure.dart' show formatDisplayDate;
 import '../widgets/state_views.dart' show AyreBusyIndicator;
 import 'grievance_screen.dart';
@@ -273,7 +273,7 @@ class _LessonScreenState extends State<LessonScreen>
         builder: (_) => _LessonComplete(
           lesson: lesson,
           next: next,
-          resuming: next != null && _library.stepOf(next) > 0,
+          resumeStep: next == null ? 0 : _library.stepOf(next),
           notice: _library.historyNotice,
         ),
       );
@@ -326,7 +326,10 @@ class _LessonScreenState extends State<LessonScreen>
   }
 
   bool _readScroll(ScrollNotification event) {
-    if (_restoring || event.depth != 0 || event.metrics.axis != Axis.vertical) {
+    if (!_visible ||
+        _restoring ||
+        event.depth != 0 ||
+        event.metrics.axis != Axis.vertical) {
       return false;
     }
     if (event is! ScrollEndNotification && event is! ScrollUpdateNotification) {
@@ -403,8 +406,9 @@ class _LessonScreenState extends State<LessonScreen>
     index: index,
     initialFraction: _fractions[index] ?? 0,
     onScroll: (fraction) {
+      if (!_visible) return;
       _fractions[index] = fraction;
-      if (index == _index && _visible) _remember();
+      if (index == _index) _remember();
     },
     onSaveNote: _note,
   );
@@ -475,6 +479,7 @@ class _LessonScreenState extends State<LessonScreen>
   }
 
   void _contents() {
+    _remember();
     final lesson = widget.lesson;
     FocusScope.of(context).unfocus();
     showAyreSheet<void>(
@@ -490,7 +495,7 @@ class _LessonScreenState extends State<LessonScreen>
         },
         onStep: (index) {
           Navigator.pop(sheetContext);
-          _go(index, restart: true);
+          if (index != _index) _go(index, restart: true);
         },
         onChangeMode: () {
           Navigator.pop(sheetContext);
@@ -509,6 +514,7 @@ class _LessonScreenState extends State<LessonScreen>
   }
 
   void _explain() {
+    _remember();
     final page = _pages[_index];
     showAyreSheet<void>(
       context: context,
@@ -551,6 +557,7 @@ class _LessonScreenState extends State<LessonScreen>
   }
 
   void _note([String? excerpt]) {
+    _remember();
     showAyreSheet<void>(
       context: context,
       builder: (_) => _NoteEditor(
@@ -642,16 +649,23 @@ class _StepControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final gutter = AppSpace.gutterOf(context);
+    final compact = MediaQuery.sizeOf(context).height < 480;
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 6),
       child: Row(
         children: [
           Expanded(
-            flex: 4,
+            flex: compact ? 1 : 4,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: onPrevious == null
                   ? const SizedBox.shrink()
+                  : compact
+                  ? IconButton(
+                      tooltip: 'Previous step',
+                      onPressed: onPrevious,
+                      icon: AyreIcon(AyreGlyph.back, color: c.forest),
+                    )
                   : TextButton(
                       onPressed: onPrevious,
                       style: TextButton.styleFrom(
@@ -692,13 +706,13 @@ class _LessonComplete extends StatelessWidget {
   const _LessonComplete({
     required this.lesson,
     required this.next,
-    required this.resuming,
+    required this.resumeStep,
     required this.notice,
   });
 
   final Lesson lesson;
   final Lesson? next;
-  final bool resuming;
+  final int resumeStep;
   final String? notice;
 
   @override
@@ -723,7 +737,9 @@ class _LessonComplete extends StatelessWidget {
           const SizedBox(height: 12),
           if (next case final upcoming?)
             LearnRow(
-              title: resuming ? 'Resume lesson' : 'Next lesson',
+              title: resumeStep > 0
+                  ? 'Resume at step $resumeStep of ${upcoming.pages.length}'
+                  : 'Next lesson',
               subtitle: upcoming.title,
               leading: AyreIcon(AyreGlyph.course, color: c.forest),
               onTap: () => Navigator.pop(context, _AfterLesson.next),
@@ -990,7 +1006,7 @@ class _ExplanationSheet extends StatelessWidget {
       _ => ('In plain words', 'More detail'),
     };
     return AyreSheet(
-      title: page.label,
+      title: 'Explain · ${page.label}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1155,17 +1171,15 @@ class _StoryPageState extends State<_StoryPage>
         : null;
     final library = opening ? LearningScope.catalogueOf(context) : null;
     final previous = library?.prerequisite(lesson);
-    final idea = page.id == 'idea' ||
+    final idea =
+        page.id == 'idea' ||
         page.blocks.any((block) => block.kind == BlockKind.idea);
-    final activity = page.id == 'play' ? guide : null;
-    final standalone = activity != null &&
-        InteractiveExample.sceneFor(activity.key) != null;
-    final historical = lesson.key == 'sebi_derivatives' ||
-        lesson.key == 'sebi_behaviour';
+    final historical =
+        lesson.key == 'sebi_derivatives' || lesson.key == 'sebi_behaviour';
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
         gutter,
-        widget.continuous && !opening ? 0 : 22,
+        widget.continuous && !opening ? 0 : 12,
         gutter,
         24,
       ),
@@ -1191,10 +1205,8 @@ class _StoryPageState extends State<_StoryPage>
               Text(message, style: c.meta),
             ],
           ] else ...[
-            if (!widget.continuous) ...[
-              AyreText(lesson.title, style: c.meta),
-              const SizedBox(height: 8),
-            ],
+            AyreText(lesson.title, style: c.meta.copyWith(color: c.muted)),
+            const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1216,26 +1228,10 @@ class _StoryPageState extends State<_StoryPage>
               ],
             ),
           ],
-          if (page == lesson.recallPage) ...[
-            const SizedBox(height: 16),
-            Semantics(
-              header: true,
-              child: Text('Quick check · Optional', style: c.sectionTitle),
-            ),
-            const SizedBox(height: 8),
-            LessonQuickCheck(lesson: lesson),
-          ],
-          if (activity != null && activity.key != 'levels' && !standalone) ...[
-            const SizedBox(height: 12),
-            AyreText(
-              activity.prediction,
-              style: c.reading.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ],
           if (!opening && page.heroKey != null) ...[
             const SizedBox(height: 14),
             SizedBox(
-              height: 144,
+              height: MediaQuery.sizeOf(context).height < 640 ? 80 : 144,
               child: LearnArt(
                 subject: lesson.subject.id,
                 concept: page.heroKey,
@@ -1256,7 +1252,16 @@ class _StoryPageState extends State<_StoryPage>
             const SizedBox(height: 18),
             IdeaSteps(topic: lesson.key),
           ],
-          if (historical && guide != null && (idea || activity != null))
+          if (page == lesson.recallPage) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text('Quick check · Optional', style: c.sectionTitle),
+            ),
+            const SizedBox(height: 8),
+            LessonQuickCheck(lesson: lesson),
+          ],
+          if (historical && guide != null && (idea || page.id == 'play'))
             for (final source in lesson.course.references)
               _ReferenceLink(reference: source),
           if (previous != null && !library!.explored(previous)) ...[
@@ -1354,10 +1359,14 @@ class _LessonCover extends StatelessWidget {
     final c = LearnColors.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 490 &&
+        final wide =
+            constraints.maxWidth >= 490 &&
             MediaQuery.textScalerOf(context).scale(16) < 22;
+        final short =
+            MediaQuery.sizeOf(context).height < 640 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20;
         final picture = Container(
-          height: wide ? 160 : 136,
+          height: short ? 84 : (wide ? 160 : 136),
           width: wide ? 164 : double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           decoration: BoxDecoration(
@@ -1415,6 +1424,11 @@ class _Title extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Semantics(
+          header: true,
+          child: AyreText(lesson.title, style: c.pageTitle),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.start,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1436,8 +1450,6 @@ class _Title extends StatelessWidget {
             AyreText('${lesson.minutes} min · ${lesson.subject.level}', style: c.meta),
           ],
         ),
-        const SizedBox(height: 12),
-        Semantics(header: true, child: AyreText(lesson.title, style: c.pageTitle)),
         if (reviewed != null || historical || india) ...[
           const SizedBox(height: 12),
           AyreText(
@@ -1533,6 +1545,12 @@ class _BlockView extends StatelessWidget {
           );
         }
         return LessonStage(
+          question: InteractiveExample.sceneFor(guide.key) == null
+              ? guide.prediction
+              : null,
+          historical:
+              lesson.key == 'sebi_derivatives' ||
+              lesson.key == 'sebi_behaviour',
           walkthrough: InteractiveExample.sceneFor(guide.key) == null
               ? guide.activity
               : null,
@@ -1551,6 +1569,7 @@ class _BlockView extends StatelessWidget {
         if (lab == null) return const SizedBox.shrink();
         if (lesson.isTool) return lab;
         return LessonStage(
+          question: key == 'levels' ? null : guide?.prediction,
           // These two cards already explain each field inside the exercise.
           walkthrough: key == 'recommendation_card' || key == 'weekly_report_card'
               ? null
@@ -1753,10 +1772,14 @@ class _NoteEditorState extends State<_NoteEditor> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     return AyreSheet(
-      title: widget.lesson.title,
+      title: widget.library.progress.notes.containsKey(widget.lesson.id)
+          ? 'Edit lesson note'
+          : 'Add lesson note',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AyreText(widget.lesson.title, style: c.label),
+          const SizedBox(height: 12),
           TextField(
             controller: _text,
             maxLength: 2000,
@@ -1789,34 +1812,24 @@ class _ReferenceLink extends StatelessWidget {
 
   final LessonReference reference;
 
-  Future<void> _open(BuildContext context, Uri uri) async {
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } catch (_) {
-      // Offer a plain error if an external browser is unavailable.
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Couldn’t open this source.')),
-        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final uri = reference.uri;
     if (uri == null) return const SizedBox.shrink();
-    return LearnRow(
-      title: reference.label,
-      subtitle: [
-        if (DateTime.tryParse(reference.asOf ?? '') case final date?)
-          'As of ${formatDisplayDate(date)}',
-        ?reference.detail,
-        uri.host,
-      ].join(' · '),
-      trailing: const AyreIcon(AyreGlyph.external, size: 18),
-      onTap: () => _open(context, uri),
+    return DeviceAction.link(
+      uri,
+      builder: (invoke, _) => LearnRow(
+        title: reference.label,
+        external: true,
+        subtitle: [
+          if (DateTime.tryParse(reference.asOf ?? '') case final date?)
+            'As of ${formatDisplayDate(date)}',
+          ?reference.detail,
+          uri.host,
+        ].join(' · '),
+        trailing: const AyreIcon(AyreGlyph.external, size: 18),
+        onTap: invoke,
+      ),
     );
   }
 }

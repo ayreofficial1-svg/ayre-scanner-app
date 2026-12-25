@@ -74,17 +74,15 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
 
   Future<void> _load() async {
     final request = ++_request;
-    if (!_loading && _result?.isFailed == true) {
+    if (!_loading && (_result?.isFailed == true || _result?.stale == true)) {
       setState(() => _loading = true);
     }
     final source = _result != null
         ? widget.marketData
         : widget.marketData.withPreview<List<WeeklyReport>>((saved) {
             if (!mounted || request != _request || !_loading) return;
-            setState(() {
-              _result = saved;
-              _loading = false;
-            });
+            // This is a disk preview. The request is still in flight.
+            setState(() => _result = saved);
           });
     final incoming = await source.getWeeklyReports();
     if (!mounted || request != _request) return;
@@ -104,6 +102,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
         controller: widget.scrollController,
         onRefresh: _load,
         stale: result!.stale,
+        checking: _loading,
       );
     }
 

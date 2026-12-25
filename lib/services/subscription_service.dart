@@ -31,6 +31,7 @@ class SubscriptionService extends ChangeNotifier {
 
   String? _uid;
   EntitlementState _entitlement = EntitlementState.unknown;
+  bool _inactiveConfirmed = false;
   EntitlementState? _cachedEntitlement;
   String? _productId;
   DateTime? _expiresAt;
@@ -41,6 +42,28 @@ class SubscriptionService extends ChangeNotifier {
   final List<GatewayUpdate> _held = [];
 
   EntitlementState get entitlement => _entitlement;
+
+  /// A store that cannot list purchases passively still allows checkout.
+  /// In that case there is no confirmation that the account is free.
+  bool get statusUnconfirmed =>
+      _entitlement == EntitlementState.unknown ||
+      (_entitlement == EntitlementState.inactive && !_inactiveConfirmed);
+
+  /// A Google Play product can have several base plans. The ownership data
+  /// does not identify which duration was bought, so only show a shared name.
+  String? get activePlanName {
+    final id = _productId;
+    if (_entitlement != EntitlementState.active || id == null || id.isEmpty) {
+      return null;
+    }
+    final titles = _plans
+        .where((plan) => plan.productId == id)
+        .map((plan) => plan.title.trim())
+        .toSet();
+    return titles.length == 1 && titles.single.isNotEmpty
+        ? titles.single
+        : null;
+  }
 
   /// The entitlement remembered for the signed-in account, if any. Used only as
   /// the fallback when resolving takes too long.
@@ -99,6 +122,7 @@ class SubscriptionService extends ChangeNotifier {
     }
     _uid = uid;
     _entitlement = EntitlementState.unknown;
+    _inactiveConfirmed = false;
     _cachedEntitlement = null;
     _productId = null;
     _expiresAt = null;
@@ -134,6 +158,7 @@ class SubscriptionService extends ChangeNotifier {
     final leaving = _uid;
     _uid = null;
     _entitlement = EntitlementState.unknown;
+    _inactiveConfirmed = false;
     _cachedEntitlement = null;
     _productId = null;
     _expiresAt = null;
@@ -277,7 +302,7 @@ class SubscriptionService extends ChangeNotifier {
   /// nothing says the person owns anything.
   void _settleUnknown() {
     if (_entitlement == EntitlementState.unknown) {
-      _setEntitlement(EntitlementState.inactive);
+      _setEntitlement(EntitlementState.inactive, confirmed: false);
     }
   }
 
@@ -316,16 +341,20 @@ class SubscriptionService extends ChangeNotifier {
     EntitlementState state, {
     String? productId,
     DateTime? expiresAt,
+    bool confirmed = true,
   }) {
     final keepsProduct =
         state == EntitlementState.active || state == EntitlementState.pending;
     final nextProduct = keepsProduct ? (productId ?? _productId) : null;
     final nextExpiry = state == EntitlementState.active ? expiresAt : null;
+    final confirmedInactive = confirmed && state == EntitlementState.inactive;
     final changed =
+        _inactiveConfirmed != confirmedInactive ||
         _entitlement != state ||
         _productId != nextProduct ||
         _expiresAt != nextExpiry;
     _entitlement = state;
+    _inactiveConfirmed = confirmedInactive;
     _productId = nextProduct;
     _expiresAt = nextExpiry;
     _persist();

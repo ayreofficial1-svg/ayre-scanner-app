@@ -309,7 +309,7 @@ class _TimelineState extends State<_Timeline> {
         const SizedBox(height: 6),
         Text('Tap a point on the timeline to see what changed.', style: c.meta),
         const SizedBox(height: 10),
-        for (final (index, step) in steps.indexed)
+        for (final (index, step) in steps.indexed) ...[
           Stack(
             children: [
               if (index < steps.length - 1)
@@ -369,36 +369,25 @@ class _TimelineState extends State<_Timeline> {
               ),
             ],
           ),
-        const SizedBox(height: 8),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.tint('market'),
-            borderRadius: AppShape.field,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AyreText('${_selected + 1} of ${steps.length}', style: c.kicker),
-                  const SizedBox(height: 6),
-                  AppMotion.resize(
-                    context,
-                    duration: AppMotion.controlChange,
-                    curve: Curves.linear,
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: AyreText(steps[_selected].$3, style: c.reading),
+          if (_selected == index)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(44, 0, 0, 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: [
+                    AyreText(
+                      'Event ${index + 1} of ${steps.length}',
+                      style: c.kicker,
                     ),
-                  ),
-                ],
+                    AyreText(step.$3, style: c.reading),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+        ],
       ],
     );
   }
@@ -444,6 +433,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
               children: [
+                Text('Fictional example', style: c.kicker),
                 Row(
                   children: [
                     AyreIcon(AyreGlyph.mail, color: c.muted),
@@ -960,7 +950,11 @@ class _MarketCapState extends State<_MarketCap> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        RiskResult("B’s market cap at ₹50 a share", labMoney(_count * 50)),
+        RiskResult(
+          "B’s market cap at ₹50 a share",
+          labMoney(_count * 50),
+          roll: false,
+        ),
         LearnBars(
           items: [
             (
@@ -1109,8 +1103,13 @@ class _ContractState extends State<_Contract> {
                 ),
             ],
           ),
+        AyreText(
+          'Expiry price ${labMoney(_price)} · Results per unit',
+          style: c.label,
+        ),
         LearnBars(
           scale: 20,
+          signed: true,
           items: [
             (
               label: 'Buyer · ${outcome(buyer)}',
@@ -1178,6 +1177,7 @@ class _DailyChangeState extends State<_DailyChange> {
         RiskResult(
           'You bought at ₹100 · your change for ten units',
           signedLabMoney((_second - 100) * 10),
+          roll: false,
         ),
         RiskPlot(
           series: [

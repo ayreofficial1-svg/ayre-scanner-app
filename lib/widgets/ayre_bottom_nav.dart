@@ -98,10 +98,12 @@ class _DockItems extends StatelessWidget {
     final t = context.tokens;
     final count = kNavDestinations.length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final widths = AyreNavMetrics.dockWidthsOf(context);
     final items = Row(
       children: [
         for (var i = 0; i < count; i++)
-          Expanded(
+          SizedBox(
+            width: widths[i],
             child: _NavItem(
               key: navDestinationKey(kNavDestinations[i].label),
               index: i,
@@ -119,11 +121,16 @@ class _DockItems extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final slotWidth = constraints.maxWidth / count;
+        final slotWidth = widths.first;
         // Anchor to the first slot and translate in paint, keeping the
         // destination rows out of layout while the marker moves.
-        final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
-        final shift = direction * slotWidth * selectedIndex;
+        final direction = Directionality.of(context) == TextDirection.ltr
+            ? 1
+            : -1;
+        final shift =
+            direction *
+            (widths.take(selectedIndex).fold<double>(0, (sum, w) => sum + w) +
+                (widths[selectedIndex] - slotWidth) / 2);
         return FocusTraversalGroup(
           policy: ReadingOrderTraversalPolicy(),
           child: Stack(
@@ -376,6 +383,7 @@ class _NavItemState extends State<_NavItem> {
             child: AyreIcon(
               widget.destination.glyph,
               size: AyreNavMetrics.glyphSize,
+              strokeWidth: selected ? 2.5 : AyreIcon.navStroke,
               color: color,
             ),
           ),

@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import 'ayre_components.dart' show ContentWidth;
 import 'ayre_icons.dart';
 import 'pressable_scale.dart';
+import 'responsive.dart';
 
 /// Standard secondary-page header on the flat page base (Settings, Alerts,
 /// legal, account, lesson, insight detail): a 44 visual-square back button
@@ -41,16 +42,10 @@ class AyrePageHeader extends StatelessWidget {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
     final gutter = AppSpace.gutterOf(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // A bookmark with selected-state semantics still uses one icon slot.
     final singleIcon = switch (trailing) {
-      IconButton() => true,
-      Semantics(child: IconButton()) => dark,
+      IconButton() || Semantics(child: IconButton()) => true,
       _ => false,
     };
-    final compact = dark &&
-        singleIcon &&
-        MediaQuery.textScalerOf(context).scale(15) > 20;
     final topPad = MediaQuery.sizeOf(context).height < 480
         ? AppSpace.s8
         : (42 - top).clamp(AppSpace.s8, 42.0);
@@ -61,6 +56,40 @@ class AyrePageHeader extends StatelessWidget {
               () {
                 Navigator.maybePop(context);
               };
+    final backButton = Semantics(
+      button: true,
+      label: backLabel,
+      onTap: back,
+      enabled: backEnabled,
+      excludeSemantics: true,
+      child: PressableScale(
+        onTap: back,
+        borderRadius: AppRadius.control,
+        child: SizedBox(
+          width: AppSpace.minTarget,
+          height: AppSpace.minTarget,
+          child: Center(
+            child: Container(
+              width: AppShape.iconTileSize,
+              height: AppShape.iconTileSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: backEnabled ? t.surface : t.surfaceRaised,
+                borderRadius: AppShape.field,
+                border: Border.all(color: t.fieldBorder),
+              ),
+              child: AyreIcon(
+                AyreGlyph.back,
+                size: 20,
+                color: backEnabled ? t.textPrimary : t.textDisabled,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final style = AppTypo.sectionTitle(t);
+    final heading = Semantics(header: true, child: Text(title, style: style));
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
         gutter,
@@ -68,56 +97,45 @@ class AyrePageHeader extends StatelessWidget {
         gutter,
         AppSpace.xxs,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (showBack) ...[
-            Semantics(
-              button: true,
-              label: backLabel,
-              onTap: back,
-              enabled: backEnabled,
-              excludeSemantics: true,
-              child: PressableScale(
-                onTap: back,
-                borderRadius: AppRadius.control,
-                child: SizedBox(
-                  width: AppSpace.minTarget,
-                  height: AppSpace.minTarget,
-                  child: Center(
-                    child: Container(
-                      width: AppShape.iconTileSize,
-                      height: AppShape.iconTileSize,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: backEnabled ? t.surface : t.surfaceRaised,
-                        borderRadius: AppShape.field,
-                        border: Border.all(color: t.fieldBorder),
-                      ),
-                      child: AyreIcon(
-                        AyreGlyph.back,
-                        size: 20,
-                        color: backEnabled ? t.textPrimary : t.textDisabled,
-                      ),
-                    ),
-                  ),
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final backWidth = showBack ? AppSpace.minTarget + AppSpace.xs : 0.0;
+          final remaining = width - backWidth;
+          final word = widestWordWidth(context, title, style);
+          final below = word > remaining;
+          final separateAction =
+              trailing != null &&
+              !below &&
+              (singleIcon
+                  ? word + AppSpace.xs + AppSpace.minTarget > remaining
+                  : word > (remaining - AppSpace.xs) / 2);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (showBack) backButton,
+                  if (!below) ...[
+                    if (showBack) const SizedBox(width: AppSpace.xs),
+                    Expanded(child: heading),
+                  ] else
+                    const Spacer(),
+                  if (trailing != null && !separateAction) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    if (singleIcon) trailing! else Flexible(child: trailing!),
+                  ],
+                ],
               ),
-            ),
-            SizedBox(width: compact ? AppSpace.s8 : AppSpace.s13 - 2),
-          ],
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: AppTypo.sectionTitle(t)),
-            ),
-          ),
-          if (trailing != null) ...[
-            SizedBox(width: compact ? AppSpace.s8 : AppSpace.s13),
-            // A single icon needs only its tap target, even at large text sizes.
-            if (singleIcon) trailing! else Flexible(child: trailing!),
-          ],
-        ],
+              if (below) heading,
+              if (separateAction)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
+            ],
+          );
+        },
       ),
     );
   }

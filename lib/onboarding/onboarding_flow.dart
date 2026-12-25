@@ -162,6 +162,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     SubmitRegistration? submit,
     PlanChoice? plan,
     bool notifications = false,
+    bool restore = false,
   }) async {
     if (_finished ||
         _registering ||
@@ -177,7 +178,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
     if (submit == null) {
       _finished = true;
-      finish(OnboardingExit.signIn, false, null);
+      finish(
+        restore ? OnboardingExit.restore : OnboardingExit.signIn,
+        false,
+        null,
+      );
       return;
     }
     try {
@@ -290,6 +295,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                                   checkingOffer: !widget.preview && _checkingOffer,
                                   accountOpen: _accountOpen,
                                   onContinue: _showAccount,
+                                  onRestore: () => _finish(restore: true),
                                   onBack: _back,
                                   onRegister: (submit, plan, notifications) => _finish(
                                     submit: submit,
@@ -357,8 +363,7 @@ class _Navigation extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Semantics(
-                  label: 'Step ${page + 1} of $total',
+                ExcludeSemantics(
                   child: RepaintBoundary(
                     child: CustomPaint(
                       size: const Size.fromHeight(3),
@@ -387,7 +392,26 @@ class _Navigation extends StatelessWidget {
                               ),
                       ),
                     ),
-                    LogoMark(placement: LogoPlacement.header, color: ink),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (MediaQuery.sizeOf(context).height >= 500)
+                            LogoMark(
+                              placement: LogoPlacement.header,
+                              color: ink,
+                            ),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              'Step ${page + 1} of $total',
+                              textAlign: TextAlign.center,
+                              style: AppTypo.hint(t, color: ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Expanded(
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
@@ -399,10 +423,25 @@ class _Navigation extends StatelessWidget {
                             minimumSize: const Size.square(AppSpace.minTarget),
                           ),
                           onPressed: onAction,
-                          child: Text(
-                            action,
-                            textAlign: TextAlign.center,
-                            style: AppTypo.rowLabel(t, color: ink),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              // Keep the same tap area across chapter changes.
+                              ExcludeSemantics(
+                                child: Opacity(
+                                  opacity: 0,
+                                  child: Text(
+                                    'Sign in',
+                                    style: AppTypo.rowLabel(t),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                action,
+                                textAlign: TextAlign.center,
+                                style: AppTypo.rowLabel(t, color: ink),
+                              ),
+                            ],
                           ),
                         ),
                       ),

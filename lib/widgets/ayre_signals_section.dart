@@ -186,11 +186,10 @@ class _SignalsSectionState extends State<SignalsSection> {
     final fresh = await SeenSignalsStore.diffAndRecord(byKey.keys);
     if (!mounted || request != _request || fresh.isEmpty) return;
     final newPick = fresh.length == 1 ? byKey[fresh.first] : null;
-    final name = newPick?.name?.trim();
     final single = newPick == null
         ? null
         : NotificationCopy.signal(
-            stock: name == null || name.isEmpty ? newPick.symbol : name,
+            stock: newPick.symbol,
             potentialReturnPct: newPick.potentialReturnPct,
           );
     await NotificationLog.instance.add(
@@ -280,19 +279,17 @@ class _SignalsSectionState extends State<SignalsSection> {
         alignment: Alignment.topCenter,
         duration: AppMotion.expand,
         curve: AppMotion.easeInOut,
-        child: _status == RecommendationStatus.saved
+        child: _status != RecommendationStatus.current
             ? Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s13),
-                child: _SavedNotice(onRetry: _retrying ? null : _load),
+                padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                child: _SavedNotice(
+                  onRetry: _preview != null || _retrying ? null : _load,
+                ),
               )
             : const SizedBox.shrink(),
       ),
       const CardLessonLink.recommendation(),
-      // Keep the cards at the same offset when a preview is confirmed.
-      SizedBox(
-        height: AppSpace.s8,
-        child: _preview == null ? null : const _PreviewProgress(),
-      ),
+      const SizedBox(height: AppSpace.s8),
       if (widget.sliverWrap == null)
         _SignalList(
           key: const ValueKey('recommendation-list'),
@@ -302,39 +299,6 @@ class _SignalsSectionState extends State<SignalsSection> {
           animate: _animateFirstList,
         ),
     ];
-  }
-}
-
-class _PreviewProgress extends StatelessWidget {
-  const _PreviewProgress();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      label: 'Checking saved recommendations for updates',
-      liveRegion: true,
-      excludeSemantics: true,
-      child: Center(
-        child: MediaQuery.disableAnimationsOf(context)
-            ? const SkeletonBlock(height: 2)
-            // Fast confirmations shouldn't flash an indicator. This fade
-            // affects only the progress line, never the content or request.
-            : TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: AppMotion.slow,
-                curve: const Interval(.6, 1, curve: AppMotion.ease),
-                builder: (_, opacity, child) =>
-                    Opacity(opacity: opacity, child: child),
-                child: AyreBusyIndicator.linear(
-                  height: 2,
-                  semanticsLabel: 'Checking saved recommendations for updates',
-                  color: t.progress,
-                  backgroundColor: t.hairline,
-                ),
-              ),
-      ),
-    );
   }
 }
 
@@ -359,7 +323,9 @@ class _SavedNotice extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                onRetry == null ? 'Refreshing saved recommendations…' : 'Couldn’t refresh. Saved recommendations may be out of date.',
+                onRetry == null
+                    ? 'Saved copy · checking for updates…'
+                    : 'Saved copy · couldn’t check for updates.',
                 style: AppTypo.hint(t, color: t.neutralText),
               ),
             ),
@@ -371,7 +337,10 @@ class _SavedNotice extends StatelessWidget {
               minimumSize: const Size.square(AppSpace.minTarget),
               foregroundColor: t.neutralText,
             ),
-            child: const Text('Retry'),
+            child: AyreActionContent(
+              busy: onRetry == null,
+              child: const Text('Retry'),
+            ),
           ),
         ],
       ),
@@ -497,20 +466,33 @@ class RecommendationCard extends StatelessWidget {
     final nameScaler = AppTextScaler.figuresOf(context);
     final range = _RecommendationRange.fromSignal(signal);
     const logoSize = AppSpace.s34;
-    final hasEntry = signal.entryRange != null || signal.entry?.isFinite == true;
-    final hasExit = signal.exitRange != null || signal.exitPrice?.isFinite == true;
-    final stop = signal.stop?.isFinite == true ? signal.stop : null;
+    // Older picks may publish one price instead of a range. Never invent
+    // a midpoint from the bounds or use zero as a replacement price.
+    SignalPriceRange? level(SignalPriceRange? bounds, num? price) {
+      if (bounds != null) return bounds;
+      if (price == null || !price.isFinite || price <= 0) return null;
+      return (low: price, high: price);
+    }
+
+    final entry = level(signal.entryRange, signal.entry);
+    final target = level(signal.exitRange, signal.exitPrice);
+    final stop = switch (signal.stop) {
+      final value? when value.isFinite && value > 0 => value,
+      _ => null,
+    };
     final published = DateTime.tryParse(signal.addedOn ?? '')?.toLocal();
     final revised = DateTime.tryParse(signal.revisedAt ?? '')?.toLocal();
-    // The public publication field is date-only, while revisions are exact
-    // timestamps. The API only sends a revision for a real content change.
+    // Older records can have a revision date without a time. In particular,
+    // don't infer midnight just because DateTime.tryParse supplies it.
     final changed = revised != null;
+    final revisionHasTime = RegExp(r'[Tt ]\d{2}:?\d{2}')
+        .hasMatch(signal.revisedAt ?? '');
     final today = DateUtils.isSameDay(published, DateTime.now());
     final animation = MediaQuery.disableAnimationsOf(context) ? null : reveal;
     final AyreChip? badge;
     if (marker != null) {
       badge = const AyreChip(label: 'Sample', tone: ChipTone.neutral);
-    } else if (status == RecommendationStatus.saved) {
+    } else if (status != RecommendationStatus.current) {
       badge = const AyreChip(label: 'Saved', tone: ChipTone.neutral);
     } else if (changed) {
       badge = const AyreChip(label: 'Revised', tone: ChipTone.brand);
@@ -536,7 +518,7 @@ class RecommendationCard extends StatelessWidget {
               if (name != null &&
                   name.isNotEmpty &&
                   name.toUpperCase() != signal.symbol.toUpperCase())
-                Text(name, style: AppTypo.hint(t), textScaler: nameScaler),
+                Text(name, style: AppTypo.body(t), textScaler: nameScaler),
             ],
           ),
         ),
@@ -563,28 +545,22 @@ class RecommendationCard extends StatelessWidget {
                     textScaler: nameScaler,
                   );
               final badgeWidth = badge.singleLineWidth(context);
-              // Reserve the publication badge's footprint while checking
-              // the preview so a long company name won't reflow on success.
-              final tag = AnimatedOpacity(
-                opacity: marker == null && status == RecommendationStatus.preview
-                    ? 0
-                    : 1,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : AppMotion.controlChange,
-                child: badge,
-              );
-              if (constraints.maxWidth < tickerWidth + AppSpace.s8 + badgeWidth) {
+              if (constraints.maxWidth <
+                  tickerWidth + AppSpace.s8 + badgeWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [identity, const SizedBox(height: AppSpace.s8), tag],
+                  children: [
+                    identity,
+                    const SizedBox(height: AppSpace.s8),
+                    badge,
+                  ],
                 );
               }
               return Row(
                 children: [
                   Expanded(child: identity),
                   const SizedBox(width: AppSpace.s8),
-                  SizedBox(width: badgeWidth, child: tag),
+                  SizedBox(width: badgeWidth, child: badge),
                 ],
               );
             },
@@ -592,33 +568,46 @@ class RecommendationCard extends StatelessWidget {
         ),
         if (!sample && (published != null || changed)) ...[
           const SizedBox(height: AppSpace.xs),
-          AyreText(
-            [
-              if (published != null)
-                'Published ${formatDisplayDate(published)}',
-              if (revised != null) 'Revised ${formatDisplayDate(revised)}',
-            ].join(' · '),
-            style: AppTypo.meta(t, color: t.foregroundSubtle),
-          ),
-        ],
-        if (hasEntry || hasExit || stop != null) ...[
-          SizedBox(height: sample ? AppSpace.s8 : AppSpace.s13),
-          if (marker case final markField?)
-            _WalkthroughLevels(
-              signal: signal,
-              range: range,
-              marker: markField,
-              compact: sample,
-              reveal: animation,
-            )
-          else
-            RecommendationLevels(
-              entry: signal.entryRange,
-              exit: signal.exitRange,
-              showRanges: hasEntry || hasExit,
-              stop: stop,
+          if (published != null)
+            AyreText(
+              'Published ${formatDisplayDate(published)}',
+              style: AppTypo.meta(t, color: t.foregroundSubtle),
+            ),
+          if (revised != null)
+            AyreText(
+              'Revised ${formatDisplayDate(revised)}'
+              '${revisionHasTime ? ' · ${formatClockShort(revised)}' : ''}',
+              style: AppTypo.meta(t, color: t.foregroundSubtle),
             ),
         ],
+        if (showReason &&
+            marker == null &&
+            signal.rationale.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpace.s13),
+          Text('Analyst’s reasoning', style: AppTypo.bodyStrong(t)),
+          const SizedBox(height: AppSpace.xxs),
+          _Rationale(
+            key: ValueKey(signal.rationale),
+            text: signal.rationale,
+            expandable: true,
+          ),
+        ],
+        SizedBox(height: sample ? AppSpace.s8 : AppSpace.s13),
+        if (marker case final markField?)
+          _WalkthroughLevels(
+            signal: signal,
+            range: range,
+            marker: markField,
+            compact: sample,
+            reveal: animation,
+          )
+        else
+          RecommendationLevels(
+            entry: entry,
+            exit: target,
+            showRanges: true,
+            stop: stop,
+          ),
       ],
     );
 
@@ -626,25 +615,29 @@ class RecommendationCard extends StatelessWidget {
       color: palette.cardFill,
       borderColor: palette.cardBorder,
       padding: EdgeInsets.symmetric(
-        horizontal: sample || AppBreakpoints.isCompact(context)
-            ? AppSpace.s13
-            : AppSpace.cardPadding,
+        horizontal: sample ? AppSpace.s13 : AppSpace.gutterOf(context),
         vertical: sample ? AppSpace.s13 : AppSpace.cardPadding,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (marker == null) MergeSemantics(child: fields) else fields,
+          fields,
           if (range != null && sample)
-            _SampleRangeBar(ratio: range.rewardRatio, reveal: animation),
-          if (showReason && signal.rationale.trim().isNotEmpty) ...[
+            _SampleRangeBar(
+              signal: signal,
+              ratio: range.rewardRatio,
+              reveal: animation,
+            ),
+          if (marker != null &&
+              showReason &&
+              signal.rationale.trim().isNotEmpty) ...[
             const SizedBox(height: AppSpace.s13),
             mark(
               RecommendationField.rationale,
               _Rationale(
                 key: ValueKey(signal.rationale),
                 text: signal.rationale,
-                expandable: marker == null,
+                expandable: false,
               ),
             ),
           ],
@@ -654,6 +647,11 @@ class RecommendationCard extends StatelessWidget {
               RecommendationField.riskReward,
               RecommendationRiskReward(
                 rewardRatio: range.rewardRatio,
+                prices: (
+                  entry: signal.entry!,
+                  target: signal.exitPrice!,
+                  stop: signal.stop!,
+                ),
                 interactive: marker == null,
                 animateDial: status == RecommendationStatus.current && marker == null,
               ),
@@ -691,9 +689,7 @@ class _RationaleState extends State<_Rationale> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = AppTypo.body(t, color: t.textPrimary).copyWith(
-      fontSize: 15, height: 1.5,
-    );
+    final style = AppTypo.reading(t);
     if (!widget.expandable) return AyreText(widget.text, style: style);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -740,7 +736,10 @@ class _RationaleState extends State<_Rationale> {
                   minimumSize: const Size.square(AppSpace.minTarget),
                 ),
                 onPressed: () => setState(() => _expanded = !_expanded),
-                child: Text(_expanded ? 'Read less' : 'Read more'),
+                child: Text(
+                  _expanded ? 'Read less' : 'Read more',
+                  style: const TextStyle(decoration: TextDecoration.underline),
+                ),
               ),
             ),
           ],
@@ -755,8 +754,13 @@ final _rowStagger = AppMotion.entranceStagger.inMilliseconds;
 final _revealMs = 3 * _rowStagger + AppMotion.rangeDraw.inMilliseconds;
 
 class _SampleRangeBar extends StatelessWidget {
-  const _SampleRangeBar({required this.ratio, this.reveal});
+  const _SampleRangeBar({
+    required this.signal,
+    required this.ratio,
+    this.reveal,
+  });
 
+  final Signal signal;
   final double ratio;
   final Animation<double>? reveal;
 
@@ -786,7 +790,10 @@ class _SampleRangeBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AyreText('Risk to reward · $label', style: AppTypo.bodyStrong(t)),
+          AyreText(
+            'Risk to potential gain · $label',
+            style: AppTypo.bodyStrong(t),
+          ),
           const SizedBox(height: AppSpace.xs),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.control),
@@ -819,6 +826,51 @@ class _SampleRangeBar extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          // Only the fictional plan example uses the straight price line.
+          // The published recommendation keeps its expandable dial.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final style = AppTypo.meta(t, color: t.textPrimary);
+              final labels = [
+                'Stop ${recommendationPrice(signal.stop!)}',
+                'Entry ${recommendationPrice(signal.entry!)}',
+                'Target ${recommendationPrice(signal.exitPrice!)}',
+              ];
+              final widths = [
+                for (final text in labels)
+                  singleLineTextWidth(context, text, style),
+              ];
+              final split = constraints.maxWidth * riskShare / 1000;
+              final before = split - widths[1] / 2 - widths[0];
+              final after =
+                  constraints.maxWidth - split - widths[1] / 2 - widths[2];
+              if (before < AppSpace.xs || after < AppSpace.xs) {
+                return Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.xxs,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    for (final label in labels) AyreText(label, style: style),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  AyreText(labels[0], style: style),
+                  SizedBox(width: before),
+                  AyreText(labels[1], style: style),
+                  const Spacer(),
+                  AyreText(labels[2], style: style),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            'The line compares price distances. It doesn’t show the chance of success.',
+            style: AppTypo.hint(t),
           ),
         ],
       ),
@@ -907,45 +959,40 @@ class _WalkthroughLevels extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
+    String quote(num? value, {int minimumDecimals = 0}) =>
+        value == null || !value.isFinite || value <= 0
+        ? 'Unavailable'
+        : recommendationPrice(value, minimumDecimals: minimumDecimals);
     final prices = <_Level>[
-      if (signal.entry case final entry? when entry.isFinite)
-        _Level(
-          RecommendationField.entry,
-          'Entry price',
-          AyreGlyph.entry,
-          t.textPrimary,
-          palette.entryFill,
-          '₹${formatPrice(entry)}',
-        ),
-      if (signal.stop case final stop? when stop.isFinite)
-        _Level(
-          RecommendationField.stop,
-          'Stop loss',
-          AyreGlyph.shield,
-          t.negativeText,
-          palette.stopFill,
-          '₹${formatPrice(stop, decimals: stop % 1 == 0 ? 0 : 2)}',
-          change: range?.stopPct,
-        ),
-      if (signal.exitPrice case final exit? when exit.isFinite)
-        _Level(
-          RecommendationField.target,
-          'Target',
-          AyreGlyph.target,
-          t.positiveText,
-          palette.targetFill,
-          '₹${formatPrice(exit)}',
-          change: range?.exitPct,
-        ),
+      _Level(
+        RecommendationField.entry,
+        'Entry price',
+        AyreGlyph.entry,
+        t.textPrimary,
+        palette.entryFill,
+        quote(signal.entry, minimumDecimals: 2),
+      ),
+      _Level(
+        RecommendationField.target,
+        'Target',
+        AyreGlyph.target,
+        t.positiveText,
+        palette.targetFill,
+        quote(signal.exitPrice, minimumDecimals: 2),
+        change: range?.exitPct,
+      ),
+      _Level(
+        RecommendationField.stop,
+        'Stop loss',
+        AyreGlyph.shield,
+        t.negativeText,
+        palette.stopFill,
+        quote(signal.stop, minimumDecimals: 2),
+        change: range?.stopPct,
+      ),
     ];
-    // Dark previews follow the live card's neutral, target, stop sequence.
-    // The guided lesson keeps its teaching order in both themes.
-    if (compact && prices.length > 1 && prices[1].field == RecommendationField.stop) {
-      final stop = prices.removeAt(1);
-      prices.insert(t.isDark ? prices.length : 0, stop);
-    }
     final labelStyle = AppTypo.hint(t).copyWith(fontWeight: FontWeight.w700);
-    final priceStyle = AppTypo.value(t, fontSize: compact ? 16 : 18);
+    final priceStyle = AppTypo.value(t, fontSize: 20);
     const iconSize = 18.0;
     const leading = iconSize + AppSpace.xs;
     const inset = AppSpace.s13;
@@ -980,7 +1027,7 @@ class _WalkthroughLevels extends StatelessWidget {
                 : singleLineTextWidth(
                     context,
                     formatDelta(level.change!),
-                    AppTypo.value(t, fontSize: 12),
+                    AppTypo.value(t, fontSize: 13),
                   );
             final width = valueWidth > deltaWidth ? valueWidth : deltaWidth;
             return 2 * inset + leading + labelWidth + AppSpace.sm + width <=
@@ -1002,7 +1049,7 @@ class _WalkthroughLevels extends StatelessWidget {
                 if (!compact && level.change != null)
                   AyreText(
                     formatDelta(level.change!),
-                    style: AppTypo.value(t, fontSize: 12, color: level.tone),
+                    style: AppTypo.value(t, fontSize: 13, color: level.tone),
                   ),
               ],
             );
@@ -1111,8 +1158,8 @@ class _EmptyRecommendations extends StatelessWidget {
   }
 }
 
-/// Reserve the first unlocked read's lesson link, company, price bands,
-/// rationale and collapsed risk summary.
+/// Reserve the first unlocked read's lesson link, company, rationale,
+/// price bands and collapsed risk summary.
 class RecommendationsSkeleton extends StatelessWidget {
   const RecommendationsSkeleton({super.key});
 
@@ -1120,9 +1167,7 @@ class RecommendationsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = AyreCard(
       padding: EdgeInsets.symmetric(
-        horizontal: AppBreakpoints.isCompact(context)
-            ? AppSpace.s13
-            : AppSpace.cardPadding,
+        horizontal: AppSpace.gutterOf(context),
         vertical: AppSpace.cardPadding,
       ),
       child: const Column(
@@ -1147,11 +1192,11 @@ class RecommendationsSkeleton extends StatelessWidget {
           SizedBox(height: AppSpace.s13),
           SkeletonBlock(width: 130),
           SizedBox(height: AppSpace.s13),
-          SkeletonBlock(height: 214, radius: AppRadius.inset),
-          SizedBox(height: AppSpace.md),
           SkeletonBlock(),
           SizedBox(height: AppSpace.xs),
           SkeletonBlock(width: 184),
+          SizedBox(height: AppSpace.md),
+          SkeletonBlock(height: 214, radius: AppRadius.inset),
           SizedBox(height: AppSpace.md),
           SkeletonBlock(height: 64, radius: AppRadius.inset),
         ],
@@ -1163,13 +1208,21 @@ class RecommendationsSkeleton extends StatelessWidget {
         const CardLessonLink.recommendation(),
         const SizedBox(height: AppSpace.s8),
         Semantics(
-          label: 'Loading recommendations',
           liveRegion: true,
-          child: SkeletonGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [card, const SizedBox(height: AppSpace.cardGap), card],
-            ),
+          child: Text(
+            'Loading recommendations…',
+            style: AppTypo.bodyStrong(context.tokens),
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
+        SkeletonGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              card,
+              const SizedBox(height: AppSpace.cardGap),
+              card,
+            ],
           ),
         ),
       ],

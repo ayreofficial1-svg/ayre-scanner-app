@@ -403,7 +403,7 @@ class _Header extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: AppSpace.s13),
+        const SizedBox(height: AppSpace.s8),
         Semantics(
           header: true,
           child: Column(
@@ -420,9 +420,10 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: resolved.isNotEmpty ? AppSpace.s8 : AppSpace.xxs),
+        const SizedBox(height: AppSpace.xxs),
         AyreText(
           date,
+          textAlign: TextAlign.start,
           style: AppTypo.ui(
             fontSize: 14,
             fontWeight: FontWeight.w600,

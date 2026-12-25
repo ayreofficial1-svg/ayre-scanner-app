@@ -28,6 +28,7 @@ import 'learn_tab.dart';
 import 'notifications_screen.dart';
 import 'paywall_screen.dart';
 import 'profile_tab.dart';
+import 'subscription_status_screen.dart';
 import 'testing/app_tutorial.dart';
 import 'weekly_reports_tab.dart';
 
@@ -134,7 +135,18 @@ class _HomeShellState extends State<HomeShell> {
       _queueDailyConcept();
     }
     final plan = OnboardingStore.instance.takePlanChoice();
-    if (plan != null && !openingAlerts && _index == 0 && _signalsFocusToken == 0) {
+    final restore = OnboardingStore.instance.takeRestoreRequest();
+    final canOpen = !openingAlerts && _index == 0 && _signalsFocusToken == 0;
+    if (restore && canOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+        Navigator.of(context, rootNavigator: true).push(
+          terminalRoute<void>(
+            builder: (_) => const SubscriptionStatusScreen(restoreFirst: true),
+          ),
+        );
+      });
+    } else if (plan != null && canOpen) {
       _planHandoff = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_openRequestedPlan(plan));
@@ -197,25 +209,26 @@ class _HomeShellState extends State<HomeShell> {
       if (!canPresent()) return;
       final ready = await _waitForPlan(store);
       if (!mounted || !canPresent()) return;
-      if (ready && store.entitlement == EntitlementState.inactive &&
-          !store.busy && matchChoice(store.plans, choice) != null) {
+      if (ready &&
+          store.entitlement == EntitlementState.inactive &&
+          !store.busy) {
         await PaywallScreen.open(context, onboardingChoice: choice);
         return;
       }
-      final unavailable = !ready || store.lastFailure != null;
-      await ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            unavailable
-                ? 'Couldn’t check your plan. Try again later from View plans.'
-                : 'That offer has changed. You’re on Free until you choose a plan.',
-          ),
-        ),
-        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-      ).closed;
+      await ScaffoldMessenger.of(context)
+          .showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Couldn’t check your plan. Try again later from View plans.',
+              ),
+            ),
+            snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
+          )
+          .closed;
     } finally {
       // Dismissing checkout should not lead into a prompt for paid alerts.
-      if (mounted && store.entitlement != EntitlementState.active &&
+      if (mounted &&
+          store.entitlement != EntitlementState.active &&
           OnboardingStore.instance.notificationsIntent) {
         unawaited(OnboardingStore.instance.clearNotificationsIntent());
       }

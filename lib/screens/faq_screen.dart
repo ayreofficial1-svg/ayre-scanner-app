@@ -12,6 +12,16 @@ import '../widgets/pressable_scale.dart';
 class FaqScreen extends StatelessWidget {
   const FaqScreen({super.key});
 
+  Map<String, List<LegalFaq>> _topics() {
+    final groups = <String, List<LegalFaq>>{};
+    var topic = 'General';
+    for (final entry in kLegalFaqs) {
+      topic = entry.topic ?? topic;
+      (groups[topic] ??= []).add(entry);
+    }
+    return groups;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -22,11 +32,14 @@ class FaqScreen extends StatelessWidget {
           'Answers to the questions we hear most often.',
           style: AppTypo.reading(t),
         ),
-        const SizedBox(height: AppSpace.sectionGap),
-        RowGroup(
-          indent: AppSpace.gutterOf(context),
-          children: [for (final entry in kLegalFaqs) _FaqTile(entry: entry)],
-        ),
+        for (final group in _topics().entries) ...[
+          const SizedBox(height: AppSpace.sectionGap),
+          SectionLabel(label: group.key, eyebrow: true),
+          RowGroup(
+            indent: AppSpace.gutterOf(context),
+            children: [for (final entry in group.value) _FaqTile(entry: entry)],
+          ),
+        ],
       ],
     );
   }

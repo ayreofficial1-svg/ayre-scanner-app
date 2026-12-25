@@ -32,10 +32,14 @@ class LessonStage extends StatelessWidget {
   const LessonStage({
     super.key,
     required this.child,
+    this.question,
+    this.historical = false,
     this.walkthrough,
   });
 
   final Widget child;
+  final String? question;
+  final bool historical;
   final String? walkthrough;
 
   void _showSteps(BuildContext context, String explanation) {
@@ -91,11 +95,21 @@ class LessonStage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CustomPaint(
-            painter: _Grid(c.line),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-              child: RepaintBoundary(child: child),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: LabColumn(
+              children: [
+                Text(
+                  historical ? 'Historical research' : 'Learning example',
+                  style: c.kicker,
+                ),
+                if (question case final prompt?)
+                  AyreText(
+                    prompt,
+                    style: c.reading.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                RepaintBoundary(child: child),
+              ],
             ),
           ),
           if (notes != null) ...[
@@ -109,7 +123,7 @@ class LessonStage extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                 ),
                 icon: AyreIcon(AyreGlyph.learn, color: c.link, size: 18),
-                label: const Text('See how it works'),
+                label: Text('See how it works', style: c.linkLabel),
                 onPressed: () => _showSteps(context, notes),
               ),
             ),
@@ -118,28 +132,6 @@ class LessonStage extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Grid extends CustomPainter {
-  const _Grid(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = color.withValues(alpha: .27)
-      ..strokeWidth = .7;
-    for (var y = 0.0; y < size.height; y += 22) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), pen);
-    }
-    for (var x = 0.0; x < size.width; x += 22) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), pen);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Grid old) => color != old.color;
 }
 
 class LabColumn extends StatelessWidget {
@@ -317,6 +309,71 @@ class _AyreSliderState extends State<AyreSlider> {
     final down = snap(value - widget.step);
     void increase() => setValue(up);
     void decrease() => setValue(down);
+    Future<void> enterValue() async {
+      final form = GlobalKey<FormState>();
+      final decimals = widget.step >= 1
+          ? 0
+          : widget.step >= .1
+          ? 1
+          : 2;
+      String number(double n) => n.toStringAsFixed(decimals);
+      var typed = value;
+      final chosen = await showAyreSheet<double>(
+        context: context,
+        builder: (sheet) {
+          void apply() {
+            if (form.currentState?.validate() == true) {
+              Navigator.of(sheet).pop(snap(typed));
+            }
+          }
+
+          return AyreSheet(
+            title: widget.title,
+            child: Form(
+              key: form,
+              child: LabColumn(
+                children: [
+                  TextFormField(
+                    initialValue: number(value),
+                    autofocus: true,
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: widget.step < 1,
+                      signed: min < 0,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => apply(),
+                    decoration: InputDecoration(
+                      labelText: 'Value',
+                      helperText:
+                          '${widget.format(min)} – ${widget.format(max)} · Step ${number(widget.step)}',
+                      helperMaxLines: 3,
+                      errorMaxLines: 3,
+                    ),
+                    validator: (text) {
+                      final input = double.tryParse((text ?? '').trim());
+                      if (input == null ||
+                          !input.isFinite ||
+                          input < min ||
+                          input > max) {
+                        return 'Enter a number from ${number(min)} to ${number(max)}.';
+                      }
+                      if ((snap(input) - input).abs() > 1e-7) {
+                        return 'Use steps of ${number(widget.step)} starting at ${number(min)}.';
+                      }
+                      typed = input;
+                      return null;
+                    },
+                  ),
+                  FilledButton(onPressed: apply, child: const Text('Apply')),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+      if (mounted && chosen != null) setValue(chosen);
+    }
+
     final bubble = DecoratedBox(
       decoration: BoxDecoration(
         color: _dragging ? c.accent : c.sage,
@@ -340,6 +397,8 @@ class _AyreSliderState extends State<AyreSlider> {
       value: display,
       enabled: active,
       focusable: active,
+      onTap: active && !widget.compact ? enterValue : null,
+      hint: active && !widget.compact ? 'Enter an exact value' : null,
       focused: _focused,
       increasedValue: up > value ? widget.format(up) : null,
       decreasedValue: down < value ? widget.format(down) : null,
@@ -357,6 +416,8 @@ class _AyreSliderState extends State<AyreSlider> {
               ? increase
               : decrease,
           const SingleActivator(LogicalKeyboardKey.home): () => setValue(min),
+          if (!widget.compact && active)
+            const SingleActivator(LogicalKeyboardKey.enter): enterValue,
           const SingleActivator(LogicalKeyboardKey.end): () => setValue(max),
         },
         child: Focus(
@@ -373,7 +434,22 @@ class _AyreSliderState extends State<AyreSlider> {
                   runSpacing: 4,
                   children: [
                     AyreText(widget.title, style: c.label),
-                    bubble,
+                    if (active)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.square(48),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        ),
+                        onPressed: enterValue,
+                        icon: AyreIcon(
+                          AyreGlyph.edit,
+                          color: c.forest,
+                          size: 16,
+                        ),
+                        label: bubble,
+                      )
+                    else
+                      bubble,
                   ],
                 ),
               LayoutBuilder(
@@ -508,7 +584,7 @@ class _SliderTrack extends CustomPainter {
         );
       }
     }
-    if (focused && colors.dark) {
+    if (focused) {
       canvas.drawCircle(
         thumb,
         17,
@@ -517,7 +593,7 @@ class _SliderTrack extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
-    } else if (focused || scale > 1) {
+    } else if (scale > 1) {
       canvas.drawCircle(thumb, 18, pen..color = tint.withValues(alpha: .17));
     }
     canvas.drawCircle(thumb, 12 * scale, pen..color = colors.paper);

@@ -14,7 +14,9 @@ import 'register_screen.dart';
 /// Email + password sign in. Success needs no navigation: the startup gate
 /// listens to the auth state and swaps to the app.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.onCreateAccount});
+  const LoginScreen({super.key, this.onCreateAccount, this.restoring = false});
+
+  final bool restoring;
 
   /// Switch root forms when the user chose Sign in in the introduction.
   final VoidCallback? onCreateAccount;
@@ -28,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _loading = false;
   bool _submitted = false;
-  String? _error;
+  AuthFailure? _error;
 
   @override
   void dispose() {
@@ -38,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
+    if (_loading) return;
     FocusScope.of(context).unfocus();
     AuthService.instance.clearNotice();
     setState(() {
@@ -59,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
       AppHaptics.error(context);
       setState(() {
         _loading = false;
-        _error = e.message;
+        _error = e;
       });
     }
   }
@@ -71,14 +74,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final emailError = _submitted ? AuthValidators.email(_email.text) : null;
+    final emailError = _error?.kind == AuthFailureKind.invalidEmail
+        ? _error?.message
+        : _submitted
+        ? AuthValidators.email(_email.text)
+        : null;
     final passError = _submitted && _password.text.isEmpty
         ? 'Enter your password'
         : null;
 
     return AuthScaffold(
       title: 'Sign in',
-      subtitle: 'Welcome back. Sign in to continue.',
+      subtitle: widget.restoring
+          ? 'Sign in to your existing account to restore purchases.'
+          : MediaQuery.sizeOf(context).height >= 800
+          ? 'Welcome back.'
+          : null,
       largeTitle: true,
       tone: AyreMastTone.standard,
       mastHeight: AppShape.mastLogin,
@@ -106,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 autofillHints: const [AutofillHints.email],
                 errorText: emailError,
                 enabled: !_loading,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _error = null),
               ),
               const SizedBox(height: AppSpace.s13),
               AuthField(
@@ -118,7 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 autofillHints: const [AutofillHints.password],
                 errorText: passError,
                 enabled: !_loading,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _error = null),
                 onSubmitted: (_) => _signIn(),
               ),
             ],
@@ -133,9 +144,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 : () => _open(ForgotPasswordScreen(initialEmail: _email.text)),
           ),
         ),
-        if (_error != null) ...[
+        if (_error != null && emailError == null) ...[
           const SizedBox(height: AppSpace.xs),
-          AuthMessage(message: _error!),
+          AuthMessage(message: _error!.message),
           const SizedBox(height: AppSpace.s13),
         ] else
           const SizedBox(height: AppSpace.s8),

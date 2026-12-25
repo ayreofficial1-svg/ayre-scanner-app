@@ -185,7 +185,7 @@ class _LevelsLabState extends State<_LevelsLab> {
             ),
           ),
           Text(
-            'Drag a price or tap it and use the slider.',
+            'Drag a price or tap its label and edit the value below.',
             style: c.meta,
           ),
           AyreSlider(
@@ -325,7 +325,7 @@ class _LevelsLabState extends State<_LevelsLab> {
           runSpacing: 6,
           children: [
             AyreText(
-              'Risk ${signedLabMoney(-risk)} · Gain ${signedLabMoney(reward)}',
+              'Planned risk ${signedLabMoney(-risk)} · Potential gain ${signedLabMoney(reward)}',
               style: c.label,
             ),
             DecoratedBox(
@@ -339,7 +339,7 @@ class _LevelsLabState extends State<_LevelsLab> {
                   vertical: 6,
                 ),
                 child: AyreText(
-                  'Risk ₹1, Gain ₹$ratio',
+                  'Risk ₹1, Potential gain ₹$ratio',
                   style: c.label.copyWith(color: c.forest),
                 ),
               ),
@@ -454,6 +454,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
                 ),
               ),
               LearnBars(
+                signed: true,
                 items: [
                   (
                     label: '${_wins.round()} wins',
@@ -463,7 +464,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
                   ),
                   (
                     label: '${losses.round()} losses',
-                    value: grossLosses.toDouble(),
+                    value: -grossLosses.toDouble(),
                     display: signedLabMoney(-grossLosses),
                     color: c.loss,
                   ),
@@ -1054,7 +1055,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
       if (caption == null || box == null || !box.attached) return;
       Scrollable.maybeOf(caption, axis: Axis.vertical)?.position.ensureVisible(
         box,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        alignment: .1,
         duration: MediaQuery.disableAnimationsOf(caption)
             ? Duration.zero
             : AppMotion.expand,
@@ -1075,7 +1076,7 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
       if (index < 0) return child;
       final active = index == _index;
       const radius = AppShape.field;
-      return Semantics(
+      final selector = Semantics(
         button: true,
         selected: active,
         label: 'Field ${index + 1}, ${widget.fields[key]!.label}',
@@ -1128,71 +1129,58 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
           ),
         ),
       );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        widget.card(mark),
-        LearnCanvas(
-          key: _caption,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Row(
+      if (!active) return selector;
+      return Column(
+        key: _caption,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          selector,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
                 children: [
-                  IconButton(
-                    tooltip: 'Previous field',
-                    onPressed: _index == 0 ? null : () => _select(_index - 1),
-                    icon: AyreIcon(AyreGlyph.back, color: _index == 0 ? context.tokens.textDisabled : c.forest),
+                  AyreText(
+                    field.label,
+                    style: c.label.copyWith(color: c.forest),
                   ),
-                  Expanded(
-                    child: AyreText(
-                      '${_index + 1} of ${fields.length}',
-                      style: c.meta,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next field',
-                    onPressed: _index + 1 == fields.length
-                        ? null
-                        : () => _select(_index + 1),
-                    icon: AyreIcon(
-                      AyreGlyph.forward,
-                      color: _index + 1 == fields.length ? context.tokens.textDisabled : c.forest,
-                    ),
-                  ),
+                  AyreText(field.explanation, style: c.reading),
                 ],
               ),
-              LinearProgressIndicator(
-                value: (_index + 1) / fields.length,
-                backgroundColor: c.raised,
-                color: c.progress,
-                borderRadius: BorderRadius.circular(3),
-                semanticsLabel: 'Field ${_index + 1} of ${fields.length}',
+            ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Previous field',
+                onPressed: _index == 0 ? null : () => _select(_index - 1),
+                icon: const AyreIcon(AyreGlyph.back),
               ),
-              const SizedBox(height: 4),
-              Semantics(
-                liveRegion: true,
-                label: '${field.label}. ${field.explanation}',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    AyreText(field.label, style: c.label.copyWith(color: c.forest)),
-                    AyreText(field.explanation, style: c.reading),
-                  ],
+              Expanded(
+                child: AyreText(
+                  'Field ${_index + 1} of ${fields.length}',
+                  style: c.meta,
+                  textAlign: TextAlign.center,
                 ),
+              ),
+              IconButton(
+                tooltip: 'Next field',
+                onPressed: _index + 1 == fields.length
+                    ? null
+                    : () => _select(_index + 1),
+                icon: const AyreIcon(AyreGlyph.forward),
               ),
             ],
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
+
+    return widget.card(mark);
   }
 }
 
@@ -1213,33 +1201,27 @@ class _RecommendationLab extends StatelessWidget {
         fields: const {
           RecommendationField.identity: (
             label: 'DEMO · Sample',
-            explanation:
-                'DEMO is the symbol of a made-up company. Check the publication date on a real recommendation. “Revised” means the analyst changed it after publication.',
+            explanation: 'DEMO is the symbol of a made-up company. Check the publication date on a real recommendation. “Revised” means the analyst changed it after publication.',
           ),
           RecommendationField.entry: (
             label: 'Entry price · ₹100',
-            explanation:
-                'The entry price is the starting point for both percentages on the card.',
-          ),
-          RecommendationField.stop: (
-            label: 'Stop loss · ₹90',
-            explanation:
-                'The stop loss is ₹10 below your entry. That ₹10 is the loss you plan for. Your order could still be filled at a lower price.',
+            explanation: 'The entry price is the starting point for both percentages on the card.',
           ),
           RecommendationField.target: (
             label: 'Target · ₹120',
-            explanation:
-                'The target is ₹20 above your entry. The 20% shows how far apart those two prices are. It can’t tell you how likely it is that the price gets there.',
+            explanation: 'The target is ₹20 above your entry. The 20% shows how far apart those two prices are. It can’t tell you how likely it is that the price gets there.',
+          ),
+          RecommendationField.stop: (
+            label: 'Stop loss · ₹90',
+            explanation: 'The stop loss is ₹10 below your entry. That ₹10 is the loss you plan for. Your order could still be filled at a lower price.',
           ),
           RecommendationField.rationale: (
             label: 'Why the analyst published the recommendation',
-            explanation:
-                'The rationale explains the evidence behind the recommendation. In this example, if repeat orders fell, that would weaken the argument. When you read a report with a date on it, check whether there have been updates since it was published.',
+            explanation: 'The rationale explains the evidence behind the recommendation. In this example, if repeat orders fell, that would weaken the argument. When you read a report with a date on it, check whether there have been updates since it was published.',
           ),
           RecommendationField.riskReward: (
-            label: 'Risk ₹1, Gain ₹2.00',
-            explanation:
-                'The stop loss is ₹10 from your entry, and the target is ₹20 away. The needle sits one third of the way from the stop loss to the target. This gauge only compares distances. It can’t predict which level the price will reach.',
+            label: 'Risk ₹1, Potential gain ₹2.00',
+            explanation: 'The stop loss is ₹10 from your entry, and the target is ₹20 away. The needle sits one third of the way from the stop loss to the target. This gauge only compares distances. It can’t predict which level the price will reach.',
           ),
         },
         card: (mark) => RecommendationCard(
@@ -1339,7 +1321,7 @@ class _ReportExample extends StatelessWidget {
               'Divide that change by the entry price and multiply by 100 to get $change.',
         ),
         ReportField.entry: (
-          label: 'Entry price · 9 Jun',
+          label: 'Entry price · ₹100 · 9 Jun',
           explanation: 'The report starts on 9 Jun, at ₹100.',
         ),
         ReportField.outcome: (
@@ -1349,7 +1331,7 @@ class _ReportExample extends StatelessWidget {
               : 'The price reached the stop loss. The report records a loss at ₹90.',
         ),
         ReportField.exit: (
-          label: 'Exit price · $date',
+          label: 'Exit price · $close · $date',
           explanation:
               'The report closes this recommendation at $close. That is ${target ? 3 : 2} calendar days '
               'after 9 Jun. If you had made this trade yourself, your fill price or how long you held it could be different.',

@@ -131,11 +131,10 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   final bool isDark;
 
-  /// Keep these roles separate from the ivory selection fill in Dark.
-  Color get link => isDark ? positiveText : accentInk;
-  Color get progress => isDark ? positive : accent;
+  // Links and learning progress use brand ink. Gains have their own green.
+  Color get link => accentInk;
+  Color get progress => accent;
   Color get switchTrack => isDark ? const Color(0xFF358360) : accent;
-  // The unoccupied half of a borderless switch must stay visible on a card.
   Color get switchOffTrack =>
       isDark ? Color.lerp(optionTrack, foregroundMuted, .17)! : optionTrack;
   Color get switchThumb => isDark ? textPrimary : onAccent;
@@ -151,10 +150,9 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
             : BorderSide.none,
       );
 
-  // In Dark, amber conveys a warning outside financial results.
-  Color get warningInk => isDark ? highlightText : negativeText;
-  Color get warningSoft => isDark ? highlightSoft : negativeSoft;
-  Color get warningEdge => isDark ? highlight : negative;
+  Color get warningInk => isDark ? highlightText : neutralText;
+  Color get warningSoft => isDark ? highlightSoft : neutralSoft;
+  Color get warningEdge => isDark ? highlight : neutral;
 
   /// `--bg` — page canvas / scaffold.
   final Color background;
@@ -531,7 +529,7 @@ abstract final class AppShape {
   static const double switchInset = 3;
 
   /// Minimum mast heights and the rise at the right edge.
-  static const double mastHome = 214;
+  static const double mastHome = 192;
   static const double mastTab = 120;
   static const double mastLogin = 322;
   static const double mastRegister = 233;
@@ -652,20 +650,20 @@ abstract final class AppMotion {
 /// The type scale (logical px at the 390 reference).
 abstract final class AppTextScale {
   /// Dock label.
-  static const double navLabel = 11;
-  static const double navLabelApple = 11;
+  static const double navLabel = 12;
+  static const double navLabelApple = 12;
 
   /// Eyebrow / section label / chip.
-  static const double eyebrow = 11;
-  static const double chip = 11;
+  static const double eyebrow = 12;
+  static const double chip = 12;
 
   /// Field label, date/detail, notice, secondary caption.
-  static const double fieldLabel = 12;
-  static const double notice = 12;
+  static const double fieldLabel = 13;
+  static const double notice = 13;
 
   /// Hint / body copy.
   static const double hint = 13;
-  static const double body = 13;
+  static const double body = 14;
 
   /// Subtitle, greeting.
   static const double subtitle = 15;
@@ -690,7 +688,7 @@ abstract final class AppTextScale {
 
   /// Home greeting and account name.
   static const double homeGreeting = 15;
-  static const double homeName = 40;
+  static const double homeName = 34;
 
   /// Legacy salutation sizes, retained unchanged for the current Home and
   /// onboarding call sites until their phases migrate them.
@@ -733,17 +731,14 @@ abstract final class AppSpace {
   /// Page top padding for headerless pages.
   static const double pageTop = 13;
 
-  /// Gutter by viewport width: 21 from 360 up, 16 below, 13 on very narrow
-  /// windows.
+  /// Interpolate from 13 at 320 logical pixels to 21 at 390.
   static double gutterOf(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    if (w < 340) return 13;
-    if (w < 360) return 16;
-    return pageHorizontal;
+    final width = MediaQuery.sizeOf(context).width;
+    return 13.0 + 8.0 * ((width - 320) / 70).clamp(0.0, 1.0).toDouble();
   }
 
   /// Gap above a section label / between major sections.
-  static const double sectionGap = md;
+  static const double sectionGap = lg;
 
   /// Gap between sibling cards and rows.
   static const double cardGap = 13;
@@ -945,7 +940,7 @@ abstract final class AppTypo {
   );
 
   static TextStyle valueSmall(AppThemeTokens t, {Color? color}) => num(
-    fontSize: 12,
+    fontSize: AppTextScale.hint,
     fontWeight: FontWeight.w500,
     color: color ?? t.foregroundMuted,
     letterSpacing: 0,
@@ -953,7 +948,7 @@ abstract final class AppTypo {
 
   // ── UI roles ─────────────────────────────────────────────────────────────
 
-  /// Body: 13 / 500 / 1.4.
+  /// Body: 14 / 500 / 1.4.
   static TextStyle body(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.body,
     fontWeight: FontWeight.w500,
@@ -977,9 +972,9 @@ abstract final class AppTypo {
     height: 1.4,
   );
 
-  /// Reading copy (legal, lessons, notes): 15 / 500 / 1.55.
+  /// Reading copy (legal, lessons, notes): 16 / 500 / 1.55.
   static TextStyle reading(AppThemeTokens t, {Color? color}) => ui(
-    fontSize: AppTextScale.subtitle,
+    fontSize: 16,
     fontWeight: FontWeight.w500,
     color: color ?? t.textPrimary,
     height: 1.55,
@@ -1004,7 +999,7 @@ abstract final class AppTypo {
   static TextStyle caption(AppThemeTokens t, {Color? color}) =>
       hint(t, color: color);
 
-  /// Eyebrow / section label: 11 / 800 with optically spaced caps. Callers apply
+  /// Eyebrow / section label: 12 / 800 with optically spaced caps. Callers apply
   /// upper-casing.
   static TextStyle label(
     AppThemeTokens t, {
@@ -1018,7 +1013,7 @@ abstract final class AppTypo {
     height: 1.35,
   );
 
-  /// Field label: 12 / 700.
+  /// Field label: 13 / 700.
   static TextStyle fieldLabel(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.fieldLabel,
     fontWeight: FontWeight.w700,
@@ -1032,7 +1027,7 @@ abstract final class AppTypo {
     color: color ?? t.textPrimary,
   );
 
-  /// Chip: 11 / 800.
+  /// Chip: 12 / 800.
   static TextStyle chip(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.chip,
     fontWeight: FontWeight.w800,
@@ -1047,7 +1042,7 @@ abstract final class AppTypo {
     letterSpacing: -0.2,
   );
 
-  /// Supporting metadata / notice: 12 / 500 / 1.4, muted.
+  /// Supporting metadata / notice: 13 / 500 / 1.4, muted.
   static TextStyle meta(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.notice,
     fontWeight: FontWeight.w500,
@@ -1055,7 +1050,7 @@ abstract final class AppTypo {
     height: 1.4,
   );
 
-  /// Dock label: 11 / 700 on every platform, constant weight so selection
+  /// Dock label: 12 / 700 on every platform, constant weight so selection
   /// never changes the width.
   static TextStyle navLabel(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.navLabel,
@@ -1079,12 +1074,13 @@ abstract final class AppTypo {
 abstract final class AppElevation {
   static const List<BoxShadow> flat = <BoxShadow>[];
 
-  /// Reference: offset (0, 13), blur 34, `rgba(7,34,25,.10)`.
   static List<BoxShadow> raised(AppThemeTokens t, Brightness brightness) =>
-      _shadow(t, brightness, 0.10);
+      _shadow(t, brightness, 0.07);
 
-  static List<BoxShadow> raisedStrong(AppThemeTokens t, Brightness brightness) =>
-      _shadow(t, brightness, 0.13);
+  static List<BoxShadow> raisedStrong(
+    AppThemeTokens t,
+    Brightness brightness,
+  ) => _shadow(t, brightness, 0.09);
 
   static List<BoxShadow> overlay(AppThemeTokens t, Brightness brightness) =>
       _shadow(t, brightness, 0.18, blur: 20, offset: 6);
@@ -1093,8 +1089,8 @@ abstract final class AppElevation {
     AppThemeTokens t,
     Brightness brightness,
     double alpha, {
-    double blur = 34,
-    double offset = 13,
+    double blur = 18,
+    double offset = 5,
   }) {
     if (brightness == Brightness.dark && t.shadowColor.a == 0) return flat;
     return [
@@ -1175,7 +1171,7 @@ abstract final class AppTheme {
     neutralSoft: Color(0xFF302A20),
     textPrimary: _ivory,
     foregroundMuted: Color(0xFFB9B4A8),
-    foregroundSubtle: Color(0xFF8C877B),
+    foregroundSubtle: Color(0xFFB9B4A8),
     textDisabled: Color(0xFF79766C),
     // 12% and 14% ivory over a card. Opaque so adjoining edges stay even.
     hairline: Color(0xFF2F2E2C),
@@ -1289,7 +1285,7 @@ abstract final class AppTheme {
     navHairline: t.fieldBorder,
     fieldBorder: t.foregroundMuted,
     focusRing: t.textPrimary,
-    notch: t.highlightText,
+    notch: t.notch,
   );
 
   static ThemeData _build(Brightness brightness, AppThemeTokens t) {
@@ -1303,7 +1299,7 @@ abstract final class AppTheme {
       onSecondary: t.accentInk,
       tertiary: t.highlight,
       onTertiary: t.onHighlight,
-      error: t.warningInk,
+      error: t.negativeText,
       onError: isDark ? t.background : t.surface,
       surface: t.surface,
       onSurface: t.textPrimary,
@@ -1333,8 +1329,8 @@ abstract final class AppTheme {
       onSecondaryContainer: t.accentInk,
       tertiaryContainer: t.highlightSoft,
       onTertiaryContainer: t.highlightText,
-      errorContainer: t.warningSoft,
-      onErrorContainer: t.warningInk,
+      errorContainer: t.negativeSoft,
+      onErrorContainer: t.negativeText,
     );
 
     final text = TextTheme(
@@ -1454,7 +1450,7 @@ abstract final class AppTheme {
         labelStyle: AppTypo.fieldLabel(t),
         floatingLabelStyle: AppTypo.fieldLabel(t, color: t.accentInk),
         helperStyle: AppTypo.meta(t),
-        errorStyle: AppTypo.meta(t, color: t.warningInk),
+        errorStyle: AppTypo.meta(t, color: t.negativeText),
         prefixIconColor: t.foregroundMuted,
         suffixIconColor: t.foregroundMuted,
         iconColor: t.foregroundMuted,
@@ -1477,11 +1473,11 @@ abstract final class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.warningEdge),
+          borderSide: BorderSide(color: t.negative),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: AppShape.field,
-          borderSide: BorderSide(color: t.warningEdge, width: 2),
+          borderSide: BorderSide(color: t.negative, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -1496,7 +1492,7 @@ abstract final class AppTheme {
           padding: buttonPadding,
           shape: buttonShape,
           textStyle: AppTypo.button(t),
-        ),
+        ).copyWith(side: t.optionFocus(selected: true)),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -1511,43 +1507,50 @@ abstract final class AppTheme {
           padding: buttonPadding,
           shape: buttonShape,
           textStyle: AppTypo.button(t),
-        ),
+        ).copyWith(side: t.optionFocus(selected: true)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: t.textPrimary,
-          disabledForegroundColor: t.textDisabled,
-          backgroundColor: transparent,
-          disabledBackgroundColor: t.surfaceRaised,
-          surfaceTintColor: transparent,
-          elevation: 0,
-          minimumSize: buttonMin,
-          padding: buttonPadding,
-          shape: buttonShape,
-          side: BorderSide(
-            color: isDark ? t.fieldBorder : t.textPrimary,
-            width: 1.5,
-          ),
-          textStyle: AppTypo.button(t),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: t.textPrimary,
+              disabledForegroundColor: t.textDisabled,
+              backgroundColor: transparent,
+              disabledBackgroundColor: t.surfaceRaised,
+              surfaceTintColor: transparent,
+              elevation: 0,
+              minimumSize: buttonMin,
+              padding: buttonPadding,
+              shape: buttonShape,
+              textStyle: AppTypo.button(t),
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? BorderSide(color: t.focusRing, width: 2)
+                    : BorderSide(
+                        color: isDark ? t.fieldBorder : t.textPrimary,
+                        width: 1.5,
+                      ),
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: t.accentInk,
-          disabledForegroundColor: t.textDisabled,
-          surfaceTintColor: transparent,
-          minimumSize: const Size(AppSpace.minTarget, AppSpace.minTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-          shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
-          textStyle: AppTypo.ui(fontSize: 13, fontWeight: FontWeight.w800),
-        ).copyWith(
-          side: _buttonFocusEdge(t),
-          overlayColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.pressed)
-                ? t.surfaceRaised
-                : null,
-          ),
-        ),
+        style:
+            TextButton.styleFrom(
+              foregroundColor: t.accentInk,
+              disabledForegroundColor: t.textDisabled,
+              surfaceTintColor: transparent,
+              minimumSize: const Size(AppSpace.minTarget, AppSpace.minTarget),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+              textStyle: AppTypo.ui(fontSize: 13, fontWeight: FontWeight.w800),
+            ).copyWith(
+              side: _buttonFocusEdge(t),
+              overlayColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.pressed)
+                    ? t.surfaceRaised
+                    : null,
+              ),
+            ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -1655,7 +1658,11 @@ abstract final class AppTheme {
               ? t.switchTrack
               : t.switchOffTrack,
         ),
-        trackOutlineColor: const WidgetStatePropertyAll(transparent),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? t.switchTrack
+              : t.fieldBorder,
+        ),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(

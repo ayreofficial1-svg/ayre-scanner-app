@@ -72,6 +72,7 @@ class _LockedRecommendationsSectionState
     final t = context.tokens;
     final pending = _service.entitlement == EntitlementState.pending;
     final unknown = _service.entitlement == EntitlementState.unknown;
+    final unconfirmed = _service.statusUnconfirmed;
     final operation = _service.operation;
     final processing =
         operation == SubscriptionOperation.purchasing ||
@@ -89,13 +90,13 @@ class _LockedRecommendationsSectionState
         'Purchase pending',
         'Your picks will appear here once the store approves your purchase.',
       ),
-      _ when unknown => (
+      _ when unconfirmed => (
         'Subscription status unavailable',
-        'We couldn’t confirm your plan. You can still explore the example or restore a purchase.',
+        'If you already subscribed, use Restore purchases in Plans to check your account.',
       ),
       _ => (
         'Current stock picks',
-        'Subscribe for the analyst’s reasoning, key prices and alerts for new or updated picks.',
+        'Subscribe to see why each stock was picked and get alerts when a pick changes.',
       ),
     };
     final offer =
@@ -128,6 +129,23 @@ class _LockedRecommendationsSectionState
         example!,
         if (!processing) ...[
           const SizedBox(height: AppSpace.s13),
+          if (offer != null) ...[
+            AyreText(
+              offer,
+              textAlign: TextAlign.center,
+              style: AppTypo.bodyStrong(t),
+            ),
+            const SizedBox(height: AppSpace.s8),
+          ] else if (!pending && !unknown) ...[
+            Text(
+              operation == SubscriptionOperation.loadingPlans
+                  ? 'Checking plan prices…'
+                  : 'Open plans to check current prices.',
+              textAlign: TextAlign.center,
+              style: AppTypo.hint(t),
+            ),
+            const SizedBox(height: AppSpace.s8),
+          ],
           if (pending)
             AyreButton(
               label: 'View subscription status',
@@ -143,30 +161,13 @@ class _LockedRecommendationsSectionState
               label: unknown ? 'Check subscription' : 'View plans',
               onPressed: () => PaywallScreen.open(context, showSample: false),
             ),
-          // Keep the action in place when the store responds.
-          AppMotion.resize(
-            context,
-            duration: AppMotion.controlChange,
-            curve: AppMotion.easeInOut,
-            alignment: Alignment.topCenter,
-            child: offer == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.s8),
-                    child: AyreText(
-                      offer,
-                      textAlign: TextAlign.center,
-                      style: AppTypo.hint(t),
-                    ),
-                  ),
-          ),
         ],
       ],
     );
   }
 }
 
-// Match the plan highlighted on the next screen. A lone price without a
+// Quote the store offer without assuming a selection. A price without a
 // billing period could make a recurring charge look like a one-time payment.
 String? _offerText(SubscriptionPlan? plan) {
   if (plan == null || !plan.hasBillingTerms) return null;

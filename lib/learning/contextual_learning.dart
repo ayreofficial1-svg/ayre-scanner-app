@@ -22,8 +22,12 @@ enum LearnContext {
   ),
   reports(
     'How to read this report',
-    'The outcome shows which price was hit: the target or the stop loss. '
-    'Returns are calculated using the assumptions shown in the report.',
+    'The outcome shows whether the analyst reported a target or stop loss hit. '
+        'An unclassified outcome means a return is available without that label.\n\n'
+        'The percentage shows the change from entry. The rupee amount shows '
+        'the gain or loss per share before costs.\n\n'
+        'Unavailable means the report didn’t supply that detail. The week ending '
+        'date isn’t necessarily the date the stock was sold.',
     'weekly_report_card',
     related: {
       'personal_results': "Compare prices, sizes and costs",
@@ -63,26 +67,39 @@ class CardLessonLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (LearningScope.maybeOf(context)?.find(topic.key) == null) {
+    if (topic != LearnContext.reports &&
+        LearningScope.maybeOf(context)?.find(topic.key) == null) {
       return const SizedBox.shrink();
     }
     final c = LearnColors.of(context);
-    final ink = context.tokens.accentInk;
+    final ink = c.link;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
-        style: TextButton.styleFrom(
-          backgroundColor: c.dark ? c.ink.withValues(alpha: .08) : c.sage,
-          foregroundColor: ink,
-          side: c.dark ? BorderSide(color: c.line) : null,
-          textStyle: c.label,
-          minimumSize: const Size(48, 40),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
-        ),
+        style:
+            TextButton.styleFrom(
+              backgroundColor: c.dark ? c.ink.withValues(alpha: .08) : c.sage,
+              foregroundColor: ink,
+              textStyle: c.label,
+              minimumSize: const Size.square(48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.focused)) {
+                  return BorderSide(color: c.focusRing, width: 2);
+                }
+                return c.dark ? BorderSide(color: c.line) : null;
+              }),
+            ),
         icon: AyreIcon(AyreGlyph.about, size: 18, color: ink),
-        label: const Text('How to read this'),
+        label: Text(
+          topic == LearnContext.reports
+              ? 'How to read this report'
+              : 'How to read this',
+          style: c.linkLabel,
+        ),
         onPressed: () => showLearnGuide(context, topic),
       ),
     );
@@ -123,7 +140,7 @@ class ContextualLearning extends StatelessWidget {
           children: [
             icon,
             const SizedBox(width: 8),
-            Flexible(child: Text(topic.title, style: c.label.copyWith(color: ink))),
+            Flexible(child: Text(topic.title, style: c.linkLabel)),
           ],
         ),
       ),

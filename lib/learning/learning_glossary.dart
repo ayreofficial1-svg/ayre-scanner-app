@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../screens/lesson_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_haptics.dart';
+import '../widgets/ayre_components.dart' show AyreFilterChip;
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_sheet.dart';
 import 'learn_art.dart';
@@ -1816,20 +1817,13 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     return LearnPage(
       title: _savedOnly ? 'Saved terms' : 'Glossary',
       actions: [
-        Semantics(
+        AyreFilterChip(
+          label: 'Saved',
           selected: _savedOnly,
-          child: IconButton(
-            tooltip: _savedOnly ? 'Show all terms' : 'Show saved terms',
-            icon: AyreIcon(
-              AyreGlyph.bookmark,
-              color: c.forest,
-              filled: _savedOnly,
-            ),
-            onPressed: () => _update(() {
-              _initial = null;
-              _savedOnly = !_savedOnly;
-            }),
-          ),
+          onTap: () => _update(() {
+            _initial = null;
+            _savedOnly = !_savedOnly;
+          }),
         ),
       ],
       child: CustomScrollView(

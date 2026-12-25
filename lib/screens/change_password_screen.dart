@@ -28,7 +28,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _busy = false;
   bool _submitted = false;
   bool _confirmTouched = false;
-  String? _error;
+  AuthFailure? _error;
 
   @override
   void dispose() {
@@ -80,7 +80,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       AppHaptics.error(context);
       setState(() {
         _busy = false;
-        _error = e.message;
+        _error = e;
       });
     }
   }
@@ -88,6 +88,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final currentFailure = _error?.kind == AuthFailureKind.invalidCredentials
+        ? _error?.message
+        : null;
+    final newFailure = _error?.kind == AuthFailureKind.weakPassword
+        ? _error?.message
+        : null;
     final confirmError = (_submitted || _confirmTouched)
         ? AuthValidators.confirm(_password.text, _confirm.text)
         : null;
@@ -112,7 +118,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hint: 'Your current password',
                 password: true,
                 autofillHints: const [AutofillHints.password],
-                errorText: _submitted ? _currentError : null,
+                errorText:
+                    currentFailure ?? (_submitted ? _currentError : null),
                 enabled: !_busy,
                 onChanged: (_) => setState(() => _error = null),
               ),
@@ -123,12 +130,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hint: 'Create a new password',
                 password: true,
                 autofillHints: const [AutofillHints.newPassword],
-                errorText: _submitted ? _newError : null,
+                errorText: newFailure ?? (_submitted ? _newError : null),
                 enabled: !_busy,
                 onChanged: (_) => setState(() => _error = null),
               ),
               const SizedBox(height: AppSpace.sm),
-              PasswordChecklist(check: _check),
+              PasswordChecklist(
+                check: _check,
+                hasPassword: _password.text.isNotEmpty,
+                canCompareEmail: _email.trim().isNotEmpty,
+              ),
               const SizedBox(height: AppSpace.lg),
               AuthField(
                 label: 'Confirm new password',
@@ -155,9 +166,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ],
           ),
         ),
-        if (_error != null) ...[
+        if (_error != null && currentFailure == null && newFailure == null) ...[
           const SizedBox(height: AppSpace.md),
-          AuthMessage(message: _error!),
+          AuthMessage(message: _error!.message),
         ],
         const SizedBox(height: AppSpace.xl),
         AyreButton(

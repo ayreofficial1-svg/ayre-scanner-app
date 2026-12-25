@@ -408,19 +408,14 @@ class WeeklyReportStock {
   final num? entryPrice;
   final num? exitPrice;
 
-  /// Optional profit/loss amount in rupees (Phase 6). When present, the card
-  /// shows a Profit/Loss ₹ row plus a separate % Return row; when absent, the
-  /// card falls back to Phase 3's single ₹-less % headline.
+  /// Per-share change supplied by the analyst, independent of the percentage.
   final num? pnlAmount;
 
-  /// Optional per-stock dates (Phase 6). When either is missing, the card
-  /// falls back to the report's own `weekStart`/`weekEnd`.
+  /// The publication week does not establish a stock's actual trade dates.
   final DateTime? dateOfRecommendation;
   final DateTime? exitDate;
 
-  /// Optional explicit duration in days (Phase 6). When absent, the card
-  /// computes it from [dateOfRecommendation]/[exitDate] (or their week-level
-  /// fallbacks) instead.
+  /// Optional duration provided by the report.
   final int? durationDays;
 
   bool get targetHit => outcome == 'target';

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -120,7 +122,7 @@ class InteractiveExample extends StatefulWidget {
         'Compare settlement amounts',
       ),
       'impersonation' => (
-        'The message says: “Your renewal is due today. Pay ₹500 using this new link.” It shows a logo you know.',
+        'Fictional message · “Your renewal is due today. Pay ₹500 using this new link.” It shows a logo you know.',
         'Check with the official provider',
       ),
       'performance_claims' => (
@@ -243,23 +245,23 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           'The share costs ${(200 / n).toStringAsFixed(1)} times its annual earnings per share.',
           'Share price',
           200,
-          'Profit per share',
+          'Annual profit per share',
           n,
         ),
         'roe' => (
           'ROE is ${(6000 / n).toStringAsFixed(1)}% (₹60 ÷ ₹$n × 100).',
-          'Profit',
+          'Profit for the year',
           60,
-          'Average equity',
+          'Average equity for the year',
           n,
         ),
         'debt' => (
           n < 10
               ? 'Interest coverage is ${(n / 10).toStringAsFixed(1)}×. Earnings fall ₹${10 - n} short of interest.'
               : 'Interest coverage is ${(n / 10).toStringAsFixed(1)}× (₹$n ÷ ₹10).',
-          'Profit before interest and tax',
+          'Profit before interest and tax this year',
           n,
-          'Interest',
+          'Interest this year',
           10,
         ),
         'absolute_return' => (
@@ -409,52 +411,69 @@ class _ShareGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        AyreText(
-          'You hold 2 of the $count shares. Each dot is one share.',
-          style: c.label,
-        ),
-        RepaintBoundary(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: count.toDouble()),
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : AppMotion.expand,
-            curve: AppMotion.ease,
-            builder: (_, value, _) => SizedBox(
-              height: 168,
-              child: CustomPaint(
-                painter: _OwnershipDots(value.round(), c.forest, c.muted),
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Keep every share represented, grouping dots on smaller screens.
+        final group = bounds.maxWidth < 220
+            ? 10
+            : bounds.maxWidth < 360
+            ? 5
+            : 2;
+        final columns = math.max(1, (bounds.maxWidth / 16).floor());
+        final dots = (count / group).ceil();
+        final rows = (dots / columns).ceil();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            AyreText('You own 2 of $count shares.', style: c.label),
+            SizedBox(
+              height: rows * 16.0,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _OwnershipDots(
+                    dots,
+                    columns,
+                    group,
+                    c.forest,
+                    c.muted,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        AyreText(
-          "The first two dots stay filled in. They’re yours, even as the bakery issues more shares and your slice gets smaller.",
-          style: c.meta,
-        ),
-      ],
+            AyreText(
+              'Each dot represents $group shares. The filled part of the first '
+              'dot shows your two shares.',
+              style: c.meta,
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _OwnershipDots extends CustomPainter {
-  const _OwnershipDots(this.count, this.owned, this.other);
+  const _OwnershipDots(
+    this.count,
+    this.columns,
+    this.group,
+    this.owned,
+    this.other,
+  );
   final int count;
+  final int columns;
+  final int group;
   final Color owned;
   final Color other;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const columns = 25;
-    const rows = 20;
-    final side = (size.width / columns).clamp(0.0, size.height / rows);
+    final rows = (count / columns).ceil();
+    final side = math.min(size.width / columns, size.height / rows);
     if (side <= 0) return;
     final inset = (size.width - columns * side) / 2;
-    final top = (size.height - (count / columns).ceil() * side) / 2;
+    final top = (size.height - rows * side) / 2;
     final ours = Paint()..color = owned;
     final rest = Paint()
       ..color = other
@@ -464,13 +483,26 @@ class _OwnershipDots extends CustomPainter {
         inset + (i % columns + .5) * side,
         top + (i ~/ columns + .5) * side,
       );
-      canvas.drawCircle(point, side * .36, i < 2 ? ours : rest);
+      canvas.drawCircle(point, side * .36, rest);
+      if (i == 0) {
+        canvas.drawArc(
+          Rect.fromCircle(center: point, radius: side * .36),
+          -math.pi / 2,
+          2 * math.pi * (2 / group),
+          true,
+          ours,
+        );
+      }
     }
   }
 
   @override
   bool shouldRepaint(_OwnershipDots old) =>
-      count != old.count || owned != old.owned || other != old.other;
+      count != old.count ||
+      columns != old.columns ||
+      group != old.group ||
+      owned != old.owned ||
+      other != old.other;
 }
 
 class _BidAndAsk extends StatelessWidget {
@@ -618,18 +650,12 @@ class _Breakdown extends StatelessWidget {
           borderRadius: AppShape.field,
           child: ColoredBox(
             color: c.forest,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: amount / 1000),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 250),
-              builder: (_, fraction, _) => FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: fraction,
-                child: ColoredBox(
-                  color: c.gold,
-                  child: const SizedBox(height: 32),
-                ),
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: amount / 1000,
+              child: ColoredBox(
+                color: c.gold,
+                child: const SizedBox(height: 32),
               ),
             ),
           ),

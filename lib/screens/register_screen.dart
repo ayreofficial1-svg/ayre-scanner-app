@@ -60,7 +60,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _loading = false;
   bool _submitted = false;
   bool _confirmTouched = false;
-  String? _error;
+  AuthFailure? _error;
 
   @override
   void initState() {
@@ -110,11 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     final invalid = _firstInvalidField;
     if (invalid != null) {
-      if (widget.actions != null) {
-        invalid.requestFocus();
-      } else {
-        FocusScope.of(context).unfocus();
-      }
+      invalid.requestFocus();
       return;
     }
 
@@ -133,8 +129,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       AppHaptics.error(context);
       setState(() {
         _loading = false;
-        _error = e.message;
+        _error = e;
       });
+      if (e.kind == AuthFailureKind.invalidEmail ||
+          e.kind == AuthFailureKind.emailInUse) {
+        _emailFocus.requestFocus();
+      } else if (e.kind == AuthFailureKind.weakPassword) {
+        _passwordFocus.requestFocus();
+      }
     }
   }
 
@@ -151,14 +153,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final inline = actions != null;
     final editable = !_loading && !widget.preview;
     final check = _check;
-    const passwordHint =
-        '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters '
-        'with uppercase, lowercase and a number.';
-    final passwordError = !inline
-        ? AuthValidators.passwordRequirements
-        : !check.notEmail
-        ? 'Choose a password different from your email.'
-        : 'Use $passwordHint';
+    final emailFailure = switch (_error?.kind) {
+      AuthFailureKind.invalidEmail ||
+      AuthFailureKind.emailInUse => _error?.message,
+      _ => null,
+    };
+    final passwordFailure = _error?.kind == AuthFailureKind.weakPassword
+        ? _error?.message
+        : null;
     final fields = <Widget>[
       AutofillGroup(
         child: Column(
@@ -174,7 +176,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               autofillHints: const [AutofillHints.name],
               errorText: _submitted ? AuthValidators.name(_name.text) : null,
               enabled: editable,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
             ),
             const SizedBox(height: AppSpace.s13),
             AuthField(
@@ -185,11 +187,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: 'you@example.com',
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
-              errorText: _submitted
-                  ? AuthValidators.email(_email.text)
-                  : null,
+              errorText:
+                  emailFailure ??
+                  (_submitted ? AuthValidators.email(_email.text) : null),
               enabled: editable,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
             ),
             const SizedBox(height: AppSpace.s13),
             AuthField(
@@ -200,17 +202,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               hint: 'Create a password',
               password: true,
               autofillHints: const [AutofillHints.newPassword],
-              errorText: _submitted && !check.valid ? passwordError : null,
+              errorText:
+                  passwordFailure ??
+                  (_submitted && !check.valid
+                      ? AuthValidators.passwordRequirements
+                      : null),
               enabled: editable,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
             ),
-            if (!inline) ...[
-              const SizedBox(height: AppSpace.s8),
-              PasswordChecklist(check: check),
-            ] else if (!_submitted && !check.valid) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(passwordHint, style: AppTypo.meta(t)),
-            ],
+            const SizedBox(height: AppSpace.s8),
+            PasswordChecklist(
+              check: check,
+              hasPassword: _password.text.isNotEmpty,
+              canCompareEmail: AuthValidators.email(_email.text) == null,
+            ),
             const SizedBox(height: AppSpace.s13),
             AuthField(
               label: 'Confirm password',
@@ -226,7 +231,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onChanged: (_) => setState(() => _confirmTouched = true),
               onSubmitted: inline ? null : (_) => _submit(),
             ),
-            if (!inline && matches) ...[
+            if (matches) ...[
               const SizedBox(height: AppSpace.xs),
               Semantics(
                 liveRegion: true,
@@ -252,9 +257,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ],
         ),
       ),
-      if (_error != null) ...[
+      if (_error != null &&
+          emailFailure == null &&
+          passwordFailure == null) ...[
         const SizedBox(height: AppSpace.s13),
-        AuthMessage(message: _error!),
+        AuthMessage(message: _error!.message),
       ],
       SizedBox(height: inline ? AppSpace.s13 : AppSpace.s21),
       Text.rich(
@@ -304,8 +311,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return AuthScaffold(
       showBack: widget.onSignIn == null,
       title: 'Create account',
-      subtitle: 'Set up your Investee account.',
-      tone: AyreMastTone.champagne,
+      tone: AyreMastTone.standard,
       mastHeight: AppShape.mastRegister,
       bodyTop: AppSpace.s8,
       children: [

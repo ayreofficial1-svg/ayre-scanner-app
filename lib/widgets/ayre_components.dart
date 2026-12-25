@@ -59,7 +59,7 @@ class AyreCard extends StatelessWidget {
   /// Opts the card into the reference raised shadow.
   final bool featured;
 
-  /// The slightly stronger (.13) raised shadow.
+  /// The slightly stronger raised shadow.
   final bool strongShadow;
 
   /// Draws the saffron notch on the top edge (21 from the left, 21×5).
@@ -224,7 +224,7 @@ class SectionLabel extends StatelessWidget {
   final String? subtitle;
   final String? info;
 
-  /// The 11/800 tracked uppercase group label instead of the 21/800 section
+  /// The 12/800 tracked uppercase group label instead of the 21/800 section
   /// title.
   final bool eyebrow;
   final EdgeInsetsGeometry padding;
@@ -396,14 +396,17 @@ class _SectionInfoSheet extends StatelessWidget {
       final term = index < strongTerms.length ? strongTerms[index] : '';
       final start = text.indexOf(term);
       if (term.isEmpty || start < 0) {
-        return AyreText(text, style: AppTypo.body(t));
+        return AyreText(text, style: AppTypo.reading(t));
       }
       return Text.rich(
         TextSpan(
-          style: AppTypo.body(t),
+          style: AppTypo.reading(t),
           children: [
             TextSpan(text: text.substring(0, start)),
-            TextSpan(text: term, style: AppTypo.bodyStrong(t)),
+            TextSpan(
+              text: term,
+              style: AppTypo.reading(t).copyWith(fontWeight: FontWeight.w700),
+            ),
             TextSpan(text: text.substring(start + term.length)),
           ],
         ),
@@ -534,21 +537,22 @@ class AyreButton extends StatelessWidget {
     final (Color bg, Color fg, Color edge) = !enabled
         ? (t.surfaceRaised, t.textDisabled, t.surfaceRaised)
         : switch (kind) {
-      AyreButtonKind.primary => (t.accent, t.onAccent, t.accent),
-      AyreButtonKind.outline => (
-        AppTheme.transparent,
-        t.textPrimary,
-        darkOutline ? t.fieldBorder : t.textPrimary,
-      ),
-      AyreButtonKind.danger => (
-        AppTheme.transparent,
-        t.warningInk,
-        t.warningEdge.withValues(alpha: 0.6),
-      ),
-      AyreButtonKind.destructive => t.isDark
-          ? (t.warningSoft, t.warningInk, t.warningInk)
-          : (t.negative, t.onAccent, t.negative),
-    };
+            AyreButtonKind.primary => (t.accent, t.onAccent, t.accent),
+            AyreButtonKind.outline => (
+              AppTheme.transparent,
+              t.textPrimary,
+              darkOutline ? t.fieldBorder : t.textPrimary,
+            ),
+            AyreButtonKind.danger => (
+              AppTheme.transparent,
+              t.negativeText,
+              t.negative.withValues(alpha: 0.6),
+            ),
+            AyreButtonKind.destructive =>
+              t.isDark
+                  ? (t.negativeSoft, t.negativeText, t.negativeText)
+                  : (t.negative, t.onAccent, t.negative),
+          };
 
     return Semantics(
       label: busy ? '$label, in progress' : label,
@@ -561,7 +565,11 @@ class AyreButton extends StatelessWidget {
         onTap: enabled ? onPressed : null,
         shape: AppShape.button,
         scale: 0.985,
-        focusColor: enabled ? (darkOutline ? t.focusRing : fg) : null,
+        focusColor: !enabled
+            ? null
+            : outlined || (kind == AyreButtonKind.destructive && t.isDark)
+            ? t.focusRing
+            : fg,
         child: Container(
           width: expand ? double.infinity : null,
           constraints: const BoxConstraints(
@@ -745,6 +753,10 @@ class _AyreSwitchState extends State<AyreSwitch> {
                   alignment: AlignmentDirectional.centerStart,
                   decoration: BoxDecoration(
                     color: on ? t.switchTrack : t.switchOffTrack,
+                    border: Border.all(
+                      color: on ? t.switchTrack : t.fieldBorder,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    ),
                     borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: AnimatedSlide(
@@ -1068,7 +1080,9 @@ class SettingRow extends StatelessWidget {
     final t = context.tokens;
     final tone = !enabled
         ? t.textDisabled
-        : danger ? t.warningInk : t.textPrimary;
+        : danger
+        ? t.negativeText
+        : t.textPrimary;
     final titleStyle = AppTypo.rowLabel(t, color: titleColor ?? tone);
     final accessory = trailing;
     final accessoryWidth = switch (accessory) {
@@ -1114,7 +1128,7 @@ class SettingRow extends StatelessWidget {
                   height: AppShape.iconTileSize,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: danger ? t.warningSoft : t.surfaceRaised,
+                    color: danger ? t.negativeSoft : t.surfaceRaised,
                     borderRadius: AppShape.field,
                   ),
                   child: AyreIcon(glyph, size: 22, color: tone),
@@ -1128,7 +1142,7 @@ class SettingRow extends StatelessWidget {
                     children: [
                       AyreText(title, style: titleStyle),
                       if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.xxs),
                         AyreText(
                           subtitle!,
                           style: AppTypo.body(t, color: t.foregroundMuted),

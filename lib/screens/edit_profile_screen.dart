@@ -5,15 +5,9 @@ import '../services/auth_validators.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/ayre_avatar.dart';
 import '../widgets/ayre_components.dart';
-import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
-import 'home_shell.dart' show initialsFor;
 
-/// A pushed route, not a tab. Cancel on the left, Save on the right, disabled
-/// until a field actually changes.
-///
 /// Only the display name is editable. It is saved on the account itself, so it
 /// follows the person to a new phone or a reinstall. The email is read-only.
 class EditProfileScreen extends StatefulWidget {
@@ -41,7 +35,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     _initial = widget.displayName;
     _name = TextEditingController(text: _initial)
-      ..addListener(() => setState(() {}));
+      ..addListener(() => setState(() => _saveError = null));
   }
 
   @override
@@ -86,19 +80,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       title: 'Edit profile',
       backEnabled: !_saving,
       children: [
-        Row(
-          children: [
-            AyreAvatar(
-              initials: initialsFor(_initial),
-              size: 55,
-              fontSize: 17,
-              square: true,
-            ),
-            const SizedBox(width: AppSpace.s13),
-            Expanded(child: Text(_initial, style: AppTypo.sectionTitle(t))),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s21),
         AyreCard(
           child: AuthField(
             label: 'Display name',
@@ -113,30 +94,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         if (widget.handle case final email? when email.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s21),
-          RowGroup(
-            children: [
-              SettingRow(
-                glyph: AyreGlyph.lock,
-                title: 'Sign-in email',
-                subtitle: email,
-                trailing: verified == null
-                    ? null
-                    : AyreChip(
-                        label: verified ? 'Verified' : 'Unverified',
-                        tone: verified ? ChipTone.success : ChipTone.attention,
-                      ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            'Your email identifies the account and can’t be changed here.',
-            style: AppTypo.caption(t),
+          AyreCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Sign-in email', style: AppTypo.fieldLabel(t)),
+                const SizedBox(height: AppSpace.xs),
+                SelectableText(email, style: AppTypo.fieldValue(t)),
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  'This email identifies your account and can’t be edited here.',
+                  style: AppTypo.caption(t),
+                ),
+                if (verified != null) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  AyreChip(
+                    label: verified ? 'Verified' : 'Unverified',
+                    tone: verified ? ChipTone.brand : ChipTone.attention,
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
         const SizedBox(height: AppSpace.s21),
         AyreButton(
-          label: 'Save',
+          label: _saveError == null ? 'Save' : 'Retry',
           busy: _saving,
           onPressed: canSave ? _save : null,
         ),

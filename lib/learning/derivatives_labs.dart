@@ -323,7 +323,11 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.sm,
       children: [
-        RiskResult('Result per unit at expiry', signedLabMoney(result)),
+        RiskResult(
+          'Result per unit at expiry',
+          signedLabMoney(result),
+          roll: false,
+        ),
         ChartDrawOn(
           key: ValueKey(_type),
           builder: (_, progress) => RiskPlot(
@@ -507,12 +511,12 @@ class _TimeDecayLab extends StatelessWidget {
                     RiskSeries(
                       _valueCurve(_curve[elapsed]),
                       LearnColors.of(context).forest,
-                      '$timeLabel · sample call value',
+                      '$timeLabel · ${labMoney(_curve[elapsed], decimals: 2)} per unit at ₹100',
                     ),
                     RiskSeries(
                       _expiry,
                       LearnColors.of(context).gold,
-                      'Value at expiry · ₹100 strike',
+                      'At expiry · ₹0 per unit at the ₹100 strike',
                       dashed: true,
                     ),
                   ],
@@ -574,7 +578,11 @@ class _LeverageLabState extends State<_LeverageLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s13,
       children: [
-        RiskResult('Futures buyer · $units units at ₹100', labMoney(notional)),
+        RiskResult(
+          'Futures buyer · $units units at ₹100',
+          labMoney(notional),
+          roll: false,
+        ),
         LearnBars(
           scale: notional,
           items: [
@@ -639,6 +647,7 @@ class _LeverageLabState extends State<_LeverageLab> {
                 liveRegion: true,
                 child: AyreText(
                   '${_move < 0 ? 'Loss' : 'Gain'} ${signedLabMoney(_move * units)} · '
+                  '${signedLabMoney(_move)} per unit × $units units · '
                   '${(units / margin * 100).toStringAsFixed(1)}% of your margin',
                   style: colors.label,
                 ),

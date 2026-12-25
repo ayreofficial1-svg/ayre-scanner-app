@@ -74,7 +74,10 @@ class RecommendationPreview extends StatelessWidget {
                         Flexible(
                           child: AyreText(
                             'How it works',
-                            style: AppTypo.fieldLabel(t, color: t.link),
+                            style: AppTypo.fieldLabel(
+                              t,
+                              color: t.link,
+                            ).copyWith(decoration: TextDecoration.underline),
                           ),
                         ),
                         const SizedBox(width: AppSpace.xxs),
@@ -99,7 +102,7 @@ class RecommendationPreview extends StatelessWidget {
 }
 
 String _price(num? value) => value == null
-    ? '—'
+    ? 'Unavailable'
     : '₹${formatPrice(value, decimals: value % 1 == 0 ? 0 : 2)}';
 
 typedef _Level = ({String label, num? amount, Color ink});

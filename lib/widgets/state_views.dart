@@ -124,15 +124,17 @@ enum StatePreset {
     StatePreset.permanent => true,
   };
 
-  /// Stale states use the attention tone.
+  /// Reserve the error tone for failures, not empty or saved content.
   Color toneOf(AppThemeTokens t) => switch (this) {
-    StatePreset.stale => t.neutralText,
+    StatePreset.failed || StatePreset.permanent => t.negativeText,
+    StatePreset.offline || StatePreset.stale => t.neutralText,
     _ => t.foregroundMuted,
   };
 
   /// The plate behind the glyph.
   Color plateOf(AppThemeTokens t) => switch (this) {
-    StatePreset.stale => t.neutralSoft,
+    StatePreset.failed || StatePreset.permanent => t.negativeSoft,
+    StatePreset.offline || StatePreset.stale => t.neutralSoft,
     _ => t.surfaceRaised,
   };
 }

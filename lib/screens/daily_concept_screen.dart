@@ -21,6 +21,13 @@ extension on DailyConcept {
   String titleFor(Lesson lesson) => lesson.revised ? lesson.title : headline;
 }
 
+Future<void> showDailyLessonReminder(BuildContext context) async {
+  await showAyreSheet<void>(
+    context: context,
+    builder: (_) => const _ReminderSheet(),
+  );
+}
+
 class DailyConceptHero extends StatelessWidget {
   const DailyConceptHero({super.key, required this.day, this.featuredLessonId});
 
@@ -37,7 +44,7 @@ class DailyConceptHero extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: AyreCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         onTap: () => showLearnPage(
           context,
           DailyConceptScreen(
@@ -52,8 +59,8 @@ class DailyConceptHero extends StatelessWidget {
               children: [
                 if (showArt) ...[
                   SizedBox(
-                    width: 60,
-                    height: 60,
+                    width: 44,
+                    height: 44,
                     child: LearnArt(
                       subject: daily.subject.id,
                       concept: daily.heroKey,
@@ -68,9 +75,7 @@ class DailyConceptHero extends StatelessWidget {
                     children: [
                       AyreText(
                         'Today’s concept · 1 min',
-                        style: c.kicker.copyWith(
-                          color: c.dark ? c.gold : c.chapterInk(daily.subject.id),
-                        ),
+                        style: c.meta.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       AyreText(
@@ -185,7 +190,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
     final cards = lesson.questions.length;
     void readLesson() => openLesson(context, lesson, resume: !done);
     return LearnPage(
-      title: widget.day == null ? 'Today’s concept' : 'Past concept',
+      title: widget.day == null ? 'Today’s concept' : 'Archive',
       actions: [
         IconButton(
           tooltip: 'About daily concepts',
@@ -200,12 +205,9 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         ),
         if (PushService.instance.dailyReminderAvailable)
           IconButton(
-            tooltip: 'Daily reminder',
+            tooltip: 'Daily lesson reminder',
             icon: const AyreIcon(AyreGlyph.bell),
-            onPressed: () => showAyreSheet<void>(
-              context: context,
-              builder: (_) => const _ReminderSheet(),
-            ),
+            onPressed: () => showDailyLessonReminder(context),
           ),
       ],
       child: LearnList(
@@ -239,7 +241,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Example', style: c.kicker),
+                  Text('Educational example · $localDate', style: c.kicker),
                   const SizedBox(height: 6),
                   AyreText(example, style: c.reading),
                 ],
@@ -281,7 +283,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           if (widget.day == null)
             LearnRow(
               leading: AyreIcon(AyreGlyph.history, color: c.forest),
-              title: 'Past concepts',
+              title: 'Archive',
               subtitle: 'Revisit earlier questions',
               onTap: () => showLearnPage(context, _Archive(today: _today)),
             ),
@@ -380,7 +382,7 @@ class _Archive extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
     return LearnPage(
-      title: 'Past concepts',
+      title: 'Archive',
       child: ListView.builder(
         padding: EdgeInsets.symmetric(
           horizontal: AppSpace.gutterOf(context),
@@ -425,6 +427,9 @@ class _ReminderSheetState extends State<_ReminderSheet>
   TimeOfDay? _time;
   bool _loading = true;
   bool _busy = false;
+  bool _cancelling = false;
+  bool _failed = false;
+  int _request = 0;
   String? _message;
 
   @override
@@ -446,8 +451,9 @@ class _ReminderSheetState extends State<_ReminderSheet>
   }
 
   Future<void> _load() async {
+    final request = ++_request;
     final time = await PushService.instance.getDailyReminderTime();
-    if (mounted && !_busy) {
+    if (mounted && request == _request && !_busy) {
       setState(() {
         _time = time;
         _loading = false;
@@ -460,30 +466,33 @@ class _ReminderSheetState extends State<_ReminderSheet>
       context: context,
       initialTime: _time ?? const TimeOfDay(hour: 19, minute: 0),
     );
-    if (!mounted || time == null || _busy) return;
-    setState(() => _busy = true);
-    final saved = await PushService.instance.setDailyReminderTime(time);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (saved) _time = time;
-      _message = saved
-          ? 'Daily reminder saved'
-          : 'Couldn’t save the reminder. Check notification permissions and try again.';
-    });
+    if (mounted && time != null) await _save(time);
   }
 
-  Future<void> _cancel() async {
+  Future<void> _save(TimeOfDay? time) async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final cancelled = await PushService.instance.cancelDailyReminder();
+    // Ignore any earlier schedule lookup that completes after this change.
+    _request++;
+    setState(() {
+      _busy = true;
+      _cancelling = time == null;
+      _message = null;
+    });
+    final saved = time == null
+        ? await PushService.instance.cancelDailyReminder()
+        : await PushService.instance.setDailyReminderTime(time);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (cancelled) _time = null;
-      _message = cancelled
-          ? 'Daily reminder turned off'
-          : 'Couldn’t turn off the reminder. Try again.';
+      _failed = !saved;
+      if (saved) _time = time;
+      _message = switch ((saved, _cancelling)) {
+        (true, true) => 'Daily lesson reminder turned off',
+        (true, false) => 'Daily lesson reminder saved',
+        (false, true) => 'Couldn’t turn off the reminder. Try again.',
+        (false, false) =>
+          'Couldn’t save the reminder. Check notification permissions and try again.',
+      };
     });
   }
 
@@ -492,7 +501,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
     final time = _time;
     final c = LearnColors.of(context);
     return AyreSheet(
-      title: 'Daily reminder',
+      title: 'Daily lesson reminder',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -500,25 +509,32 @@ class _ReminderSheetState extends State<_ReminderSheet>
             _loading
                 ? 'Checking your reminder…'
                 : time == null
-                ? 'Choose a reminder time for this device.'
-                : 'Scheduled around ${time.format(context)} local time.',
+                ? 'Off · Choose a reminder time on this device.'
+                : 'On · Around ${time.format(context)} local time.',
             style: c.reading,
           ),
           const SizedBox(height: 16),
           AyreButton(
             label: time == null ? 'Set a reminder' : 'Change time',
             onPressed: _busy || _loading ? null : _chooseTime,
-            busy: _busy,
+            busy: _busy && !_cancelling,
           ),
           if (time != null)
             AyreButton(
               label: 'Turn off reminder',
               kind: AyreButtonKind.outline,
-              onPressed: _busy ? null : _cancel,
+              busy: _busy && _cancelling,
+              onPressed: _busy ? null : () => _save(null),
             ),
           if (_message case final message?) ...[
             const SizedBox(height: 8),
-            Semantics(liveRegion: true, child: AyreText(message, style: c.meta)),
+            Semantics(
+              liveRegion: true,
+              child: AyreText(
+                message,
+                style: _failed ? c.meta.copyWith(color: c.loss) : c.meta,
+              ),
+            ),
           ],
         ],
       ),

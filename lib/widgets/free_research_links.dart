@@ -27,7 +27,7 @@ class FreeResearchLinks extends StatelessWidget {
         SettingRow(
           glyph: AyreGlyph.learn,
           title: 'Practice in Learn',
-          subtitle: 'Compare risk and gain.',
+          subtitle: 'Compare risk and potential gain.',
           onTap: () => openLearnLesson(context, lesson, lab: lesson.hasLab),
         ),
     ];

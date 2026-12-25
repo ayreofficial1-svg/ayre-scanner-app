@@ -895,7 +895,8 @@ final LegalDocument kPrivacyDocument = LegalDocument(
 // ════════════════════════════════════════════════════════════════════════════
 
 class LegalFaq {
-  const LegalFaq(this.question, this.answer);
+  const LegalFaq(this.question, this.answer, {this.topic});
+  final String? topic;
   final String question;
   final String answer;
 }
@@ -903,14 +904,14 @@ class LegalFaq {
 final List<LegalFaq> kLegalFaqs = [
   const LegalFaq(
     'What is $kBrandName?',
-    'An individual SEBI-registered Research Analyst runs $kBrandName. '
-        'The app publishes recommendations on listed Indian shares, weekly '
+    'The app publishes recommendations on listed Indian shares, weekly '
         'reports on closed recommendations, market notes and lessons.',
+    topic: 'About $kBrandName',
   ),
   LegalFaq(
     'Is the Research Analyst registered with SEBI?',
-    'Yes. Open Profile > Legal and disclosures > Registration and disclosures '
-        'for the registration number and validity. You can check these details '
+    'Open Profile > Legal and disclosures > Registration and disclosures '
+        'for available registration details. You can check them '
         'on SEBI’s website. $kSebiRegistrationDisclaimer',
   ),
   const LegalFaq(
@@ -923,6 +924,7 @@ final List<LegalFaq> kLegalFaqs = [
     'No. All subscribers get the same research. It doesn’t take account of '
         'your finances or how much risk you’re willing to take. Consider '
         'your own situation before acting.',
+    topic: 'Stock picks and results',
   ),
   const LegalFaq(
     'Are returns guaranteed?',
@@ -961,13 +963,14 @@ final List<LegalFaq> kLegalFaqs = [
         'you allow push notifications. It doesn’t collect your location, '
         'contacts or trading account details. The privacy policy explains '
         'what else is stored and your rights.',
+    topic: 'Privacy and notifications',
   ),
   const LegalFaq(
     'How do I stop notifications?',
     'Open Profile > Settings. Turn off Push notifications to stop phone '
         'alerts. To stop alerts about new and revised recommendations, '
         'turn off Recommendation alerts. Turn off Alert history to stop '
-        'saving alerts. Manage the daily reminder in Today’s concept.',
+        'saving alerts. Manage the Daily lesson reminder in Settings or Today’s concept.',
   ),
   const LegalFaq(
     'How do I close my account or ask you to delete my data?',
@@ -980,6 +983,7 @@ final List<LegalFaq> kLegalFaqs = [
     'Never. Don’t share your trading, demat or bank sign-in details or '
         'one-time passwords (OTPs) with anyone. Don’t give the Research '
         'Analyst money to invest for you.',
+    topic: 'Safety and complaints',
   ),
   const LegalFaq(
     'How do I make a complaint?',

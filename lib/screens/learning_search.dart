@@ -109,7 +109,7 @@ class _LearnIndex {
         term.label,
         (context) => LearnRow(
           title: term.label,
-          subtitle: term.definition,
+          subtitle: 'Definition · ${term.definition}',
           leading: _searchIcon(context, AyreGlyph.learn),
           onTap: () => showDefinition(context, term),
         ),
@@ -156,6 +156,7 @@ class _LearnIndex {
         label,
         (context) => LearnRow(
           title: label,
+          subtitle: 'Learn tool',
           leading: _searchIcon(context, icon),
           onTap: () => showLearnPage(context, page),
         ),
@@ -349,7 +350,7 @@ class _LearningSearchState extends State<LearningSearch> {
       backgroundColor: c.paper,
       body: SafeArea(
         child: ContentWidth(
-          maxWidth: 760,
+          maxWidth: AppBreakpoints.contentMaxWidth,
           child: Column(
             children: [
               Padding(
@@ -506,27 +507,41 @@ class _SearchResultsState extends State<_SearchResults> {
     final items = _filter == null
         ? _results
         : _results.where((item) => item.kind == _filter).toList();
-    return ListView.builder(
+    return CustomScrollView(
       controller: _scroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, AppSpace.s34),
-      itemCount: items.length + 1,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return _SearchFilters(
-            counts: _counts,
-            total: _results.length,
-            selected: _filter,
-            onSelect: _choose,
-            searching: searching,
-          );
-        }
-        final entry = items[i - 1];
-        if (i == 1 && entry.term != null && entry.names.contains(widget.query)) {
-          return _DefinitionMatch(term: entry.term!);
-        }
-        return entry.row(context);
-      },
+      slivers: [
+        PinnedHeaderSliver(
+          child: ColoredBox(
+            color: LearnColors.of(context).paper,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+              child: _SearchFilters(
+                counts: _counts,
+                total: _results.length,
+                selected: _filter,
+                onSelect: _choose,
+                searching: searching,
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.s34),
+          sliver: SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, i) {
+              final entry = items[i];
+              if (i == 0 &&
+                  entry.term != null &&
+                  entry.names.contains(widget.query)) {
+                return _DefinitionMatch(term: entry.term!);
+              }
+              return entry.row(context);
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -550,16 +565,19 @@ class _SearchFilters extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final count = counts[selected] ?? total;
+    final category = selected?.label ?? (counts.length > 1 ? 'All' : null);
     final summary = count == 0 && searching
         ? 'Searching lessons…'
         : '$count ${count == 1 ? 'result' : 'results'}'
-          '${selected == null ? '' : ' in ${selected!.label}'}';
-    if (counts.length < 2) {
-      return Semantics(
-        liveRegion: true,
-        child: AyreText(summary, style: c.meta.copyWith(fontWeight: FontWeight.w700)),
-      );
-    }
+              '${category == null ? '' : ' · $category'}';
+    final resultCount = Semantics(
+      liveRegion: true,
+      child: AyreText(
+        summary,
+        style: c.meta.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+    if (counts.length < 2) return resultCount;
     final chips = [
       AyreFilterChip(
         selected: selected == null,
@@ -576,15 +594,17 @@ class _SearchFilters extends StatelessWidget {
             onTap: () => onSelect(kind),
           ),
     ];
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: summary,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        primary: false,
-        child: Row(spacing: AppSpace.xs, children: chips),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.xxs,
+      children: [
+        resultCount,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          primary: false,
+          child: Row(spacing: AppSpace.xs, children: chips),
+        ),
+      ],
     );
   }
 }
@@ -609,7 +629,7 @@ class _DefinitionMatch extends StatelessWidget {
               children: [
                 AyreIcon(AyreGlyph.learn, size: 18, color: c.forest),
                 const SizedBox(width: AppSpace.xs),
-                Expanded(child: Text('Glossary', style: c.kicker)),
+                Expanded(child: Text('Definition', style: c.kicker)),
                 AyreIcon(AyreGlyph.forward, size: 18, color: c.muted),
               ],
             ),

@@ -58,8 +58,7 @@ class AyreSheet extends StatelessWidget {
     final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
     // Full-width picker rows already have an inset for their text.
-    final insetTitle = padding.horizontal == 0 &&
-        Theme.of(context).brightness == Brightness.dark;
+    final insetTitle = padding.horizontal == 0;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(

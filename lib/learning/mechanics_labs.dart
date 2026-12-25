@@ -123,11 +123,11 @@ class _TradingDayLabState extends State<_TradingDayLab> {
         ),
         AyreSlider(
           title: 'From pre-open to settlement',
-          min: 0,
-          max: 4,
-          value: _index.toDouble(),
-          format: (n) => 'Stage ${n.round() + 1} / 5',
-          onChanged: (n) => _choose(n.round()),
+          min: 1,
+          max: 5,
+          value: _index + 1.0,
+          format: (n) => 'Stage ${n.round()} / 5',
+          onChanged: (n) => _choose(n.round() - 1),
         ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -681,9 +681,14 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
             style: c.sectionTitle,
           ),
         ),
+        AyreText(
+          'Open ₹${candle.open} · High ₹${candle.high} · '
+          'Low ₹${candle.low} · Close ₹${candle.close}',
+          style: c.label,
+        ),
         Text(
-          'Drag a price label up or down. Tap a wick or the body to look at '
-          'it more closely.',
+          'Drag a price label or tap it and edit its value below. '
+          'Tap a wick or the body to explore it.',
           style: c.meta,
         ),
         LayoutBuilder(
@@ -794,7 +799,8 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                 spacing: 8,
                 children: [
                   AyreText(
-                    'Latest ₹${frame.close} · High ₹${frame.high} · Low ₹${frame.low}',
+                    'Open ₹${frame.open} · High ₹${frame.high} · '
+                    'Low ₹${frame.low} · ${progress == 1 ? 'Close' : 'Latest'} ₹${frame.close}',
                     style: c.meta,
                   ),
                   LayoutBuilder(
@@ -1166,7 +1172,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           style: c.sectionTitle,
         ),
         Text(
-          'Drag one of the three labels up or down. The trend line starts at ₹87.',
+          'Drag a label or tap it and edit its value below. The trend line starts at ₹87.',
           style: c.meta,
         ),
         Semantics(

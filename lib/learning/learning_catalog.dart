@@ -429,9 +429,9 @@ const guides = [
         'What happens to your percentage if the bakery sells new shares to '
         'other people?',
     activity:
-        'Count each dot as one share. Keep your two dots and increase the '
-        'total from 100 to 200, then 500. Your stake falls from 2% to 1% to '
-        '0.4%. Your two shares are still there.',
+        'Keep your two shares and raise the total from 100 to 200, then 500. '
+        'The filled part of the first dot shows your two shares. Your stake '
+        'falls from 2% to 1% to 0.4%.',
     example:
         'Two shares at ₹50 each cost ₹100. With 100 equal shares in all, you '
         'own 2%. The bakery then sells another 100 shares to other people. You '

@@ -1,16 +1,17 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../services/subscription_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
+import '../widgets/busy_indicator.dart';
 import '../widgets/figure.dart' show formatPrice;
+import '../widgets/paywall_widgets.dart';
 import '../widgets/pressable_scale.dart';
 import 'onboarding_art.dart';
 import 'plan_choice.dart';
 
 /// A single comparison, even on narrow phones. Only the billing terms vary
-/// among paid plans, so the feature description belongs above the group.
+/// among paid plans. Extra benefit details follow the price comparison.
 class OnboardingPlans extends StatelessWidget {
   const OnboardingPlans({
     super.key,
@@ -22,6 +23,8 @@ class OnboardingPlans extends StatelessWidget {
     required this.onRetry,
     required this.onSelected,
     required this.onContinue,
+    required this.onContinueFree,
+    this.onRestore,
   });
 
   final Map<PlanTerm, SubscriptionPlan?> offers;
@@ -32,6 +35,8 @@ class OnboardingPlans extends StatelessWidget {
   final VoidCallback? onRetry;
   final ValueChanged<PlanChoice?> onSelected;
   final VoidCallback? onContinue;
+  final VoidCallback onContinueFree;
+  final VoidCallback? onRestore;
 
   static String _listPrice(PlanTerm term) =>
       '₹${formatPrice(term.inrListPrice, decimals: 0)}';
@@ -60,7 +65,6 @@ class OnboardingPlans extends StatelessWidget {
     final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
     final available = offers.values.whereType<SubscriptionPlan>();
-    final hasRenewal = available.any((p) => p.billingCycles == null);
     final allRenew = available.every((p) => p.billingCycles == null);
     // Avoid mixing INR list prices with a different storefront currency.
     final showListPrices = available.every((p) => p.currencyCode == 'INR');
@@ -120,7 +124,7 @@ class OnboardingPlans extends StatelessWidget {
                       if (sharedWeek)
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            color: t.highlightSoft,
+                            color: t.surfaceRaised,
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Padding(
@@ -129,10 +133,10 @@ class OnboardingPlans extends StatelessWidget {
                               vertical: AppSpace.xxs,
                             ),
                             child: Text(
-                              'First week free',
+                              '7-day free trial',
                               style: AppTypo.hint(
                                 t,
-                                color: t.highlightText,
+                                color: t.textPrimary,
                               ).copyWith(fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -179,40 +183,23 @@ class OnboardingPlans extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (missing && !loading)
+                        if (missing && onRetry != null)
                           TextButton(
-                            onPressed: onRetry,
+                            onPressed: loading ? null : onRetry,
                             style: TextButton.styleFrom(
                               foregroundColor: t.link,
                               minimumSize: const Size.square(AppSpace.minTarget),
                             ),
-                            child: const Text('Retry'),
+                            child: AyreActionContent(
+                              busy: loading,
+                              child: const Text('Retry'),
+                            ),
                           ),
                       ],
                     ),
                   ),
-                if (chosen == null
-                    ? hasRenewal || hasTrial
-                    : chosen.billingCycles == null || trialSelected) ...[
-                  SizedBox(height: compact ? AppSpace.s8 : AppSpace.sm),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _billingTerms(
-                        chosen: chosen,
-                        sharedWeek: sharedWeek,
-                        hasTrial: hasTrial,
-                        allRenew: allRenew,
-                      ),
-                      style: AppTypo.hint(t),
-                    ),
-                  ),
-                ] else if (!loading && available.isEmpty && !changed)
-                  Text(
-                    'Eligible subscribers get a 7-day ad-free trial. '
-                    'Billing starts after the trial.',
-                    style: AppTypo.hint(t),
-                  ),
+                const SizedBox(height: AppSpace.s8),
+                const PlanBenefits(),
               ],
             ),
           ),
@@ -232,7 +219,11 @@ class OnboardingPlans extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!changed) ...[
+            if (chosen != null && !loading) ...[
+              BillingSummary(plan: chosen),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            if (free || (chosen != null && !loading)) ...[
               Text(
                 free
                     ? 'Next, create your account. No payment needed.'
@@ -245,15 +236,31 @@ class OnboardingPlans extends StatelessWidget {
               SizedBox(height: compact ? AppSpace.s8 : AppSpace.sm),
             ],
             AyreButton(
-              label: changed
+              label: changed || (!free && chosen == null)
                   ? 'Choose a plan'
                   : free
                   ? 'Continue for free'
                   : trialSelected
-                  ? 'Start free trial'
+                  ? 'Continue to registration'
                   : 'Continue',
               onPressed: onContinue,
             ),
+            if (!free)
+              PaywallTextAction(
+                label: 'Continue for free',
+                onTap: () {
+                  onSelected(null);
+                  onContinueFree();
+                },
+              ),
+            if (onRestore != null)
+              PaywallTextAction(label: 'Restore purchases', onTap: onRestore),
+            if (onRestore != null)
+              Text(
+                'Sign in first to restore a purchase from your store account.',
+                style: AppTypo.hint(t),
+                textAlign: TextAlign.center,
+              ),
           ],
         ),
       ),
@@ -304,61 +311,17 @@ class OnboardingPlans extends StatelessWidget {
       priceStatus: plan == null
           ? (loading ? 'Checking availability' : 'Plan unavailable')
           : null,
-      checked: !changed && term == selected,
-      onTap: plan == null || loading ? null : () => onSelected(choiceFor(term, plan)),
+      checked: !changed && term == selected && plan != null,
+      onTap: plan == null || loading
+          ? null
+          : () => onSelected(choiceFor(term, plan)),
       saving: saving,
       phases: [
         if (!sharedWeek && plan != null && plan.trial != null)
-          hasFreeWeek(plan) ? 'First week free without ads' : plan.trial!,
+          hasFreeWeek(plan) ? '7-day free trial' : plan.trial!,
         ?plan?.introductoryPrice,
       ],
     );
-  }
-
-  String _billingTerms({
-    required SubscriptionPlan? chosen,
-    required bool sharedWeek,
-    required bool hasTrial,
-    required bool allRenew,
-  }) {
-    final apple =
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS;
-    final store = apple
-        ? 'Apple subscriptions'
-        : defaultTargetPlatform == TargetPlatform.android
-        ? 'Google Play'
-        : 'your store account';
-    final deadline = apple ? 'at least 24 hours before' : 'before';
-    final renewal = chosen != null
-        ? (chosen.billingCycles == null ? 'Your plan auto-renews. ' : '')
-        : (allRenew ? 'Paid plans auto-renew. ' : '');
-    if (!hasTrial || (chosen != null && chosen.trial == null)) {
-      final notice = hasTrial ? 'No free trial on this plan. ' : '';
-      return '$notice${renewal}Cancel in $store $deadline renewal.';
-    }
-
-    final cancel = 'Cancel in $store $deadline the trial ends to avoid a charge.';
-    if (chosen != null &&
-        hasFreeWeek(chosen) &&
-        chosen.billingCycles == null &&
-        chosen.introductoryPrice == null) {
-      final cadence = switch (chosen.billingMonths) {
-        1 => 'a month',
-        3 => 'every 3 months',
-        _ => 'a year',
-      };
-      return 'After your 7-day ad-free trial, you’ll pay ${chosen.price} $cadence. '
-          'Your plan auto-renews. $cancel';
-    }
-    if (sharedWeek) {
-      return 'Paid plans start billing after a 7-day ad-free trial and renew '
-          'automatically. $cancel';
-    }
-    final timing = chosen == null
-        ? 'For plans with a trial, billing starts when the trial ends.'
-        : 'Billing starts when your trial ends.';
-    return '$timing $renewal$cancel';
   }
 }
 
@@ -525,11 +488,13 @@ class _Option extends StatelessWidget {
                             'Save $saving% vs monthly',
                             style: AppTypo.hint(
                               t,
-                              color: t.positiveText,
+                              color: t.textPrimary,
                             ).copyWith(fontWeight: FontWeight.w700),
                           ),
                       ],
                     ),
+                    if (priceStatus != null)
+                      Text(priceStatus!, style: AppTypo.hint(t)),
                     if (phases.isNotEmpty) ...[
                       const SizedBox(height: AppSpace.xxs),
                       Text(

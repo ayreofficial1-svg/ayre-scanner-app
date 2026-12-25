@@ -1,31 +1,25 @@
 import 'package:flutter/material.dart';
 
-/// Apply the preference after the platform's (possibly nonlinear) scaling.
-/// Text and figures share the same three steps. Only prose gets the 5% lift.
+/// Apply one preference to prose and figures after platform scaling.
 enum AppTextSize {
-  compact(label: 'Small', figureScale: 0.80),
-  standard(label: 'Default', figureScale: 0.90),
-  large(label: 'Large', figureScale: 1.00);
+  compact(label: 'Small', scale: 0.90),
+  standard(label: 'Default', scale: 1.00),
+  large(label: 'Large', scale: 1.10);
 
-  const AppTextSize({required this.label, required this.figureScale});
-
+  const AppTextSize({required this.label, required this.scale});
   final String label;
-  final double figureScale;
-  double get scale => figureScale * 1.05;
+  final double scale;
+  double get figureScale => scale;
 }
 
 class AppTextScaler extends TextScaler {
-  const AppTextScaler(this.platform, this.preference) : _figuresOnly = false;
-  const AppTextScaler._figures(this.platform, this.preference)
-    : _figuresOnly = true;
+  const AppTextScaler(this.platform, this.preference);
 
   final TextScaler platform;
   final AppTextSize preference;
-  final bool _figuresOnly;
 
   @override
-  double scale(double fontSize) => platform.scale(fontSize) *
-      (_figuresOnly ? preference.figureScale : preference.scale);
+  double scale(double fontSize) => platform.scale(fontSize) * preference.scale;
 
   @override
   double get textScaleFactor => scale(14) / 14;
@@ -34,59 +28,36 @@ class AppTextScaler extends TextScaler {
   bool operator ==(Object other) =>
       other is AppTextScaler &&
       platform == other.platform &&
-      preference == other.preference &&
-      _figuresOnly == other._figuresOnly;
+      preference == other.preference;
 
   @override
-  int get hashCode => Object.hash(platform, preference, _figuresOnly);
+  int get hashCode => Object.hash(platform, preference);
 
-  static TextScaler figuresOf(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    return scaler is AppTextScaler ? scaler.figures : scaler;
-  }
-
-  TextScaler get figures => _figuresOnly
-      ? this
-      : AppTextScaler._figures(platform, preference);
+  static TextScaler figuresOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context);
+  TextScaler get figures => this;
 }
 
-/// Resolve the two sizes once for a paragraph. The same spans are used by
-/// TextPainter for layout, by selectable documents and by inline lesson links.
+// Keep prices and short units together without making whole sentences unbreakable.
+final _amountGap = RegExp(
+  r'([₹$€£↑↓+−-]) +(?=[+−-]?[₹$€£]?\d)|(\d) +(?=(?:%|bps\b|kg\b|km\b|lakh\b|crore\b))',
+);
+final _perShare = RegExp(r'\bper share\b');
+String _joinAmounts(String text) => text
+    .replaceAllMapped(_amountGap, (match) => '${match[1] ?? match[2]!}\u00a0')
+    .replaceAll(_perShare, 'per\u00a0share');
+
+/// Inline glossary links share one pre-scaled size with the surrounding text.
 class InlineSizes {
-  InlineSizes(TextScaler scale, double size)
-    : prose = scale.scale(size),
-      figure = scale is AppTextScaler
-          ? scale.figures.scale(size)
-          : scale.scale(size);
+  InlineSizes(TextScaler scale, double size) : prose = scale.scale(size);
 
   final double prose;
-  final double figure;
+  double get figure => prose;
 
-  // Keep signs, currency symbols and separators with their digits.
-  static final _amount = RegExp(
-    r'(?:[↑↓]\s*)?[+−-]?[₹$€£]?\p{Nd}+(?:[.,:/–-]\p{Nd}+)*%?',
-    unicode: true,
+  TextSpan span(String text, {TextStyle? style}) => TextSpan(
+    text: _joinAmounts(text),
+    style: (style ?? const TextStyle()).copyWith(fontSize: prose),
   );
-
-  TextSpan span(String text, {TextStyle? style}) {
-    final parts = <TextSpan>[];
-    var start = 0;
-    for (final match in _amount.allMatches(text)) {
-      if (start < match.start) {
-        parts.add(TextSpan(text: text.substring(start, match.start)));
-      }
-      parts.add(TextSpan(
-        text: match[0],
-        style: TextStyle(fontSize: figure),
-      ));
-      start = match.end;
-    }
-    if (start < text.length) parts.add(TextSpan(text: text.substring(start)));
-    return TextSpan(
-      style: (style ?? const TextStyle()).copyWith(fontSize: prose),
-      children: parts,
-    );
-  }
 }
 
 /// Use for labels or reading material that may contain quantities. Ordinary
@@ -115,27 +86,11 @@ class AyreText extends StatelessWidget {
   final bool? softWrap;
   final bool selectable;
 
-  static final _digits = RegExp(r'\p{Nd}', unicode: true);
-
-  /// A string containing only a numeric value uses the figure scaler for
-  /// the entire run, including symbols, spaces and punctuation.
-  static final _words = RegExp(r'\p{L}', unicode: true);
-
   static ({TextScaler scaler, TextSpan span}) layout(
     String text,
     TextStyle style,
     TextScaler scaler,
-  ) {
-    if (scaler is AppTextScaler && !scaler._figuresOnly && _digits.hasMatch(text)) {
-      if (!_words.hasMatch(text)) {
-        return (scaler: scaler.figures, span: TextSpan(text: text, style: style));
-      }
-      final sizes = InlineSizes(scaler, style.fontSize ?? 14);
-      // Both sizes already include the OS adjustment and the chosen step.
-      return (scaler: TextScaler.noScaling, span: sizes.span(text, style: style));
-    }
-    return (scaler: scaler, span: TextSpan(text: text, style: style));
-  }
+  ) => (scaler: scaler, span: TextSpan(text: _joinAmounts(text), style: style));
 
   @override
   Widget build(BuildContext context) {
@@ -145,11 +100,9 @@ class AyreText extends StatelessWidget {
       defaults.merge(style),
       MediaQuery.textScalerOf(context),
     );
-    // Apply the base style on Text so platform bold text still takes
-    // precedence. Only the numeric children override its font size.
-    if (!selectable && run.span.children == null) {
+    if (!selectable) {
       return Text(
-        data,
+        run.span.text!,
         style: style,
         textScaler: run.scaler,
         textAlign: textAlign,
@@ -160,26 +113,13 @@ class AyreText extends StatelessWidget {
         semanticsLabel: semanticsLabel,
       );
     }
-    final content = TextSpan(text: run.span.text, children: run.span.children);
-    if (selectable) {
-      return SelectableText.rich(
-        content,
-        style: run.span.style,
-        textScaler: run.scaler,
-        textAlign: textAlign,
-        maxLines: maxLines,
-        semanticsLabel: semanticsLabel,
-      );
-    }
-    return Text.rich(
-      content,
+    return SelectableText(
+      run.span.text!,
       style: run.span.style,
       textScaler: run.scaler,
       textAlign: textAlign,
       textDirection: textDirection,
-      softWrap: softWrap,
       maxLines: maxLines,
-      overflow: overflow,
       semanticsLabel: semanticsLabel,
     );
   }

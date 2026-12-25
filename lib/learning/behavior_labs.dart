@@ -148,21 +148,22 @@ class _StoryDeckState extends State<_StoryDeck> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             IconButton(
-              tooltip: widget.myths ? 'Previous claim' : 'Previous story',
+              tooltip: widget.myths ? 'Previous claim' : 'Previous scenario',
               onPressed: _index == 0 ? null : () => _move(-1),
               icon: const AyreIcon(AyreGlyph.back),
             ),
             AyreText(
-              '${widget.myths ? 'Claim' : 'Story'} ${_index + 1} of $_count',
-              style: AppTypo.meta(t),
+              '${widget.myths ? 'Claim' : 'Scenario'} ${_index + 1} of $_count',
+              style: c.label,
             ),
             IconButton(
-              tooltip: widget.myths ? 'Next claim' : 'Next story',
+              tooltip: widget.myths ? 'Next claim' : 'Next scenario',
               onPressed: _index == _count - 1 ? null : () => _move(1),
               icon: const AyreIcon(AyreGlyph.forward),
             ),
           ],
         ),
+        Text('Fictional example', style: c.kicker),
         Text(
           widget.myths
               ? 'Tap the claim to reveal the answer.'
@@ -414,13 +415,13 @@ class _Consequences extends StatelessWidget {
           items: [
             (
               label: 'Earlier loss',
-              value: 100.0,
+              value: -100.0,
               display: '↓ −₹100',
               color: colors.muted,
             ),
             (
               label: 'New loss',
-              value: loss.toDouble(),
+              value: -loss.toDouble(),
               display: '↓ −₹$loss',
               color: colors.loss,
             ),

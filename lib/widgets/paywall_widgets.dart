@@ -13,6 +13,7 @@ import 'ayre_icons.dart';
 import 'ayre_signals_section.dart';
 import 'busy_indicator.dart';
 import 'figure.dart';
+import 'plan_compare_card.dart';
 import 'pressable_scale.dart';
 
 class PaywallSample extends StatelessWidget {
@@ -57,50 +58,20 @@ String? restoreOutcomeMessage(SubscriptionOutcome outcome) {
   };
 }
 
-/// Every duration unlocks the same research. Explain it once above the prices.
+/// Keep the comparison accessible without pushing plan periods off screen.
 class PlanBenefits extends StatelessWidget {
   const PlanBenefits({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final mast = t.mastHome;
-    return AyreCard(
-      notch: true,
-      color: mast.fill,
-      borderColor: mast.fill,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Current stock picks',
-              style: AppTypo.sectionTitle(t, color: mast.ink),
-            ),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          for (final (icon, label) in const [
-            (AyreGlyph.target, 'Entry, target and stop loss prices'),
-            (AyreGlyph.insights, 'Why the analyst chose each stock'),
-            (AyreGlyph.bell, 'Alerts for new picks and updates'),
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AyreIcon(icon, size: 18, color: mast.muted),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(label, style: AppTypo.body(t, color: mast.ink)),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
+    return ExpansionTile(
+      title: Text('See benefits', style: AppTypo.rowLabel(t, color: t.link)),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: AppSpace.sm),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      children: const [PlanCompareCard()],
     );
   }
 }
@@ -145,7 +116,7 @@ class PlanOptions extends StatelessWidget {
               child: Text('Choose a plan', style: AppTypo.sectionHeading(t)),
             ),
             if (sharedTrial != null)
-              AyreChip(label: sharedTrial, tone: ChipTone.success),
+              Text(sharedTrial, style: AppTypo.bodyStrong(t)),
           ],
         ),
         const SizedBox(height: AppSpace.sm),
@@ -153,14 +124,14 @@ class PlanOptions extends StatelessWidget {
           if (plan != plans.first) const SizedBox(height: AppSpace.s8),
           _PlanOption(
             plan: plan,
-            selected: plan.selectionId == selected?.selectionId,
+            selected: identical(plan, selected),
             showTrial: sharedTrial == null,
             showTitle: plans.any((p) => p != plan && p.period == plan.period),
             saving: savingsVsMonthly(plan, baseline),
             onTap: onSelect == null
                 ? null
                 : () {
-                    if (plan.selectionId != selected?.selectionId) {
+                    if (!identical(plan, selected)) {
                       AppHaptics.selection(context);
                     }
                     onSelect!(plan);
@@ -192,10 +163,15 @@ class _PlanOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = switch (plan.period!) {
-      'day' || 'week' || 'month' || 'year' => '1 ${plan.period}',
-      final period => period,
-    };
+    final calendarTerm = PlanTerm.values
+        .where((term) => term.months == plan.billingMonths)
+        .firstOrNull;
+    final duration =
+        calendarTerm?.title ??
+        switch (plan.period!) {
+          'day' || 'week' || 'month' || 'year' => '1 ${plan.period}',
+          final period => period,
+        };
     final title = showTitle ? '${plan.title} · $duration' : duration;
     final cycle = switch (plan.billingCycles) {
       null => null,
@@ -210,7 +186,7 @@ class _PlanOption extends StatelessWidget {
       enabled: onTap != null,
       onTap: onTap,
       label: [
-        plan.title,
+        title,
         plan.offer,
         cycle ?? 'Renews automatically',
         ?benefit,
@@ -248,7 +224,7 @@ class _PlanOption extends StatelessWidget {
                       benefit,
                       style: AppTypo.hint(
                         t,
-                        color: t.positiveText,
+                        color: t.textPrimary,
                       ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   if (phases.isNotEmpty || cycle != null)
@@ -273,7 +249,13 @@ class _PlanOption extends StatelessWidget {
 /// The same India list prices shown during onboarding. These rows
 /// deliberately have no selection state, trial promise, or purchase callback.
 class PlanPriceReference extends StatelessWidget {
-  const PlanPriceReference({super.key, required this.message, this.onRetry});
+  const PlanPriceReference({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.checking = false,
+  });
+  final bool checking;
   final String message;
   final VoidCallback? onRetry;
 
@@ -307,11 +289,7 @@ class PlanPriceReference extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: AppSpace.s8,
                       children: [
-                        AyreText(switch (term) {
-                          PlanTerm.monthly => '1 month',
-                          PlanTerm.quarterly => '3 months',
-                          PlanTerm.yearly => '1 year',
-                        }, style: AppTypo.rowLabel(t)),
+                        AyreText(term.title, style: AppTypo.rowLabel(t)),
                         AyreText(
                           '₹${formatPrice(term.inrListPrice, decimals: 0)}',
                           style: AppTypo.levelPrice(t),
@@ -332,26 +310,34 @@ class PlanPriceReference extends StatelessWidget {
             style: AppTypo.hint(t),
           ),
         ),
-        if (onRetry != null)
-          PaywallTextAction(label: 'Check store again', onTap: onRetry),
+        if (onRetry != null || checking)
+          PaywallTextAction(
+            label: 'Check store again',
+            onTap: onRetry,
+            busy: checking,
+          ),
       ],
     );
   }
 }
 
-/// A calm inline message with an optional single action. Never red.
+/// An inline status with an optional next action and a persistent error state.
 class PaywallNotice extends StatelessWidget {
   const PaywallNotice({
     super.key,
     required this.message,
     this.glyph = AyreGlyph.about,
+    this.error = false,
     this.actionLabel,
+    this.actionBusy = false,
     this.onAction,
   });
 
   final String message;
   final AyreGlyph glyph;
+  final bool error;
   final String? actionLabel;
+  final bool actionBusy;
   final VoidCallback? onAction;
 
   @override
@@ -372,24 +358,35 @@ class PaywallNotice extends StatelessWidget {
                   height: AppShape.iconTileSize,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: t.surfaceRaised,
+                    color: error ? t.negativeSoft : t.surfaceRaised,
                     borderRadius: AppShape.field,
                   ),
-                  child: AyreIcon(glyph, size: 22, color: t.foregroundMuted),
+                  child: AyreIcon(
+                    glyph,
+                    size: 22,
+                    color: error ? t.negativeText : t.foregroundMuted,
+                  ),
                 ),
                 const SizedBox(width: AppSpace.s13),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: AyreText(message, style: AppTypo.bodyStrong(t)),
+                    child: AyreText(
+                      message,
+                      style: AppTypo.bodyStrong(
+                        t,
+                        color: error ? t.negativeText : t.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            if (actionLabel != null && onAction != null) ...[
+            if (actionLabel != null) ...[
               const SizedBox(height: AppSpace.s13),
               AyreButton(
                 label: actionLabel!,
+                busy: actionBusy,
                 kind: AyreButtonKind.outline,
                 expand: false,
                 onPressed: onAction,
@@ -436,10 +433,13 @@ class PaywallTextAction extends StatelessWidget {
               child: AyreText(
                 label,
                 textAlign: TextAlign.center,
-                style: AppTypo.rowLabel(
-                  t,
-                  color: enabled ? t.link : t.textDisabled,
-                ),
+                style:
+                    AppTypo.rowLabel(
+                      t,
+                      color: enabled ? t.link : t.textDisabled,
+                    ).copyWith(
+                      decoration: enabled ? TextDecoration.underline : null,
+                    ),
               ),
             ),
           ),
@@ -557,7 +557,13 @@ class _FooterLink extends StatelessWidget {
           child: Align(
             widthFactor: 1,
             alignment: Alignment.centerLeft,
-            child: Text(label, style: AppTypo.rowLabel(t, color: t.link)),
+            child: Text(
+              label,
+              style: AppTypo.rowLabel(
+                t,
+                color: t.link,
+              ).copyWith(decoration: TextDecoration.underline),
+            ),
           ),
         ),
       ),

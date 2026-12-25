@@ -12,8 +12,8 @@ import '../widgets/ayre_page_header.dart';
 import '../widgets/paywall_widgets.dart';
 import 'subscription_status_screen.dart';
 
-/// The paywall: benefits, the plans the store returns, Subscribe, Restore
-/// purchases and the renewal disclosure. Opened full-screen on the root
+/// The paywall presents store prices, billing terms and purchase options
+/// before the expandable benefits comparison. Opened full-screen on the root
 /// navigator so the dock is covered; Back simply closes it.
 ///
 /// Someone who is already subscribed sees the status screen instead.
@@ -27,7 +27,7 @@ class PaywallScreen extends StatefulWidget {
   /// Home already displays the example alongside its View plans button.
   final bool showSample;
 
-  /// Home has just refreshed and matched these terms after registration.
+  /// Home refreshed the catalogue. Only matching terms may be selected.
   final PlanChoice? onboardingChoice;
 
   /// Opens the paywall above everything, including the dock.
@@ -59,6 +59,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
   bool _loadedOnce = false;
   bool _restoreIntent = false;
   bool _purchaseIntent = false;
+  bool _retryPurchase = false;
+  bool _retryRestore = false;
+  bool _offerChanged = false;
   String? _confirmation;
   bool _checking = false;
   String? _message;
@@ -66,11 +69,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.onboardingChoice == null) {
-      final shown = _service.suggestedPlan;
-      if (shown != null && shown.hasBillingTerms) _choice = shown;
-    }
-    _loadedOnce = widget.onboardingChoice != null;
+    _loadedOnce =
+        widget.onboardingChoice != null &&
+        _service.plans.any((plan) => plan.hasBillingTerms);
+    _offerChanged =
+        _loadedOnce &&
+        matchChoice(_service.plans, widget.onboardingChoice!) == null;
     _openedActive = _service.entitlement == EntitlementState.active;
     _service.addListener(_onService);
     if (!_openedActive && !_loadedOnce) {
@@ -96,6 +100,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _confirm(
         _restoreIntent ? subscriptionRestoredMessage : 'You’re subscribed',
       );
+    } else if (!_service.busy &&
+        !_offerChanged &&
+        _service.plans.any((plan) => plan.hasBillingTerms) &&
+        (_choice != null || widget.onboardingChoice != null) &&
+        _selectedPlan(_service.plans) == null) {
+      setState(() {
+        _offerChanged = true;
+        _retryPurchase = false;
+      });
     }
   }
 
@@ -121,7 +134,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   SubscriptionPlan? _selectedPlan(List<SubscriptionPlan> plans) {
-    if (plans.isEmpty) return null;
+    if (plans.isEmpty || _offerChanged) return null;
     final choice = _choice;
     if (choice != null) {
       // Always purchase the fresh store object. A changed price, trial or
@@ -129,7 +142,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       return plans
           .where(
             (p) =>
+                p.hasBillingTerms &&
                 p.selectionId == choice.selectionId &&
+                p.billingMonths == choice.billingMonths &&
+                p.billingDays == choice.billingDays &&
                 p.offer == choice.offer &&
                 p.currencyCode == choice.currencyCode &&
                 p.billingCycles == choice.billingCycles,
@@ -137,16 +153,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
           .firstOrNull;
     }
     final requested = widget.onboardingChoice;
-    if (requested != null) return matchChoice(plans, requested);
-    final suggested = _service.suggestedPlan;
-    return suggested != null && suggested.hasBillingTerms
-        ? suggested
-        : plans.first;
+    return requested == null ? null : matchChoice(plans, requested);
   }
 
   Future<void> _purchase(SubscriptionPlan plan) async {
     // A tap on an old frame must never buy a replacement offer.
-    if (!_service.plans.contains(plan) ||
+    if (!identical(_selectedPlan(_service.plans), plan) ||
+        _checking ||
         !plan.hasBillingTerms ||
         !_loadedOnce ||
         _service.busy ||
@@ -157,6 +170,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _message = null;
       _restoreIntent = false;
       _purchaseIntent = true;
+      _retryPurchase = false;
+      _retryRestore = false;
     });
     final outcome = await _service.purchase(plan);
     _purchaseIntent = false;
@@ -165,6 +180,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         outcome.failure?.silent != true) {
       AppHaptics.error(context);
       setState(() {
+        _retryPurchase = true;
         _message =
             outcome.failure?.message ?? SubscriptionFailure.unknownMessage;
       });
@@ -172,10 +188,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _restore() async {
-    if (_service.busy) return;
+    if (_service.busy || _checking) return;
     setState(() {
       _message = null;
       _restoreIntent = true;
+      _retryRestore = false;
+      _retryPurchase = false;
     });
     final outcome = await _service.restore();
     if (!mounted || _confirmation != null) return;
@@ -192,6 +210,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         setState(() {
           _restoreIntent = false;
           if (outcome.failure?.silent != true) {
+            _retryRestore = true;
             _message = restoreOutcomeMessage(outcome);
           }
         });
@@ -203,10 +222,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _checkAccess() async {
-    if (_checking) return;
+    if (_checking || _service.busy) return;
     setState(() {
       _checking = true;
       _message = null;
+      _retryRestore = false;
     });
     try {
       await _service.refresh().timeout(
@@ -217,8 +237,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       if (mounted) {
         setState(() {
           _checking = false;
-          if (_service.entitlement == EntitlementState.unknown) {
+          if (_service.statusUnconfirmed) {
             _message = 'The store hasn’t confirmed your status yet. Please try again later.';
+          } else if (_service.entitlement == EntitlementState.pending) {
+            _message = 'Still waiting for your store to approve this purchase.';
           }
         });
       }
@@ -303,56 +325,71 @@ class _PaywallScreenState extends State<PaywallScreen> {
         final failure = _service.lastFailure?.kind;
         final currency =
             _choice?.currencyCode ?? widget.onboardingChoice?.currency;
-        final unavailable =
-            plans.isEmpty &&
-            failure == SubscriptionFailureKind.storeUnavailable;
         final canChoose =
             _service.entitlement == EntitlementState.inactive &&
             plans.isNotEmpty;
         final message = _message;
 
         return AyrePageScaffold(
-          title: 'Plans',
+          title: pending
+              ? 'Purchase pending'
+              : unknown
+              ? 'Checking subscription'
+              : loading
+              ? 'Checking prices'
+              : plans.isEmpty
+              ? 'Plans unavailable'
+              : _offerChanged
+              ? 'Offer changed'
+              : _retryPurchase
+              ? 'Purchase failed'
+              : 'Plans',
           children: [
-            const PlanBenefits(),
-            const SizedBox(height: AppSpace.lg),
             if (pending)
-              const PaywallNotice(
+              PaywallNotice(
                 glyph: AyreGlyph.delayed,
-                message:
-                    'Your purchase is awaiting approval. Your picks will '
-                    'appear on Home once the store confirms it.',
+                message: _checking ? 'Checking your purchase…' : message ?? 'Your picks will appear on Home once the store confirms your purchase.',
+                actionLabel: 'Check status',
+                actionBusy: _checking,
+                onAction: busy ? null : _checkAccess,
               )
             else if (unknown)
               PaywallNotice(
                 glyph: AyreGlyph.delayed,
-                message: _checking
+                message: _checking || (loading && message == null)
                     ? 'Checking your subscription…'
                     : message ??
                           'We couldn’t confirm your subscription. Check '
                               'again or restore your purchase before subscribing.',
-                actionLabel: 'Check again',
+                actionLabel: 'Check status',
+                actionBusy: _checking,
                 onAction: busy ? null : _checkAccess,
               )
-            else if (plans.isEmpty && loading)
+            else if (plans.isEmpty && !_loadedOnce)
               const _PlanSkeleton()
             else if (plans.isEmpty && currency != null && currency != 'INR')
               PaywallNotice(
-                message: 'We couldn’t load prices for your store.',
-                actionLabel: 'Check again',
+                message: loading
+                    ? 'Checking store prices…'
+                    : 'We couldn’t load prices for your store.',
+                actionLabel: 'Retry',
+                actionBusy: loading,
                 onAction: busy ? null : _loadPlans,
               )
             else if (plans.isEmpty)
               PlanPriceReference(
-                message: switch (failure) {
-                  SubscriptionFailureKind.storeUnavailable =>
-                    'Purchases aren’t available on this device.',
-                  SubscriptionFailureKind.offline =>
-                    'Connect to the internet to check store prices.',
-                  SubscriptionFailureKind.noProducts =>
-                    'The store has no plans available right now.',
-                  _ => 'We couldn’t confirm store prices.',
-                },
+                checking: loading,
+                message: loading
+                    ? 'Checking store prices…'
+                    : switch (failure) {
+                        SubscriptionFailureKind.storeUnavailable =>
+                          'Purchases aren’t available on this device.',
+                        SubscriptionFailureKind.offline =>
+                          'Connect to the internet to check store prices.',
+                        SubscriptionFailureKind.noProducts =>
+                          'The store has no plans available right now.',
+                        _ => 'We couldn’t confirm store prices.',
+                      },
                 onRetry: busy ? null : _loadPlans,
               )
             else
@@ -364,14 +401,27 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     : (plan) => setState(() {
                         _choice = plan;
                         _message = null;
+                        _offerChanged = false;
+                        _retryPurchase = false;
+                        _retryRestore = false;
                       }),
               ),
 
+            if (canChoose && _service.statusUnconfirmed && message == null) ...[
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                'Already subscribed? Restore purchases to check your store account first.',
+                style: AppTypo.hint(t),
+              ),
+            ],
             if (message != null && !unknown && !pending) ...[
               const SizedBox(height: AppSpace.sm),
-              PaywallNotice(message: message),
+              PaywallNotice(
+                message: message,
+                error: _retryPurchase || _retryRestore,
+              ),
             ],
-            if (canChoose && selected == null && !busy) ...[
+            if (canChoose && _offerChanged && !busy) ...[
               const SizedBox(height: AppSpace.sm),
               const PaywallNotice(
                 message: 'Your offer changed. Review the current prices and choose a plan again.',
@@ -382,7 +432,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
               BillingSummary(plan: selected),
               const SizedBox(height: AppSpace.s13),
               AyreButton(
-                label: selected.purchaseLabel.replaceFirst('/', '/\u2060'),
+                label: _retryPurchase
+                    ? 'Retry · ${selected.purchaseLabel}'
+                    : selected.purchaseLabel.replaceFirst('/', '/\u2060'),
                 busy: operation == SubscriptionOperation.purchasing,
                 onPressed: busy ? null : () => _purchase(selected),
               ),
@@ -393,19 +445,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
               style: AppTypo.hint(t),
               textAlign: TextAlign.center,
             ),
-            if (!canChoose && !loading) ...[
-              const SizedBox(height: AppSpace.sm),
-              AyreButton(
-                label: pending || unknown ? 'Done' : 'Continue for free',
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ],
-            if (!pending && !unavailable)
-              PaywallTextAction(
-                label: 'Restore purchases',
-                busy: operation == SubscriptionOperation.restoring,
-                onTap: busy ? null : _restore,
-              ),
+            const SizedBox(height: AppSpace.sm),
+            AyreButton(
+              label: 'Continue for free',
+              kind: AyreButtonKind.outline,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            PaywallTextAction(
+              label: _retryRestore ? 'Retry restore' : 'Restore purchases',
+              busy: operation == SubscriptionOperation.restoring,
+              onTap: busy ? null : _restore,
+            ),
+            const PlanBenefits(),
             const SizedBox(height: AppSpace.xs),
             const PaywallFooter(),
             if (widget.showSample) ...[

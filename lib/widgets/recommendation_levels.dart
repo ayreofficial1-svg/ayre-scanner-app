@@ -17,7 +17,20 @@ import 'responsive.dart';
 
 typedef _RangeText = ({String low, String high});
 
-/// Only the published bounds and stop are displayed on Home.
+/// A quoted midpoint can carry half-paise precision. Don't round a published
+/// input to the display precision used for calculated amounts.
+String recommendationPrice(num value, {int minimumDecimals = 0}) {
+  final raw = value.toString();
+  if (raw.contains('e') || raw.length > 21) return '₹$raw';
+  final point = raw.indexOf('.');
+  final places = point < 0 || value % 1 == 0 ? 0 : raw.length - point - 1;
+  final decimals = math.max(minimumDecimals, places == 1 ? 2 : places);
+  return '₹${formatPrice(value, decimals: decimals)}';
+}
+
+typedef RecommendationPrices = ({num entry, num target, num stop});
+
+/// Published price ranges and single-price picks share the same card.
 class RecommendationLevels extends StatelessWidget {
   const RecommendationLevels({
     super.key,
@@ -43,8 +56,8 @@ class RecommendationLevels extends StatelessWidget {
     _RangeText? format(SignalPriceRange? bounds) => bounds == null
         ? null
         : (
-            low: '₹${formatPrice(bounds.low, decimals: decimals)}',
-            high: '₹${formatPrice(bounds.high, decimals: decimals)}',
+            low: recommendationPrice(bounds.low, minimumDecimals: decimals),
+            high: recommendationPrice(bounds.high, minimumDecimals: decimals),
           );
 
     final entryText = format(entry);
@@ -84,15 +97,12 @@ class RecommendationLevels extends StatelessWidget {
             height: 1.22,
             letterSpacing: -.2,
           );
-          final styles = [
-            regular,
-            regular.copyWith(fontSize: 20),
-            regular.copyWith(fontSize: 18),
-          ];
+          final styles = [regular, regular.copyWith(fontSize: 20)];
           TextStyle? fittingStyle(double width) {
             for (final style in styles) {
               if (amounts.every(
-                (amount) => singleLineTextWidth(context, amount, style) <= width,
+                (amount) =>
+                    singleLineTextWidth(context, amount, style) <= width,
               )) {
                 return style;
               }
@@ -155,20 +165,18 @@ class RecommendationLevels extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(AppSpace.md),
                   child: Text(
-                    'Entry and target ranges unavailable',
+                    'Entry and target unavailable',
                     style: AppTypo.hint(t),
                     textAlign: TextAlign.center,
                   ),
                 ),
-              if (stop case final price?) ...[
-                if (amounts.isNotEmpty || showRanges)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: bands?.stopDivider ?? palette.stopDivider,
-                  ),
-                _StopFooter(price: price, bands: bands),
-              ],
+              if (amounts.isNotEmpty || showRanges)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: bands?.stopDivider ?? palette.stopDivider,
+                ),
+              _StopFooter(price: stop, bands: bands),
             ],
           );
         },
@@ -211,6 +219,8 @@ class _RangeCaption extends StatelessWidget {
     return Semantics(
       label: pair == null
           ? '$label unavailable'
+          : pair.low == pair.high
+          ? '$label, ${pair.low}'
           : '$label, ${pair.low} to ${pair.high}',
       excludeSemantics: true,
       child: Padding(
@@ -242,6 +252,8 @@ class _RangeCaption extends StatelessWidget {
             const SizedBox(height: AppSpace.sectionLabelBelow),
             if (pair == null)
               Text('Unavailable', style: connectorStyle)
+            else if (pair.low == pair.high)
+              price(pair.low)
             else if (stacked) ...[
               price(pair.low),
               Text('to', style: connectorStyle, textAlign: TextAlign.center),
@@ -270,14 +282,15 @@ class _RangeCaption extends StatelessWidget {
 class _StopFooter extends StatelessWidget {
   const _StopFooter({required this.price, required this.bands});
 
-  final num price;
+  final num? price;
   final RecommendationRangeStyle? bands;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ink = bands?.stopInk ?? t.negativeText;
-    final amount = '₹${formatPrice(price, decimals: price % 1 == 0 ? 0 : 2)}';
+    final value = price;
+    final amount = value == null ? 'Unavailable' : recommendationPrice(value);
 
     return Semantics(
       label: 'Stop loss, $amount',
@@ -318,7 +331,7 @@ class _StopFooter extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
                 style: AppTypo.levelPrice(t, color: ink).copyWith(
-                  fontSize: 18,
+                  fontSize: 21,
                   fontWeight: FontWeight.w700,
                   height: 1.22,
                   letterSpacing: -.2,
@@ -338,11 +351,13 @@ class RecommendationRiskReward extends StatefulWidget {
   const RecommendationRiskReward({
     super.key,
     required this.rewardRatio,
+    this.prices,
     this.interactive = true,
     this.animateDial = true,
   });
 
   final double rewardRatio;
+  final RecommendationPrices? prices;
   final bool interactive;
   final bool animateDial;
 
@@ -358,7 +373,7 @@ class RecommendationRiskReward extends StatefulWidget {
 }
 
 class _RiskRewardState extends State<RecommendationRiskReward> {
-  static const _title = 'Risk vs gain';
+  static const _title = 'Risk vs potential gain';
   bool _expanded = false;
   bool _opened = false;
 
@@ -379,6 +394,9 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
       'The needle marks the entry price. The drop from entry to the stop '
           'loss is the planned loss. The rise from entry to the target is '
           'the potential gain.',
+      if (widget.interactive)
+        'The candlesticks between Entry and Target are an illustration. '
+            'They don’t show this stock’s price history.',
       if (example.isFinite && example >= .005)
         'For example, with ₹100 at risk, you could gain about '
             '₹${formatPrice(example, decimals: example % 1 == 0 ? 0 : 2)} before costs.',
@@ -492,6 +510,7 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                 child: _opened || open
                     ? _RiskRewardDetails(
                         rewardRatio: widget.rewardRatio,
+                        prices: widget.prices,
                         gain: spokenGain,
                         animate: open && widget.animateDial && !reduced,
                       )
@@ -543,7 +562,7 @@ class _RiskRewardSummary extends StatelessWidget {
                   amountStyle,
                 );
                 final labelWidth = math.max(
-                  singleLineTextWidth(context, 'Gain', labelStyle),
+                  singleLineTextWidth(context, 'Potential gain', labelStyle),
                   singleLineTextWidth(context, 'Risk', labelStyle),
                 );
                 final stacked = gainWidth > half || labelWidth > half;
@@ -552,13 +571,11 @@ class _RiskRewardSummary extends StatelessWidget {
 
                 Widget amount(String label, String value, Color ink) {
                   final caption = Text(label, style: labelStyle);
-                  final figure = FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: AyreText(
-                      value,
-                      style: amountStyle.copyWith(color: ink),
-                      textDirection: TextDirection.ltr,
-                    ),
+                  final figure = AyreText(
+                    value,
+                    style: amountStyle.copyWith(color: ink),
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
                   );
                   if (inline) {
                     return Row(
@@ -576,7 +593,11 @@ class _RiskRewardSummary extends StatelessWidget {
                 }
 
                 final risk = amount('Risk', '₹1', palette.riskInk);
-                final reward = amount('Gain', gain, palette.rewardInk);
+                final reward = amount(
+                  'Potential gain',
+                  gain,
+                  palette.rewardInk,
+                );
                 if (stacked) {
                   return Column(
                     children: [
@@ -634,13 +655,27 @@ class _RiskRewardSummary extends StatelessWidget {
 class _RiskRewardDetails extends StatelessWidget {
   const _RiskRewardDetails({
     required this.rewardRatio,
+    required this.prices,
     required this.gain,
     required this.animate,
   });
 
   final double rewardRatio;
+  final RecommendationPrices? prices;
   final String gain;
   final bool animate;
+
+  String _priceBasis(RecommendationPrices quotes) {
+    String difference(num amount) => amount < .01 - 1e-10
+        ? 'less than ₹0.01'
+        : '₹${formatPrice(amount, decimals: amount % 1 == 0 ? 0 : 2)}';
+    final risk = difference(quotes.entry - quotes.stop);
+    final gain = difference(quotes.target - quotes.entry);
+    return 'Entry ${recommendationPrice(quotes.entry)} · '
+        'Target ${recommendationPrice(quotes.target)} · '
+        'Stop loss ${recommendationPrice(quotes.stop)}\n'
+        'Planned risk $risk · Potential gain $gain per share before costs.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -676,10 +711,23 @@ class _RiskRewardDetails extends StatelessWidget {
               AppSpace.sm,
               AppSpace.md,
             ),
-            child: AyreText(
-              'For every ₹1 you risk,\nyou could gain $gain.',
-              style: AppTypo.body(t).copyWith(fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
+            child: Column(
+              spacing: AppSpace.s8,
+              children: [
+                if (prices case final quotes?)
+                  AyreText(
+                    _priceBasis(quotes),
+                    style: AppTypo.bodyStrong(t),
+                    textAlign: TextAlign.center,
+                  ),
+                AyreText(
+                  'For every ₹1 you risk, you could gain $gain. '
+                  'This ratio doesn’t show the chance of success. '
+                  'Actual losses can exceed the planned risk.',
+                  style: AppTypo.body(t),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
         ],

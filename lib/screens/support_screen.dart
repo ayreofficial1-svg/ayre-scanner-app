@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../onboarding/onboarding_flow.dart';
 import '../services/device_info.dart';
@@ -7,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
+import '../widgets/device_action.dart';
 
 const String kSupportAddress = 'support@ayrescanner.app';
 
@@ -27,30 +27,45 @@ class SupportScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _copy(
-    BuildContext context,
-    String text,
-    String confirmation,
-  ) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(confirmation)),
-      snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return AyrePageScaffold(
       title: 'Help and support',
       children: [
+        AyreCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Email support', style: AppTypo.sectionTitle(t)),
+              const SizedBox(height: AppSpace.xs),
+              SelectableText(kSupportAddress, style: AppTypo.reading(t)),
+              const SizedBox(height: AppSpace.s13),
+              DeviceAction.copy(
+                kSupportAddress,
+                selectable: true,
+                builder: (invoke, busy) => AyreButton(
+                  label: 'Copy email address',
+                  glyph: AyreGlyph.copy,
+                  busy: busy,
+                  onPressed: busy ? null : invoke,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.s13),
         Text(
-          'Write to the team with what you were doing and what you expected '
-          'instead. Including the app version below helps us fix it faster.',
+          'Tell us what you were doing, what happened and what you expected.',
           style: AppTypo.reading(t),
         ),
+        if (DeviceInfo.version?.trim().isNotEmpty == true) ...[
+          const SizedBox(height: AppSpace.xs),
+          AyreText(
+            'App version ${DeviceInfo.versionLabel}',
+            style: AppTypo.hint(t),
+          ),
+        ],
         const SizedBox(height: AppSpace.sectionGap),
         const SectionLabel(label: 'Getting started', eyebrow: true),
         RowGroup(
@@ -65,6 +80,13 @@ class SupportScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (onPreviewTutorial != null)
+              SettingRow(
+                glyph: AyreGlyph.play,
+                title: 'App tutorial',
+                subtitle: 'Try a sample alert and explore the four tabs.',
+                onTap: onPreviewTutorial,
+              ),
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
@@ -76,42 +98,6 @@ class SupportScreen extends StatelessWidget {
               title: 'Replay onboarding',
               subtitle: 'Preview all four pages and compare prices. No account changes.',
               onTap: () => _previewOnboarding(context),
-            ),
-            if (onPreviewTutorial != null)
-              SettingRow(
-                glyph: AyreGlyph.play,
-                title: 'App tutorial',
-                subtitle: 'Try a sample alert and explore the four tabs.',
-                onTap: onPreviewTutorial,
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Contact', eyebrow: true),
-        RowGroup(
-          children: [
-            SettingRow(
-              glyph: AyreGlyph.mail,
-              title: kSupportAddress,
-              subtitle: 'Tap to copy the support address',
-              trailing: AyreIcon(
-                AyreGlyph.copy,
-                size: 16,
-                color: t.foregroundMuted,
-              ),
-              onTap: () => _copy(context, kSupportAddress, 'Address copied'),
-            ),
-            SettingRow(
-              glyph: AyreGlyph.about,
-              title: 'Version',
-              subtitle: '${DeviceInfo.versionLabel} · Tap to copy',
-              trailing: AyreIcon(
-                AyreGlyph.copy,
-                size: 16,
-                color: t.foregroundMuted,
-              ),
-              onTap: () =>
-                  _copy(context, DeviceInfo.versionLabel, 'Version copied'),
             ),
           ],
         ),

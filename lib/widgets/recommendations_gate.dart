@@ -83,30 +83,23 @@ class _AccessPlaceholder extends StatelessWidget {
   const _AccessPlaceholder();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Checking access to recommendations',
-    liveRegion: true,
-    child: const SkeletonGroup(
-      child: AyreCard(
-        padding: EdgeInsets.all(AppSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SkeletonBlock(width: 162, height: 20),
-            SizedBox(height: AppSpace.xs),
-            SkeletonBlock(),
-            SizedBox(height: AppSpace.xs),
-            SkeletonBlock(width: 188),
-            SizedBox(height: AppSpace.s13),
-            SkeletonBlock(height: 102, radius: AppRadius.control),
-            SizedBox(height: AppSpace.s13),
-            SkeletonBlock(
-              height: AppShape.controlHeight,
-              radius: AppRadius.control,
-            ),
-          ],
+  Widget build(BuildContext context) => AyreCard(
+    padding: const EdgeInsets.all(AppSpace.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'Checking access…',
+            style: AppTypo.bodyStrong(context.tokens),
+          ),
         ),
-      ),
+        const SizedBox(height: AppSpace.s13),
+        const SkeletonGroup(
+          child: SkeletonBlock(height: 102, radius: AppRadius.control),
+        ),
+      ],
     ),
   );
 }

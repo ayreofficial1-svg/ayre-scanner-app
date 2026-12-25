@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import '../legal/legal_config.dart';
 import '../legal/legal_content.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ayre_components.dart';
+import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_page_header.dart';
+import '../widgets/ayre_sheet.dart';
+import '../widgets/responsive.dart';
 
 /// Renders any [LegalDocument] in the app's standard pushed-screen layout.
 ///
@@ -31,14 +35,67 @@ class LegalDocumentScreen extends StatelessWidget {
 }
 
 /// The scrollable content of a [LegalDocument], reusable inside other screens.
-class LegalDocumentBody extends StatelessWidget {
+class LegalDocumentBody extends StatefulWidget {
   const LegalDocumentBody({super.key, required this.document});
 
   final LegalDocument document;
 
   @override
+  State<LegalDocumentBody> createState() => _LegalDocumentBodyState();
+}
+
+class _LegalDocumentBodyState extends State<LegalDocumentBody> {
+  LegalDocument get document => widget.document;
+  final _anchors = <(int, int), GlobalKey>{};
+
+  GlobalKey _anchor(int section, [int rule = -1]) =>
+      _anchors.putIfAbsent((section, rule), () => GlobalKey());
+
+  // Named sections in policies and individual numbered rules in the MITC.
+  Map<GlobalKey, String> _contents() => {
+    for (final (i, section) in document.sections.indexed)
+      if (section.heading != null)
+        _anchor(i): section.heading!
+      else
+        for (final (j, rule) in section.bullets.indexed)
+          _anchor(i, j): textPreview(rule, words: 9),
+  };
+
+  Future<void> _jump(Map<GlobalKey, String> contents) async {
+    final key = await showAyreSheet<GlobalKey>(
+      context: context,
+      builder: (sheetContext) => AyreSheet(
+        title: 'Jump to section',
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final entry in contents.entries)
+              SettingRow(
+                glyph: AyreGlyph.document,
+                title: entry.value,
+                onTap: () => Navigator.of(sheetContext).pop(entry.key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final destination = key?.currentContext;
+    if (destination == null) return;
+    if (!destination.mounted) return;
+    await Scrollable.ensureVisible(
+      destination,
+      alignment: 0.04,
+      duration: MediaQuery.disableAnimationsOf(destination)
+          ? Duration.zero
+          : AppMotion.pageTransition,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final contents = _contents();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -55,25 +112,38 @@ class LegalDocumentBody extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('In short', style: AppTypo.bodyStrong(t)),
+                  child: Text('In short', style: AppTypo.sectionHeading(t)),
                 ),
                 const SizedBox(height: AppSpace.xs),
-                AyreText(summary, selectable: true, style: AppTypo.body(t)),
+                AyreText(summary, selectable: true, style: AppTypo.reading(t)),
               ],
             ),
           ),
           const SizedBox(height: AppSpace.s21),
         ],
         if (document.showLastUpdated)
-          AyreText('Last updated: $kLegalLastUpdated', style: AppTypo.caption(t)),
+          AyreText(
+            'Last updated: $kLegalLastUpdated',
+            style: AppTypo.caption(t),
+          ),
+        if (contents.length > 3) ...[
+          const SizedBox(height: AppSpace.s13),
+          AyreButton(
+            label: 'Jump to section',
+            glyph: AyreGlyph.document,
+            kind: AyreButtonKind.outline,
+            onPressed: () => _jump(contents),
+          ),
+        ],
         if (document.intro != null) ...[
           const SizedBox(height: AppSpace.md),
           AyreText(document.intro!, selectable: true, style: AppTypo.reading(t)),
         ],
-        for (final section in document.sections) ...[
+        for (final (i, section) in document.sections.indexed) ...[
           const SizedBox(height: AppSpace.s21),
           if (section.heading != null) ...[
             Semantics(
+              key: _anchor(i),
               header: true,
               child: AyreText(section.heading!, style: AppTypo.sectionTitle(t)),
             ),
@@ -87,7 +157,7 @@ class LegalDocumentBody extends StatelessWidget {
             const SizedBox(height: AppSpace.s13),
           for (final (index, b) in section.bullets.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpace.sm),
-            _Bullet(text: b),
+            _Bullet(key: _anchor(i, index), text: b),
           ],
           for (final (index, p) in section.closing.indexed) ...[
             if (index > 0 || section.paragraphs.isNotEmpty || section.bullets.isNotEmpty)
@@ -101,24 +171,36 @@ class LegalDocumentBody extends StatelessWidget {
 }
 
 class _Bullet extends StatelessWidget {
-  const _Bullet({required this.text});
+  const _Bullet({super.key, required this.text});
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    // Numbered items (MITC) already carry their own number.
-    final numbered = RegExp(r'^\d+\. ').hasMatch(text);
+    final number = RegExp(r'^(\d+\.)\s+').firstMatch(text);
+    final style = AppTypo.reading(t);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!numbered)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
-            child: Text('•', style: AppTypo.reading(t)),
+        SizedBox(
+          width: number == null
+              ? AppSpace.sm
+              : singleLineTextWidth(context, '99.', style),
+          child: Text(
+            number?[1] ?? '•',
+            textAlign: TextAlign.end,
+            style: style,
           ),
-        Expanded(child: AyreText(text, selectable: true, style: AppTypo.reading(t))),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: AyreText(
+            text.substring(number?.end ?? 0),
+            selectable: true,
+            style: style,
+          ),
+        ),
       ],
     );
   }

@@ -302,6 +302,7 @@ class _TutorialState extends State<_Tutorial>
                               ).animate(_in),
                               child: _CoachCard(
                                 chapter: _chapter,
+                                showSpot: spot != null,
                                 reveal: _in,
                                 next: next,
                                 back: index == 0 ? null : back,
@@ -381,6 +382,7 @@ _Placement _place(Rect bounds, Rect? target) {
 class _CoachCard extends StatelessWidget {
   const _CoachCard({
     required this.chapter,
+    required this.showSpot,
     required this.reveal,
     required this.next,
     required this.back,
@@ -388,6 +390,7 @@ class _CoachCard extends StatelessWidget {
   });
 
   final _Chapter chapter;
+  final bool showSpot;
   final Animation<double> reveal;
   final VoidCallback next;
   final VoidCallback? back;
@@ -402,6 +405,7 @@ class _CoachCard extends StatelessWidget {
     final example = '${sample.name}’s target changed from ₹115 '
         'to ₹${sample.exitPrice}.';
     final isAlert = chapter == _Chapter.alerts;
+    final useSample = chapter == _Chapter.home && !showSpot;
     final wideText = MediaQuery.textScalerOf(context).scale(15) > 20;
     final compact = MediaQuery.sizeOf(context).height < 450;
 
@@ -455,14 +459,16 @@ class _CoachCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Close tutorial',
-                  constraints: const BoxConstraints.tightFor(
-                    width: AppSpace.minTarget,
-                    height: AppSpace.minTarget,
+                Flexible(
+                  flex: 3,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.square(AppSpace.minTarget),
+                      foregroundColor: t.link,
+                    ),
+                    onPressed: close,
+                    child: const Text('Skip'),
                   ),
-                  onPressed: close,
-                  icon: AyreIcon(AyreGlyph.close, color: t.foregroundMuted),
                 ),
               ],
             ),
@@ -492,7 +498,13 @@ class _CoachCard extends StatelessWidget {
                   ],
                 ),
               ),
-            AyreText(chapter.body, style: AppTypo.reading(t)),
+            AyreText(
+              useSample
+                  ? 'On Home, subscribers can see the analyst’s stock picks and reasons. '
+                      'Open the sample below to see an update.'
+                  : chapter.body,
+              style: AppTypo.reading(t),
+            ),
             Row(
               children: [
                 if (back != null) ...[
@@ -509,7 +521,7 @@ class _CoachCard extends StatelessWidget {
                 ],
                 Expanded(
                   child: AyreButton(
-                    label: chapter.action,
+                    label: useSample ? 'Show sample alert' : chapter.action,
                     glyph: wideText ? null : chapter.icon,
                     onPressed: next,
                   ),

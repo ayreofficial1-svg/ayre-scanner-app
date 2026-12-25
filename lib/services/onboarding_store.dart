@@ -26,6 +26,17 @@ class OnboardingStore extends ChangeNotifier {
 
   // One-shot, never written to preferences.
   PlanChoice? _plan;
+  bool _restoreRequested = false;
+
+  // Only route to the signed-in controls. The store operation still requires
+  // an explicit tap on Restore purchases for that account.
+  void requestRestore() => _restoreRequested = true;
+
+  bool takeRestoreRequest() {
+    final requested = _restoreRequested;
+    _restoreRequested = false;
+    return requested;
+  }
 
   // Inline registration publishes signedIn before its Future returns. Keep
   // just the two choices in memory until that event, never the form values.

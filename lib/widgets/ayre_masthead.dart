@@ -99,7 +99,10 @@ class AyreMasthead extends StatelessWidget {
       (true, false) => (34.0, AppSpace.xxs, AppShape.tabMastDiagonal),
       (false, _) => (contentTop, AppSpace.s13, AppShape.mastDiagonal),
     };
-    final topPad = math.max(minimumTopPad, targetTop - top);
+    final shortTab = _tab && MediaQuery.sizeOf(context).height < 480;
+    final topPad = shortTab
+        ? minimumTopPad
+        : math.max(minimumTopPad, targetTop - top);
     final resolved =
         padding ?? EdgeInsetsDirectional.fromSTEB(gutter, topPad, gutter, 0);
 
@@ -121,9 +124,16 @@ class AyreMasthead extends StatelessWidget {
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: _tab && !home
-                    ? math.max(height - overlap, top + kToolbarHeight + AppSpace.s8)
-                    : height - overlap + math.max(0.0, top + topPad - targetTop),
+                minHeight: shortTab
+                    ? top + kToolbarHeight + AppSpace.s8
+                    : _tab && !home
+                    ? math.max(
+                        height - overlap,
+                        top + kToolbarHeight + AppSpace.s8,
+                      )
+                    : height -
+                          overlap +
+                          math.max(0.0, top + topPad - targetTop),
               ),
               child: Padding(
                 padding: EdgeInsets.only(
@@ -308,8 +318,10 @@ class MastIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final p = palette ?? tone.paletteOf(t);
+    // Blend against the solid mast colour once. The watermark underneath
+    // the Home bell must never show through the plate, even when disabled.
     final plateColor = filled
-        ? Color.alphaBlend(p.ink.withValues(alpha: 0.16), p.fill)
+        ? Color.alphaBlend(p.ink.withValues(alpha: 0.16), p.fill.withAlpha(255))
         : p.glass;
     return Semantics(
       button: true,
@@ -332,7 +344,7 @@ class MastIconButton extends StatelessWidget {
                 height: AppShape.iconTileSize,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: onTap == null ? p.glass : plateColor,
+                  color: plateColor,
                   borderRadius: AppShape.field,
                 ),
                 child: IconTheme.merge(

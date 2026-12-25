@@ -84,13 +84,20 @@ List<LessonPage> lessonPages(Lesson lesson) {
     }
     if (pages.isNotEmpty) {
       final last = pages.last;
-      if (pages.length > 1 &&
-          (last.id == 'takeaway' ||
-              last.blocks.any((b) => b.kind == BlockKind.takeaway))) {
+      final hasTakeaway = last.blocks.any(
+        (b) => b.kind == BlockKind.takeaway && b.body.trim().isNotEmpty,
+      );
+      if (pages.length > 1 && (last.id == 'takeaway' || hasTakeaway)) {
         pages[pages.length - 1] = LessonPage(
           last.id,
           last.label,
-          [...last.blocks, ...sourceLinks],
+          [
+            ...last.blocks,
+            // Appending preserves storage keys for unnamed interactive blocks.
+            if (!hasTakeaway && lesson.summary.trim().isNotEmpty)
+              LessonBlock(kind: BlockKind.takeaway, body: lesson.summary),
+            ...sourceLinks,
+          ],
           heroKey: last.heroKey,
           simple: last.simple,
           deeper: last.deeper,
@@ -228,9 +235,11 @@ List<LessonPage> lessonPages(Lesson lesson) {
     if (pitfalls.isNotEmpty)
       LessonPage('pitfall', 'What to watch for', pitfalls),
     LessonPage('takeaway', 'Recap', [
-      if (takeaway.isEmpty)
-        LessonBlock(kind: BlockKind.takeaway, body: lesson.summary),
       ...takeaway,
+      if (!takeaway.any(
+        (b) => b.kind == BlockKind.takeaway && b.body.trim().isNotEmpty,
+      ))
+        LessonBlock(kind: BlockKind.takeaway, body: lesson.summary),
       ...sourceLinks,
     ]),
   ];

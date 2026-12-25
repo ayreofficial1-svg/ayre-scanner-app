@@ -77,7 +77,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       children: [
         Text(
           'Delete your account?',
-          style: AppTypo.sectionTitle(t, color: t.warningInk),
+          style: AppTypo.sectionTitle(t, color: t.negativeText),
         ),
         const SizedBox(height: AppSpace.sm),
         AyreText(
@@ -100,13 +100,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               subtitle: 'Saved alerts are cleared from this phone.',
             ),
             _Consequence(
-              glyph: AyreGlyph.lock,
-              title: 'Your subscription is not cancelled',
-              subtitle:
-                  'A subscription bought through the store keeps going until '
-                  'you cancel it there.',
-            ),
-            _Consequence(
               glyph: AyreGlyph.close,
               title: 'This can’t be undone',
               subtitle:
@@ -116,6 +109,25 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ],
         ),
         const SizedBox(height: AppSpace.xl),
+        AyreCard(
+          color: t.warningSoft,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Store billing continues',
+                style: AppTypo.rowLabel(t, color: t.warningInk),
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              Text(
+                'Deleting your account won’t cancel a subscription. '
+                'Cancel it in your app store to stop future charges.',
+                style: AppTypo.body(t),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.s13),
         AuthField(
           label: 'Confirm your password',
           controller: _password,

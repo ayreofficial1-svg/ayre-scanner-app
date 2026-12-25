@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../learning/contextual_learning.dart';
 import '../learning/learn_art.dart';
@@ -18,6 +17,7 @@ import '../widgets/ayre_components.dart';
 import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_icons.dart';
 import '../widgets/ayre_tab_scroll.dart';
+import '../widgets/device_action.dart';
 import '../widgets/first_use_tip.dart';
 import '../widgets/responsive.dart';
 import '../widgets/state_views.dart' show AyreBusyIndicator;
@@ -94,7 +94,7 @@ class _LearnTabState extends State<LearnTab> {
     final c = LearnColors.of(context);
     final done = library.articles.where(library.explored).toList();
     final paths = library.collections.where((s) => s.order.isNotEmpty);
-    const readingWidth = 760.0;
+    const readingWidth = AppBreakpoints.contentMaxWidth;
     final mast = context.tokens.mastLearn;
     final next = _section == _Section.paths && library.hydrated
         ? library.upNext
@@ -199,15 +199,11 @@ class _LearnTabState extends State<LearnTab> {
         if (library.delayed)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('Showing offline lessons. Pull down to refresh.', style: c.meta),
+            child: Text(
+              'Showing offline lessons. Pull down to refresh.',
+              style: c.meta,
+            ),
           ),
-        const SizedBox(height: 16),
-        LearnRow(
-          title: 'About Investee Learn',
-          subtitle: 'Research and market risks',
-          leading: AyreIcon(AyreGlyph.about, color: c.forest),
-          onTap: () => showLearnPage(context, const _AboutLearn()),
-        ),
       ],
     );
   }
@@ -224,7 +220,7 @@ class _LearnTabState extends State<LearnTab> {
 
     return [
       Text('Exercises', style: c.sectionTitle),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       tool(
         'Flashcards',
         'Review due cards or choose a lesson',
@@ -270,8 +266,15 @@ class _LearnTabState extends State<LearnTab> {
   List<Widget> _guides(BuildContext context) {
     final c = LearnColors.of(context);
     return [
-      Text('Investee guides', style: c.sectionTitle),
-      const SizedBox(height: 6),
+      Text('Terms and definitions', style: c.sectionTitle),
+      const SizedBox(height: 8),
+      LearnRow(
+        title: 'Glossary',
+        subtitle: 'Find a term or abbreviation',
+        leading: const _SymbolTile(AyreGlyph.learn),
+        onTap: () => showLearnPage(context, const GlossaryScreen()),
+      ),
+      const LearnHeading('Investee guides'),
       for (final (topic, icon, detail) in const [
         (LearnContext.recommendations, AyreGlyph.document, 'Explore a sample card'),
         (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
@@ -284,11 +287,12 @@ class _LearnTabState extends State<LearnTab> {
           leading: _SymbolTile(icon),
           onTap: () => showLearnGuide(context, topic),
         ),
+      const LearnHeading('About Learn'),
       LearnRow(
-        title: 'Glossary',
-        subtitle: 'Find a term or abbreviation',
-        leading: const _SymbolTile(AyreGlyph.learn),
-        onTap: () => showLearnPage(context, const GlossaryScreen()),
+        title: 'About Investee Learn',
+        subtitle: 'Research and market risks',
+        leading: const _SymbolTile(AyreGlyph.about),
+        onTap: () => showLearnPage(context, const _AboutLearn()),
       ),
     ];
   }
@@ -527,26 +531,19 @@ class _PathCardContent extends StatelessWidget {
                       const SizedBox(height: 4),
                       AyreText(detail, style: c.meta),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                minHeight: 5,
-                                value: total == 0 ? 0 : done / total,
-                                backgroundColor: c.raised,
-                                color: c.progress,
-                                semanticsLabel:
-                                    'Path progress, $done of $total ${total == 1 ? 'lesson' : 'lessons'} complete',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          ExcludeSemantics(
-                            child: AyreText('$done/$total', style: c.meta),
-                          ),
-                        ],
+                      ExcludeSemantics(
+                        child: LinearProgressIndicator(
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(4),
+                          value: total == 0 ? 0 : done / total,
+                          backgroundColor: c.raised,
+                          color: c.progress,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      AyreText(
+                        '$done of $total ${total == 1 ? 'lesson' : 'lessons'} complete',
+                        style: c.meta,
                       ),
                     ],
                   ),
@@ -600,22 +597,6 @@ class _AboutLearn extends StatelessWidget {
     ),
   ];
 
-  Future<void> _open(BuildContext context, String url) async {
-    try {
-      if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
-        return;
-      }
-    } catch (_) {
-      // The device may not have a browser available.
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Couldn’t open this source.')),
-        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
@@ -661,10 +642,14 @@ class _AboutLearn extends StatelessWidget {
           ),
           const LearnHeading('Sources'),
           for (final (title, url) in _sources)
-            LearnRow(
-              title: title,
-              trailing: AyreIcon(AyreGlyph.external, color: c.link),
-              onTap: () => _open(context, url),
+            DeviceAction.link(
+              Uri.parse(url),
+              builder: (invoke, _) => LearnRow(
+                title: title,
+                external: true,
+                trailing: AyreIcon(AyreGlyph.external, color: c.link),
+                onTap: invoke,
+              ),
             ),
         ],
       ),

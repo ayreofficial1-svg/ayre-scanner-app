@@ -14,8 +14,7 @@ import '../widgets/ayre_masthead.dart';
 import '../widgets/ayre_sheet.dart';
 import '../widgets/ayre_tab_scroll.dart';
 import '../widgets/busy_indicator.dart';
-import '../widgets/verification_banner.dart'
-    show resendVerification, checkVerification, verifiedEmailLabel;
+import '../widgets/verification_banner.dart' show showVerificationActions;
 import 'edit_profile_screen.dart';
 import 'faq_screen.dart';
 import 'grievance_screen.dart';
@@ -134,48 +133,20 @@ class _ProfileTabState extends State<ProfileTab> {
           listenable: Listenable.merge([auth.user, verification]),
           builder: (context, _) {
             final user = auth.currentUser;
-            if (user == null || user.emailVerified) {
+            if (user == null ||
+                user.emailVerified ||
+                verification.bannerVisible) {
               return const SizedBox.shrink();
             }
-            final resendTitle = verification.sending
-                ? 'Sending…'
-                : (verification.cooldown > 0
-                      ? 'Resend in ${verification.cooldown}s'
-                      : 'Resend email');
             return Padding(
               padding: const EdgeInsets.only(top: AppSpace.s13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: RowGroup(
                 children: [
-                  const SectionLabel(
-                    label: 'Verify your email',
-                    subtitle: 'You can keep using the app while you wait.',
-                    info:
-                        'Open the link we emailed you, then tap the button below.',
-                  ),
-                  RowGroup(
-                    children: [
-                      SettingRow(
-                        glyph: AyreGlyph.mail,
-                        title: resendTitle,
-                        subtitle: 'Sends a new link to your inbox',
-                        enabled: verification.canResend,
-                        onTap: verification.canResend
-                            ? () => resendVerification(context)
-                            : null,
-                      ),
-                      SettingRow(
-                        glyph: AyreGlyph.check,
-                        title: verification.checking
-                            ? 'Checking…'
-                            : verifiedEmailLabel,
-                        subtitle: 'Tap after opening the link',
-                        enabled: !verification.checking,
-                        onTap: verification.checking
-                            ? null
-                            : () => checkVerification(context),
-                      ),
-                    ],
+                  SettingRow(
+                    glyph: AyreGlyph.mail,
+                    title: 'Verify your email',
+                    subtitle: 'Resend the link or confirm you’ve opened it.',
+                    onTap: () => showVerificationActions(context),
                   ),
                 ],
               ),
@@ -193,7 +164,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 SettingRow(
                   glyph: AyreGlyph.bell,
                   title: 'Alert history',
-                  subtitle: 'Recommendations and updates',
+                  subtitle: 'Alerts saved on this device',
                   status: unread ? 'New' : null,
                   trailing: unread
                       ? const AyreChip(label: 'New', tone: ChipTone.badge)
@@ -308,41 +279,65 @@ class _IdentityCard extends StatelessWidget {
         onTap: onTap,
         strongShadow: true,
         notch: true,
-        child: Row(
-          children: [
-            AyreAvatar(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth < 300 ||
+                MediaQuery.textScalerOf(context).scale(15) > 19;
+            final avatar = AyreAvatar(
               initials: initialsFor(name),
-              size: 55,
+              size: compact ? 44 : 55,
               fontSize: 17,
               square: true,
-            ),
-            const SizedBox(width: AppSpace.s13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AyreText(name, style: AppTypo.cardTitle(t)),
-                  if (email != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    AyreText(email!, style: AppTypo.caption(t)),
-                  ],
-                  if (verified != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    AyreChip(
-                      label: verified! ? 'Verified' : 'Unverified',
-                      tone: verified! ? ChipTone.success : ChipTone.attention,
-                      glyph: verified! ? AyreGlyph.check : null,
-                    ),
-                  ],
+            );
+            final details = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AyreText(name, style: AppTypo.cardTitle(t)),
+                if (email != null) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  AyreText(
+                    email!,
+                    style: AppTypo.body(t, color: t.foregroundMuted),
+                  ),
                 ],
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: AppSpace.s8),
-              AyreIcon(AyreGlyph.forward, size: 18, color: t.foregroundMuted),
-            ],
-          ],
+                if (verified != null) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  AyreChip(
+                    label: verified! ? 'Verified' : 'Unverified',
+                    tone: verified! ? ChipTone.brand : ChipTone.attention,
+                    glyph: verified! ? AyreGlyph.check : null,
+                  ),
+                ],
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    avatar,
+                    if (compact)
+                      const Spacer()
+                    else ...[
+                      const SizedBox(width: AppSpace.s13),
+                      Expanded(child: details),
+                    ],
+                    if (onTap != null) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      AyreIcon(
+                        AyreGlyph.edit,
+                        size: 18,
+                        color: t.foregroundMuted,
+                      ),
+                    ],
+                  ],
+                ),
+                if (compact) ...[const SizedBox(height: AppSpace.xs), details],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -372,7 +367,6 @@ class _SignOutSheet extends StatelessWidget {
           const SizedBox(height: AppSpace.s13),
           AyreButton(
             label: 'Sign out',
-            kind: AyreButtonKind.destructive,
             onPressed: () => Navigator.of(context).pop(true),
           ),
         ],

@@ -10,7 +10,7 @@ import '../widgets/ayre_components.dart';
 import 'onboarding_plans.dart';
 import 'plan_choice.dart';
 
-enum OnboardingExit { createAccount, signIn }
+enum OnboardingExit { createAccount, signIn, restore }
 
 /// The fourth page opens on the comparison. Registration is a reversible
 /// detail view of that choice, with its own scroll position and focus scope.
@@ -21,6 +21,7 @@ class OnboardingStart extends StatefulWidget {
     required this.checkingOffer,
     required this.accountOpen,
     required this.onContinue,
+    this.onRestore,
     required this.onBack,
     required this.onRegister,
   });
@@ -29,6 +30,7 @@ class OnboardingStart extends StatefulWidget {
   final bool checkingOffer;
   final bool accountOpen;
   final VoidCallback onContinue;
+  final VoidCallback? onRestore;
   final VoidCallback onBack;
   final void Function(SubmitRegistration, PlanChoice?, bool) onRegister;
 
@@ -66,6 +68,19 @@ class _OnboardingStartState extends State<OnboardingStart>
     setState(() => _alerts = value);
   }
 
+  void _register(SubmitRegistration submit, PlanChoice? choice) {
+    // The store can refresh between the form's last build and the tap.
+    if (_choice != choice) return;
+    if (!widget.preview && choice != null) {
+      final store = SubscriptionService.instance;
+      if (store.busy || matchChoice(store.plans, choice) == null) {
+        widget.onBack();
+        return;
+      }
+    }
+    widget.onRegister(submit, choice, choice != null && _alerts);
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -86,12 +101,19 @@ class _OnboardingStartState extends State<OnboardingStart>
     final choice = _choice;
     final selected = choice == null ? null : matchChoice(plans, choice);
     final offers = {
-      for (final term in PlanTerm.values) term: term.from(plans, preferred: selected),
+      for (final term in PlanTerm.values)
+        term: term.from(plans, preferred: selected),
     };
-    final changed = choice != null && selected == null;
-    final canProceed = choice == null || (!changed && !loading);
-    final reveal = widget.accountOpen && !MediaQuery.disableAnimationsOf(context);
-    final direction = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
+    final changed =
+        choice != null &&
+        selected == null &&
+        offers.values.any((plan) => plan != null);
+    final canProceed = choice == null || (selected != null && !loading);
+    final reveal =
+        widget.accountOpen && !MediaQuery.disableAnimationsOf(context);
+    final direction = Directionality.of(context) == TextDirection.ltr
+        ? 1.0
+        : -1.0;
 
     // Do not build any fields until Continue. Retain the draft in memory
     // when the user returns to compare terms or reread a chapter.
@@ -112,6 +134,8 @@ class _OnboardingStartState extends State<OnboardingStart>
               onRetry: store?.loadPlans,
               onSelected: _select,
               onContinue: canProceed ? widget.onContinue : null,
+              onContinueFree: widget.onContinue,
+              onRestore: widget.preview ? null : widget.onRestore,
             ),
           ),
         ),
@@ -130,7 +154,13 @@ class _OnboardingStartState extends State<OnboardingStart>
                   offset: Offset(reveal ? direction * dx : 0, 0),
                   child: child,
                 ),
-                child: _account(context, canProceed, selected),
+                child: _account(
+                  context,
+                  canProceed,
+                  selected,
+                  loading: loading,
+                  changed: changed,
+                ),
               ),
             ),
           ),
@@ -138,7 +168,13 @@ class _OnboardingStartState extends State<OnboardingStart>
     );
   }
 
-  Widget _account(BuildContext context, bool canProceed, SubscriptionPlan? selected) {
+  Widget _account(
+    BuildContext context,
+    bool canProceed,
+    SubscriptionPlan? selected, {
+    required bool loading,
+    required bool changed,
+  }) {
     final t = context.tokens;
     final choice = _choice;
     return SafeArea(
@@ -164,13 +200,22 @@ class _OnboardingStartState extends State<OnboardingStart>
                   ),
                 ),
                 const SizedBox(height: AppSpace.sm),
-                Text(
-                  choice == null
-                      ? 'Free · No payment required'
-                      : '${choice.term.title} · ${choice.offer}',
-                  style: AppTypo.rowLabel(t),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    choice == null
+                        ? 'Free · No payment required'
+                        : loading
+                        ? 'Checking store prices…'
+                        : changed
+                        ? 'Your offer changed. Review the new terms before signing up.'
+                        : selected == null
+                        ? 'Store prices unavailable. Use Change plan to retry or join for free.'
+                        : '${choice.term.title} · ${choice.offer}',
+                    style: AppTypo.rowLabel(t),
+                  ),
                 ),
-                if (widget.preview || choice != null) ...[
+                if (widget.preview || selected != null && canProceed) ...[
                   const SizedBox(height: AppSpace.xxs),
                   Text(
                     widget.preview
@@ -189,7 +234,8 @@ class _OnboardingStartState extends State<OnboardingStart>
                       foregroundColor: t.link,
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(48, 48),
-                      textStyle: AppTypo.rowLabel(t),
+                      textStyle: AppTypo.rowLabel(t)
+                          .copyWith(decoration: TextDecoration.underline),
                     ),
                     onPressed: widget.onBack,
                     child: const Text('Change plan'),
@@ -226,7 +272,7 @@ class _OnboardingStartState extends State<OnboardingStart>
                         ),
                         const SizedBox(height: AppSpace.sm),
                       ],
-                      if (!canProceed && !busy) ...[
+                      if (changed && !loading && !busy) ...[
                         Semantics(
                           liveRegion: true,
                           child: Text(
@@ -245,11 +291,7 @@ class _OnboardingStartState extends State<OnboardingStart>
                         busy: busy,
                         onPressed: busy || !canProceed
                             ? null
-                            : () => widget.onRegister(
-                                submit,
-                                choice,
-                                choice != null && _alerts,
-                              ),
+                            : () => _register(submit, choice),
                       ),
                     ],
                   ),

@@ -109,7 +109,7 @@ class _NoticeGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     String timeLabel(DateTime timestamp) => isToday
         ? formatClockShort(timestamp)
-        : formatDisplayDate(timestamp.toLocal());
+        : '${formatDisplayDate(timestamp.toLocal())} · ${formatClockShort(timestamp)}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,9 +141,17 @@ class _NoticeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final isExit = notice.kind == NoticeKind.exit;
-    final title = isExit
-        ? NotificationCopy.exitTitle(NotificationCopy.exitStock(notice.title))
-        : notice.title;
+    final title = switch (notice.kind) {
+      NoticeKind.signal ||
+      NoticeKind.revised => NotificationCopy.savedSignalTitle(
+        notice.title,
+        revised: notice.kind == NoticeKind.revised,
+      ),
+      NoticeKind.exit => NotificationCopy.exitTitle(
+        NotificationCopy.exitStock(notice.title),
+      ),
+      NoticeKind.general => notice.title,
+    };
     final body = isExit ? NotificationCopy.exitBody(notice.body) : notice.body;
     final glyph = switch (notice.kind) {
       NoticeKind.signal || NoticeKind.general => AyreGlyph.bell,
@@ -174,24 +182,7 @@ class _NoticeRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.xxs,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    AyreText(title, style: AppTypo.rowLabel(t)),
-                    AyreText(
-                      time,
-                      style: AppTypo.num(
-                        fontSize: AppTextScale.notice,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                        color: t.foregroundSubtle,
-                      ),
-                    ),
-                  ],
-                ),
+                AyreText(title, style: AppTypo.rowLabel(t)),
                 if (body.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xxs),
                   AyreText(
@@ -199,6 +190,16 @@ class _NoticeRow extends StatelessWidget {
                     style: AppTypo.body(t, color: t.foregroundMuted),
                   ),
                 ],
+                const SizedBox(height: AppSpace.s8),
+                AyreText(
+                  time,
+                  style: AppTypo.num(
+                    fontSize: AppTextScale.notice,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                    color: t.foregroundSubtle,
+                  ),
+                ),
               ],
             ),
           ),

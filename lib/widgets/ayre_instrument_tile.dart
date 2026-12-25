@@ -117,7 +117,7 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: t.isDark ? t.textPrimary : t.surfaceRaised,
+            color: t.isDark ? t.surfaceOverlay : t.surfaceRaised,
             borderRadius: BorderRadius.circular(AppRadius.iconTile),
           ),
           child: _Monogram(symbol: widget.symbol, size: size, t: t),
@@ -185,7 +185,12 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     _onLoadFailed();
                   });
-                  return _Monogram(symbol: widget.symbol, size: size, t: t);
+                  return ColoredBox(
+                    color: t.isDark ? t.surfaceOverlay : t.surfaceRaised,
+                    child: Center(
+                      child: _Monogram(symbol: widget.symbol, size: size, t: t),
+                    ),
+                  );
                 },
               ),
             ),
@@ -217,7 +222,7 @@ class _Monogram extends StatelessWidget {
           style: AppTypo.ui(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: t.isDark ? t.surface : t.textPrimary,
+            color: t.textPrimary,
             letterSpacing: 0.2,
           ),
         ),

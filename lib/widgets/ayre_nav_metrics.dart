@@ -112,12 +112,45 @@ abstract final class AyreNavMetrics {
         .reduce(math.max);
   }
 
-  /// The single row keeps the system text scale. Reserve enough height for
-  /// the longest wrapping label on a narrow display.
-  static double dockLabelHeightOf(BuildContext context) => labelHeightFor(
-    context,
-    _dockContentWidthOf(context) / kNavDestinations.length,
-  );
+  /// Give longer names spare room from shorter siblings before wrapping.
+  static List<double> dockWidthsOf(BuildContext context) {
+    final total = _dockContentWidthOf(context);
+    final n = kNavDestinations.length;
+    final equal = total / n;
+    final widths = List<double>.filled(n, equal);
+    if (equal <= AppSpace.minTarget) return widths;
+    final style = labelStyleOf(context);
+    final needed = [
+      for (final item in kNavDestinations)
+        math.max(
+          AppSpace.minTarget,
+          singleLineTextWidth(context, item.label, style) + 2 * labelPadding,
+        ),
+    ];
+    for (var i = 0; i < n; i++) {
+      for (var j = 0; j < n && widths[i] < needed[i]; j++) {
+        final spare = widths[j] - needed[j];
+        if (spare <= 0) continue;
+        final transfer = math.min(spare, needed[i] - widths[i]);
+        widths[i] += transfer;
+        widths[j] -= transfer;
+      }
+    }
+    return widths;
+  }
+
+  static double dockLabelHeightOf(BuildContext context) {
+    final widths = dockWidthsOf(context);
+    return [
+      for (var i = 0; i < widths.length; i++)
+        measureText(
+          context,
+          kNavDestinations[i].label,
+          labelStyleOf(context),
+          maxWidth: math.max(0.0, widths[i] - 2 * labelPadding),
+        ).height.ceilToDouble(),
+    ].reduce(math.max);
+  }
 
   static double dockItemHeightFor(double labelHeight) =>
       topPadding + slotHeight + labelGap + labelHeight;

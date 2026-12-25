@@ -7,20 +7,47 @@ class NotificationCopy {
     bool revised = false,
     num? potentialReturnPct,
   }) {
-    final heading = revised ? 'Revised recommendation' : 'New recommendation';
+    final heading = revised ? 'Revised' : 'New';
     final body = potentialReturnPct != null && potentialReturnPct.isFinite
-        ? 'Potential return: ${_direction(potentialReturnPct)}${potentialReturnPct.abs().toStringAsFixed(2)}%.'
+        ? 'Potential return · ${_percentage(potentialReturnPct)}.'
         : 'Open Recommendations for details.';
-    return (title: '$heading: $stock', body: body);
+    return (title: '$heading · $stock', body: body);
   }
 
   static String exitTitle(String stock) =>
-      stock.isEmpty ? 'Exit update' : 'Exit update: $stock';
+      stock.isEmpty ? 'Exit update' : 'Exit update · $stock';
+
+  // Older entries store the company in the title, not in a separate field.
+  static String savedSignalTitle(String title, {required bool revised}) {
+    if (RegExp(
+      r'^\d+ new recommendations$',
+      caseSensitive: false,
+    ).hasMatch(title)) {
+      return title;
+    }
+    final stock = title
+        .replaceFirst(
+          RegExp(
+            r'^(new|revised)( recommendation)?\s*[:·]\s*',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+    final event = revised ? 'Revised' : 'New';
+    return stock.isEmpty ? '$event recommendation' : '$event · $stock';
+  }
 
   // Older pushes may have the stock only in the notification title.
-  static String exitStock(String title, {String name = '', String symbol = ''}) {
-    final separator = title.indexOf(':');
-    final fromTitle = separator < 0 ? '' : title.substring(separator + 1).trim();
+  static String exitStock(
+    String title, {
+    String name = '',
+    String symbol = '',
+  }) {
+    final separator = title.indexOf(RegExp('[:·]'));
+    final fromTitle = separator < 0
+        ? ''
+        : title.substring(separator + 1).trim();
     final stock = name.isEmpty ? fromTitle : name;
     // Prefer the symbol when the full name would exceed the title budget.
     if (symbol.isNotEmpty && (stock.isEmpty || exitTitle(stock).length > 40)) {
@@ -47,15 +74,29 @@ class NotificationCopy {
       'stop_loss' || 'stop_loss_hit' => 'Stop loss hit',
       _ => profit < 0 ? 'Loss' : profit > 0 ? 'Gain' : 'No change',
     };
+    final amount = profit != 0 && profit.abs() < 0.01
+        ? '${profit > 0 ? '↑' : '↓'} <₹0.01'
+        : '${_direction(profit)}${formatRupees(profit.abs())}';
     return (
       title: exitTitle(stock),
-      body: '$label ${_direction(profit)}${formatRupees(profit.abs())}. '
+      body:
+          '$label $amount. '
           'Open Alert history for details.',
     );
   }
 
-  static String _direction(num value) =>
-      value > 0 ? '↑ +' : value < 0 ? '↓ −' : '';
+  static String _percentage(num value) {
+    if (value != 0 && value.abs() < 0.01) {
+      return value > 0 ? 'Gain <0.01%' : 'Loss <0.01%';
+    }
+    return '${_direction(value)}${value.abs().toStringAsFixed(2)}%';
+  }
+
+  static String _direction(num value) => value > 0
+      ? '↑ +'
+      : value < 0
+      ? '↓ −'
+      : '';
 
   /// `₹2,850`, `₹120.50`, `₹1,23,456` — Indian grouping, decimals only when
   /// the amount actually has paise.
