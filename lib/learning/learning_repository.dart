@@ -64,6 +64,8 @@ class Lesson {
       .firstOrNull;
   bool get hasLab => labPage != null;
   bool get usesGuide => guide != null && !revised;
+  bool get opensWithLab =>
+      usesGuide && guide!.opensWithLab && course.widgetKey == key;
   bool get usesGuideQuestions => usesGuide && course.questions.isEmpty;
   List<LessonQuestion> get questions => usesGuideQuestions
       ? practiceQuestions[key] ?? const []

@@ -650,31 +650,26 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'levels': [
     LessonQuestion(
-      'You enter at ₹100, with a stop loss at ₹90 and a target of ₹120. Which '
-      'price is the starting point for both comparisons?',
-      ['₹90', '₹100', '₹120'],
+      'Your planned loss is ₹10 and your potential gain is ₹20. How much could you gain per ₹1 at risk?',
+      ['₹0.50', '₹2', '₹10'],
       1,
-      'Compare each level with the entry price. The planned loss is ₹100 − '
-      '₹90 = ₹10, and the possible gain is ₹120 − ₹100 = ₹20.',
+      'Divide the potential gain by the planned loss. ₹20 ÷ ₹10 = 2, so the ratio is 1:2.',
     ),
     LessonQuestion(
-      'You keep your ₹100 entry price but move your stop loss from ₹90 down to '
-      '₹85. What’s the new planned loss per share?',
+      'You enter at ₹100. If you lower the stop from ₹90 to ₹85, what is the new planned loss per share?',
       ['₹5', '₹10', '₹15'],
       2,
-      '₹100 − ₹85 = ₹15. Moving the stop loss lower added ₹5 to the original ₹10 '
-      'of risk.',
+      '₹100 − ₹85 = ₹15. The wider gap adds ₹5 to the planned loss.',
     ),
     LessonQuestion(
-      'What does a target of ₹120 tell you?',
+      'What does a risk-to-reward ratio of 1:3 tell you?',
       [
-        'A seller has already agreed to that price',
-        'Where the plan aims to get out if things go well',
-        'The most likely price for next week',
+        'A win is three times as likely',
+        'You could gain ₹3 per ₹1 at risk',
+        'Your maximum loss is ₹1',
       ],
       1,
-      'A target names a possible exit price. The market may never reach it, '
-      'and a trade there still requires a match.',
+      'The ratio compares two amounts. It gives no probability of a win and cannot cap a loss.',
     ),
   ],
   'gap_stop': [
@@ -1147,34 +1142,27 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'recommendation_card': [
     LessonQuestion(
-      'Which part of a recommendation explains why the analyst published it?',
-      ['The rationale', 'The price levels', 'The duration'],
+      'The analyst expects customers to return because repeat orders rose. '
+          'Which new fact weakens that reasoning?',
+      ['Repeat orders fell', 'The share price rose', 'The symbol changed'],
       0,
-      'The rationale identifies the assumptions you can check. The price '
-      'levels and duration describe the plan.',
+      'The rationale depends on repeat customers. Fewer repeat orders challenge that assumption.',
     ),
     LessonQuestion(
-      'What does the symbol on a recommendation tell you?',
-      [
-        'The order that’s been placed for you',
-        'Which listed security it’s about',
-        'The analyst’s registration',
-      ],
+      'You pay ₹105. The stop is ₹90 and the target is ₹120. Which is closer?',
+      ['The stop', 'Both are ₹15 away', 'The target'],
       1,
-      'A symbol is a short code that an exchange uses to name a particular '
-      'security. It isn’t an order and it isn’t an analyst ID.',
+      '₹105 − ₹90 and ₹120 − ₹105 both equal ₹15 per share.',
     ),
     LessonQuestion(
-      'A recommendation says “Published 3 June”. Why compare that date with '
-      'the company’s latest results?',
+      'A card was published on 9 June. The company released results on 12 June. What should you check?',
       [
-        'The results may have come out after the research',
-        'It shows when your purchase settled',
-        'It gives the exact day the target expires',
+        'A newer update from the analyst',
+        'Your settlement date',
+        'The number of shares you own',
       ],
       0,
-      'The date helps you spot newer information. Results released after '
-      'publication could change the original assumptions.',
+      'The new results may change the original reasoning. Look for a revised recommendation.',
     ),
   ],
   'rationale': [
@@ -1296,34 +1284,22 @@ const practiceQuestions = <String, List<LessonQuestion>>{
   ],
   'weekly_report_card': [
     LessonQuestion(
-      'Why should a weekly report show a stop loss outcome as well as a gain?',
-      [
-        'Both kinds of outcome belong in the record',
-        'A stop loss cancels out a losing result',
-        'Only a gain counts as a closed recommendation',
-      ],
+      'Both stocks opened on 9 June. DEMO closed on 12 June and SAMPLE on 11 June. Which closed first?',
+      ['SAMPLE', 'DEMO', 'Both on the same day'],
       0,
-      'Omitting stopped-out recommendations would make the record look better '
-      'by leaving out losses.',
+      'SAMPLE closed after two calendar days. DEMO took three days.',
     ),
     LessonQuestion(
-      'A report shows a gain of ₹10 on an entry price of ₹200. What’s the '
-      'percentage return before costs?',
-      ['5%', '10%', '4.76%'],
-      0,
-      '₹10 is one twentieth of the ₹200 entry price, which is 5%. The 4.76% '
-      'option comes from dividing by ₹210 instead of the starting price.',
+      'A share rises from ₹200 to ₹210. What return should the report show before costs?',
+      ['10%', '5%', '4.76%'],
+      1,
+      'The gain is ₹10 per share. Divide ₹10 by the ₹200 entry and multiply by 100 to get 5%.',
     ),
     LessonQuestion(
-      'What does "duration" measure in the report?',
-      [
-        'The time between the reported start date and end date',
-        'The time until your broker settles a trade',
-        'How long the stock might take to rise again',
-      ],
-      0,
-      'Use the two dates in that row to measure how long the recommendation '
-      'stayed open. Settlement follows a separate timetable.',
+      'SAMPLE lost ₹10 per share. What would five shares lose before costs?',
+      ['₹5', '₹10', '₹50'],
+      2,
+      'Five shares lose 5 × ₹10 = ₹50. The percentage loss stays the same.',
     ),
   ],
   'personal_results': [

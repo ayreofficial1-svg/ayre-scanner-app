@@ -31,13 +31,18 @@ void main() {
         final lesson = Lesson(guide.toCourse(subject), subject, guide: guide);
         final scene = guide.scene != null;
         expect(lesson.pages.map((page) => page.id), [
-          if (!scene) 'opening',
+          if (!scene && !guide.opensWithLab) 'opening',
           'play',
           'takeaway',
         ], reason: key);
         final play = lesson.pages[lesson.pageIndex('play')];
         expect(play.label, guide.activityTitle, reason: key);
         expect(play.fieldPrefix(0), 'play/0/', reason: key);
+        if (guide.opensWithLab) {
+          expect(lesson.labPage, same(lesson.pages.first), reason: key);
+          expect(play.blocks.first.widgetKey, key);
+          expect(play.blocks.first.body, guide.explanation);
+        }
         for (final id in ['opening', 'idea', 'example']) {
           expect(lesson.pageIndex(id), 0, reason: '$key/$id');
         }

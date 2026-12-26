@@ -81,7 +81,7 @@ class _HomeTabState extends State<HomeTab> {
   DataResult<List<InsightNote>>? _notes;
   int _notesRequest = 0;
   // The signals section owns its own fetch (see [SignalsSection]); Home only
-  // holds a controller so pull-to-refresh can reload it.
+  // tracks initial progress and requests reloads through the controller.
   final SignalsSectionController _signalsController =
       SignalsSectionController();
   final GlobalKey _signalsKey = GlobalKey();
@@ -155,6 +155,7 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void dispose() {
     AppLifecycleService.instance.removeListener(_onAppResumed);
+    _signalsController.dispose();
     super.dispose();
   }
 
@@ -259,7 +260,26 @@ class _HomeTabState extends State<HomeTab> {
         ],
       ],
     );
-    return ColoredBox(color: context.tokens.background, child: scroll);
+    final access = RecommendationAccess.instance;
+    final store = SubscriptionService.instance;
+    return ColoredBox(
+      color: context.tokens.background,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([access, _signalsController, store]),
+        child: scroll,
+        builder: (context, child) => AyreLoadingFrame(
+          loading:
+              widget.active &&
+              (_loading ||
+                  access.isResolving ||
+                  (access.isLocked &&
+                      store.operation == SubscriptionOperation.loadingPlans) ||
+                  (access.isUnlocked && _signalsController.loading)),
+          semanticsLabel: 'Updating Home',
+          child: child!,
+        ),
+      ),
+    );
   }
 
   /// False only when the desk answered with nothing to show.

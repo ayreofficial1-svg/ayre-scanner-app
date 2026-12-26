@@ -68,9 +68,14 @@ class AyreTabScroll extends StatelessWidget {
       0,
       bottomPaddingOf(context),
     );
-    final physics = onRefresh == null
-        ? null
-        : const AlwaysScrollableScrollPhysics();
+    // The pinned mast and its diagonal are separate slivers. A bouncing
+    // offset can pull them apart, and Android's edge stretch warps both.
+    // Keep overscroll notifications for RefreshIndicator, even on short tabs.
+    final physics = onRefresh != null
+        ? const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
+        : hasHeader
+        ? const ClampingScrollPhysics()
+        : null;
 
     // With a full-bleed header the reading measure applies per child, so the
     // mast still reaches both screen edges on wide windows.
@@ -94,6 +99,9 @@ class AyreTabScroll extends StatelessWidget {
     final list = CustomScrollView(
       controller: controller,
       physics: physics,
+      scrollBehavior: hasHeader
+          ? ScrollConfiguration.of(context).copyWith(overscroll: false)
+          : null,
       slivers: [
         if (mast != null) _ScrollingMast(mast: mast),
         if (frame?.overlapChild != null)

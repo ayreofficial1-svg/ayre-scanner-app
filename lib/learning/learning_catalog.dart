@@ -438,6 +438,7 @@ class Guide {
     required this.pitfall,
     required this.example,
     this.scene,
+    this.opensWithLab = false,
     this.formula,
     this.checkedOn,
     this.sources = const [],
@@ -458,6 +459,9 @@ class Guide {
   // A short decision and its reveal share one section. The activity link
   // and saved control names stay the same as for a full simulator.
   final (String, String)? scene;
+
+  /// The lab teaches the worked example directly, with its own controls.
+  final bool opensWithLab;
 
   final String prediction;
   final String activity;

@@ -81,14 +81,14 @@ void main() {
     expect(height, greaterThanOrEqualTo(AppSpace.minTarget));
     expect(
       tester.getCenter(find.text('Risk')).dy,
-      tester.getCenter(find.text('Gain')).dy,
+      tester.getCenter(find.text('Potential gain')).dy,
     );
     expect(
       tester.getCenter(find.text('₹1')).dy,
       tester.getCenter(find.text('₹2.00')).dy,
     );
 
-    await tester.tap(find.text('Gain'));
+    await tester.tap(find.text('Potential gain'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<RecommendationRangeGauge>(gauge).position,
@@ -99,16 +99,16 @@ void main() {
       tester.getCenter(entry).dx,
       closeTo(tester.getCenter(panel).dx, .01),
     );
+    expect(find.text('Per share before costs'), findsOneWidget);
+    expect(find.text('₹100 − ₹90'), findsOneWidget);
+    expect(find.text('₹120 − ₹100'), findsOneWidget);
     expect(
-      find.text(
-        'For every ₹1 you risk,\nyou could gain ₹2.00.',
-        findRichText: true,
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('before costs', findRichText: true),
-      findsNothing,
+      tester
+          .getTopRight(find.descendant(of: panel, matching: find.text('₹10')))
+          .dx,
+      tester
+          .getTopRight(find.descendant(of: panel, matching: find.text('₹20')))
+          .dx,
     );
     expect(sheet, findsNothing);
 
@@ -128,7 +128,13 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('lose more than planned', findRichText: true),
+      find.descendant(
+        of: sheet,
+        matching: find.textContaining(
+          'lose more than planned',
+          findRichText: true,
+        ),
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Got it'));
@@ -187,9 +193,9 @@ void main() {
         );
         expect(
           tester.getCenter(find.text('Risk')).dy,
-          lessThan(tester.getCenter(find.text('Gain')).dy),
+          lessThan(tester.getCenter(find.text('Potential gain')).dy),
         );
-        await tester.tap(find.text('Gain'));
+        await tester.tap(find.text('Potential gain'));
         await tester.pumpAndSettle();
         expect(tester.widget<RecommendationRangeGauge>(gauge).animate, isFalse);
         expect(tester.takeException(), isNull);

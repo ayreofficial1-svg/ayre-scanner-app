@@ -783,8 +783,9 @@ abstract final class AppTypo {
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,
-    height: height,
-    letterSpacing: letterSpacing,
+    // Keep inherited Material metrics out of bundled Manrope styles.
+    height: height ?? 1.3,
+    letterSpacing: letterSpacing ?? 0,
     fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
   );
 

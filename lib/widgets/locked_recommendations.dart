@@ -72,103 +72,106 @@ class _LockedRecommendationsSectionState
     final t = context.tokens;
     final pending = _service.entitlement == EntitlementState.pending;
     final unknown = _service.entitlement == EntitlementState.unknown;
-    final unconfirmed = _service.statusUnconfirmed;
     final operation = _service.operation;
     final processing =
         operation == SubscriptionOperation.purchasing ||
         operation == SubscriptionOperation.restoring;
-    final (title, message) = switch (operation) {
-      SubscriptionOperation.purchasing => (
-        'Purchase in progress',
-        'Your picks will appear here once the store confirms your purchase.',
-      ),
-      SubscriptionOperation.restoring => (
-        'Restoring your subscription',
-        'We’re checking your store account for an active plan.',
-      ),
-      _ when pending => (
-        'Purchase pending',
-        'Your picks will appear here once the store approves your purchase.',
-      ),
-      _ when unconfirmed => (
-        'Subscription status unavailable',
-        'If you already subscribed, use Restore purchases in Plans to check your account.',
-      ),
-      _ => (
-        'Current stock picks',
-        'Subscribe to see why each stock was picked and get alerts when a pick changes.',
-      ),
-    };
-    final offer =
-        _service.entitlement == EntitlementState.inactive && !processing
-        ? _offerText(_service.suggestedPlan)
-        : null;
+
+    if (pending || unknown || processing) {
+      final (title, message) = switch (operation) {
+        SubscriptionOperation.purchasing => (
+          'Purchase in progress',
+          'Your picks will appear here once the store confirms your purchase.',
+        ),
+        SubscriptionOperation.restoring => (
+          'Restoring your subscription',
+          'We’re checking your store account for an active plan.',
+        ),
+        _ when pending => (
+          'Purchase pending',
+          'Your picks will appear here once the store approves your purchase.',
+        ),
+        _ => (
+          'Subscription status unavailable',
+          'Check your status or restore a purchase before subscribing.',
+        ),
+      };
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Row(
+              children: [
+                AyreIcon(AyreGlyph.delayed, size: 18, color: t.accentInk),
+                const SizedBox(width: AppSpace.s8),
+                Expanded(child: Text(title, style: AppTypo.sectionHeading(t))),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(message, style: AppTypo.body(t, color: t.foregroundMuted)),
+          if (!processing) ...[
+            const SizedBox(height: AppSpace.s13),
+            if (pending)
+              AyreButton(
+                label: 'View subscription status',
+                kind: AyreButtonKind.outline,
+                onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                  terminalRoute<void>(
+                    builder: (_) => const SubscriptionStatusScreen(),
+                  ),
+                ),
+              )
+            else
+              AyreButton(
+                label: 'Check subscription',
+                onPressed: () => PaywallScreen.open(context),
+              ),
+          ],
+        ],
+      );
+    }
+
+    // Show one exact monthly example, never the annual plan divided by
+    // twelve. Ambiguous catalogues belong in the full comparison.
+    final plans = _service.plans.where((p) => p.hasBillingTerms);
+    final monthly = plans.where((p) => p.billingMonths == 1);
+    final offer = _service.statusUnconfirmed
+        ? 'Already subscribed? Restore in Plans.'
+        : operation == SubscriptionOperation.loadingPlans
+        ? null
+        : _offerText(plans.length == 1 ? plans.first : monthly.singleOrNull);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        example!,
+        const SizedBox(height: AppSpace.md),
         Semantics(
           header: true,
-          liveRegion: pending || processing,
-          child: Row(
-            children: [
-              AyreIcon(
-                pending || processing ? AyreGlyph.delayed : AyreGlyph.lock,
-                size: 18,
-                color: t.accentInk,
-              ),
-              const SizedBox(width: AppSpace.s8),
-              Expanded(
-                child: AyreText(title, style: AppTypo.sectionHeading(t)),
-              ),
-            ],
-          ),
+          child: Text('Get current stock picks', style: AppTypo.cardTitle(t)),
         ),
         const SizedBox(height: AppSpace.xxs),
-        AyreText(message, style: AppTypo.body(t, color: t.foregroundMuted)),
-        const SizedBox(height: AppSpace.s13),
-        example!,
-        if (!processing) ...[
-          const SizedBox(height: AppSpace.s13),
-          if (offer != null) ...[
-            AyreText(
-              offer,
-              textAlign: TextAlign.center,
-              style: AppTypo.bodyStrong(t),
-            ),
-            const SizedBox(height: AppSpace.s8),
-          ] else if (!pending && !unknown) ...[
-            Text(
-              operation == SubscriptionOperation.loadingPlans
-                  ? 'Checking plan prices…'
-                  : 'Open plans to check current prices.',
-              textAlign: TextAlign.center,
-              style: AppTypo.hint(t),
-            ),
-            const SizedBox(height: AppSpace.s8),
-          ],
-          if (pending)
-            AyreButton(
-              label: 'View subscription status',
-              kind: AyreButtonKind.outline,
-              onPressed: () => Navigator.of(context, rootNavigator: true).push(
-                terminalRoute<void>(
-                  builder: (_) => const SubscriptionStatusScreen(),
-                ),
-              ),
-            )
-          else
-            AyreButton(
-              label: unknown ? 'Check subscription' : 'View plans',
-              onPressed: () => PaywallScreen.open(context, showSample: false),
-            ),
+        Text(
+          'Read the analyst’s reasoning and turn on alerts for new or revised picks.',
+          style: AppTypo.body(t, color: t.foregroundMuted),
+        ),
+        const SizedBox(height: AppSpace.md),
+        AyreButton(
+          label: 'View plans',
+          onPressed: () => PaywallScreen.open(context),
+        ),
+        if (offer != null) ...[
+          const SizedBox(height: AppSpace.s8),
+          AyreText(offer, textAlign: TextAlign.center, style: AppTypo.hint(t)),
         ],
       ],
     );
   }
 }
 
-// Quote the store offer without assuming a selection. A price without a
-// billing period could make a recurring charge look like a one-time payment.
+// Quote the full offer without implying a plan has already been selected.
 String? _offerText(SubscriptionPlan? plan) {
   if (plan == null || !plan.hasBillingTerms) return null;
   return switch (plan.billingCycles) {

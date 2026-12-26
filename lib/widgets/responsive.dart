@@ -14,9 +14,14 @@ Size measureText(
   final effectiveStyle = style.inherit ? defaults.style.merge(style) : style;
   final run = AyreText.layout(
     text,
-    MediaQuery.boldTextOf(context)
-        ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
-        : effectiveStyle,
+    // Match Text.build so a row measured to fit still fits when the
+    // device overrides letter spacing, word spacing or line height.
+    effectiveStyle.copyWith(
+      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+      height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+      letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+      wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+    ),
     textScaler ?? MediaQuery.textScalerOf(context),
   );
   final painter = TextPainter(

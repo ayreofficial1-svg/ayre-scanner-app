@@ -93,8 +93,13 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final result = _result;
+  Widget build(BuildContext context) => AyreLoadingFrame(
+    loading: widget.active && _loading,
+    semanticsLabel: 'Updating weekly reports',
+    child: _content(_result),
+  );
+
+  Widget _content(DataResult<List<WeeklyReport>>? result) {
     final reports = result?.value;
     if (reports != null && reports.isNotEmpty) {
       return WeeklyReportCard(
@@ -118,11 +123,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
       children: [
         const SizedBox(height: AppSpace.s13),
         if (result == null)
-          Semantics(
-            label: 'Loading weekly reports',
-            liveRegion: true,
-            child: const WeeklyReportSkeleton(),
-          )
+          const WeeklyReportSkeleton()
         else if (result.isFailed)
           StatePanel.failed(
             headline: 'Weekly report didn’t load',

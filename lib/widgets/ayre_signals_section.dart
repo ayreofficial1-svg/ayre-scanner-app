@@ -22,8 +22,13 @@ import 'state_views.dart';
 /// Lets a host reload a [SignalsSection] (pull-to-refresh, retry) without
 /// owning its data. Attached by the section's state; every call is a no-op
 /// while nothing is attached (before mount, after dispose).
-class SignalsSectionController {
+class SignalsSectionController extends ChangeNotifier {
   _SignalsSectionState? _state;
+
+  /// A cached preview is still waiting on the initial network response.
+  bool get loading => _state?._result == null;
+
+  void _initialLoadFinished() => notifyListeners();
 
   /// Reloads the signals. [silent] is kept for source compatibility; the
   /// section no longer fires a completion haptic (A5).
@@ -159,6 +164,7 @@ class _SignalsSectionState extends State<SignalsSection> {
           });
     final incoming = await source.getSignals();
     if (!mounted || request != _request) return;
+    final initial = _result == null;
     final result = incoming.keepingLastGood(_visible);
     setState(() {
       _result = result;
@@ -172,6 +178,7 @@ class _SignalsSectionState extends State<SignalsSection> {
           !incoming.isFailed;
       _hasShownRecommendations = _hasShownRecommendations || hasRecommendations;
     });
+    if (initial) widget.controller?._initialLoadFinished();
     if (_animateFirstList && widget.sliverWrap != null) {
       // Existing rows keep their entrance. Rows created later by scrolling
       // (including recycled first rows) should be immediately readable.
@@ -286,11 +293,11 @@ class _SignalsSectionState extends State<SignalsSection> {
         alignment: Alignment.topCenter,
         duration: AppMotion.expand,
         curve: AppMotion.easeInOut,
-        child: _status != RecommendationStatus.current
+        child: _status == RecommendationStatus.saved
             ? Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.s8),
                 child: _SavedNotice(
-                  onRetry: _preview != null || _retrying ? null : _load,
+                  onRetry: _retrying ? null : _load,
                 ),
               )
             : const SizedBox.shrink(),
@@ -434,7 +441,7 @@ enum RecommendationField { identity, stop, entry, target, rationale, riskReward 
 typedef RecommendationMarker = Widget Function(RecommendationField, Widget);
 
 /// The same identity and price fields power live cards, Learn's interactive
-/// walkthrough and the non-interactive previews. Only real recommendations
+/// walkthrough and the plan preview. Only real recommendations
 /// receive publication metadata and current-status badges.
 class RecommendationCard extends StatelessWidget {
   const RecommendationCard({
@@ -451,9 +458,10 @@ class RecommendationCard extends StatelessWidget {
     required this.signal,
     this.reveal,
     this.showReason = false,
+    bool publishedLayout = false,
   }) : sample = true,
        status = RecommendationStatus.preview,
-       marker = _sampleMarker;
+       marker = publishedLayout ? null : _sampleMarker;
 
   static Widget _sampleMarker(RecommendationField field, Widget child) => child;
 
@@ -497,7 +505,7 @@ class RecommendationCard extends StatelessWidget {
     final today = DateUtils.isSameDay(published, DateTime.now());
     final animation = MediaQuery.disableAnimationsOf(context) ? null : reveal;
     final AyreChip? badge;
-    if (marker != null) {
+    if (sample || marker != null) {
       badge = const AyreChip(label: 'Sample', tone: ChipTone.neutral);
     } else if (status != RecommendationStatus.current) {
       badge = const AyreChip(label: 'Saved', tone: ChipTone.neutral);
@@ -629,7 +637,7 @@ class RecommendationCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           fields,
-          if (range != null && sample)
+          if (range != null && sample && marker != null)
             _SampleRangeBar(
               signal: signal,
               ratio: range.rewardRatio,
@@ -648,7 +656,7 @@ class RecommendationCard extends StatelessWidget {
               ),
             ),
           ],
-          if (range != null && !sample) ...[
+          if (range != null && (!sample || marker == null)) ...[
             const SizedBox(height: AppSpace.s13),
             mark(
               RecommendationField.riskReward,
@@ -667,7 +675,7 @@ class RecommendationCard extends StatelessWidget {
         ],
       ),
     );
-    if (marker == null) return card;
+    if (!sample && marker == null) return card;
     return Semantics(
       container: true,
       label: 'Sample, not a real recommendation',
@@ -1213,14 +1221,6 @@ class RecommendationsSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const CardLessonLink.recommendation(),
-        const SizedBox(height: AppSpace.s8),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            'Loading recommendations…',
-            style: AppTypo.bodyStrong(context.tokens),
-          ),
-        ),
         const SizedBox(height: AppSpace.s8),
         SkeletonGroup(
           child: Column(

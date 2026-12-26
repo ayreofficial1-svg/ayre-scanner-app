@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../learning/contextual_learning.dart';
 import '../learning/learning_repository.dart';
 import '../theme/app_theme.dart';
-import 'ayre_components.dart';
 import 'ayre_icons.dart';
 
 /// These destinations stay available even when the store is offline.
@@ -15,20 +14,34 @@ class FreeResearchLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lesson = LearningScope.maybeOf(context)?.find('levels');
+    final t = context.tokens;
+    Widget link(AyreGlyph glyph, String label, VoidCallback open) =>
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: t.link,
+            minimumSize: const Size.square(AppSpace.minTarget),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+            textStyle: AppTypo.bodyStrong(t),
+          ),
+          icon: AyreIcon(glyph, size: 18, color: t.link),
+          label: Text(
+            label,
+            style: TextStyle(
+              decoration: TextDecoration.underline,
+              decorationColor: t.link,
+            ),
+          ),
+          onPressed: open,
+        );
+
     final links = [
       if (onOpenReports != null)
-        SettingRow(
-          glyph: AyreGlyph.report,
-          title: 'Weekly reports',
-          subtitle: 'See how past picks performed.',
-          onTap: onOpenReports,
-        ),
+        link(AyreGlyph.report, 'Weekly reports', onOpenReports!),
       if (lesson != null)
-        SettingRow(
-          glyph: AyreGlyph.learn,
-          title: 'Practice in Learn',
-          subtitle: 'Compare risk and potential gain.',
-          onTap: () => openLearnLesson(context, lesson, lab: lesson.hasLab),
+        link(
+          AyreGlyph.learn,
+          'Practice in Learn',
+          () => openLearnLesson(context, lesson, lab: lesson.hasLab),
         ),
     ];
     if (links.isEmpty) return const SizedBox.shrink();
@@ -36,10 +49,12 @@ class FreeResearchLinks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Explore for free'),
-        RowGroup(
-          indent:
-              AppSpace.gutterOf(context) + AppShape.iconTileSize + AppSpace.s13,
+        Semantics(
+          header: true,
+          child: Text('Explore for free', style: AppTypo.sectionHeading(t)),
+        ),
+        Wrap(
+          spacing: AppSpace.lg,
           children: links,
         ),
       ],

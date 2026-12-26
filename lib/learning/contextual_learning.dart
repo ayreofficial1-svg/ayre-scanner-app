@@ -80,7 +80,7 @@ class CardLessonLink extends StatelessWidget {
             TextButton.styleFrom(
               backgroundColor: c.dark ? c.ink.withValues(alpha: .08) : c.sage,
               foregroundColor: ink,
-              textStyle: c.label,
+              textStyle: c.label.copyWith(decoration: TextDecoration.none),
               minimumSize: const Size.square(48),
               tapTargetSize: MaterialTapTargetSize.padded,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -95,10 +95,7 @@ class CardLessonLink extends StatelessWidget {
             ),
         icon: AyreIcon(AyreGlyph.about, size: 18, color: ink),
         label: Text(
-          topic == LearnContext.reports
-              ? 'How to read this report'
-              : 'How to read this',
-          style: c.linkLabel,
+          topic == LearnContext.reports ? topic.title : 'How to read this',
         ),
         onPressed: () => showLearnGuide(context, topic),
       ),

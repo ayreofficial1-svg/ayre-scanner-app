@@ -3,6 +3,50 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'ayre_icons.dart';
 
+/// A single quiet indicator at the safe top edge, outside the scroll view.
+/// Keep the child mounted as cached content is replaced by fresh data.
+class AyreLoadingFrame extends StatelessWidget {
+  const AyreLoadingFrame({
+    super.key,
+    required this.loading,
+    required this.semanticsLabel,
+    required this.child,
+    this.overMast = true,
+  });
+
+  final bool loading;
+  final String semanticsLabel;
+  final Widget child;
+  final bool overMast;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (loading)
+          Positioned(
+            top: MediaQuery.paddingOf(context).top,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: AyreBusyIndicator.linear(
+                semanticsLabel: semanticsLabel,
+                height: 2,
+                color: (overMast ? t.mast.ink : t.progress).withValues(
+                  alpha: .55,
+                ),
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Keep a pending action the size of its original label, even when wrapped
 /// at a large text size. The button supplies the accessible progress label.
 class AyreActionContent extends StatelessWidget {

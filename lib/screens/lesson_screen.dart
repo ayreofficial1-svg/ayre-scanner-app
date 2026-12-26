@@ -76,7 +76,6 @@ class _LessonScreenState extends State<LessonScreen>
           const {
             BlockKind.illustration,
             BlockKind.formula,
-            BlockKind.lab,
             BlockKind.reference,
             BlockKind.definition,
           }.contains(block.kind)) {
@@ -1064,7 +1063,7 @@ class _ExplanationSheet extends StatelessWidget {
       _ => ('In plain words', 'More detail'),
     };
     return AyreSheet(
-      title: 'Explain · ${page.label}',
+      title: lesson.opensWithLab ? page.label : 'Explain · ${page.label}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1085,7 +1084,13 @@ class _ExplanationSheet extends StatelessWidget {
               ),
             ),
           if (page.deeper case final deeper?)
-            if (page.simple == null)
+            if (lesson.opensWithLab) ...[
+              const SizedBox(height: 16),
+              Text(detailTitle, style: c.label),
+              const SizedBox(height: 6),
+              AyreText(plainLessonText(deeper), style: c.reading),
+              const SizedBox(height: 8),
+            ] else if (page.simple == null)
               AyreText(plainLessonText(deeper), style: c.reading)
             else if (deeper != page.simple)
               LearnDisclosure(
@@ -1214,7 +1219,7 @@ class _StoryPageState extends State<_StoryPage>
     final guide = lesson.revised ? null : lesson.guide;
     final showReset =
         !lesson.isTool &&
-        guide?.key != 'levels' &&
+        !lesson.opensWithLab &&
         page.blocks.any(
           (block) =>
               block.kind == BlockKind.lab ||
@@ -1246,7 +1251,15 @@ class _StoryPageState extends State<_StoryPage>
         if (checkAt > 0 || opening || showTitle) const SizedBox(height: 16),
         Semantics(
           header: true,
-          child: Text('Quick check · Optional', style: c.sectionTitle),
+          child: Text(
+            switch (lesson.usesGuideQuestions ? guide?.key : null) {
+              'recommendation_card' => 'Check the reasoning',
+              'weekly_report_card' => 'Compare the dates',
+              'levels' => 'Calculate the ratio',
+              _ => 'Quick check · Optional',
+            },
+            style: c.sectionTitle,
+          ),
         ),
         const SizedBox(height: 10),
         LessonQuickCheck(lesson: lesson),
@@ -1298,7 +1311,12 @@ class _StoryPageState extends State<_StoryPage>
               Align(alignment: AlignmentDirectional.centerEnd, child: reset),
           ] else ...[
             if (!widget.continuous) ...[
-              AyreText(lesson.title, style: c.meta),
+              AyreText(
+                lesson.opensWithLab && check
+                    ? 'Lesson ${guide!.number} · Optional check'
+                    : lesson.title,
+                style: c.meta,
+              ),
               const SizedBox(height: 8),
             ],
             if (showTitle)
@@ -1678,6 +1696,24 @@ class _BlockView extends StatelessWidget {
       case BlockKind.callout:
         return LearnCanvas(child: linked());
       case BlockKind.pitfall:
+        if (lesson.opensWithLab) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AyreIcon(AyreGlyph.about, color: c.muted, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: linked(
+                  c.reading.copyWith(
+                    fontSize: 14,
+                    height: 1.42,
+                    color: c.muted,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return DecoratedBox(
           decoration: BoxDecoration(
             color: context.tokens.highlightSoft,
@@ -1759,6 +1795,14 @@ class _BlockView extends StatelessWidget {
             buildDerivativesLab(key) ??
             buildBehaviorLab(key);
         if (lab == null) return const SizedBox.shrink();
+        if (lesson.opensWithLab) {
+          return LabColumn(
+            children: [
+              linked(c.reading.copyWith(height: 1.4)),
+              lab,
+            ],
+          );
+        }
         if (lesson.isTool && guide != null) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

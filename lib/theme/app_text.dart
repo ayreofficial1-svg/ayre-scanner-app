@@ -13,13 +13,27 @@ enum AppTextSize {
 }
 
 class AppTextScaler extends TextScaler {
-  const AppTextScaler(this.platform, this.preference);
+  const AppTextScaler(this.platform, this.preference, {this.viewportScale = 1});
+
+  // Match the 390 logical-pixel type scale across narrow and wide phones.
+  // Use the short side so rotating doesn't change type. Bound only this
+  // optical adjustment, never the user's accessibility enlargement.
+  factory AppTextScaler.forWindow(MediaQueryData media, AppTextSize preference) {
+    final relativeWidth = media.size.shortestSide / 390;
+    return AppTextScaler(
+      media.textScaler,
+      preference,
+      viewportScale: relativeWidth.clamp(.96, 1.04).toDouble(),
+    );
+  }
 
   final TextScaler platform;
   final AppTextSize preference;
+  final double viewportScale;
 
   @override
-  double scale(double fontSize) => platform.scale(fontSize) * preference.scale;
+  double scale(double fontSize) =>
+      platform.scale(fontSize * viewportScale) * preference.scale;
 
   @override
   double get textScaleFactor => scale(14) / 14;
@@ -28,10 +42,11 @@ class AppTextScaler extends TextScaler {
   bool operator ==(Object other) =>
       other is AppTextScaler &&
       platform == other.platform &&
-      preference == other.preference;
+      preference == other.preference &&
+      viewportScale == other.viewportScale;
 
   @override
-  int get hashCode => Object.hash(platform, preference);
+  int get hashCode => Object.hash(platform, preference, viewportScale);
 
   static TextScaler figuresOf(BuildContext context) =>
       MediaQuery.textScalerOf(context);

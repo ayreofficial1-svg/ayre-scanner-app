@@ -309,6 +309,7 @@ class SectionInfoButton extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
+    this.strongTerms = const [],
     this.onLearnMore,
   });
 
@@ -318,6 +319,7 @@ class SectionInfoButton extends StatelessWidget {
 
   /// The explanation shown in the sheet.
   final String message;
+  final List<String> strongTerms;
   final VoidCallback? onLearnMore;
 
   static const double _glyphSize = 20;
@@ -327,6 +329,7 @@ class SectionInfoButton extends StatelessWidget {
       context: context,
       title: title,
       message: message,
+      strongTerms: strongTerms,
       onLearnMore: onLearnMore,
     );
   }

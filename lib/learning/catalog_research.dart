@@ -4,61 +4,33 @@ const _researchGuides = [
   Guide(
     'recommendation_card',
     'How do I read a recommendation card?',
-    'Which prices describe the analyst’s plan, and which reflect your own trades?',
-    'Check the stock symbol and publication date. Entry is the analyst’s '
-        'starting price. The stop loss marks a planned exit if the price falls, '
-        'and the target is a price the analyst thinks it could reach. Look for '
-        'the evidence in the rationale and check for later updates.',
-    'Read the prices, the reason and the date together.',
+    'If the card shows ₹100 but you pay ₹105, what changes?',
+    'Check the stock symbol and date. Compare the target and stop loss '
+        'with the entry price.',
+    'Check the date, read the reason and compare both exits with the price you actually pay.',
     'rationale',
     number: 37,
-    activityTitle: 'Read a sample recommendation',
-    simple:
-        'The three prices describe a plan. Nothing has been bought for you.',
+    opensWithLab: true,
+    activityTitle: 'Read the analyst’s plan',
+    simple: 'The entry is the analyst’s starting price. Your purchase price can differ.',
     deeper:
-        'It’s easy to look at a big percentage and skip the reasoning. But '
-        'check what evidence the card is based on, and when the analyst '
-        'published it. A newer update can change how you should read the '
-        'original card.',
-    study: Study.compare(
-      'Same plan, two purchase prices',
-      [
-        ('Entry at ₹100', '₹10 to stop\n₹20 to target'),
-        ('Fill at ₹105', '₹15 to stop\n₹15 to target'),
-      ],
-      'Paying ₹5 more makes the two distances equal. The original card still shows ₹2 of potential gain for each ₹1 of planned loss.',
-      intro: 'DEMO has a ₹90 stop loss and a ₹120 target. Compare one share before costs.',
-    ),
-    prediction:
-        'Which prices does the dial compare, and what evidence supports the '
-        'analyst’s target?',
+        'Check for a newer update. “Revised” means the analyst changed the '
+        'original plan. Compare the evidence in the rationale with what has happened since.',
+    study: Study.compare('What changes if you pay more?', [
+      ('₹100 entry', '₹10 to stop · ₹20 to target'),
+      ('₹105 purchase', '₹15 to stop · ₹15 to target'),
+    ], 'Paying ₹5 more makes the two distances equal.'),
+    prediction: 'What happens to the planned loss if you pay ₹105?',
     activity:
-        'DEMO · Sample. DEMO is a made-up stock symbol. Look for the '
-        'publication date on a current recommendation. “Revised” means '
-        'the analyst changed the recommendation after publication.\n\n'
-        'Entry price · ₹100. This is the starting price the analyst uses to '
-        'compare the possible outcomes. A buyer may get a different price.\n\n'
-        'Stop loss · ₹90. The analyst has identified this level as a '
-        'point to exit if the price falls. It’s ₹10 below entry. The level '
-        'doesn’t place a sell order or cap your loss at ₹10.\n\n'
-        'Target · ₹120. The analyst thinks the stock could reach this '
-        'price. It’s ₹20 above entry. The price could fall instead.\n\n'
-        'Rationale. The analyst points to a rise in repeat orders. The sales '
-        'forecast assumes customers will keep coming back. Fewer repeat '
-        'orders would weaken the case for the recommendation.\n\n'
-        'Risk ₹1, Gain ₹2.00. The entry is ₹10 above the stop loss '
-        'and ₹20 below the target. It sits one third of the way from ₹90 to '
-        '₹120. The dial compares those two distances. It can’t predict which '
-        'price, if either, the stock will reach.',
+        'DEMO is a fictional stock. Its rationale says repeat orders grew. '
+        'The analyst expects customers to return. Compare the two purchase '
+        'prices while keeping the ₹90 stop and ₹120 target fixed.',
     example:
-        'A ₹100 entry is ₹10 above the ₹90 stop loss and ₹20 below the ₹120 '
-        'target. That gives ₹2 of potential gain per ₹1 of planned loss. At an '
-        'actual purchase price of ₹105, those distances would both be ₹15 '
-        'before costs.',
+        'At ₹100, the gap to the ₹90 stop is ₹10 and the gap to the ₹120 '
+        'target is ₹20. Pay ₹105 and both gaps become ₹15 per share before costs.',
     pitfall:
-        'Opening a recommendation doesn’t place any order in your account. '
-        'And a recommendation never assures a return. Investments based on it '
-        'are still subject to market risk.',
+        'A recommendation places no orders. The target may never be reached '
+        'and a sale can happen below the stop.',
     sources: [_researchAnalysts, _researchRules],
   ),
   Guide(
@@ -209,55 +181,31 @@ const _researchGuides = [
   Guide(
     'weekly_report_card',
     'How do I read a weekly report?',
-    'How long did it take to reach the target, and what did the price move mean?',
-    'Each row follows one published recommendation. Duration runs from the '
-        'entry date to the recorded outcome. Compare gains and losses using '
-        'the entry price in each row.',
-    'Always look at the dates, prices and quantity behind each result.',
+    'Two stocks start at ₹100 on 9 June. Which one closes first?',
+    'Subtract the entry price from the exit price to find the change per share.',
+    'Count the days from entry to exit. For a percentage return, divide the change per share by the entry price and multiply by 100.',
     'personal_results',
     number: 41,
-    activityTitle: 'Read two reported results',
-    simple: 'The report uses the prices in its own record.',
+    opensWithLab: true,
+    activityTitle: 'Compare two outcomes',
+    simple: 'The outcome tells you which level was reached. The dates tell you how long it took.',
     deeper:
-        'A useful report shows losses as well as gains. The same rupee change '
-        'can mean a different percentage return on a different entry price. '
-        'Before you compare how long two recommendations took, check their '
-        'recorded start and end dates.',
-    study: Study.timeline(
-      'One row in a fictional report',
-      [
-        ('9 Jun · Entry', 'The reference price is ₹200 per share.'),
-        (
-          '12 Jun · Target reached',
-          'The price reaches ₹210 after three calendar days.',
-        ),
-      ],
-      'The ₹10 change is 5% of ₹200. Five shares would gain ₹50 before charges, still 5%.',
-      lead: true,
-    ),
-    prediction:
-        'Which stock reached its exit first? How much did it move per share?',
+        '“Unclassified” means a result is shown without a confirmed target '
+        'or stop loss label. A dash indicates missing data. Use the recorded '
+        'exit date even when it differs from the week ending date.',
+    study: Study.compare('Two exits from ₹100', [
+      ('DEMO · 12 Jun', '₹120 · gain of ₹20'),
+      ('SAMPLE · 11 Jun', '₹90 · loss of ₹10'),
+    ], 'SAMPLE closed one day earlier. Both returns use the same ₹100 entry.'),
+    prediction: 'Which stock closed first? What changed per share?',
     activity:
-        'Symbol and action. DEMO and SAMPLE stand for fictional stocks. In an '
-        'illustrative option label such as “BUY SEP 3850 CE”, the parts '
-        'represent the action, expiry month, strike of 3,850 and option type. '
-        'CE identifies a call.\n\n'
-        'DEMO · Target hit. The stock goes from ₹100 on 9 Jun to the '
-        '₹120 target on 12 Jun, three calendar days later. The price moved '
-        'up ₹20 per share, or 20% of the ₹100 entry.\n\n'
-        'SAMPLE · Stop loss hit. The stock goes from ₹100 on 9 Jun to the ₹90 '
-        'stop loss on 11 Jun, two calendar days later. The price moved '
-        'down ₹10 per share, or 10%. These two rows explain the calculation '
-        'using fictional prices. They don’t represent the analyst’s past '
-        'performance or any investor’s trades.',
+        'DEMO hit the target after three calendar days. SAMPLE hit the stop '
+        'loss after two. Compare the percentage return with the rupee change '
+        'for one share and five shares.',
     example:
-        'A sample row starts at ₹200 on 9 Jun and ends at ₹210 on 12 Jun. The '
-        'duration is three calendar days. The ₹10 gain gives ₹10 ÷ ₹200 × 100 '
-        '= 5% before charges. Five shares would gain ₹50, still 5% of their '
-        'starting value.',
-    pitfall:
-        'The report may show that a price level was touched, but your own '
-        'order may not have been filled at that level.',
+        'SAMPLE fell from ₹100 to ₹90. The loss was ₹10 per share, or 10%. '
+        'Five shares would lose ₹50 on a ₹500 purchase, still 10% before costs.',
+    pitfall: 'The report uses recorded prices. Your own sale price and costs can change your result.',
   ),
   Guide(
     'personal_results',

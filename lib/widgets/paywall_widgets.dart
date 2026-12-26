@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
+import '../onboarding/onboarding_art.dart';
 import '../onboarding/onboarding_sample_data.dart';
 import '../onboarding/plan_choice.dart';
 import '../screens/privacy_policy_screen.dart';
@@ -10,33 +11,133 @@ import '../theme/app_theme.dart';
 import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
+import 'ayre_sheet.dart';
 import 'ayre_signals_section.dart';
 import 'busy_indicator.dart';
 import 'figure.dart';
 import 'plan_compare_card.dart';
 import 'pressable_scale.dart';
+import 'responsive.dart';
 
-class PaywallSample extends StatelessWidget {
-  const PaywallSample({super.key});
+/// A complete, optional example for people comparing plans. The sample sheet
+/// keeps the chosen billing period and scroll position intact.
+class PaywallIntroduction extends StatelessWidget {
+  const PaywallIntroduction({super.key, required this.showSample});
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      // The card supplies the same warning to screen readers.
-      ExcludeSemantics(
-        child: Text(
-          'Sample, not a real recommendation',
-          style: AppTypo.bodyStrong(context.tokens),
+  final bool showSample;
+
+  void _preview(BuildContext context) {
+    showAyreSheet<void>(
+      context: context,
+      builder: (sheet) => AyreSheet(
+        title: 'Fictional example',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const RecommendationCard.sample(
+              signal: OnboardingSamples.recommendation,
+              showReason: true,
+              publishedLayout: true,
+            ),
+            const SizedBox(height: AppSpace.md),
+            AyreButton(
+              label: 'Back to plans',
+              onPressed: () => Navigator.of(sheet).pop(),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: AppSpace.s8),
-      const RecommendationCard.sample(
-        signal: OnboardingSamples.recommendation,
-        showReason: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final mast = t.mast;
+    final title = AppTypo.display(color: mast.ink, height: 1.2);
+    return AyreCard(
+      notch: true,
+      color: mast.fill,
+      borderColor: mast.fill,
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.md,
+        AppSpace.md,
+        AppSpace.md,
+        showSample ? AppSpace.xxs : AppSpace.md,
       ),
-    ],
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Drop decoration before it forces the title onto a third line.
+              final room = constraints.maxWidth -
+                  singleLineTextWidth(context, 'behind each pick', title) -
+                  AppSpace.s8;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text('The research behind each pick', style: title),
+                    ),
+                  ),
+                  if (room >= 80) ...[
+                    const SizedBox(width: AppSpace.s8),
+                    SizedBox(
+                      width: room.clamp(80.0, 104.0).toDouble(),
+                      child: const AspectRatio(
+                        aspectRatio: 360 / 210,
+                        child: OnboardingArt(
+                          index: 0,
+                          reveal: AlwaysStoppedAnimation<double>(1),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            'See entry, target and stop loss for current stock picks. '
+            'Get alerts for new picks and revisions.',
+            style: AppTypo.body(t, color: mast.muted),
+          ),
+          if (showSample)
+            Semantics(
+              button: true,
+              label: 'Preview a stock pick',
+              excludeSemantics: true,
+              onTap: () => _preview(context),
+              child: PressableScale(
+                focusColor: mast.ink,
+                onTap: () => _preview(context),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Preview a stock pick',
+                          style: AppTypo.bodyStrong(t, color: mast.ink).copyWith(
+                            decoration: TextDecoration.underline,
+                            decorationColor: mast.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.xxs),
+                      AyreIcon(AyreGlyph.forward, size: 16, color: t.notch),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 const subscriptionRestoredMessage = 'Subscription restored';
@@ -58,7 +159,7 @@ String? restoreOutcomeMessage(SubscriptionOutcome outcome) {
   };
 }
 
-/// Keep the comparison accessible without pushing plan periods off screen.
+/// The registration flow offers a detailed free/paid comparison.
 class PlanBenefits extends StatelessWidget {
   const PlanBenefits({super.key});
 
@@ -93,13 +194,14 @@ class PlanOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final monthly = plans.where((p) => p.billingMonths == 1);
-    final baseline = monthly.length == 1 ? monthly.first : null;
+    final baseline = plans.where((p) => p.billingMonths == 1).singleOrNull;
+    final allRenew = plans.every((p) => p.billingCycles == null);
     final commonTrial = plans.first.trial;
     final sharedTrial =
-        plans.every(
-          (p) => p.trial == commonTrial && p.introductoryPrice == null,
-        )
+        allRenew &&
+            plans.every(
+              (p) => p.trial == commonTrial && p.introductoryPrice == null,
+            )
         ? commonTrial
         : null;
     return Column(
@@ -116,9 +218,30 @@ class PlanOptions extends StatelessWidget {
               child: Text('Choose a plan', style: AppTypo.sectionHeading(t)),
             ),
             if (sharedTrial != null)
-              Text(sharedTrial, style: AppTypo.bodyStrong(t)),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.sm,
+                    vertical: AppSpace.xxs,
+                  ),
+                  child: AyreText(sharedTrial, style: AppTypo.fieldLabel(t)),
+                ),
+              ),
           ],
         ),
+        if (allRenew) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            sharedTrial == null
+                ? 'Plans renew automatically.'
+                : 'After the trial, plans renew automatically at the prices below.',
+            style: AppTypo.hint(t),
+          ),
+        ],
         const SizedBox(height: AppSpace.sm),
         for (final plan in plans) ...[
           if (plan != plans.first) const SizedBox(height: AppSpace.s8),
@@ -126,6 +249,7 @@ class PlanOptions extends StatelessWidget {
             plan: plan,
             selected: identical(plan, selected),
             showTrial: sharedTrial == null,
+            showRenewal: !allRenew,
             showTitle: plans.any((p) => p != plan && p.period == plan.period),
             saving: savingsVsMonthly(plan, baseline),
             onTap: onSelect == null
@@ -148,6 +272,7 @@ class _PlanOption extends StatelessWidget {
     required this.plan,
     required this.selected,
     required this.showTrial,
+    required this.showRenewal,
     required this.showTitle,
     required this.saving,
     required this.onTap,
@@ -156,6 +281,7 @@ class _PlanOption extends StatelessWidget {
   final SubscriptionPlan plan;
   final bool selected;
   final bool showTrial;
+  final bool showRenewal;
   final bool showTitle;
   final int? saving;
   final VoidCallback? onTap;
@@ -174,11 +300,12 @@ class _PlanOption extends StatelessWidget {
         };
     final title = showTitle ? '${plan.title} · $duration' : duration;
     final cycle = switch (plan.billingCycles) {
-      null => null,
+      null => showRenewal ? 'Renews automatically' : null,
       1 => 'Prepaid · Does not renew',
       final count => '$count payments',
     };
-    final phases = [if (showTrial) ?plan.trial, ?plan.introductoryPrice];
+    final showPhases =
+        (showTrial && plan.trial != null) || plan.introductoryPrice != null;
     final benefit = saving == null ? null : 'Save $saving% vs monthly';
     return Semantics(
       inMutuallyExclusiveGroup: true,
@@ -199,12 +326,12 @@ class _PlanOption extends StatelessWidget {
         insetFocusRing: selected,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.md,
-          vertical: AppSpace.s13,
+          vertical: AppSpace.sm,
         ),
         radius: AppRadius.control,
         child: Row(
           children: [
-            AyreSelectionMark(selected: selected),
+            AyreSelectionMark(selected: selected, inactiveBorder: t.fieldBorder),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(
@@ -216,27 +343,30 @@ class _PlanOption extends StatelessWidget {
                     spacing: AppSpace.s8,
                     runSpacing: AppSpace.xxs,
                     children: [
-                      AyreText(title, style: AppTypo.rowLabel(t)),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AyreText(title, style: AppTypo.sectionHeading(t)),
+                          if (benefit != null) ...[
+                            const SizedBox(height: AppSpace.xxs),
+                            AyreText(
+                              benefit,
+                              style: AppTypo.fieldLabel(t, color: t.accentInk),
+                            ),
+                          ],
+                        ],
+                      ),
                       AyreText(plan.price, style: AppTypo.levelPrice(t)),
                     ],
                   ),
-                  if (benefit != null)
+                  if (showPhases || cycle != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
                     AyreText(
-                      benefit,
-                      style: AppTypo.hint(
-                        t,
-                        color: t.textPrimary,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  if (phases.isNotEmpty || cycle != null)
-                    AyreText(
-                      [
-                        if (phases.isNotEmpty)
-                          '${phases.join(', then ')}, then ${plan.renewalPrice}',
-                        ?cycle,
-                      ].join(' · '),
+                      [if (showPhases) plan.offer, ?cycle].join(' · '),
                       style: AppTypo.hint(t),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -266,11 +396,23 @@ class PlanPriceReference extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text('List prices in India', style: AppTypo.sectionHeading(t)),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.s8,
+          runSpacing: AppSpace.xxs,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('India list prices', style: AppTypo.sectionHeading(t)),
+            ),
+            Text(
+              'Reference only',
+              style: AppTypo.fieldLabel(t, color: t.foregroundMuted),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: AppSpace.sm),
         AyreCard(
           radius: AppRadius.control,
           padding: const EdgeInsets.symmetric(
@@ -306,17 +448,16 @@ class PlanPriceReference extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Semantics(
           liveRegion: true,
-          child: Text(
-            '$message These prices are for reference only.',
-            style: AppTypo.hint(t),
-          ),
+          child: Text(message, style: AppTypo.body(t, color: t.foregroundMuted)),
         ),
-        if (onRetry != null || checking)
-          PaywallTextAction(
+        if (onRetry != null || checking) ...[
+          const SizedBox(height: AppSpace.sm),
+          AyreButton(
             label: 'Check store again',
-            onTap: onRetry,
+            onPressed: onRetry,
             busy: checking,
           ),
+        ],
       ],
     );
   }
@@ -407,16 +548,22 @@ class PaywallTextAction extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.busy = false,
+    this.compact = false,
   });
 
   final String label;
   final VoidCallback? onTap;
   final bool busy;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final enabled = onTap != null && !busy;
+    final ink = enabled ? t.link : t.textDisabled;
+    final style = compact
+        ? AppTypo.fieldLabel(t, color: ink)
+        : AppTypo.rowLabel(t, color: ink);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -427,20 +574,21 @@ class PaywallTextAction extends StatelessWidget {
       child: PressableScale(
         onTap: enabled ? onTap : null,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+          constraints: const BoxConstraints(
+            minWidth: AppSpace.minTarget,
+            minHeight: AppSpace.minTarget,
+          ),
           child: Center(
+            widthFactor: compact ? 1 : null,
             child: AyreActionContent(
               busy: busy,
               child: AyreText(
                 label,
                 textAlign: TextAlign.center,
-                style:
-                    AppTypo.rowLabel(
-                      t,
-                      color: enabled ? t.link : t.textDisabled,
-                    ).copyWith(
-                      decoration: enabled ? TextDecoration.underline : null,
-                    ),
+                style: style.copyWith(
+                  decoration: enabled ? TextDecoration.underline : null,
+                  decorationColor: ink,
+                ),
               ),
             ),
           ),
@@ -471,10 +619,10 @@ class BillingSummary extends StatelessWidget {
     }
     if (defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS) {
-      return 'Your Apple ID is charged $timing. Renews automatically. '
-          'Cancel in Apple ID settings at least 24 hours before '
+      return '$charge Renews automatically. '
+          'Cancel in Apple Account settings at least 24 hours before '
           '${trial ? 'the trial or ' : ''}the current period ends. '
-          'Apple charges for renewal during the last 24 hours.';
+          'Apple may charge up to 24 hours before renewal.';
     }
     final where = defaultTargetPlatform == TargetPlatform.android
         ? 'Google Play subscriptions'
@@ -502,7 +650,10 @@ class BillingSummary extends StatelessWidget {
 }
 
 class PaywallFooter extends StatelessWidget {
-  const PaywallFooter({super.key});
+  const PaywallFooter({super.key, this.restore});
+
+  /// Restore moves up next to the store status if access is uncertain.
+  final Widget? restore;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +665,7 @@ class PaywallFooter extends StatelessWidget {
           alignment: WrapAlignment.center,
           spacing: AppSpace.md,
           children: [
+            ?restore,
             _FooterLink(
               label: 'Terms',
               onTap: () => _open(context, (_) => const TermsScreen()),
@@ -560,10 +712,10 @@ class _FooterLink extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               label,
-              style: AppTypo.rowLabel(
-                t,
-                color: t.link,
-              ).copyWith(decoration: TextDecoration.underline),
+              style: AppTypo.fieldLabel(t, color: t.link).copyWith(
+                decoration: TextDecoration.underline,
+                decorationColor: t.link,
+              ),
             ),
           ),
         ),

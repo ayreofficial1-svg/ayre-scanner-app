@@ -4,44 +4,36 @@ const _riskGuides = [
   Guide(
     'levels',
     'How much could I gain for each ₹1 at risk?',
-    'You buy a share at ₹100. Your stop loss is ₹90 and your target is ₹120.',
-    'Measure both distances from your entry. The fall to the stop is your '
-        'planned loss. The rise to the target is your potential gain.',
-    'A risk-to-reward ratio of 1 to 2 means ₹2 of potential gain for every '
-        '₹1 of planned loss.',
+    'You buy at ₹100 with a ₹90 stop loss and a ₹120 target. How do the two gaps compare?',
+    'Measure both gaps from entry. Divide the potential gain by the planned loss.',
+    'A 1:2 risk-to-reward ratio means ₹2 of potential gain per ₹1 of planned loss. It says nothing about the odds.',
     'gap_stop',
     number: 21,
-    activityTitle: 'Adjust the entry, stop and target',
-    simple:
-        'Start at the purchase price. Compare the distance down to the stop '
-        'with the distance up to the target.',
+    opensWithLab: true,
+    activityTitle: 'Compare the two gaps',
+    simple: 'The gap down to the stop is your planned loss. The gap up to the target is your potential gain.',
     deeper:
-        'If you could gain twice what you risk, the app shows Risk ₹1, '
-        'Gain ₹2.00. That’s a risk-to-reward ratio of 1 to 2.',
+        'With a ₹100 entry and ₹120 target, moving the stop from ₹90 to '
+        '₹85 increases the planned loss to ₹15. The possible gain stays ₹20. '
+        'That leaves about ₹1.33 of potential gain for each ₹1 at risk.',
     study: Study.scale(
       'Two distances from ₹100',
-      [('Down to ₹90', '₹10 risk'), ('Up to ₹120', '₹20 gain')],
-      'Divide both amounts by ₹10 to get a risk-to-reward ratio of 1 to 2 '
-          'before costs.',
+      [
+        ('Down to ₹90', '₹10 planned loss'),
+        ('Up to ₹120', '₹20 potential gain'),
+      ],
+      '₹20 divided by ₹10 gives ₹2 of potential gain per ₹1 at risk.',
       values: [10, 20],
     ),
-    prediction:
-        'Keep the ₹100 entry. If the stop falls from ₹90 to ₹85, what '
-        'happens to the planned loss?',
+    prediction: 'How does a lower stop change the risk-to-reward ratio?',
     activity:
-        'It grows. You’ve moved the stop loss ₹5 farther away, so your planned '
-        'loss rises from ₹10 to ₹15 per share. Try moving the entry instead. '
-        'As it moves closer to the target, there’s less to gain and more to '
-        'lose if both other prices stay fixed.',
+        'Select the stop loss, entry or target and adjust its price. '
+        'A ₹90 stop gives ₹10 of risk at a ₹100 entry. A ₹85 stop raises it to ₹15.',
     example:
-        'With a ₹100 entry, ₹90 stop loss and ₹120 target, the planned loss is '
-        '₹10 and the potential gain is ₹20 per share. Divide both by ₹10. A '
-        'risk-to-reward ratio of 1 to 2 means ₹2 of potential gain per ₹1 of '
-        'planned loss, before costs.',
-    formula: 'Risk = ₹100 − ₹90 = ₹10\nGain = ₹120 − ₹100 = ₹20',
-    pitfall:
-        'The ratio assumes a sale at the chosen level. If the price jumps past '
-        'your stop loss, the actual loss can be larger.',
+        'Buy at ₹100. You plan to lose ₹10 at the ₹90 stop or gain ₹20 at '
+        'the ₹120 target. Divide ₹20 by ₹10 to get ₹2 of potential gain '
+        'per ₹1 at risk, before costs.',
+    pitfall: 'The ratio cannot predict which price comes first. A sale below the stop can mean a larger loss.',
   ),
   Guide(
     'gap_stop',

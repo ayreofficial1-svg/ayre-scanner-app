@@ -137,17 +137,7 @@ class RecommendationLevels extends StatelessWidget {
                         ),
                         stacked: stacked,
                       ),
-                      SizedBox(
-                        height: AppSpace.s34,
-                        child: CustomPaint(
-                          painter: _MarketDivider(
-                            // Continue the target surface up to the wave.
-                            targetFill: bands.targetFill,
-                            candleInk: t.isDark ? t.mast.muted : t.accentInk,
-                            fadeStep: t.isDark ? .02 : .04,
-                          ),
-                        ),
-                      ),
+                      RecommendationDivider(bands: bands),
                     ],
                   ),
                 ),
@@ -390,19 +380,15 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     final example = widget.rewardRatio * 100;
     final ratio = RecommendationRiskReward.ratioLabel(widget.rewardRatio);
     return [
-      'The risk-to-reward ratio is $ratio. For every ₹1 you risk, you '
-          'could gain $gain.',
-      'The needle marks the entry price. The drop from entry to the stop '
-          'loss is the planned loss. The rise from entry to the target is '
-          'the potential gain.',
-      if (widget.interactive)
-        'The candlesticks between Entry and Target are an illustration. '
-            'They don’t show this stock’s price history.',
       if (example.isFinite && example >= .005)
-        'For example, with ₹100 at risk, you could gain about '
-            '₹${formatPrice(example, decimals: example % 1 == 0 ? 0 : 2)} before costs.',
-      'The ratio doesn’t tell you how likely either outcome is. If the price '
-          'falls past your stop loss, you could lose more than planned.',
+        'The ratio is $ratio. Risking ₹100 gives a potential gain of about '
+            '₹${formatPrice(example, decimals: example % 1 == 0 ? 0 : 2)} before costs.'
+      else
+        'The ratio is $ratio. Each ₹1 at risk could earn $gain before costs.',
+      'The needle marks entry. The gap to the stop is your planned loss. '
+          'The gap to the target is your potential gain. Candles are illustrative.',
+      'The ratio can’t tell you how likely a gain is. If you sell below '
+          'the stop, you can lose more than planned.',
     ].join('\n\n');
   }
 
@@ -479,6 +465,11 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                 SectionInfoButton(
                   title: _title,
                   message: _explanation(spokenGain),
+                  strongTerms: [
+                    'ratio is ${RecommendationRiskReward.ratioLabel(ratio)}',
+                    'needle marks entry',
+                    'lose more than planned',
+                  ],
                   onLearnMore: lesson == null
                       ? null
                       : () => openLearnLesson(context, lesson, lab: true),
@@ -671,18 +662,6 @@ class _RiskRewardDetails extends StatelessWidget {
   final String gain;
   final bool animate;
 
-  String _priceBasis(RecommendationPrices quotes) {
-    String difference(num amount) => amount < .01 - 1e-10
-        ? 'less than ₹0.01'
-        : '₹${formatPrice(amount, decimals: amount % 1 == 0 ? 0 : 2)}';
-    final risk = difference(quotes.entry - quotes.stop);
-    final gain = difference(quotes.target - quotes.entry);
-    return 'Entry ${recommendationPrice(quotes.entry)} · '
-        'Target ${recommendationPrice(quotes.target)} · '
-        'Stop loss ${recommendationPrice(quotes.stop)}\n'
-        'Planned risk $risk · Potential gain $gain per share before costs.';
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -712,31 +691,151 @@ class _RiskRewardDetails extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpace.sm,
+              AppSpace.s13,
               0,
-              AppSpace.sm,
+              AppSpace.s13,
               AppSpace.md,
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.s8,
               children: [
-                if (prices case final quotes?)
+                if (prices case final quotes?) ...[
+                  Text('Per share before costs', style: AppTypo.meta(t)),
+                  _RiskRewardAmounts(prices: quotes),
+                ] else
                   AyreText(
-                    _priceBasis(quotes),
+                    'Each ₹1 at risk could earn $gain before costs.',
                     style: AppTypo.bodyStrong(t),
-                    textAlign: TextAlign.center,
                   ),
-                AyreText(
-                  'For every ₹1 you risk, you could gain $gain. '
-                  'This ratio doesn’t show the chance of success. '
-                  'Actual losses can exceed the planned risk.',
-                  style: AppTypo.body(t),
-                  textAlign: TextAlign.center,
+                Text(
+                  'The ratio can’t predict the outcome. You can lose more than planned.',
+                  style: AppTypo.hint(t),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Align the two per-share calculations in the expanded recommendation.
+class _RiskRewardAmounts extends StatelessWidget {
+  const _RiskRewardAmounts({required this.prices});
+
+  final RecommendationPrices prices;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final palette = RecommendationStyle(t);
+    final labelStyle = AppTypo.bodyStrong(t).copyWith(fontSize: 14);
+    final amountStyle = AppTypo.value(t, fontSize: 16);
+    final formulaStyle = AppTypo.value(
+      t,
+      color: t.foregroundMuted,
+    ).copyWith(fontWeight: FontWeight.w500);
+    String difference(num amount) => amount < .01 - 1e-10
+        ? '<₹0.01'
+        : '₹${formatPrice(amount, decimals: amount % 1 == 0 ? 0 : 2)}';
+    final rows = [
+      (
+        label: 'Planned loss',
+        amount: difference(prices.entry - prices.stop),
+        left: recommendationPrice(prices.entry),
+        right: recommendationPrice(prices.stop),
+        ink: palette.riskInk,
+      ),
+      (
+        label: 'Potential gain',
+        amount: difference(prices.target - prices.entry),
+        left: recommendationPrice(prices.target),
+        right: recommendationPrice(prices.entry),
+        ink: palette.rewardInk,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked = rows.any(
+          (r) =>
+              singleLineTextWidth(context, r.label, labelStyle) +
+                  AppSpace.s13 +
+                  singleLineTextWidth(context, r.amount, amountStyle) >
+              constraints.maxWidth,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, r) in rows.indexed) ...[
+              if (index > 0)
+                Divider(
+                  height: AppSpace.md,
+                  thickness: 0,
+                  color: palette.divider,
+                ),
+              Semantics(
+                excludeSemantics: true,
+                label: [
+                  r.label,
+                  r.amount.replaceFirst('<', 'less than '),
+                  '${r.left} minus ${r.right}',
+                ].join(', '),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flex(
+                      direction: stacked ? Axis.vertical : Axis.horizontal,
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: stacked
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(r.label, style: labelStyle),
+                        Text(
+                          r.amount,
+                          style: amountStyle.copyWith(color: r.ink),
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${r.left} − ${r.right}',
+                      textDirection: TextDirection.ltr,
+                      style: formulaStyle,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Use the same candlestick wave on Home's fictional and published levels.
+class RecommendationDivider extends StatelessWidget {
+  const RecommendationDivider({super.key, required this.bands});
+
+  final RecommendationRangeStyle bands;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      height: AppSpace.s34,
+      child: CustomPaint(
+        painter: _MarketDivider(
+          targetFill: bands.targetFill,
+          candleInk: t.isDark ? t.mast.muted : t.accentInk,
+          fadeStep: t.isDark ? .02 : .04,
+        ),
       ),
     );
   }

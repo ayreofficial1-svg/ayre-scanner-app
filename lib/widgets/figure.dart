@@ -133,7 +133,10 @@ class _FigureState extends State<Figure> with SingleTickerProviderStateMixin {
       );
     }
 
-    final lineHeight = scaler.scale(widget.fontSize) * 1.15;
+    final lineHeight =
+        scaler.scale(widget.fontSize) *
+        (MediaQuery.maybeLineHeightScaleFactorOverrideOf(context) ??
+            style.height!);
     final progress = controller.drive(CurveTween(curve: AppMotion.ease));
     return Semantics(
       label: widget.semanticsLabel ?? _to,

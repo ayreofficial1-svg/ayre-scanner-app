@@ -103,9 +103,9 @@ List<LessonPage> lessonPages(Lesson lesson) {
   }
   if (guide != null) {
     final key = course.widgetKey;
-    // A short prediction opens on the case itself. A simulator needs a
-    // model first, then its own controls. Both keep play/0/ for old drafts.
+    // Keep play/0/ stable when the first step contains the worked example.
     final predict = guide.scene != null && key == null && !lesson.isTool;
+    final embedded = lesson.opensWithLab;
     final idea = LessonBlock(kind: BlockKind.idea, body: guide.explanation);
     final example = LessonBlock(
       kind: BlockKind.example,
@@ -113,7 +113,7 @@ List<LessonPage> lessonPages(Lesson lesson) {
     );
     final formula = guide.formula;
     return [
-      if (!predict)
+      if (!predict && !embedded)
         LessonPage(
           'opening',
           guide.study.title,
@@ -134,7 +134,11 @@ List<LessonPage> lessonPages(Lesson lesson) {
         guide.activityTitle,
         [
           if (key != null || lesson.isTool)
-            LessonBlock(kind: BlockKind.lab, widgetKey: key ?? lesson.key)
+            LessonBlock(
+              kind: BlockKind.lab,
+              widgetKey: key ?? lesson.key,
+              body: embedded ? guide.explanation : '',
+            )
           else
             const LessonBlock(kind: BlockKind.illustration),
           if (predict) idea,

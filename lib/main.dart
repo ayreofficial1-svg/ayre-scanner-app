@@ -266,7 +266,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
                 child: MediaQuery(
                   data: media.copyWith(
                     disableAnimations: media.disableAnimations || _reduceMotion,
-                    textScaler: AppTextScaler(media.textScaler, settings.textSize),
+                    textScaler: AppTextScaler.forWindow(media, settings.textSize),
                   ),
                   child: Column(
                     children: [

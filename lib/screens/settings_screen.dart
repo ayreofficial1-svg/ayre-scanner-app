@@ -192,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ThemeMode.dark => 'Always dark.',
                   }, style: AppTypo.caption(t)),
                 ),
-                const SizedBox(height: AppSpace.s21),
+                const _SettingsDivider(height: AppSpace.s21),
                 Text('Text size', style: AppTypo.rowLabel(t)),
                 const SizedBox(height: AppSpace.s8),
                 AyreSegmented<AppTextSize>(
@@ -218,7 +218,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (AppHaptics.supported) ...[
             const SizedBox(height: AppSpace.sectionGap),
             const _SettingsGroupLabel('Interactions'),
-            RowGroup(
+            _SettingsGroup(
               children: [
                 _SwitchRow(
                   glyph: AyreGlyph.sliders,
@@ -260,7 +260,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       (kDebugMode && push.debugToken != null)) ...[
                     const SizedBox(height: AppSpace.sectionGap),
                     const _SettingsGroupLabel('Notifications'),
-                    RowGroup(
+                    _SettingsGroup(
                       children: [
                         if (push.available)
                           _SwitchRow(
@@ -301,7 +301,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   const SizedBox(height: AppSpace.sectionGap),
                   const _SettingsGroupLabel('Saved alerts'),
-                  RowGroup(
+                  _SettingsGroup(
                     children: [
                       _SwitchRow(
                         glyph: AyreGlyph.alerts,
@@ -325,7 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpace.sectionGap),
                   const _SettingsGroupLabel('Subscription alerts'),
-                  RowGroup(
+                  _SettingsGroup(
                     children: [
                       _SwitchRow(
                         glyph: AyreGlyph.trendUp,
@@ -358,7 +358,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_user != null) ...[
             const SizedBox(height: AppSpace.sectionGap),
             const _SettingsGroupLabel('Account'),
-            RowGroup(
+            _SettingsGroup(
               children: [
                 SettingRow(
                   glyph: AyreGlyph.lock,
@@ -392,7 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final service = SubscriptionService.instance;
               final restoring =
                   service.operation == SubscriptionOperation.restoring;
-              return RowGroup(
+              return _SettingsGroup(
                 children: [
                   const PlanStatusRow.settings(),
                   SettingRow(
@@ -417,7 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ── About ────────────────────────────────────────────────────
           const SizedBox(height: AppSpace.sectionGap),
           const _SettingsGroupLabel('About'),
-          RowGroup(
+          _SettingsGroup(
             children: [
               SettingRow(
                 glyph: AyreGlyph.about,
@@ -448,6 +448,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// Insert rules after conditional options have been resolved. Standalone
+/// settings keep the same padding as a group without an extra edge rule.
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = AppSpace.gutterOf(context);
+    return RowGroup(
+      children: [
+        for (final (index, child) in children.indexed) ...[
+          if (index > 0) _SettingsDivider(inset: inset),
+          child,
+        ],
+      ],
+    );
+  }
+}
+
+class _SettingsDivider extends StatelessWidget {
+  const _SettingsDivider({this.height = 1, this.inset = 0});
+
+  final double height;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => Divider(
+    height: height,
+    thickness: 0, // One physical pixel at any display density.
+    indent: inset,
+    endIndent: inset,
+    color: context.tokens.hairline,
+  );
 }
 
 /// The lesson reminder uses the local device schedule independently of stock alerts.
