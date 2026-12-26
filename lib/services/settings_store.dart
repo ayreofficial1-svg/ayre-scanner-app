@@ -119,6 +119,7 @@ class Notice {
     required this.body,
     required this.at,
     this.signalKey,
+    this.revisedAt,
   });
 
   final NoticeKind kind;
@@ -126,6 +127,7 @@ class Notice {
   final String body;
   final DateTime at;
   final String? signalKey;
+  final DateTime? revisedAt;
 
   Map<String, dynamic> toJson() => {
     'kind': kind.name,
@@ -133,6 +135,7 @@ class Notice {
     'body': body,
     'at': at.toIso8601String(),
     'signalKey': ?signalKey,
+    'revisedAt': ?revisedAt?.toUtc().toIso8601String(),
   };
 
   static Notice? tryParse(Map<String, dynamic> json) {
@@ -149,6 +152,7 @@ class Notice {
       body: json['body']?.toString() ?? '',
       at: at,
       signalKey: json['signalKey']?.toString(),
+      revisedAt: DateTime.tryParse(json['revisedAt']?.toString() ?? ''),
     );
   }
 }
@@ -229,25 +233,37 @@ class NotificationLog extends ChangeNotifier {
     };
   }
 
-  Future<void> add(Notice notice) async {
-    if (!_allows(notice.kind)) return;
-
-    // Collapse a repeat of the same entry inside a short window, so a couple of
-    // refreshes in a row don't read as several separate events.
-    if (_entries.any((entry) {
-      if (entry.kind != notice.kind) return false;
-      if (notice.kind == NoticeKind.signal &&
-          notice.signalKey != null && entry.signalKey != null) {
-        return entry.signalKey == notice.signalKey;
+  bool _sameEvent(Notice entry, Notice notice) {
+    if (entry.kind != notice.kind) return false;
+    final closeInTime = notice.at.difference(entry.at).abs() < _dedupeWindow;
+    if (notice.signalKey != null && entry.signalKey != null) {
+      if (entry.signalKey != notice.signalKey) return false;
+      if (notice.kind == NoticeKind.signal) return true;
+      if (notice.kind == NoticeKind.revised) {
+        // A push may describe the same edit differently from the board.
+        final a = entry.revisedAt;
+        final b = notice.revisedAt;
+        return a != null && b != null ? a.isAtSameMomentAs(b) : closeInTime;
       }
-      return entry.title == notice.title &&
-          entry.body == notice.body &&
-          notice.at.difference(entry.at).abs() < _dedupeWindow;
-    })) {
-      return;
     }
+    return entry.title == notice.title &&
+        entry.body == notice.body &&
+        closeInTime;
+  }
 
-    final sorted = [notice, ..._entries]..sort((a, b) => b.at.compareTo(a.at));
+  Future<void> add(Notice notice) => addAll([notice]);
+
+  Future<void> addAll(Iterable<Notice> notices) async {
+    final additions = <Notice>[];
+    for (final notice in notices) {
+      if (!_allows(notice.kind)) continue;
+      if (_entries.any((entry) => _sameEvent(entry, notice))) continue;
+      if (additions.any((entry) => _sameEvent(entry, notice))) continue;
+      additions.add(notice);
+    }
+    if (additions.isEmpty) return;
+    final sorted = [...additions, ..._entries]
+      ..sort((a, b) => b.at.compareTo(a.at));
     _entries = sorted.take(_maxEntries).toList();
     notifyListeners();
     try {
@@ -331,6 +347,7 @@ class SeenSignalsStore {
   const SeenSignalsStore._();
 
   static const _key = 'seen_signal_ids_v2';
+  static const _revisionsKey = 'seen_signal_revisions';
   static int _generation = 0;
 
   /// Forgets what was seen, so the next account starts from a fresh baseline.
@@ -338,38 +355,66 @@ class SeenSignalsStore {
     _generation++;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);
+    await prefs.remove(_revisionsKey);
     await prefs.remove('seen_signal_symbols');
   }
 
   /// An empty successful reading counts as a baseline. Only a missing key
   /// means this is the first reading for the account.
-  static Future<List<String>> diffAndRecord(Iterable<String> keys) async {
+  static Future<List<String>> diffAndRecord(
+    Map<String, DateTime?> observations, {
+    bool fromPush = false,
+  }) async {
     final generation = _generation;
     try {
       final prefs = await SharedPreferences.getInstance();
       if (generation != _generation) return const [];
-      final known = prefs.getStringList(_key)?.toSet();
-      final fresh = keys.toSet().difference(known ?? const <String>{});
-      if (known != null && fresh.isEmpty) return const [];
-      await prefs.setStringList(_key, [...?known, ...fresh]);
-      return known == null || generation != _generation ? const [] : fresh.toList();
+      final saved = prefs.getStringList(_key);
+      if (saved == null && fromPush) return const [];
+      final known = <String>{...?saved};
+      final raw = prefs.getString(_revisionsKey);
+      final versions = <String, int?>{};
+      if (saved != null && raw != null) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            for (final item in decoded.entries) {
+              if (item.value == null || item.value is int) {
+                versions[item.key] = item.value as int?;
+              }
+            }
+          }
+        } on FormatException {
+          // Seed the current revisions silently if the old map is unreadable.
+        }
+      }
+
+      final fresh = <String>[];
+      var changed = saved == null;
+      for (final item in observations.entries) {
+        final id = item.key;
+        final version = item.value?.microsecondsSinceEpoch;
+        final previous = versions[id];
+        final first = known.add(id);
+        final tracked = versions.containsKey(id);
+        final newer =
+            version != null && (previous == null || version > previous);
+        if (!first && tracked && !newer) continue;
+        // Older installations stored only IDs. Their first versioned reading
+        // establishes a baseline without announcing every historical edit.
+        if (first || (tracked && newer)) fresh.add(id);
+        versions[id] = version;
+        changed = true;
+      }
+      if (!changed) return const [];
+      await Future.wait([
+        if (saved == null || known.length != saved.length)
+          prefs.setStringList(_key, known.toList()),
+        prefs.setString(_revisionsKey, jsonEncode(versions)),
+      ]);
+      return saved == null || generation != _generation ? const [] : fresh;
     } catch (_) {
       return const [];
-    }
-  }
-
-  /// Suppress a second alert for a push without creating the first baseline.
-  static Future<void> markSeen(Iterable<String> keys) async {
-    final generation = _generation;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (generation != _generation) return;
-      final known = prefs.getStringList(_key)?.toSet();
-      if (known == null) return;
-      known.addAll(keys.where((s) => s.isNotEmpty));
-      await prefs.setStringList(_key, known.toList());
-    } catch (_) {
-      // This affects deduplication only.
     }
   }
 }

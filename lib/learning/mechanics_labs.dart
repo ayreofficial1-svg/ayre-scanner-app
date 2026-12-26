@@ -41,11 +41,10 @@ class _TradingDayLabState extends State<_TradingDayLab> {
           'Their orders match.',
     ),
     (
-      'During trading · possible pause',
+      'Possible pause',
       AyreGlyph.pause,
-      'Trading can sometimes pause. A market-wide circuit breaker can pause '
-          'trading for the whole market. A price band limits how far the '
-          'price of one share can move.',
+      'A circuit breaker can pause trading across the market. A price '
+          'band limits how far the price of one share can move.',
     ),
     (
       'Close',
@@ -56,9 +55,8 @@ class _TradingDayLabState extends State<_TradingDayLab> {
     (
       'T+1 settlement',
       AyreGlyph.bank,
-      'T means the trade date. In this example, the cash and the shares '
-          'change hands one settlement day after the trade. A holiday can '
-          'move that date.',
+      'The cash and shares change hands on the next settlement business '
+          'day. A holiday can move that date.',
     ),
   ];
   late int _index = LabMemory.read(context, 'day', 0).clamp(0, 4);
@@ -83,26 +81,32 @@ class _TradingDayLabState extends State<_TradingDayLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Semantics(liveRegion: true, child: AyreText(stage.$1, style: c.sectionTitle)),
-        SpringValue(
-          value: _index / 4,
-          builder: (_, progress, child) =>
-              LabDrawing(painter: _DayTrack(progress, c), child: child),
-          child: Row(
-            textDirection: TextDirection.ltr,
-            children: [
-              for (final (index, item) in _stages.indexed)
-                Expanded(
-                  child: Semantics(
-                    selected: index == _index,
-                    button: true,
-                    label: item.$1,
-                    child: InkWell(
-                      onTap: () => _choose(index),
-                      child: SizedBox(
-                        height: 52,
-                        child: Center(
-                          child: CircleAvatar(
+        AyreText('Choose a stage to follow the trade.', style: c.meta),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < _stages.length * AppSpace.minTarget) {
+              return _Choices(
+                labels: [for (final stage in _stages) stage.$1],
+                selected: _index,
+                onSelect: _choose,
+              );
+            }
+            return SpringValue(
+              value: _index / (_stages.length - 1),
+              builder: (_, progress, child) =>
+                  LabDrawing(painter: _DayTrack(progress, c), child: child),
+              child: Row(
+                textDirection: TextDirection.ltr,
+                children: [
+                  for (final (index, item) in _stages.indexed)
+                    Expanded(
+                      child: Semantics(
+                        selected: index == _index,
+                        child: IconButton(
+                          tooltip:
+                              'Stage ${index + 1} of ${_stages.length}, ${item.$1}',
+                          iconSize: 34,
+                          icon: CircleAvatar(
                             radius: 17,
                             backgroundColor: index == _index
                                 ? c.accent
@@ -113,21 +117,25 @@ class _TradingDayLabState extends State<_TradingDayLab> {
                               color: index == _index ? c.onAccent : c.muted,
                             ),
                           ),
+                          onPressed: () => _choose(index),
                         ),
                       ),
                     ),
-                  ),
-                ),
+                ],
+              ),
+            );
+          },
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              AyreText('${_index + 1} · ${stage.$1}', style: c.sectionTitle),
+              AyreText(stage.$3, style: c.reading),
             ],
           ),
-        ),
-        AyreSlider(
-          title: 'From pre-open to settlement',
-          min: 1,
-          max: 5,
-          value: _index + 1.0,
-          format: (n) => 'Stage ${n.round()} / 5',
-          onChanged: (n) => _choose(n.round() - 1),
         ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -170,7 +178,6 @@ class _TradingDayLabState extends State<_TradingDayLab> {
             '₹400 to the seller · 5 shares to the buyer',
             style: c.label,
           ),
-        AyreText(stage.$3, style: c.reading),
       ],
     );
   }
@@ -196,8 +203,7 @@ class _DayTrack extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DayTrack old) =>
-      old.progress != progress || old.c != c;
+  bool shouldRepaint(_DayTrack old) => old.progress != progress || old.c != c;
 }
 
 class _Transfer extends StatelessWidget {
@@ -329,50 +335,38 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(_buy ? 'Buy one share' : 'Sell one share', style: c.sectionTitle),
+        _Choices(
+          labels: const ['Buy one share', 'Sell triggers'],
+          selected: _buy ? 0 : 1,
+          onSelect: (side) {
+            if ((side == 0) != _buy) _adjust('type', side == 0 ? 0 : 2);
+          },
+        ),
+        Divider(height: 1, color: c.line),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (var i = 0; i < 2; i++)
+            for (var i = _buy ? 0 : 2; i < (_buy ? 2 : _orders.length); i++)
               StoryChoice(
-                label: _orders[i],
+                label: _buy ? _orders[i] : const ['SL', 'SL-M', 'GTT'][i - 2],
                 selected: _order == i,
                 onTap: () => _adjust('type', i),
               ),
           ],
         ),
-        LearnDisclosure(
-          title: 'Explore sell triggers',
-          subtitle: _buy ? 'SL, SL-M and GTT' : _orders[_order],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var i = 2; i < _orders.length; i++)
-                    StoryChoice(
-                      label: _orders[i],
-                      selected: _order == i,
-                      onTap: () => _adjust('type', i),
-                    ),
-                ],
-              ),
-              AyreText(
-                'In this example, the latest trade is at the same price as '
-                'the best bid. When the price falls to ₹95 or below, an SL '
-                'order releases a limit sell at ₹94, and an SL-M order '
-                'releases a market sell. A GTT order works differently: '
-                'your broker sends the limit sell at ₹94 for you. '
-                'Trigger rules can vary.',
-                style: c.meta,
-              ),
-            ],
-          ),
-        ),
+        if (!_buy)
+          AyreText(switch (_order) {
+            2 =>
+              'Stop loss (SL) · At ₹95 or below, a limit order offers '
+                  'one share for at least ₹94.',
+            3 =>
+              'Stop loss market (SL-M) · At ₹95 or below, a market '
+                  'order seeks the best available bid for one share.',
+            _ =>
+              'Good till triggered (GTT) · At ₹95 or below, the broker '
+                  'in this example sends a limit sell for at least ₹94.',
+          }, style: c.reading),
         TweenAnimationBuilder<double>(
           key: ValueKey((_round, _sent)),
           duration: !_sent || _round == 0 || reduced
@@ -446,7 +440,10 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
                 if (done)
                   AyreText(reason, style: c.reading)
                 else
-                  AyreText('Best ${_buy ? 'ask' : 'bid'} · ₹$price', style: c.meta),
+                  AyreText(
+                    'Best ${_buy ? 'ask' : 'bid'} · ₹$price',
+                    style: c.meta,
+                  ),
               ],
             );
           },
@@ -468,13 +465,12 @@ class _OrderTypesLabState extends State<_OrderTypesLab> {
             LabMemory.save(context, 'sent', true);
           },
         ),
-        Text(
-          _buy
-              ? 'Switch between the market order and the limit order while '
-                    'the ask stays the same, and compare what happens to each.'
-              : 'Try ₹92 and ₹95. Which sell orders can find a match?',
-          style: c.meta,
-        ),
+        if (!_buy)
+          Text(
+            'Here the latest trade equals the opening bid. Compare ₹92 '
+            'with ₹95. Trigger rules can vary.',
+            style: c.meta,
+          ),
       ],
     );
   }
@@ -576,6 +572,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
   ];
   late int _selected = LabMemory.read(context, 'candle', 1).clamp(0, 3);
   late int _field = LabMemory.read(context, 'part', 3).clamp(0, 3);
+  late bool _highFirst = LabMemory.read(context, 'highFirst', false);
   late final _examples = <_Candle>[
     for (final (i, c) in _candles.indexed)
       (
@@ -620,10 +617,16 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
     ));
   }
 
-  // Trace one possible sequence. A finished candle cannot reveal the order
-  // in which the high and low were reached.
+  // Both paths end at the same candle. Only the middle two prices swap.
+  List<int> _path(_Candle candle) => [
+    candle.open,
+    _highFirst ? candle.high : candle.low,
+    _highFirst ? candle.low : candle.high,
+    candle.close,
+  ];
+
   _Candle _formation(_Candle candle, double progress) {
-    final prices = [candle.open, candle.low, candle.high, candle.close];
+    final prices = _path(candle);
     final step = (progress * 3).floor().clamp(0, 2);
     final previous = prices[step];
     final last =
@@ -786,11 +789,10 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
           onSelect: _choose,
         ),
         LearnDisclosure(
-          title: 'Replay one possible path',
-          subtitle: 'A finished candle can’t show which came first, the high '
-              'or the low.',
+          title: 'Replay the same candle two ways',
+          subtitle: 'Choose which price comes first, then press play.',
           child: LearnPlayback(
-            key: ValueKey((_selected, candle)),
+            key: ValueKey((_selected, candle, _highFirst)),
             builder: (context, progress) {
               final frame = _formation(candle, progress);
               final prices = [..._examples]..[_selected] = frame;
@@ -798,6 +800,19 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
+                  _Choices(
+                    labels: const ['Low first', 'High first'],
+                    selected: _highFirst ? 1 : 0,
+                    onSelect: (choice) {
+                      if ((choice == 1) == _highFirst) return;
+                      setState(() => _highFirst = choice == 1);
+                      LabMemory.save(context, 'highFirst', _highFirst);
+                    },
+                  ),
+                  AyreText(
+                    _path(candle).map((n) => '₹$n').join(' → '),
+                    style: c.label,
+                  ),
                   AyreText(
                     'Open ₹${frame.open} · High ₹${frame.high} · '
                     'Low ₹${frame.low} · ${progress == 1 ? 'Close' : 'Latest'} ₹${frame.close}',
@@ -976,7 +991,9 @@ class _PriceHandleState extends State<_PriceHandle> {
             decoration: BoxDecoration(
               color: widget.selected ? c.accent : c.surface,
               borderRadius: AppShape.field,
-              border: Border.all(color: widget.selected ? c.accent : c.fieldBorder),
+              border: Border.all(
+                color: widget.selected ? c.accent : c.fieldBorder,
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
@@ -1146,10 +1163,8 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
     final t = context.tokens;
     final c = LearnColors.of(context);
     final description = switch (_guide) {
-      _Guide.support =>
-        'Support is an area where prices have tended to stop falling in the past.',
-      _Guide.resistance =>
-        'Resistance is an area where prices have tended to stop rising in the past.',
+      _Guide.support => 'Support is an area where prices have tended to stop falling in the past.',
+      _Guide.resistance => 'Resistance is an area where prices have tended to stop rising in the past.',
       _Guide.trend =>
         'A trend line shows the direction you see in a stretch of prices. '
             'Move its far end up or down to change how steep it is.',
@@ -1167,12 +1182,33 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        AyreText(
-          '${_guide.label} · ₹${_chosenValue.round()}',
-          style: c.sectionTitle,
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final (name, lower, upper, end) in [
+              ('Recent turns', 98.0, 110.0, 114.0),
+              ('Wider range', 92.0, 111.0, 106.0),
+            ])
+              AyreFilterChip(
+                label: name,
+                selected:
+                    _support == lower &&
+                    _resistance == upper &&
+                    _trendEnd == end,
+                onTap: () => setState(() {
+                  _support = lower;
+                  _resistance = upper;
+                  _trendEnd = end;
+                  LabMemory.save(context, 'support', lower);
+                  LabMemory.save(context, 'resistance', upper);
+                  LabMemory.save(context, 'trend', end);
+                }),
+              ),
+          ],
         ),
         Text(
-          'Drag a label or tap it and edit its value below. The trend line starts at ₹87.',
+          'Choose a range above or drag a label to try your own line.',
           style: c.meta,
         ),
         Semantics(
@@ -1248,7 +1284,8 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           ),
         ),
         AyreText('$support · $resistance · $trend', style: c.meta),
-        if (_reveal) AyreText(outcome, style: c.label),
+        if (_reveal)
+          Semantics(liveRegion: true, child: AyreText(outcome, style: c.label)),
         Align(
           alignment: Alignment.centerLeft,
           child: AyreButton(
@@ -1276,31 +1313,6 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
           onChanged: (value) => _move(value.toDouble()),
         ),
         AyreText(description, style: c.reading),
-        Text('Compare two ways of reading the same prices', style: c.label),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final (name, lower, upper, end) in [
-              ('Recent turns', 98.0, 110.0, 114.0),
-              ('Wider range', 92.0, 111.0, 106.0),
-            ])
-              AyreFilterChip(
-                label: name,
-                selected:
-                    _support == lower &&
-                    _resistance == upper &&
-                    _trendEnd == end,
-                onTap: () => setState(() {
-                  _support = lower;
-                  _resistance = upper;
-                  _trendEnd = end;
-                  LabMemory.save(context, "support", lower);
-                  LabMemory.save(context, "resistance", upper);
-                  LabMemory.save(context, "trend", end);
-                }),
-              ),
-          ],
-        ),
       ],
     );
   }

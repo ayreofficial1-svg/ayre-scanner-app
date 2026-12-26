@@ -679,16 +679,21 @@ class PushService extends ChangeNotifier {
       case _typeRevised:
         if (symbol.isEmpty) return null;
         final id = data['signal_id']?.toString().trim() ?? '';
+        final revisedAt = DateTime.tryParse(
+          (data['revised_at'] ?? data['revised_on'] ?? '').toString(),
+        );
+        final revised = type == _typeRevised || revisedAt != null;
         final fallback = NotificationCopy.signal(
           stock: symbol,
-          revised: type == _typeRevised,
+          revised: revised,
           potentialReturnPct: NotificationCopy.parseAmount(
             data['potential_return_pct'],
           ),
         );
         return Notice(
-          kind: type == _typeSignal ? NoticeKind.signal : NoticeKind.revised,
+          kind: revised ? NoticeKind.revised : NoticeKind.signal,
           signalKey: id.isEmpty ? symbol : 'id:$id',
+          revisedAt: revisedAt,
           title: fallback.title,
           body: body.isNotEmpty ? body : fallback.body,
           at: _sentAt(message),
@@ -740,8 +745,13 @@ class PushService extends ChangeNotifier {
 
   void _record(Notice notice) {
     final key = notice.signalKey;
-    if (notice.kind == NoticeKind.signal && key != null) {
-      unawaited(SeenSignalsStore.markSeen([key]));
+    if (key != null) {
+      // Older update pushes only have a send time. Suppress any earlier
+      // revision on refresh, but keep later revisions eligible for alerts.
+      final revision = notice.kind == NoticeKind.revised
+          ? notice.revisedAt ?? notice.at
+          : null;
+      unawaited(SeenSignalsStore.diffAndRecord({key: revision}, fromPush: true));
     }
     unawaited(NotificationLog.instance.add(notice));
   }

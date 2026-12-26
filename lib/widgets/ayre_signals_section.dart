@@ -72,6 +72,9 @@ class SignalsSection extends StatefulWidget {
 
 enum RecommendationStatus { preview, current, saved }
 
+DateTime? _revisionDate(Signal signal) =>
+    DateTime.tryParse(signal.revisedAt ?? '')?.toLocal();
+
 class _SignalsSectionState extends State<SignalsSection> {
   // A disk preview and a network fallback both arrive marked stale. Only a
   // completed request can establish that the board couldn't be refreshed.
@@ -183,27 +186,31 @@ class _SignalsSectionState extends State<SignalsSection> {
       for (final signal in incoming.value ?? const <Signal>[])
         signal.seenKey: signal,
     };
-    final fresh = await SeenSignalsStore.diffAndRecord(byKey.keys);
-    if (!mounted || request != _request || fresh.isEmpty) return;
-    final newPick = fresh.length == 1 ? byKey[fresh.first] : null;
-    final single = newPick == null
-        ? null
-        : NotificationCopy.signal(
-            stock: newPick.symbol,
-            potentialReturnPct: newPick.potentialReturnPct,
-          );
-    await NotificationLog.instance.add(
-      Notice(
-        kind: NoticeKind.signal,
-        signalKey: newPick?.seenKey,
-        title: single?.title ?? '${fresh.length} new recommendations',
-        body:
-            single?.body ??
-            '${fresh.take(4).map((key) => byKey[key]!.symbol).join(', ')}'
-                '${fresh.length > 4 ? ', and more' : ''}',
-        at: DateTime.now(),
-      ),
+    final revisions = byKey.map(
+      (key, signal) => MapEntry(key, _revisionDate(signal)),
     );
+    final fresh = await SeenSignalsStore.diffAndRecord(revisions);
+    if (!mounted || request != _request || fresh.isEmpty) return;
+    // A refresh can contain both new picks and revisions. Give each update
+    // its own stock, event type and deduplication key in the saved history.
+    final now = DateTime.now();
+    await NotificationLog.instance.addAll(fresh.map((key) {
+      final signal = byKey[key]!;
+      final revision = revisions[key];
+      final copy = NotificationCopy.signal(
+        stock: signal.symbol,
+        revised: revision != null,
+        potentialReturnPct: signal.potentialReturnPct,
+      );
+      return Notice(
+        kind: revision == null ? NoticeKind.signal : NoticeKind.revised,
+        signalKey: key,
+        revisedAt: revision,
+        title: copy.title,
+        body: copy.body,
+        at: now,
+      );
+    }));
   }
 
   @override
@@ -481,7 +488,7 @@ class RecommendationCard extends StatelessWidget {
       _ => null,
     };
     final published = DateTime.tryParse(signal.addedOn ?? '')?.toLocal();
-    final revised = DateTime.tryParse(signal.revisedAt ?? '')?.toLocal();
+    final revised = _revisionDate(signal);
     // Older records can have a revision date without a time. In particular,
     // don't infer midnight just because DateTime.tryParse supplies it.
     final changed = revised != null;

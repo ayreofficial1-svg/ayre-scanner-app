@@ -3,284 +3,316 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ayre_icons.dart';
 import 'lab_memory.dart';
-import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_journal.dart';
 import 'story_choice.dart';
 import 'swipe_stack.dart';
 
 Widget? buildBehaviorLab(String key) => switch (key) {
-  'behavior_scenarios' => const _StoryDeck(key: ValueKey('stories')),
+  'behavior_scenarios' => const _Scenarios(),
   'pretrade_checklist' => const ReviewChecklist(),
   'trade_journal' => const TradeJournalLab(),
   'match_roles' => const _MarketRoles(),
-  'myth_fact' => const _StoryDeck(key: ValueKey('myths'), myths: true),
+  'myth_fact' => const _Claims(),
   _ => null,
 };
 
 const _myths = [
   (
     'Potential return',
-    '“That percentage is how much I’ll earn.”',
-    'A 10% gap between your entry price and your target tells you how big a move you’re hoping for. It isn’t a promise. The price could also stay flat or fall.',
+    '“A 10% potential return means I’ll earn 10%.”',
+    'A target of ₹110 is 10% above a ₹100 entry. The price could stay at '
+        '₹100 or fall before it ever reaches the target.',
     false,
   ),
   (
     'Stop loss orders',
     '“My order will fill exactly at the stop loss.”',
-    'A stop loss can trigger at ₹90, but a market order could still fill at ₹88, because it fills at the next price available. And a stop-limit order might not fill at all.',
+    'A stop at ₹90 can trigger a market order that sells at ₹88. A '
+        'stop-limit order could stay open without selling.',
     false,
   ),
   (
     'Loss and recovery',
-    '“Even after a 50% rise, I can still be behind after losing half.”',
-    'Say ₹100 falls to ₹50. A 50% rise now adds only ₹25, which leaves you at ₹75. To get from ₹50 back to ₹100, you need a 100% rise.',
+    '“After losing half, I can gain 50% and still be behind.”',
+    'When ₹100 falls to ₹50, a 50% gain adds ₹25. You’re at ₹75. '
+        'Getting from ₹50 to ₹100 takes a 100% rise.',
     true,
   ),
   (
     'Costs',
-    '“A trade that wins before costs can lose money after charges.”',
-    'A ₹12 gain before costs turns into a ₹3 loss if your charges add up to ₹15.',
+    '“A trade can turn into a loss after charges.”',
+    'A gain of ₹12 less ₹15 in charges leaves a loss of ₹3.',
     true,
   ),
   (
     'Winning streaks',
-    '“Two wins make the third one more likely.”',
-    'Imagine a model where every result is independent of the others. There, the chances stay the same after each win. A short winning streak on its own tells you very little about your real odds.',
+    '“Two wins always make a third win more likely.”',
+    'In a game with independent rounds and fixed odds, the chance of a '
+        'win stays the same. Two trades also tell you little about real '
+        'market odds.',
     false,
   ),
   (
-    'Guaranteed claims',
-    '“The message says guaranteed, so there’s no risk.”',
-    'Anyone can promise something in a group chat. Even a real registration number can be copied into a fake message.',
+    'Promises',
+    '“The group guarantees a profit, so my money is safe.”',
+    'A promise in a chat can’t remove market risk. A sender can even '
+        'copy a genuine registration number.',
     false,
   ),
 ];
 
-const _stories = [
-  (
-    'The stop loss is getting close',
-    'Asha’s example starts with a price of ₹100 and a stop loss at ₹95. The price is now ₹97, so the stop loss is only ₹2 away.\n\n'
-        'Asha doesn’t want to admit she’s losing.',
-    ['Original plan', 'Move to ₹90', 'Remove stop loss'],
-  ),
-  (
-    'A chat fills with tips',
-    'Dev sees a claim that a company has won a big order. More and more messages arrive, and each one just forwards the same post.\n\n'
-        'Dev worries he’ll be left behind.',
-    ['1 message', '6 messages', '18 messages'],
-  ),
-  (
-    'The last two went well',
-    'Noor looks at the last two entries in a journal of ten entries. Both are wins.\n\nNoor’s recent wins make the next one feel certain.',
-    ['Last two', 'Last five', 'All ten'],
-  ),
-  (
-    'Time already spent',
-    'Maya’s plan depended on a new store opening this month. The company has just announced a delay.\n\n'
-        'Maya wants those hours to count for something.',
-    ['1 hour', '4 hours', '8 hours'],
-  ),
-  (
-    'Trying to get back to even',
-    'Ravi has just lost ₹100. He’s thinking about taking a bigger position to win it back. Compare what happens if the price falls another ₹4 per share, before costs.\n\n'
-        'Ravi wants to undo yesterday’s loss in one go.',
-    ['10 shares', '20 shares', '40 shares'],
-  ),
-];
-
-class _StoryDeck extends StatefulWidget {
-  const _StoryDeck({super.key, this.myths = false});
-
-  final bool myths;
+/// Each claim stays visible alongside its feedback. The old deck saved
+/// reveals without a learner verdict, so those open with a neutral answer.
+class _Claims extends StatelessWidget {
+  const _Claims();
 
   @override
-  State<_StoryDeck> createState() => _StoryDeckState();
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, claim) in _myths.indexed) ...[
+          if (i > 0) Divider(height: 32, color: c.line),
+          Semantics(
+            header: true,
+            child: AyreText('${i + 1} · ${claim.$1}', style: c.kicker),
+          ),
+          const SizedBox(height: 6),
+          AyreText(claim.$2, style: c.reading),
+          const SizedBox(height: 10),
+          _Verdict(index: i),
+        ],
+      ],
+    );
+  }
 }
 
-class _StoryDeckState extends State<_StoryDeck> {
-  late final _variants = <int, int>{
-    for (var i = 0; i < _stories.length; i++)
-      i: LabMemory.read(context, 'story.$i', 0).clamp(0, 2),
-  };
-  late int _index = LabMemory.read(context, 'index', 0).clamp(0, _count - 1);
-  late bool _revealed = LabMemory.read(context, 'revealed.$_index', false);
+class _Verdict extends StatefulWidget {
+  const _Verdict({required this.index});
 
-  int get _count => widget.myths ? _myths.length : _stories.length;
+  final int index;
 
-  void _move(int direction) {
-    final next = _index + direction;
-    if (next < 0 || next >= _count) return;
+  @override
+  State<_Verdict> createState() => _VerdictState();
+}
+
+class _VerdictState extends State<_Verdict> {
+  late bool _shown = LabMemory.read(context, 'revealed.${widget.index}', false);
+  late bool? _choice = LabMemory.read<bool?>(
+    context,
+    'verdict.${widget.index}',
+    null,
+  );
+
+  void _respond(bool? choice) {
     setState(() {
-      _index = next;
-      _revealed = LabMemory.read(context, "revealed.$_index", false);
-      LabMemory.save(context, "index", _index);
+      _choice = choice;
+      _shown = choice != null;
     });
+    LabMemory.save(context, 'revealed.${widget.index}', _shown);
+    if (choice != null) {
+      LabMemory.save(context, 'verdict.${widget.index}', choice);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final title = widget.myths ? _myths[_index].$1 : _stories[_index].$1;
-    final intro = widget.myths ? _myths[_index].$2 : _stories[_index].$2;
-    final variant = _variants[_index] ?? 0;
     final c = LearnColors.of(context);
-    const scenes = [
-      'gap_stop',
-      'volume',
-      'small_sample',
-      'trading_day',
-      'leverage_lots',
-    ];
-    const gallery = [
-      'potential_return',
-      'gap_stop',
-      'loss_recovery',
-      'cost_drag',
-      'small_sample',
-      'scams',
-    ];
+    final claim = _myths[widget.index];
+    if (!_shown) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final fact in [false, true])
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(88, 48),
+                foregroundColor: c.forest,
+                textStyle: c.label,
+                shape: RoundedRectangleBorder(borderRadius: AppShape.field),
+              ),
+              onPressed: () => _respond(fact),
+              child: Text(fact ? 'Fact' : 'Myth'),
+            ),
+        ],
+      );
+    }
+
+    final answer = claim.$4 ? 'Fact' : 'Myth';
+    final status = _choice == null
+        ? answer
+        : _choice == claim.$4
+        ? 'Correct · $answer'
+        : 'Answer · $answer';
+    return DecoratedBox(
+      decoration: BoxDecoration(color: c.sage, borderRadius: AppShape.field),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 10, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AyreText(status, style: c.label.copyWith(color: c.forest)),
+                TextButton(
+                  onPressed: () => _respond(null),
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
+            Semantics(
+              liveRegion: true,
+              label: '$status. ${claim.$3}',
+              excludeSemantics: true,
+              child: AyreText(claim.$3, style: c.reading),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _stories = [
+  (
+    'Stops',
+    'Asha wants to avoid a loss',
+    'She bought at ₹100. The price is now ₹97, just ₹2 above her stop. '
+        'Compare her choices per share.',
+    ['Keep ₹95', 'Move to ₹90', 'Cancel'],
+  ),
+  (
+    'Tips',
+    'Dev fears missing out',
+    'A post says a company won a big order. Every new message forwards '
+        'the same post. How many independent sources does Dev have?',
+    ['1 message', '6 messages', '18 messages'],
+  ),
+  (
+    'Wins',
+    'Noor feels sure of another win',
+    'The last two journal entries are wins. Look further back to see how '
+        'often Noor won across a longer stretch.',
+    ['Last two', 'Last five', 'All ten'],
+  ),
+  (
+    'Time',
+    'Maya has put in hours of research',
+    'Her forecast depends on a shop opening this month. The company '
+        'announces a delay. Can more hours already spent change the news?',
+    ['1 hour', '4 hours', '8 hours'],
+  ),
+  (
+    'Losses',
+    'Ravi wants to win back ₹100',
+    'He considers buying more shares to catch up. Compare his losses '
+        'if the price falls ₹4 per share, before costs.',
+    ['10 shares', '20 shares', '40 shares'],
+  ),
+];
+
+class _Scenarios extends StatefulWidget {
+  const _Scenarios();
+
+  @override
+  State<_Scenarios> createState() => _ScenariosState();
+}
+
+class _ScenariosState extends State<_Scenarios> {
+  late final _variants = [
+    for (var i = 0; i < _stories.length; i++)
+      LabMemory.read(context, 'story.$i', 0).clamp(0, 2),
+  ];
+  late int _index = LabMemory.read(
+    context,
+    'index',
+    0,
+  ).clamp(0, _stories.length - 1);
+
+  void _choose(int index) {
+    setState(() => _index = index);
+    LabMemory.save(context, 'index', index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final story = _stories[_index];
+    final variant = _variants[_index];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            IconButton(
-              tooltip: widget.myths ? 'Previous claim' : 'Previous scenario',
-              onPressed: _index == 0 ? null : () => _move(-1),
-              icon: const AyreIcon(AyreGlyph.back),
-            ),
-            AyreText(
-              '${widget.myths ? 'Claim' : 'Scenario'} ${_index + 1} of $_count',
-              style: c.label,
-            ),
-            IconButton(
-              tooltip: widget.myths ? 'Next claim' : 'Next scenario',
-              onPressed: _index == _count - 1 ? null : () => _move(1),
-              icon: const AyreIcon(AyreGlyph.forward),
-            ),
+            for (final (i, item) in _stories.indexed)
+              StoryChoice(
+                label: item.$1,
+                selected: _index == i,
+                onTap: () => _choose(i),
+              ),
           ],
         ),
-        Text('Fictional example', style: c.kicker),
-        Text(
-          widget.myths
-              ? 'Tap the claim to reveal the answer.'
-              : 'Choose a response to compare outcomes.',
-          style: c.meta,
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SwipeStack(
           key: ValueKey(_index),
-          onPrevious: _index == 0 ? null : () => _move(-1),
-          onNext: _index == _count - 1 ? null : () => _move(1),
+          onPrevious: _index == 0 ? null : () => _choose(_index - 1),
+          onNext: _index == _stories.length - 1
+              ? null
+              : () => _choose(_index + 1),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'Scenario ${_index + 1} of ${_stories.length} · Fictional',
+                style: c.kicker,
+              ),
+              const SizedBox(height: 6),
               Semantics(
                 liveRegion: true,
                 header: true,
-                child: AyreText(title, style: AppTypo.sectionTitle(t)),
+                child: AyreText(story.$2, style: c.sectionTitle),
               ),
-              const SizedBox(height: AppSpace.s13),
-              if (widget.myths)
-                Material(
-                  color: c.tint('psychology'),
-                  borderRadius: AppShape.field,
-                  child: InkWell(
-                    borderRadius: AppShape.field,
-                    onTap: () {
-                      setState(() => _revealed = !_revealed);
-                      LabMemory.save(context, 'revealed.$_index', _revealed);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: AppMotion.resize(
-                        context,
-                        duration: AppMotion.controlChange,
-                        curve: AppMotion.ease,
-                        alignment: Alignment.topCenter,
-                        child: Column(
-                          key: ValueKey((_index, _revealed)),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 10,
-                          children: [
-                            AyreText(
-                              _revealed
-                                  ? (_myths[_index].$4 ? 'Fact' : 'Myth')
-                                  : 'Myth or fact?',
-                              style: c.label,
-                            ),
-                            if (!_revealed)
-                              SizedBox(
-                                height: 88,
-                                child: LearnArt(
-                                  subject: 'psychology',
-                                  concept: gallery[_index],
-                                  compact: true,
-                                ),
-                              ),
-                            if (_revealed) AyreText(intro, style: c.label),
-                            Semantics(
-                              liveRegion: true,
-                              child: AyreText(
-                                _revealed ? _myths[_index].$3 : intro,
-                                style: _revealed ? c.reading : c.sectionTitle,
-                              ),
-                            ),
-                            Text(
-                              _revealed ? 'Show the claim' : 'See why',
-                              style: c.label,
-                            ),
-                          ],
-                        ),
-                      ),
+              const SizedBox(height: 8),
+              AyreText(story.$3, style: c.reading),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (i, label) in story.$4.indexed)
+                    StoryChoice(
+                      label: label,
+                      selected: i == variant,
+                      onTap: () {
+                        setState(() => _variants[_index] = i);
+                        LabMemory.save(context, 'story.$_index', i);
+                      },
                     ),
-                  ),
-                )
-              else ...[
-                SizedBox(
-                  height: 90,
-                  child: LearnArt(
-                    subject: 'psychology',
-                    concept: scenes[_index],
-                  ),
-                ),
-                AyreText(intro, style: c.reading),
-                const SizedBox(height: 16),
-                Text('Compare what happens', style: c.kicker),
-                Wrap(
-                  spacing: AppSpace.xs,
-                  runSpacing: AppSpace.xxs,
-                  children: [
-                    for (final (i, label) in _stories[_index].$3.indexed)
-                      StoryChoice(
-                        label: label,
-                        selected: i == variant,
-                        onTap: () {
-                          setState(() => _variants[_index] = i);
-                          LabMemory.save(context, 'story.$_index', i);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s13),
-                Semantics(
-                  liveRegion: true,
-                  child: AppMotion.resize(
-                    context,
-                    duration: AppMotion.controlChange,
-                    curve: AppMotion.ease,
-                    alignment: Alignment.topCenter,
-                    child: _Consequences(
-                      key: ValueKey(variant),
-                      story: _index,
-                      variant: variant,
-                    ),
+                ],
+              ),
+              Divider(height: 28, color: c.line),
+              Semantics(
+                liveRegion: true,
+                child: AppMotion.resize(
+                  context,
+                  duration: AppMotion.controlChange,
+                  curve: AppMotion.ease,
+                  alignment: Alignment.topCenter,
+                  child: _Consequences(
+                    key: ValueKey(variant),
+                    story: _index,
+                    variant: variant,
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),

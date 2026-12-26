@@ -3,15 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import '../widgets/ayre_components.dart';
 import '../widgets/ayre_icons.dart';
 import 'lab_memory.dart';
-import 'learn_art.dart';
 import 'learn_design.dart';
 import 'learning_catalog.dart';
 import 'learning_repository.dart';
 import 'lesson_stage.dart';
 import 'question_panel.dart';
+import 'worked_example.dart';
 
 /// Keep a quick check available across reading modes in this lesson visit.
 /// A fresh visit starts unanswered, even after the reader revealed it before.
@@ -20,18 +19,19 @@ class LessonQuickCheck extends StatefulWidget {
   final Lesson lesson;
 
   static QuestionResponse? responseOf(BuildContext context, Lesson lesson) =>
-      PageStorage.maybeOf(context)?.readState(
-        context,
-        identifier: (LessonQuickCheck, lesson),
-      ) as QuestionResponse?;
+      PageStorage.maybeOf(context)
+              ?.readState(context, identifier: (LessonQuickCheck, lesson))
+          as QuestionResponse?;
 
   @override
   State<LessonQuickCheck> createState() => _LessonQuickCheckState();
 }
 
 class _LessonQuickCheckState extends State<LessonQuickCheck> {
-  late QuestionResponse? _response =
-      LessonQuickCheck.responseOf(context, widget.lesson);
+  late QuestionResponse? _response = LessonQuickCheck.responseOf(
+    context,
+    widget.lesson,
+  );
 
   void _respond(QuestionResponse? answer) {
     setState(() => _response = answer);
@@ -60,81 +60,6 @@ class _LessonQuickCheckState extends State<LessonQuickCheck> {
 class InteractiveExample extends StatefulWidget {
   const InteractiveExample({super.key, required this.guide});
   final Guide guide;
-
-  // Give the learner the information needed to make a prediction before
-  // revealing its consequence. The next step works through the arithmetic.
-  static (String, String, String)? sceneFor(String key) {
-    final scene = switch (key) {
-      'liquidity' => (
-        'You want to buy 30 shares. Sellers are offering 10 shares at ₹100 and 20 shares at ₹102.',
-        'Buy all 30 shares',
-      ),
-      'index_investing' => (
-        'You put in ₹500 each time. The price per unit falls from ₹25 to ₹20.',
-        'Compare the two purchases',
-      ),
-      'research_limits' => (
-        'You expect sales of ₹1,000. Then a customer cancels a ₹200 order.',
-        'Remove the order',
-      ),
-      'disclosures' => (
-        'A research analyst forecasts rising sales at a bakery. That same bakery also paid the analyst ₹5,000 for other work.',
-        'Look at the relationship',
-      ),
-      'personal_results' => (
-        'The report says the entry price was ₹100, but you paid ₹105. Both the report and you sell at ₹110.',
-        'Compare gains before costs',
-      ),
-      'annualised' => (
-        "You start with ₹1,000. It grows 10% each year, and you leave the first year’s gain invested.",
-        'Move ahead two years',
-      ),
-      'fundamentals' => (
-        'Profit rose from ₹100 to ₹120. The share price started at ₹100 and ended at ₹90.',
-        'Compare the changes',
-      ),
-      'cash_flow' => (
-        'You send a café a bill for ₹100 today, and it will pay next month. You pay ₹60 for supplies now.',
-        'Look in the till',
-      ),
-      'confirmation_bias' => (
-        'Your favourite company sold ₹100 more this month. A footnote says its costs rose by ₹120.',
-        'Include the footnote',
-      ),
-      'outcome_bias' => (
-        'You bought at ₹100 after hearing a rumour. You sold at ₹110 before anyone had checked whether the story was true.',
-        'Separate evidence from result',
-      ),
-      'survivorship' => (
-        '60 shops each earn ₹10. Another 40 shops close after losing ₹20 each.',
-        'Bring back the closed shops',
-      ),
-      'moneyness' => (
-        'The right to buy a share for ₹100 costs ₹12. The share is trading at ₹108.',
-        'Split the premium',
-      ),
-      'implied_volatility' => (
-        'A call costs ₹8 before the company announces its results. The share stays at ₹100 as the news comes out and uncertainty eases.',
-        'Compare premiums',
-      ),
-      'contract_settlement' => (
-        'Compare two ways a contract can end. You can take 20 shares at ₹100 each, or you can be paid a cash difference of ₹5 per unit.',
-        'Compare settlement amounts',
-      ),
-      'impersonation' => (
-        'Fictional message · “Your renewal is due today. Pay ₹500 using this new link.” It shows a logo you know.',
-        'Check with the official provider',
-      ),
-      'performance_claims' => (
-        'A screenshot shows three gains of ₹20 each. The full record also lists a loss of ₹80.',
-        'Put the missing loss back',
-      ),
-      _ => null,
-    };
-    if (scene == null) return null;
-    final guide = guides.firstWhere((item) => item.key == key);
-    return (scene.$1, scene.$2, guide.activity);
-  }
 
   @override
   State<InteractiveExample> createState() => _InteractiveExampleState();
@@ -203,7 +128,7 @@ class _InteractiveExampleState extends State<InteractiveExample> {
         ),
         'demat' => (
           'You pay ₹${n * 50} before fees, and $n '
-          '${n == 1 ? 'share reaches' : 'shares reach'} you after settlement.',
+              '${n == 1 ? 'share reaches' : 'shares reach'} you after settlement.',
           'Shares ordered',
           3,
           'Shares matched',
@@ -215,14 +140,14 @@ class _InteractiveExampleState extends State<InteractiveExample> {
               : n < 200
               ? 'Tuesday has the higher volume and the wider price range.'
               : 'Both days have the same volume, but different price ranges.',
-          'Monday shares',
+          'Monday · ₹99 to ₹101',
           n,
-          'Tuesday shares',
+          'Tuesday · ₹94 to ₹106',
           200,
         ),
         'results' => (
           'Profit is ₹${1200 - n} on ₹1,200 of sales.',
-          'Profit in the same quarter last year',
+          'Last year · same quarter',
           100,
           'Profit this quarter',
           1200 - n,
@@ -242,14 +167,14 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           n,
         ),
         'pe' => (
-          'The share costs ${(200 / n).toStringAsFixed(1)} times its annual earnings per share.',
+          'P/E · ₹200 ÷ ₹$n = ${(200 / n).toStringAsFixed(1)}×',
           'Share price',
           200,
           'Annual profit per share',
           n,
         ),
         'roe' => (
-          'ROE is ${(6000 / n).toStringAsFixed(1)}% (₹60 ÷ ₹$n × 100).',
+          'ROE · ₹60 ÷ ₹$n × 100 = ${(6000 / n).toStringAsFixed(1)}%',
           'Profit for the year',
           60,
           'Average equity for the year',
@@ -272,14 +197,18 @@ class _InteractiveExampleState extends State<InteractiveExample> {
           50,
         ),
         _ => (
-          "If you’re long, meaning you bought the share, your result is ${signedLabMoney(n - 100)}. If you’re short, meaning you sold it first, your result is ${signedLabMoney(100 - n)}.",
-          'Opening price',
-          100,
-          'Current price',
-          n,
+          'Open at ₹100 · Close at ₹$n',
+          'Long · Buy first',
+          n - 100,
+          'Short · Sell first',
+          100 - n,
         ),
       };
-      String display(num v) => money ? labMoney(v) : '${v.toInt()}';
+      String display(num v) => money
+          ? labMoney(v)
+          : g.key == 'volume'
+          ? '${v.toInt()} shares'
+          : '${v.toInt()}';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 15,
@@ -294,6 +223,20 @@ class _InteractiveExampleState extends State<InteractiveExample> {
             _ShareGrid(count: n)
           else if (g.key == 'demat')
             _Delivery(matched: n)
+          else if (g.key == 'long_short')
+            LearnBars(
+              scale: 20,
+              signed: true,
+              items: [
+                for (final (label, change) in [(first, a), (second, b)])
+                  (
+                    label: label,
+                    value: change.toDouble(),
+                    display: signedLabMoney(change),
+                    color: change < 0 ? c.loss : c.gain,
+                  ),
+              ],
+            )
           else if (g.key == 'balance_sheet' || g.key == 'revenue')
             _Breakdown(amount: n, debt: g.key == 'balance_sheet')
           else
@@ -308,15 +251,12 @@ class _InteractiveExampleState extends State<InteractiveExample> {
                 (
                   label: second,
                   value: b.toDouble(),
-                  display: g.key == 'absolute_return' ? signedLabMoney(b) : display(b),
+                  display: g.key == 'absolute_return'
+                      ? signedLabMoney(b)
+                      : display(b),
                   color: g.key == 'absolute_return' ? c.gain : c.gold,
                 ),
               ],
-            ),
-          if (g.key == 'volume')
-            AyreText(
-              'On Monday the price ranged from ₹99 to ₹101. On Tuesday it ranged from ₹94 to ₹106.',
-              style: c.meta,
             ),
           if (g.key == 'results')
             AyreText(
@@ -339,66 +279,38 @@ class _InteractiveExampleState extends State<InteractiveExample> {
       );
     }
 
-    final pair = g.pair;
-    final scene = InteractiveExample.sceneFor(g.key);
-    final (situation, action, result) = scene ?? (g.hook, 'Show result', g.activity);
-    String amount(double value, String unit) => unit == '₹'
-        ? labMoney(value)
-        : '${value.toStringAsFixed(value % 1 == 0 ? 0 : 2)}$unit';
+    final (situation, action) = g.scene ?? (g.hook, 'Show result');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         AyreText(situation, style: c.reading),
-        if (scene != null)
-          AyreText(g.prediction, style: c.label),
-        if (!_open)
-          SizedBox(
-            height: 104,
-            child: LearnArt(
-              subject:
-                  LearningScope.catalogueOf(context).find(g.key)?.subject.id ??
-                  'library',
-              concept: g.key,
+        AyreText(g.prediction, style: c.label),
+        Semantics(
+          expanded: _open,
+          child: FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: c.forest,
+              backgroundColor: c.sage,
+              textStyle: c.label,
+            ),
+            onPressed: () {
+              setState(() => _open = !_open);
+              LabMemory.save(context, 'open', _open);
+            },
+            child: Text(
+              _open ? 'Hide result' : action,
+              textAlign: TextAlign.center,
             ),
           ),
-        if (_open)
-          Entrance(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                if (pair != null)
-                  LearnBars(
-                    items: [
-                      (
-                        label: pair.first,
-                        value: pair.a,
-                        display: amount(pair.a, pair.unit),
-                        color: c.forest,
-                      ),
-                      (
-                        label: pair.second,
-                        value: pair.b,
-                        display: amount(pair.b, pair.unit),
-                        color: c.gold,
-                      ),
-                    ],
-                  ),
-                Semantics(
-                  liveRegion: true,
-                  child: AyreText(result, style: c.reading),
-                ),
-              ],
-            ),
-          ),
-        TextButton(
-          onPressed: () {
-            setState(() => _open = !_open);
-            LabMemory.save(context, 'open', _open);
-          },
-          child: Text(_open ? 'Hide result' : action),
         ),
+        if (_open)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: WorkedExample(study: g.study, topic: g.key, embedded: true),
+          ),
       ],
     );
   }
@@ -517,7 +429,7 @@ class _BidAndAsk extends StatelessWidget {
       spacing: 10,
       children: [
         AyreText(
-          "Your bid, the most you’re willing to pay, is ₹$bid. The lowest ask, the least any seller will accept, is ₹101.",
+          'Your limit is ₹$bid. The seller is asking ₹101.',
           style: c.label,
         ),
         for (final (label, price, color) in [

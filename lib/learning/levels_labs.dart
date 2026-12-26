@@ -281,7 +281,10 @@ class _LevelsLabState extends State<_LevelsLab> {
                   ),
                   decoration: BoxDecoration(
                     color: active ? c.accent : c.surface,
-                    border: Border.all(width: 1.5, color: active ? c.accent : color),
+                    border: Border.all(
+                      width: 1.5,
+                      color: active ? c.accent : color,
+                    ),
                     borderRadius: AppShape.field,
                   ),
                   child: compact
@@ -432,14 +435,13 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
       spacing: 12,
       children: [
         LearnCanvas(
-          caption:
-              'Each block stands for one trade out of 100. A bar means a win, and a dot means a loss.',
+          caption: 'Each block stands for one trade out of 100. A bar means a win, and a dot means a loss.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
               AyreText(
-                'You break even if you win ${breakEven.toStringAsFixed(1)}% of your trades',
+                'Break-even win rate · ${breakEven.toStringAsFixed(1)}%',
                 style: AppTypo.cardTitle(t),
               ),
               Semantics(
@@ -470,9 +472,13 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
                   ),
                 ],
               ),
-              AyreText(
-                'Average per trade · ${signedLabMoney(average)}',
-                style: AppTypo.rowLabel(t),
+              Semantics(
+                liveRegion: true,
+                child: AyreText(
+                  'Total before fees · ${signedLabMoney(grossWins - grossLosses)}\n'
+                  'Average per trade · ${signedLabMoney(average)}',
+                  style: AppTypo.rowLabel(t).copyWith(height: 1.55),
+                ),
               ),
             ],
           ),
@@ -502,7 +508,7 @@ class _RiskWinRateLabState extends State<_RiskWinRateLab> {
         ),
         AyreText(
           'Each win gains ${labMoney((_multiple * 10).round())} and each loss costs ₹10. '
-          'If your win rate is exactly at break-even, your total gains are exactly equal to your total losses, before fees.',
+          'At break-even the two totals cancel, before fees.',
           style: c.reading,
         ),
       ],
@@ -609,7 +615,10 @@ class _GapStopLabState extends State<_GapStopLab> {
                       'Entry ₹100. Stop loss ₹90. The market closes at ₹96. '
                       '${opened ? 'It reopens at ${labMoney(_opening)}.' : 'Waiting for the next session.'}',
                 ),
-                AyreText('₹96 close → ${labMoney(_opening)} open', style: c.meta),
+                AyreText(
+                  '₹96 close → ${labMoney(_opening)} open',
+                  style: c.meta,
+                ),
                 LearnBars(
                   scale: 30,
                   items: [
@@ -704,7 +713,10 @@ class _PricePathLabState extends State<_PricePathLab> {
     final prices = _kind.prices;
     return LabColumn(
       children: [
-        AyreText('You start at ₹100. Pick a path and watch it play.', style: c.label),
+        AyreText(
+          'You start at ₹100. Pick a path and watch it play.',
+          style: c.label,
+        ),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -735,7 +747,8 @@ class _PricePathLabState extends State<_PricePathLab> {
                 : switch (_kind) {
                     _PathKind.stop => 'Stop loss hit · ↓ −10%',
                     _PathKind.exit => 'Target hit · ↑ +20%',
-                    _PathKind.neither => 'Still open · Neither level was reached',
+                    _PathKind.neither =>
+                      'Still open · Neither level was reached',
                   };
             return LabColumn(
               children: [
@@ -802,12 +815,22 @@ class _PricePlot extends StatelessWidget {
                 height: gap ? 200 : 235,
                 width: double.infinity,
                 child: CustomPaint(
-                  painter: _PricePainter(values, progress, gap, c, hit, pulse, scaler),
+                  painter: _PricePainter(
+                    values,
+                    progress,
+                    gap,
+                    c,
+                    hit,
+                    pulse,
+                    scaler,
+                  ),
                 ),
               ),
             ),
             AyreText(
-              gap ? 'Stop loss ₹90, drawn as a dashed line.' : 'Stop loss ₹90 · dashed line',
+              gap
+                  ? 'Stop loss ₹90, drawn as a dashed line.'
+                  : 'Stop loss ₹90 · dashed line',
               style: c.meta.copyWith(color: c.loss),
             ),
             if (gap)
@@ -879,7 +902,8 @@ class _PricePainter extends CustomPainter {
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();
-      if (label.width + 4 <= closed.width && label.height + 6 <= closed.height) {
+      if (label.width + 4 <= closed.width &&
+          label.height + 6 <= closed.height) {
         label.paint(
           canvas,
           Offset(closed.center.dx - label.width / 2, closed.top + 6),
@@ -1052,10 +1076,15 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final caption = _caption.currentContext;
       final box = caption?.findRenderObject();
-      if (caption == null || box == null || !box.attached) return;
-      Scrollable.maybeOf(caption, axis: Axis.vertical)?.position.ensureVisible(
+      if (caption == null || box is! RenderBox || !box.attached) return;
+      final scroll = Scrollable.maybeOf(caption, axis: Axis.vertical);
+      final viewport = scroll?.context.findRenderObject();
+      if (scroll == null || viewport is! RenderBox) return;
+      final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      if (top >= 0 && top + box.size.height <= viewport.size.height) return;
+      scroll.position.ensureVisible(
         box,
-        alignment: .1,
+        alignment: box.size.height > viewport.size.height || top < 0 ? 0 : 1,
         duration: MediaQuery.disableAnimationsOf(caption)
             ? Duration.zero
             : AppMotion.expand,
@@ -1098,7 +1127,9 @@ class _CardTourState<T extends Enum> extends State<_CardTour<T>> {
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(active),
                       tween: Tween(begin: active && motion ? .88 : 1, end: 1),
-                      duration: motion ? AppMotion.controlChange : Duration.zero,
+                      duration: motion
+                          ? AppMotion.controlChange
+                          : Duration.zero,
                       curve: AppMotion.ease,
                       builder: (context, scale, badge) =>
                           Transform.scale(scale: scale, child: badge),
@@ -1193,7 +1224,7 @@ class _RecommendationLab extends StatelessWidget {
     spacing: 12,
     children: [
       Text(
-        'Tap a number on this made-up recommendation to explore that part of the card.',
+        'Select a numbered field on the fictional card to read its meaning.',
         style: AppTypo.reading(context.tokens),
       ),
       _CardTour<RecommendationField>(
@@ -1217,7 +1248,7 @@ class _RecommendationLab extends StatelessWidget {
           ),
           RecommendationField.rationale: (
             label: 'Why the analyst published the recommendation',
-            explanation: 'The rationale explains the evidence behind the recommendation. In this example, if repeat orders fell, that would weaken the argument. When you read a report with a date on it, check whether there have been updates since it was published.',
+            explanation: 'Repeat orders rose. The analyst expects customers to keep returning. A fall in repeat orders would weaken that forecast.',
           ),
           RecommendationField.riskReward: (
             label: 'Risk ₹1, Potential gain ₹2.00',
@@ -1243,7 +1274,7 @@ class _ReportLab extends StatelessWidget {
     spacing: 12,
     children: [
       Text(
-        'Compare two made-up results. Tap a number to see how to read it.',
+        'Both start at ₹100 on 9 Jun. Select a result, then a numbered field.',
         style: AppTypo.reading(context.tokens),
       ),
       const _ReportExamples(),
@@ -1272,7 +1303,10 @@ class _ReportExamplesState extends State<_ReportExamples> {
           spacing: 8,
           runSpacing: 6,
           children: [
-            for (final (i, label) in const ['DEMO · ↑ +20%', 'SAMPLE · ↓ −10%'].indexed)
+            for (final (i, label) in const [
+              'DEMO · +20% in 3 days',
+              'SAMPLE · −10% in 2 days',
+            ].indexed)
               AyreFilterChip(
                 label: label,
                 selected: _target == (i == 0),
@@ -1312,7 +1346,7 @@ class _ReportExample extends StatelessWidget {
         ReportField.identity: (
           label: '$symbol · ₹100 to $close',
           explanation:
-              '$symbol is the symbol of a made-up share. For options, the label looks different. For example, “BUY SEP 3850 CE” also tells you the action (buy), the expiry month (September), the strike (3850) and the type of option (CE).',
+              '$symbol identifies the fictional share. This row follows one recommendation from 9 Jun to $date.',
         ),
         ReportField.returns: (
           label: '$change · $result per share',
@@ -1326,9 +1360,7 @@ class _ReportExample extends StatelessWidget {
         ),
         ReportField.outcome: (
           label: target ? 'Target hit' : 'Stop loss hit',
-          explanation: target
-              ? 'The report shows the target of ₹120 was hit.'
-              : 'The price reached the stop loss. The report records a loss at ₹90.',
+          explanation: target ? 'The report shows the target of ₹120 was hit.' : 'The price reached the stop loss. The report records a loss at ₹90.',
         ),
         ReportField.exit: (
           label: 'Exit price · $close · $date',

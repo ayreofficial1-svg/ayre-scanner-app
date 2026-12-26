@@ -64,100 +64,60 @@ class _LossRecoveryLabState extends State<_LossRecoveryLab> {
     final recovery = _curve[_loss.round()];
     final gain = _gainLabel(recovery);
     final limit = _loss <= 70 ? 70 : (_loss <= 90 ? 90 : 95);
+    final afterEqualRise = left * (1 + _loss / 100);
 
     return LabColumn(
       children: [
-        RiskResult('How much you need to gain to get back to ₹100', recovery > 0 ? '↑ +$gain' : gain),
         LearnBars(
           scale: 100,
           signed: true,
           items: [
             (
-              label: 'Lost from ₹100',
+              label: 'Loss from ₹100',
               value: -_loss,
-              display: _loss > 0 ? '↓ −${_percent(_loss)}' : '0%',
+              display: _loss > 0 ? '−${_percent(_loss)}' : '0%',
               color: colors.loss,
             ),
             (
-              label: 'Needed from ${labMoney(left)}',
+              label: 'Gain needed on ${labMoney(left)}',
               value: recovery,
-              display: recovery > 0 ? '↑ +$gain' : gain,
+              display: recovery > 0 ? '+$gain' : gain,
               color: colors.gain,
             ),
           ],
         ),
         AyreSlider(
-          title: 'How much you lost from ₹100',
+          title: 'Loss from ₹100',
           value: _loss,
           min: 0,
           max: 95,
           format: _percent,
           onChanged: _change,
         ),
-        AyreText(
-          _loss == 0
-              ? 'You still have ₹100, so there’s nothing to win back.'
-              : 'You have ${labMoney(left)} left. To win back the '
-                    '${labMoney(_loss)} that’s missing, that smaller amount '
-                    'has to grow by $gain.',
-          style: colors.reading,
-        ),
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            Expanded(child: Text('You lose', style: colors.meta)),
-            Expanded(
-              child: Text(
-                'You need',
-                style: colors.meta,
-                textAlign: TextAlign.end,
+            for (final preset in [10.0, 20.0, 50.0, 75.0])
+              AyreFilterChip(
+                label: _percent(preset),
+                selected: _loss == preset,
+                onTap: () => _change(preset),
               ),
-            ),
           ],
         ),
-        for (final preset in [10.0, 20.0, 50.0, 75.0])
-          Semantics(
-            button: true,
-            selected: _loss == preset,
-            label:
-                'Try a ${_percent(preset)} loss. You’d need a gain of about '
-                '${_gainLabel(_curve[preset.round()])} to get back.',
-            onTap: () => _change(preset),
-            excludeSemantics: true,
-            child: Material(
-              color: _loss == preset ? colors.sage : colors.surface,
-              borderRadius: AppShape.field,
-              child: InkWell(
-                onTap: () => _change(preset),
-                borderRadius: AppShape.field,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: AyreText(
-                          '↓ −${_percent(preset)}',
-                          style: colors.label.copyWith(color: colors.loss),
-                        ),
-                      ),
-                      Text('→', style: colors.label),
-                      Expanded(
-                        child: AyreText(
-                          '${preset == 10 ? '≈ ' : ''}↑ +'
-                          '${_gainLabel(_curve[preset.round()])}',
-                          textAlign: TextAlign.end,
-                          style: colors.label.copyWith(color: colors.gain),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+        Semantics(
+          liveRegion: true,
+          child: AyreText(
+            _loss == 0
+                ? 'You still have ₹100, so there’s nothing to recover.'
+                : 'A ${_percent(_loss)} rise gets you to '
+                      '${labMoney(afterEqualRise)}. To recover all '
+                      '${labMoney(_loss)}, you need a $gain gain on '
+                      '${labMoney(left)}.',
+            style: colors.reading,
           ),
+        ),
         LearnDisclosure(
           title: 'See the full curve',
           child: RiskPlot(
@@ -621,9 +581,7 @@ class _Slices extends CustomPainter {
 
   @override
   bool shouldRepaint(_Slices old) =>
-      old.shares != shares ||
-      old.fraction != fraction ||
-      old.colors != colors;
+      old.shares != shares || old.fraction != fraction || old.colors != colors;
 }
 
 enum _SampleCost {
@@ -754,17 +712,13 @@ class _CostWaterfall extends StatelessWidget {
       1.0,
       math.max(gross, amounts.reduce((a, b) => a + b)),
     );
-    final shades = [
-      c.loss,
-      c.gold,
-      c.ink,
-      c.muted,
-      context.tokens.neutralText,
-    ];
+    final shades = [c.loss, c.gold, c.ink, c.muted, context.tokens.neutralText];
     return LabColumn(
       children: [
         RiskResult(
-          count == amounts.length ? 'Final result after costs' : 'Result so far',
+          count == amounts.length
+              ? 'Final result after costs'
+              : 'Result so far',
           signedLabMoney(net),
           roll: false,
         ),
@@ -1139,8 +1093,8 @@ class _CompoundingLabState extends State<_CompoundingLab> {
   @override
   Widget build(BuildContext context) {
     final colors = LearnColors.of(context);
-    final smooth = [10000.0];
-    final uneven = [10000.0];
+    final smooth = [100.0];
+    final uneven = [100.0];
     for (var period = 1; period <= 8; period++) {
       smooth.add(smooth.last * (1 + _gain / 100));
       uneven.add(
@@ -1153,7 +1107,10 @@ class _CompoundingLabState extends State<_CompoundingLab> {
     final regain = '${recovery.toStringAsFixed(1)}%';
     return LabColumn(
       children: [
-        RiskResult('Gain needed to recover after period 4', recovery > 0 ? '↑ +$regain' : regain),
+        RiskResult(
+          'Gain needed after period 4',
+          recovery > 0 ? '↑ +$regain' : regain,
+        ),
         ChartDrawOn(
           builder: (_, progress) => RiskPlot(
             entrance: progress,
@@ -1172,7 +1129,7 @@ class _CompoundingLabState extends State<_CompoundingLab> {
             ],
             drop: (period: 4, peak: uneven[3], trough: uneven[4]),
             description:
-                'Both paths start at ₹10,000. The dashed path drops '
+                'Both paths start at ₹100. The dashed path drops '
                 '${_percent(_drawdown)} in period 4, and then needs a gain '
                 'of $regain to get back.',
             axis: 'Balance at period $_period of 8',
@@ -1185,8 +1142,10 @@ class _CompoundingLabState extends State<_CompoundingLab> {
           ),
         ),
         AyreText(
-          'At period $_period, the balance is ${belowPeak.toStringAsFixed(1)}% '
-          'below its previous high of ${labMoney(peak)}.',
+          belowPeak < .005
+              ? 'At period $_period the dashed line is at its highest balance so far.'
+              : 'At period $_period the dashed line is ${belowPeak.toStringAsFixed(1)}% '
+                    'below its high of ${labMoney(peak)}.',
           style: colors.meta,
         ),
         AyreSlider(
@@ -1198,10 +1157,10 @@ class _CompoundingLabState extends State<_CompoundingLab> {
           onChanged: (value) => _select(value.round()),
         ),
         AyreText(
-          'In period 4, a ${_percent(_drawdown)} drop takes your balance '
-          'from ${labMoney(uneven[3])} down to ${labMoney(uneven[4])}. '
-          'The gains of ${_percent(_gain)} after that are worked out on the '
-          'new, lower balance.',
+          'Period 4 takes the balance from ${labMoney(uneven[3])} to '
+          '${labMoney(uneven[4])}. With ${_percent(_gain)} growth each period '
+          'after that, it ${uneven.last >= uneven[3] ? 'reaches' : 'stays below'} '
+          'the earlier high by period 8.',
           style: colors.reading,
         ),
         AyreSlider(
@@ -1282,9 +1241,13 @@ class _DiversificationLabState extends State<_DiversificationLab> {
                           height: 100,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: i < affected ? context.tokens.negativeSoft : c.surface,
+                            color: i < affected
+                                ? context.tokens.negativeSoft
+                                : c.surface,
                             borderRadius: AppShape.field,
-                            border: Border.all(color: i < affected ? c.loss : c.muted),
+                            border: Border.all(
+                              color: i < affected ? c.loss : c.muted,
+                            ),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,

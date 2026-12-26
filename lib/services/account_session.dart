@@ -23,7 +23,8 @@ class AccountSession {
   /// from the backend first (it needs a still-valid sign-in), then the account
   /// is signed out. Local clean-up runs when the signed-out state arrives
   /// (see [clearLocalData]), so it also covers sessions ended elsewhere.
-  static Future<void> signOut() async {
+  /// Returns false if the same account is still signed in after the attempt.
+  static Future<bool> signOut() async {
     final auth = AuthService.instance;
     final uid = auth.currentUser?.uid;
     try {
@@ -33,9 +34,15 @@ class AccountSession {
     } catch (_) {
       // Best-effort: a failure here must never keep the user signed in.
     }
-    if (uid == null || auth.currentUser?.uid != uid) return;
-    await auth.signOut();
-    if (auth.currentUser?.uid == uid) PushService.instance.startSession(uid);
+    if (uid == null || auth.currentUser?.uid != uid) return true;
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // Some providers report failure by leaving the session unchanged.
+    }
+    if (auth.currentUser?.uid != uid) return true;
+    PushService.instance.startSession(uid);
+    return false;
   }
 
   /// Permanently deletes the signed-in account.

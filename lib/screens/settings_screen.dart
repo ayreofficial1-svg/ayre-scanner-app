@@ -402,8 +402,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : 'Retry restore',
                     subtitle: restoring
                         ? 'Restoring…'
-                        : _restoreError ??
-                              'Get back a subscription you already bought.',
+                        : 'Get back a subscription you already bought.',
+                    error: _restoreError,
                     enabled: !service.busy,
                     onTap: service.busy ? null : _restorePurchases,
                   ),
@@ -524,7 +524,9 @@ class PlanStatusRow extends StatelessWidget {
       listenable: service,
       builder: (context, _) {
         final status = switch (service.entitlement) {
-          EntitlementState.active => service.activePlanName ?? 'Active',
+          EntitlementState.active => service.checkingPlanName
+              ? 'Active · Checking plan…'
+              : service.activePlanName ?? 'Active',
           EntitlementState.pending => 'Purchase pending',
           EntitlementState.unknown => 'Checking…',
           EntitlementState.inactive =>

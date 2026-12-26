@@ -94,7 +94,7 @@ Widget? readingIllustration(String key) => switch (key) {
   'averaging_down' => const _AverageCost(),
   'losing_streak' => const _SameSequence(),
   'scams' => const _AnnotatedText(
-    title: 'A forwarded message',
+    title: 'A fictional forwarded message',
     instruction: 'Tap each line to reveal a warning sign.',
     lines: [
       (
@@ -122,7 +122,8 @@ Widget? readingIllustration(String key) => switch (key) {
   'verify_registration' => const _AnnotatedText(
     title: 'Message from “Lotus Research”',
     instruction:
-        "Spot what doesn’t match. In this made-up register, the entry reads: Lotus Research, research analyst, reference 001, with a contact number ending in 84.",
+        'This fictional register lists Lotus Research as a research analyst, '
+        'reference 001. Its phone number ends in 84. What differs in the message?',
     lines: [
       (
         '“Lotus Research · 001”',
@@ -143,6 +144,7 @@ Widget? readingIllustration(String key) => switch (key) {
   ),
   'complaints' => const _Timeline(
     heading: 'Where to take a concern',
+    independentLast: true,
     steps: [
       (
         AyreGlyph.mail,
@@ -156,7 +158,7 @@ Widget? readingIllustration(String key) => switch (key) {
       ),
       (
         AyreGlyph.mail,
-        'SMART ODR · Disputes',
+        'Separate route · SMART ODR',
         'Before using online dispute resolution, check who can use it and whether any fees apply.',
       ),
     ],
@@ -251,14 +253,19 @@ class _PairedReturnsState extends State<_PairedReturns> {
         Row(
           children: [
             Expanded(child: Text('Day', style: c.meta)),
-            Expanded(child: Text('A', textAlign: TextAlign.end, style: c.meta)),
-            Expanded(child: Text(_share, textAlign: TextAlign.end, style: c.meta)),
+            Expanded(
+              child: Text('A', textAlign: TextAlign.end, style: c.meta),
+            ),
+            Expanded(
+              child: Text(_share, textAlign: TextAlign.end, style: c.meta),
+            ),
           ],
         ),
         for (final (i, change) in _a.indexed)
           Semantics(
             excludeSemantics: true,
-            label: 'Day ${i + 1}, A ${_percent(change)}, '
+            label:
+                'Day ${i + 1}, A ${_percent(change)}, '
                 '$_share ${_percent(returns[i])}',
             child: Row(
               children: [
@@ -269,17 +276,20 @@ class _PairedReturnsState extends State<_PairedReturns> {
             ),
           ),
         Divider(height: 1, color: c.line),
-        Semantics(
-          liveRegion: true,
-          child: Text(explanation, style: c.reading),
-        ),
+        Semantics(liveRegion: true, child: Text(explanation, style: c.reading)),
       ],
     );
   }
 }
 
 class _Timeline extends StatefulWidget {
-  const _Timeline({required this.heading, required this.steps});
+  const _Timeline({
+    required this.heading,
+    required this.steps,
+    this.independentLast = false,
+  });
+
+  final bool independentLast;
 
   final String heading;
   final List<(AyreGlyph, String, String)> steps;
@@ -299,94 +309,82 @@ class _TimelineState extends State<_Timeline> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final steps = widget.steps;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : AppMotion.controlChange;
+    final independent = widget.independentLast;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AyreText(widget.heading, style: c.sectionTitle),
-        const SizedBox(height: 6),
-        Text('Tap a point on the timeline to see what changed.', style: c.meta),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         for (final (index, step) in steps.indexed) ...[
+          if (independent && index == steps.length - 1)
+            Divider(height: 20, color: c.line),
           Stack(
             children: [
-              if (index < steps.length - 1)
+              if (index < steps.length - (independent ? 2 : 1))
                 PositionedDirectional(
                   start: 15,
-                  top: 40,
+                  top: 32,
                   bottom: 0,
-                  child: Container(width: 2, color: c.line),
+                  width: 2,
+                  child: ColoredBox(color: c.fieldBorder),
                 ),
               Semantics(
                 button: true,
                 selected: index == _selected,
+                hint: 'Highlight this event',
                 child: InkWell(
                   borderRadius: AppShape.field,
                   onTap: () {
                     setState(() => _selected = index);
                     LabMemory.save(context, 'event', index);
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: index == _selected ? c.accent : c.sage,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: index == _selected ? c.accent : c.sage,
+                        ),
+                        child: AyreIcon(
+                          step.$1,
+                          size: 18,
+                          color: index == _selected ? c.onAccent : c.forest,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: 4,
+                            bottom: index == steps.length - 1 ? 0 : 16,
                           ),
-                          child: AnimatedScale(
-                            scale: index == _selected ? 1.05 : 1,
-                            duration: duration,
-                            curve: AppMotion.ease,
-                            child: AyreIcon(
-                              step.$1,
-                              size: 18,
-                              color: index == _selected ? c.onAccent : c.forest,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 4,
+                            children: [
+                              AyreText(step.$2, style: c.label),
+                              AyreText(
+                                step.$3,
+                                style: c.reading.copyWith(
+                                  fontWeight: index == _selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: AyreText(
-                            step.$2,
-                            style: c.label.copyWith(
-                              color: index == _selected ? c.forest : c.ink,
-                            ),
-                          ),
-                        ),
-                        if (index == _selected)
-                          AyreIcon(AyreGlyph.check, size: 18, color: c.forest),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-          if (_selected == index)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(44, 0, 0, 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 4,
-                  children: [
-                    AyreText(
-                      'Event ${index + 1} of ${steps.length}',
-                      style: c.kicker,
-                    ),
-                    AyreText(step.$3, style: c.reading),
-                  ],
-                ),
-              ),
-            ),
         ],
       ],
     );
@@ -407,11 +405,20 @@ class _AnnotatedText extends StatefulWidget {
 }
 
 class _AnnotatedTextState extends State<_AnnotatedText> {
-  late int _picked = LabMemory.read(
-    context,
-    'line',
-    -1,
-  ).clamp(-1, widget.lines.length - 1);
+  // Keep earlier annotations visible for side-by-side reading. Existing
+  // saved lines become the first open note on the first visit after upgrade.
+  late final int _previous = LabMemory.read(context, 'line', -1);
+  late final Set<int> _open = {
+    for (var i = 0; i < widget.lines.length; i++)
+      if (LabMemory.read(context, 'line/$i', i == _previous)) i,
+  };
+
+  void _toggle(int i) {
+    setState(() {
+      if (!_open.add(i)) _open.remove(i);
+    });
+    LabMemory.save(context, 'line/$i', _open.contains(i));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -433,7 +440,6 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
               children: [
-                Text('Fictional example', style: c.kicker),
                 Row(
                   children: [
                     AyreIcon(AyreGlyph.mail, color: c.muted),
@@ -445,18 +451,17 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                 for (final (i, item) in widget.lines.indexed) ...[
                   Semantics(
                     button: true,
-                    expanded: _picked == i,
+                    expanded: _open.contains(i),
                     child: Material(
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(12),
                         topRight: Radius.circular(12),
                         bottomRight: Radius.circular(12),
                       ),
-                      color: _picked == i ? c.tint('risk') : c.surface,
+                      color: _open.contains(i) ? c.tint('risk') : c.surface,
                       child: InkWell(
                         onTap: () {
-                          setState(() => _picked = _picked == i ? -1 : i);
-                          LabMemory.save(context, 'line', _picked);
+                          _toggle(i);
                         },
                         child: Container(
                           alignment: AlignmentDirectional.centerStart,
@@ -465,16 +470,15 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: AyreText(
-                                  item.$1,
-                                  style: c.label,
-                                ),
+                                child: AyreText(item.$1, style: c.label),
                               ),
                               const SizedBox(width: 8),
                               AyreIcon(
-                                _picked == i ? AyreGlyph.up : AyreGlyph.down,
+                                _open.contains(i)
+                                    ? AyreGlyph.up
+                                    : AyreGlyph.down,
                                 size: 18,
-                                color: _picked == i ? c.gold : c.muted,
+                                color: _open.contains(i) ? c.gold : c.muted,
                               ),
                             ],
                           ),
@@ -487,7 +491,7 @@ class _AnnotatedTextState extends State<_AnnotatedText> {
                     duration: AppMotion.controlChange,
                     curve: AppMotion.ease,
                     alignment: Alignment.topCenter,
-                    child: _picked != i
+                    child: !_open.contains(i)
                         ? const SizedBox.shrink()
                         : Semantics(
                             liveRegion: true,
@@ -538,7 +542,9 @@ class _DistanceAndChanceState extends State<_DistanceAndChance> {
         Semantics(
           liveRegion: true,
           child: AyreText(
-            distance == 0 ? '0% potential return' : '↑ +$distance% potential return',
+            distance == 0
+                ? '0% potential return'
+                : '↑ +$distance% potential return',
             style: c.sectionTitle,
           ),
         ),
@@ -625,7 +631,10 @@ class _ShareChangesState extends State<_ShareChanges> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Semantics(liveRegion: true, child: AyreText(caption, style: c.sectionTitle)),
+        Semantics(
+          liveRegion: true,
+          child: AyreText(caption, style: c.sectionTitle),
+        ),
         RepaintBoundary(
           child: TweenAnimationBuilder<double>(
             duration: MediaQuery.disableAnimationsOf(context)
@@ -736,9 +745,7 @@ class _Pizza extends CustomPainter {
 
   @override
   bool shouldRepaint(_Pizza old) =>
-      old.t != t ||
-      old.event != event ||
-      old.c != c;
+      old.t != t || old.event != event || old.c != c;
 }
 
 class _HoldingPeriods extends StatefulWidget {
@@ -845,7 +852,10 @@ class _BasketState extends State<_Basket> {
       children: [
         Semantics(
           liveRegion: true,
-          child: AyreText('Basket · ${labMoney(100 + change)}', style: c.sectionTitle),
+          child: AyreText(
+            'Basket · ${labMoney(100 + change)}',
+            style: c.sectionTitle,
+          ),
         ),
         AyreText(
           "The basket starts at ₹100. Company A gains ↑ +10% and company B loses ↓ −10%.",
@@ -986,9 +996,7 @@ class _MarketCapState extends State<_MarketCap> {
         Semantics(
           liveRegion: true,
           child: AyreText(
-            _count == 40
-                ? 'The market caps match because 40 × ₹50 = ₹2,000.'
-                : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A’s market cap?",
+            _count == 40 ? 'The market caps match because 40 × ₹50 = ₹2,000.' : "Market cap is the share price times the number of shares. Change how many shares B has. How many does it need to match A’s market cap?",
             style: c.reading,
           ),
         ),
@@ -1039,9 +1047,7 @@ class _MarketMapState extends State<_MarketMap> {
           },
         ),
         AyreText(
-          _rise == 0
-              ? 'At zero neither bill rises.'
-              : 'Both companies are in the same sector, so the same fuel price rise hits both. Airline A uses twice as much fuel, so the same rise costs it twice as much.',
+          _rise == 0 ? 'At zero neither bill rises.' : 'Both companies are in the same sector, so the same fuel price rise hits both. Airline A uses twice as much fuel, so the same rise costs it twice as much.',
           style: c.reading,
         ),
       ],
@@ -1071,11 +1077,17 @@ class _ContractState extends State<_Contract> {
         ? math.max(0.0, _put ? -change : change)
         : change;
     final buyer = widget.option ? value - 4 : value;
-    String outcome(double amount) =>
-        amount == 0 ? 'even' : amount > 0 ? 'gain' : 'loss';
+    String outcome(double amount) => amount == 0
+        ? 'even'
+        : amount > 0
+        ? 'gain'
+        : 'loss';
 
-    Color outcomeColor(double amount) =>
-        amount == 0 ? c.muted : amount > 0 ? c.gain : c.loss;
+    Color outcomeColor(double amount) => amount == 0
+        ? c.muted
+        : amount > 0
+        ? c.gain
+        : c.loss;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1137,16 +1149,16 @@ class _ContractState extends State<_Contract> {
         ),
         if (widget.option)
           AyreText(
-            'The right is worth ${labMoney(value)}. The buyer paid ₹4 for it, and the seller received ₹4 but now owes the payoff.',
+            'Buyer’s result per unit\n${labMoney(value)} payoff − ₹4 premium = ${labMoney(buyer)}',
             style: c.reading,
           )
         else
           AyreText(
-            'The buyer and the seller have to settle the difference. If the price rises, the buyer gains. If it falls, the seller gains.',
+            'Across 20 units, the buyer’s result is ${labMoney(buyer * 20)} and the seller’s is ${labMoney(-buyer * 20)}.',
             style: c.reading,
           ),
         AyreText(
-          'This is for one unit, before fees. It ignores when the cash actually changes hands.',
+          'The bars show one unit before fees. Settlement timing is left out.',
           style: c.meta,
         ),
       ],
@@ -1203,7 +1215,7 @@ class _DailyChangeState extends State<_DailyChange> {
           },
         ),
         AyreText(
-          'Day one costs you ₹30. Day two starts from ₹97, so that day on its own changes your balance by ${signedLabMoney(dayTwo)}.',
+          'Day 1 · ₹100 to ₹97 gives −₹30.\nDay 2 · ₹97 to ${labMoney(_second)} gives ${labMoney(dayTwo)} for ten units.',
           style: c.reading,
         ),
       ],
@@ -1256,14 +1268,10 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
     return LabColumn(
       children: [
         AyreText(
-          continuous ? 'Active in all five years' : 'Net losses after costs',
-          style: c.sectionTitle,
-        ),
-        AyreText(
           continuous
-              ? 'SEBI followed individuals who traded equity derivatives in every year from FY22 through FY26.'
-              : "Compare two years of SEBI’s study of individual traders in equity derivatives.",
-          style: c.reading,
+              ? 'Active in every year from FY22 to FY26'
+              : 'Traders active in the selected year',
+          style: c.label,
         ),
         Wrap(
           spacing: 8,
@@ -1292,7 +1300,12 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
               height: continuous ? 165 : 122,
               width: double.infinity,
               child: CustomPaint(
-                painter: _StudyDots(seriesColor(_selected), c.muted, count, total),
+                painter: _StudyDots(
+                  seriesColor(_selected),
+                  c.muted,
+                  count,
+                  total,
+                ),
               ),
             ),
           ),
@@ -1300,8 +1313,8 @@ class _ResearchFiguresState extends State<_ResearchFigures> {
         AyreText(
           continuous
               ? _selected == 2
-                  ? 'The remaining $count of the 1,000 dots stand for traders who fit neither pattern.'
-                  : 'The reported percentage fills $count of the 1,000 dots. Other traders may have had a mix of profit and loss across the years.'
+                    ? 'The remaining $count of the 1,000 dots stand for traders who fit neither pattern.'
+                    : 'The reported percentage fills $count of the 1,000 dots. Other traders may have had a mix of profit and loss across the years.'
               : 'About $count in 100 lost money in ${labels[_selected]}. Each dot stands for one in every hundred traders in the group.',
           style: c.meta,
         ),
@@ -1440,8 +1453,7 @@ class _Stacks extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Stacks old) =>
-      old.count != count || old.c != c;
+  bool shouldRepaint(_Stacks old) => old.count != count || old.c != c;
 }
 
 class _SameSequence extends StatefulWidget {
@@ -1622,7 +1634,8 @@ class _StudyDots extends CustomPainter {
       ..strokeWidth = math.min(1.0, radius * .3)
       ..style = PaintingStyle.stroke;
     for (var i = 0; i < total; i++) {
-      final center = origin +
+      final center =
+          origin +
           Offset((i % columns + .5) * pitch, (i ~/ columns + .5) * pitch);
       canvas.drawCircle(center, radius, i < count ? filled : hollow);
     }

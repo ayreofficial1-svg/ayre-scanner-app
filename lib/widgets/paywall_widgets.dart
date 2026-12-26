@@ -196,6 +196,7 @@ class _PlanOption extends StatelessWidget {
         onTap: onTap,
         color: selected ? t.accentSoft : t.surface,
         borderColor: selected ? t.accentInk : t.hairline,
+        insetFocusRing: selected,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.md,
           vertical: AppSpace.s13,

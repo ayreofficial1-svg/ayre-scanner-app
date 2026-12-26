@@ -18,6 +18,7 @@ class PressableScale extends StatefulWidget {
     this.scale = 0.99,
     this.hoverTint = true,
     this.focusColor,
+    this.insetFocusRing = false,
   });
 
   final Widget child;
@@ -29,6 +30,9 @@ class PressableScale extends StatefulWidget {
   final double scale;
   final bool hoverTint;
   final Color? focusColor;
+
+  /// Leave the selection border visible around the keyboard focus ring.
+  final bool insetFocusRing;
 
   @override
   State<PressableScale> createState() => _PressableScaleState();
@@ -120,7 +124,14 @@ class _PressableScaleState extends State<PressableScale>
               borderRadius: radius,
               color: amount > 0 ? ink.withValues(alpha: 0.10 * amount) : null,
               border: showRing
-                  ? Border.all(color: widget.focusColor ?? t.focusRing, width: 2)
+                  ? Border.all(
+                      color: widget.focusColor ?? t.focusRing,
+                      width: 2,
+                      // With a 2px stroke, -4 places its outer edge 3px in.
+                      strokeAlign: widget.insetFocusRing
+                          ? -4
+                          : BorderSide.strokeAlignInside,
+                    )
                   : null,
             ),
             child: child,

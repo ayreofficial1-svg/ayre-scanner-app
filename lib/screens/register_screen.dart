@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -55,30 +54,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
   final _confirmFocus = FocusNode();
-  late final TapGestureRecognizer _termsTap;
-  late final TapGestureRecognizer _privacyTap;
   bool _loading = false;
   bool _submitted = false;
   bool _confirmTouched = false;
   AuthFailure? _error;
 
   @override
-  void initState() {
-    super.initState();
-    _termsTap = TapGestureRecognizer()
-      ..onTap = () => Navigator.of(
-        context,
-      ).push(terminalRoute(builder: (_) => const TermsScreen()));
-    _privacyTap = TapGestureRecognizer()
-      ..onTap = () => Navigator.of(
-        context,
-      ).push(terminalRoute(builder: (_) => const PrivacyPolicyScreen()));
-  }
-
-  @override
   void dispose() {
-    _termsTap.dispose();
-    _privacyTap.dispose();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -264,39 +246,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
         AuthMessage(message: _error!.message),
       ],
       SizedBox(height: inline ? AppSpace.s13 : AppSpace.s21),
-      Text.rich(
-        TextSpan(
-          style: AppTypo.meta(t),
-          children: [
-            const TextSpan(text: 'By creating an account you agree to the '),
-            TextSpan(
-              text: 'Terms',
-              recognizer: _termsTap,
-              style: AppTypo.meta(
-                t,
-                color: t.link,
-              ).copyWith(
-                decoration: TextDecoration.underline,
-                fontWeight: FontWeight.w700,
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'By creating an account you agree to the',
+            style: AppTypo.meta(t),
+          ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AuthTextLink(
+                label: 'Terms',
+                onTap: () => Navigator.of(context).push(
+                  terminalRoute(builder: (_) => const TermsScreen()),
+                ),
               ),
-            ),
-            const TextSpan(text: ' and '),
-            TextSpan(
-              text: 'Privacy policy',
-              recognizer: _privacyTap,
-              style: AppTypo.meta(
-                t,
-                color: t.link,
-              ).copyWith(
-                decoration: TextDecoration.underline,
-                fontWeight: FontWeight.w700,
+              Text('and', style: AppTypo.meta(t)),
+              AuthTextLink(
+                label: 'Privacy policy',
+                onTap: () => Navigator.of(context).push(
+                  terminalRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
               ),
-            ),
-            const TextSpan(text: '.'),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
-      const SizedBox(height: AppSpace.s13),
+      const SizedBox(height: AppSpace.xxs),
     ];
     if (actions != null) {
       return Column(

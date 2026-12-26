@@ -42,49 +42,10 @@ class LessonStage extends StatelessWidget {
   final bool historical;
   final String? walkthrough;
 
-  void _showSteps(BuildContext context, String explanation) {
-    final paragraphs = explanation.split('\n\n');
-    showAyreSheet<void>(
-      context: context,
-      builder: (sheet) {
-        final c = LearnColors.of(sheet);
-        return AyreSheet(
-          title: 'See how it works',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
-            children: [
-              for (final (i, paragraph) in paragraphs.indexed)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (paragraphs.length > 1)
-                      Container(
-                        margin: const EdgeInsetsDirectional.only(top: 2, end: 12),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: c.sage,
-                          borderRadius: AppShape.field,
-                        ),
-                        child: AyreText(
-                          (i + 1).toString(),
-                          style: c.meta.copyWith(color: c.forest),
-                        ),
-                      ),
-                    Expanded(child: AyreText(paragraph, style: c.reading)),
-                  ],
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final notes = walkthrough;
+    final notes = walkthrough?.trim().split('\n\n');
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(
@@ -99,14 +60,14 @@ class LessonStage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
             child: LabColumn(
               children: [
-                Text(
-                  historical ? 'Historical research' : 'Learning example',
-                  style: c.kicker,
-                ),
+                if (historical) Text('Historical research', style: c.kicker),
                 if (question case final prompt?)
                   AyreText(
                     prompt,
-                    style: c.reading.copyWith(fontWeight: FontWeight.w600),
+                    style: c.reading.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.42,
+                    ),
                   ),
                 RepaintBoundary(child: child),
               ],
@@ -115,16 +76,20 @@ class LessonStage extends StatelessWidget {
           if (notes != null) ...[
             Divider(height: 1, color: c.line),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: c.link,
-                  alignment: AlignmentDirectional.centerStart,
-                  minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: LearnDisclosure(
+                title: 'Walk through the example',
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      for (final paragraph in notes)
+                        AyreText(paragraph, style: c.reading),
+                    ],
+                  ),
                 ),
-                icon: AyreIcon(AyreGlyph.learn, color: c.link, size: 18),
-                label: Text('See how it works', style: c.linkLabel),
-                onPressed: () => _showSteps(context, notes),
               ),
             ),
           ],
@@ -166,10 +131,8 @@ class LabDrawing extends StatelessWidget {
       children: [
         Positioned.fill(
           child: ChartDrawOn(
-            builder: (_, progress) => ChartReveal(
-              animation: progress,
-              child: drawing,
-            ),
+            builder: (_, progress) =>
+                ChartReveal(animation: progress, child: drawing),
           ),
         ),
         child ?? const SizedBox.shrink(),
@@ -257,6 +220,7 @@ class AyreSlider extends StatefulWidget {
   final ValueChanged<double> onChanged;
   final double step;
   final bool compact;
+
   /// A normalized animation can move the thumb between discrete percentages
   /// without rebuilding the gesture, keyboard, and semantics widgets.
   final Animation<double>? playback;

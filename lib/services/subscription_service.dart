@@ -65,6 +65,26 @@ class SubscriptionService extends ChangeNotifier {
         : null;
   }
 
+  bool get checkingPlanName =>
+      _entitlement == EntitlementState.active &&
+      _operation == SubscriptionOperation.loadingPlans &&
+      activePlanName == null;
+
+  // Profile and Settings can be the first place someone sees a restored
+  // subscription. Resolve its title without waiting for the details screen.
+  void _loadActivePlanIfNeeded() {
+    final id = _productId;
+    if (_uid == null ||
+        _entitlement != EntitlementState.active ||
+        id == null ||
+        id.isEmpty ||
+        _plans.any((plan) => plan.productId == id) ||
+        busy) {
+      return;
+    }
+    unawaited(loadPlans());
+  }
+
   /// The entitlement remembered for the signed-in account, if any. Used only as
   /// the fallback when resolving takes too long.
   EntitlementState? get cachedEntitlement => _cachedEntitlement;
@@ -139,6 +159,7 @@ class SubscriptionService extends ChangeNotifier {
         _entitlement = cached.state;
         _productId = cached.productId;
         _expiresAt = cached.expiresAt;
+        _loadActivePlanIfNeeded();
       }
       notifyListeners();
     }
@@ -239,7 +260,15 @@ class SubscriptionService extends ChangeNotifier {
     _operation = SubscriptionOperation.idle;
     switch (outcome.kind) {
       case SubscriptionOutcomeKind.success:
-        _setEntitlement(EntitlementState.active, productId: productId);
+        // The gateway can already have supplied the product and end date
+        // through its update stream before the operation completes.
+        _setEntitlement(
+          EntitlementState.active,
+          productId: productId,
+          expiresAt: productId == null || productId == _productId
+              ? _expiresAt
+              : null,
+        );
       case SubscriptionOutcomeKind.pending:
         _setEntitlement(EntitlementState.pending, productId: productId);
       case SubscriptionOutcomeKind.failed:
@@ -358,6 +387,7 @@ class SubscriptionService extends ChangeNotifier {
     _productId = nextProduct;
     _expiresAt = nextExpiry;
     _persist();
+    _loadActivePlanIfNeeded();
     if (changed) notifyListeners();
   }
 

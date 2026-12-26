@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart' show AppMotion;
 import 'learning_repository.dart';
 
@@ -33,11 +35,14 @@ class LabMemory extends StatefulWidget {
     required this.lessonId,
     required this.library,
     required this.child,
+    this.initialFields = const {},
   });
 
   final String lessonId;
   final LearningRepository library;
   final Widget child;
+  // Used once on entry, so switching readers does not reset an interaction.
+  final Map<String, Object> initialFields;
 
   static T read<T>(BuildContext context, String field, T fallback) {
     field =
@@ -85,7 +90,7 @@ class _LabMemoryState extends State<LabMemory> with WidgetsBindingObserver {
     _reader = widget.library.reader;
     _library = widget.library;
     _id = widget.lessonId;
-    _values = {...?_library.progress.labValues[_id]};
+    _values = {...?_library.progress.labValues[_id], ...widget.initialFields};
   }
 
   void _reset(String page) {

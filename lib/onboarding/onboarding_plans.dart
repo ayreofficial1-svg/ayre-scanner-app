@@ -436,6 +436,8 @@ class _Option extends StatelessWidget {
       ].join(', '),
       child: PressableScale(
         onTap: onTap,
+        shape: AppShape.field,
+        insetFocusRing: checked,
         child: Container(
           constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
           padding: EdgeInsets.symmetric(

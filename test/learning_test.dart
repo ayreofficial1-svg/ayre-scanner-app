@@ -29,19 +29,28 @@ void main() {
       for (final key in subject.order) {
         final guide = byKey[key]!;
         final lesson = Lesson(guide.toCourse(subject), subject, guide: guide);
-        expect(lesson.pages.length, inInclusiveRange(4, 6), reason: key);
-        expect(lesson.pages.last.id, 'takeaway');
+        final scene = guide.scene != null;
         expect(lesson.pages.map((page) => page.id), [
-          'opening',
-          'idea',
+          if (!scene) 'opening',
           'play',
-          'example',
           'takeaway',
         ], reason: key);
-        expect(lesson.pages[2].label, guide.activityTitle, reason: key);
-        expect(lesson.pageIndex('pitfall'), lesson.pageIndex('example'));
-        expect(lesson.pages[3].blocks.last.kind, BlockKind.pitfall);
-        expect(lesson.pages[3].blocks.last.body, guide.pitfall, reason: key);
+        final play = lesson.pages[lesson.pageIndex('play')];
+        expect(play.label, guide.activityTitle, reason: key);
+        expect(play.fieldPrefix(0), 'play/0/', reason: key);
+        for (final id in ['opening', 'idea', 'example']) {
+          expect(lesson.pageIndex(id), 0, reason: '$key/$id');
+        }
+        expect(lesson.pageIndex('pitfall'), lesson.pageIndex('play'));
+        expect(play.blocks.last.kind, BlockKind.pitfall);
+        expect(play.blocks.last.body, guide.pitfall, reason: key);
+        expect(guide.study.rows, isNotEmpty, reason: key);
+        if (guide.study.layout == StudyLayout.scale) {
+          expect(guide.study.values, hasLength(guide.study.rows.length));
+        }
+        if (guide.study.layout == StudyLayout.compare) {
+          expect(guide.study.rows, hasLength(2), reason: key);
+        }
         for (final page in lesson.pages) {
           expect(page.simple, isNotEmpty, reason: '$key/${page.id}');
           expect(page.deeper, isNotEmpty, reason: '$key/${page.id}');
@@ -81,17 +90,18 @@ void main() {
   });
 
   test('worked comparisons use the same numbers as the examples', () {
-    final returns = byKey['absolute_return']!.pair!;
-    expect(returns.a, 50 / 500 * 100);
-    expect(returns.b, 50 / 1000 * 100);
-    final results = byKey['results']!.pair!;
-    expect(results.a, 1000 - 900);
-    expect(results.b, 1200 - 1140);
-    final pe = byKey['pe']!.pair!;
-    expect(pe.a, 200 / 10);
-    expect(pe.b, 200 / 5);
-    final comparison = byKey['personal_results']!.pair!;
-    expect(comparison.b, closeTo((110 - 105) / 105 * 100, .005));
+    final returns = byKey['absolute_return']!.study.rows;
+    expect(returns.first.$2, endsWith('${50 * 100 ~/ 500}%'));
+    expect(returns.last.$2, endsWith('${50 * 100 ~/ 1000}%'));
+    final results = byKey['results']!.study.rows;
+    expect(results.first.$2, endsWith('₹${1000 - 900} profit'));
+    expect(results.last.$2, endsWith('₹${1200 - 1140} profit'));
+    final pe = byKey['pe']!;
+    expect(pe.study.rows.last.$2, contains('= ${200 ~/ 10} times earnings'));
+    expect(pe.activity, contains('from 20 to ${200 ~/ 5}'));
+    final comparison = byKey['personal_results']!.study;
+    expect(comparison.values.last, closeTo((110 - 105) / 105 * 100, .005));
+    expect(comparison.rows.last.$2, '${comparison.values.last}%');
   });
 
   test('migration preserves newer notes and collapses duplicate visits', () {

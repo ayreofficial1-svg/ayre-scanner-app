@@ -30,6 +30,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
   bool _checking = false;
   String? _checkMessage;
   String? _restoreMessage;
+  bool _restoreFailed = false;
   String? _manageError;
 
   @override
@@ -111,6 +112,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
     if (_service.busy || _checking) return;
     setState(() {
       _restoreMessage = null;
+      _restoreFailed = false;
       _checkMessage = null;
     });
     final outcome = await _service.restore();
@@ -127,7 +129,10 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
       _toast(message);
       if (_service.plans.isEmpty && !_service.busy) await _service.loadPlans();
     } else {
-      setState(() => _restoreMessage = message);
+      setState(() {
+        _restoreMessage = message;
+        _restoreFailed = outcome.kind == SubscriptionOutcomeKind.failed;
+      });
     }
   }
 
@@ -145,7 +150,8 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
         final restoring = _service.operation == SubscriptionOperation.restoring;
         final restoreRow = SettingRow(
           glyph: AyreGlyph.refresh,
-          title: 'Restore purchases',
+          title: _restoreFailed ? 'Retry restore' : 'Restore purchases',
+          error: _restoreFailed ? _restoreMessage : null,
           subtitle: restoring
               ? 'Restoring…'
               : _restoreMessage ??
@@ -212,6 +218,9 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                   if (planName != null) ...[
                     const SizedBox(height: AppSpace.s13),
                     AyreText(planName, style: AppTypo.sectionTitle(t)),
+                  ] else if (_service.checkingPlanName) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Text('Checking plan…', style: AppTypo.hint(t)),
                   ],
                   // Only when the platform reports it reliably.
                   if (expiresAt != null) ...[
@@ -236,9 +245,9 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                 SettingRow(
                   glyph: AyreGlyph.sliders,
                   title: 'Manage subscription',
-                  subtitle:
-                      _manageError ??
-                      'Change or cancel it in your store account.',
+                  externalLink: true,
+                  subtitle: 'Change or cancel it in your store account.',
+                  error: _manageError,
                   onTap: _manage,
                 ),
                 if (!widget.restoreFirst) restoreRow,

@@ -11,6 +11,7 @@ import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'ayre_tab_scroll.dart';
 import 'figure.dart';
+import 'pressable_scale.dart';
 import 'recommendation_gauge.dart';
 import 'recommendation_style.dart';
 import 'responsive.dart';
@@ -489,7 +490,12 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
                     expanded: open,
                     onTap: _toggle,
                     excludeSemantics: true,
-                    child: InkWell(onTap: _toggle, child: heading),
+                    child: PressableScale(
+                      onTap: _toggle,
+                      scale: 1,
+                      shape: AppShape.field,
+                      child: heading,
+                    ),
                   ),
                 ),
               ],

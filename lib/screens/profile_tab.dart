@@ -48,6 +48,7 @@ class ProfileTab extends StatefulWidget {
 
 class _ProfileTabState extends State<ProfileTab> {
   bool _signingOut = false;
+  bool _signOutFailed = false;
 
   String? get _email {
     final email = AuthService.instance.currentUser?.email;
@@ -82,18 +83,31 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Future<void> _confirmSignOut() async {
+    if (_signingOut) return;
+    final uid = AuthService.instance.currentUser?.uid;
     final confirmed = await showAyreSheet<bool>(
       context: context,
       builder: (_) => const _SignOutSheet(),
     );
-    if (confirmed != true || !mounted) return;
+    if (!mounted ||
+        confirmed != true ||
+        AuthService.instance.currentUser?.uid != uid) {
+      return;
+    }
 
-    setState(() => _signingOut = true);
+    setState(() {
+      _signingOut = true;
+      _signOutFailed = false;
+    });
     // The startup gate returns to Sign in by itself once the account signs
     // out, and clears the navigation stack.
-    await AccountSession.signOut();
+    final signedOut = await AccountSession.signOut();
     if (!mounted) return;
-    setState(() => _signingOut = false);
+    setState(() {
+      _signingOut = false;
+      _signOutFailed = !signedOut;
+    });
+    if (!signedOut) AppHaptics.error(context);
   }
 
   @override
@@ -225,7 +239,10 @@ class _ProfileTabState extends State<ProfileTab> {
           children: [
             SettingRow(
               glyph: AyreGlyph.signOut,
-              title: 'Sign out',
+              title: _signOutFailed ? 'Retry sign out' : 'Sign out',
+              error: _signOutFailed
+                  ? 'Couldn’t sign out. You’re still signed in on this device.'
+                  : null,
               enabled: !_signingOut,
               trailing: _signingOut
                   ? const AyreBusyIndicator(

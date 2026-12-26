@@ -22,7 +22,9 @@ class LessonProgressSnapshot {
   LessonProgressSnapshot();
 
   final completed = <String>{};
-  bool readingMode = false;
+  // New readers can follow the lesson without turning pages. Keep an
+  // explicit choice of either mode in saved progress.
+  bool readingMode = true;
   final days = <String>{};
   final labValues = <String, Map<String, Object>>{};
   final reviews = <String, ({int due, int interval})>{};
@@ -140,7 +142,7 @@ class LessonProgressSnapshot {
     }
 
     result.completed.addAll(strings('completed'));
-    result.readingMode = data['readingMode'] == true;
+    result.readingMode = data['readingMode'] != false;
     result.days.addAll(strings('days'));
     if (data['labs'] case final Map<String, dynamic> labs) {
       for (final entry in labs.entries) {

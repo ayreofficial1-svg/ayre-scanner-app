@@ -80,7 +80,7 @@ class GrievanceScreen extends StatelessWidget {
           glyph: AyreGlyph.document,
           title: uri.host,
           subtitle: label,
-          trailing: AyreIcon(AyreGlyph.external, color: t.link),
+          externalLink: true,
           enabled: !busy,
           onTap: invoke,
         ),

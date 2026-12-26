@@ -39,6 +39,7 @@ class AyreCard extends StatelessWidget {
     this.accentColor,
     this.featured = false,
     this.strongShadow = false,
+    this.insetFocusRing = false,
     this.notch = false,
     this.clip,
   });
@@ -61,6 +62,7 @@ class AyreCard extends StatelessWidget {
 
   /// The slightly stronger raised shadow.
   final bool strongShadow;
+  final bool insetFocusRing;
 
   /// Draws the saffron notch on the top edge (21 from the left, 21×5).
   final bool notch;
@@ -142,7 +144,12 @@ class AyreCard extends StatelessWidget {
     }
 
     if (onTap == null) return card;
-    return PressableScale(onTap: onTap, shape: borderRadius, child: card);
+    return PressableScale(
+      onTap: onTap,
+      shape: borderRadius,
+      insetFocusRing: insetFocusRing,
+      child: card,
+    );
   }
 }
 
@@ -1062,6 +1069,8 @@ class SettingRow extends StatelessWidget {
     this.toggled,
     this.status,
     this.titleColor,
+    this.externalLink = false,
+    this.error,
   });
 
   final AyreGlyph glyph;
@@ -1074,6 +1083,8 @@ class SettingRow extends StatelessWidget {
   final bool? toggled;
   final String? status;
   final Color? titleColor;
+  final bool externalLink;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -1083,8 +1094,19 @@ class SettingRow extends StatelessWidget {
         : danger
         ? t.negativeText
         : t.textPrimary;
-    final titleStyle = AppTypo.rowLabel(t, color: titleColor ?? tone);
-    final accessory = trailing;
+    final titleStyle = externalLink
+        ? AppTypo.rowLabel(t, color: enabled ? t.link : t.textDisabled)
+              .copyWith(decoration: TextDecoration.underline)
+        : AppTypo.rowLabel(t, color: titleColor ?? tone);
+    final accessory =
+        trailing ??
+        (externalLink
+            ? AyreIcon(
+                AyreGlyph.external,
+                color: enabled ? t.link : t.textDisabled,
+              )
+            : null);
+    final description = error ?? subtitle;
     final accessoryWidth = switch (accessory) {
       AyreChip chip => chip.singleLineWidth(context),
       Text(data: final text?, :final style) ||
@@ -1141,11 +1163,16 @@ class SettingRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AyreText(title, style: titleStyle),
-                      if (subtitle != null) ...[
+                      if (description != null) ...[
                         const SizedBox(height: AppSpace.xxs),
                         AyreText(
-                          subtitle!,
-                          style: AppTypo.body(t, color: t.foregroundMuted),
+                          description,
+                          style: AppTypo.body(
+                            t,
+                            color: error == null
+                                ? t.foregroundMuted
+                                : t.negativeText,
+                          ),
                         ),
                       ],
                       if (stackAccessory && accessory != null) ...[
@@ -1184,11 +1211,13 @@ class SettingRow extends StatelessWidget {
     final action = enabled ? onTap : null;
 
     return Semantics(
-      button: toggled == null,
+      button: toggled == null && !externalLink,
+      link: externalLink,
+      liveRegion: error != null,
       enabled: enabled,
       toggled: toggled,
       onTap: action,
-      label: [title, ?subtitle, ?status].join(', '),
+      label: [title, ?description, ?status].join(', '),
       excludeSemantics: true,
       child: action == null
           ? row

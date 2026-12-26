@@ -178,17 +178,21 @@ class _LearnTabState extends State<LearnTab> {
           const FirstUseTip.learn(),
           for (final (index, subject) in paths.indexed)
             _PathCard(subject: subject, index: index),
-          for (final subject in library.collections.where((s) => s.order.isEmpty))
+          for (final subject in library.collections.where(
+            (s) => s.order.isEmpty,
+          ))
             LearnRow(
               title: subject.title,
               subtitle: subject.summary,
               leading: AyreIcon(AyreGlyph.document, color: c.forest),
-              onTap: () => showLearnPage(context, SubjectScreen(subject: subject)),
+              onTap: () =>
+                  showLearnPage(context, SubjectScreen(subject: subject)),
             ),
           if (done.isNotEmpty && next != null)
             LearnRow(
               title: 'Completed lessons',
-              subtitle: '${done.length} complete · ${library.progress.weeklyMinutes} min this week',
+              subtitle:
+                  '${done.length} complete · ${library.progress.weeklyMinutes} min this week',
               leading: AyreIcon(AyreGlyph.check, color: c.forest),
               onTap: () => showLearnPage(context, const CollectedConcepts()),
             ),
@@ -276,7 +280,11 @@ class _LearnTabState extends State<LearnTab> {
       ),
       const LearnHeading('Investee guides'),
       for (final (topic, icon, detail) in const [
-        (LearnContext.recommendations, AyreGlyph.document, 'Explore a sample card'),
+        (
+          LearnContext.recommendations,
+          AyreGlyph.document,
+          'Explore a sample card',
+        ),
         (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
         (LearnContext.updates, AyreGlyph.bell, 'What an exit update means'),
         (LearnContext.registration, AyreGlyph.shield, 'Check SEBI’s register'),
@@ -347,10 +355,13 @@ class _SectionPicker extends StatelessWidget {
                     onTap: () => onSelect(section),
                     child: Builder(
                       builder: (context) {
-                        final focused = Focus.maybeOf(context)?.hasFocus ?? false;
+                        final focused =
+                            Focus.maybeOf(context)?.hasFocus ?? false;
                         final ink = section == selected ? c.onAccent : c.muted;
                         return Container(
-                          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpace.minTarget,
+                          ),
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(
                             vertical: AppSpace.xs,
@@ -389,7 +400,10 @@ class _SectionPicker extends StatelessWidget {
           return Row(
             children: [
               for (final (i, button) in buttons.indexed)
-                SizedBox(width: useEqual ? equal : widths[i] + spare, child: button),
+                SizedBox(
+                  width: useEqual ? equal : widths[i] + spare,
+                  child: button,
+                ),
             ],
           );
         },
@@ -492,66 +506,90 @@ class _PathCardContent extends StatelessWidget {
         onTap: onTap,
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final showArt = bounds.maxWidth >=
-                MediaQuery.textScalerOf(context).scale(15) * 17;
-            return Row(
+            final scale = MediaQuery.textScalerOf(context);
+            final showArt = bounds.maxWidth >= scale.scale(15) * 16;
+            final progress = total == 0 ? 0.0 : done / total;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (showArt) ...[
-                  Container(
-                    width: 76,
-                    height: 90,
-                    decoration: BoxDecoration(
-                      color: c.tint(subjectId),
-                      borderRadius: AppShape.field,
-                    ),
-                    padding: const EdgeInsets.all(5),
-                    child: LearnArt(subject: subjectId, compact: true),
-                  ),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (sample) ...[
-                        const Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: AyreChip(label: 'Sample', tone: ChipTone.neutral),
+                Row(
+                  children: [
+                    if (showArt) ...[
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: c.tint(subjectId),
+                          borderRadius: AppShape.field,
                         ),
-                        const SizedBox(height: 6),
-                      ],
-                      AyreText(
-                        sample
-                            ? '${(index + 1).toString().padLeft(2, '0')} / $level'
-                            : 'Path ${index + 1} · $level',
-                        style: c.meta.copyWith(color: accent),
+                        padding: const EdgeInsets.all(4),
+                        child: LearnArt(subject: subjectId, compact: true),
                       ),
-                      const SizedBox(height: 4),
-                      AyreText(title, style: c.sectionTitle),
-                      const SizedBox(height: 4),
-                      AyreText(detail, style: c.meta),
-                      const SizedBox(height: 8),
-                      ExcludeSemantics(
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (sample) ...[
+                            const AyreChip(
+                              label: 'Sample',
+                              tone: ChipTone.neutral,
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          AyreText(
+                            sample
+                                ? '${(index + 1).toString().padLeft(2, '0')} / $level'
+                                : 'Path ${index + 1} · $level',
+                            style: c.meta.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          AyreText(title, style: c.sectionTitle),
+                        ],
+                      ),
+                    ),
+                    if (onTap != null) ...[
+                      const SizedBox(width: 8),
+                      AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                AyreText(
+                  detail,
+                  style: c.reading.copyWith(fontSize: 15, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ExcludeSemantics(
                         child: LinearProgressIndicator(
                           minHeight: 5,
                           borderRadius: BorderRadius.circular(4),
-                          value: total == 0 ? 0 : done / total,
+                          value: progress,
                           backgroundColor: c.raised,
                           color: c.progress,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      AyreText(
-                        '$done of $total ${total == 1 ? 'lesson' : 'lessons'} complete',
-                        style: c.meta,
+                    ),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: bounds.maxWidth * .62,
                       ),
-                    ],
-                  ),
+                      child: AyreText(
+                        '$done of $total complete',
+                        semanticsLabel: '$done of $total lessons complete',
+                        style: c.meta.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 8),
-                  AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
-                ],
               ],
             );
           },
@@ -611,7 +649,9 @@ class _AboutLearn extends StatelessWidget {
             'What happens after you place an order? Why can a business make a profit and still run short of cash? Start with the question you have today, or work through a learning path from the beginning.',
             style: c.reading,
           ),
-          const LearnHeading('Where do Investee’s stock recommendations come from?'),
+          const LearnHeading(
+            'Where do Investee’s stock recommendations come from?',
+          ),
           Text(
             'A Research Analyst (RA) studies a company, its business and the factors that could affect its share price. The stock recommendations you see on Investee are based on that research. Each one reflects the analyst’s view when it was published.',
             style: c.reading,
@@ -620,7 +660,7 @@ class _AboutLearn extends StatelessWidget {
           const ResearchDisclosure(),
           const LearnHeading('About the Learn tab'),
           Text(
-            'The lessons use fictional stocks, prices and trades to explain how the market works. These examples are for learning only. They don’t show the analyst’s past performance or tell you which stocks to buy, hold or sell. These lessons explain findings from studies by the Securities and Exchange Board of India (SEBI).',
+            'Most lessons use fictional examples. They don’t show the analyst’s past performance or recommend trades. The two historical lessons identify the studies by the Securities and Exchange Board of India (SEBI) and the years they cover.',
             style: c.reading,
           ),
           for (final id in const ['sebi_derivatives', 'sebi_behaviour'])

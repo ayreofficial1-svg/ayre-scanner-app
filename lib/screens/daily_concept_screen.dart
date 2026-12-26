@@ -53,7 +53,8 @@ class DailyConceptHero extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final showArt = bounds.maxWidth >=
+            final showArt =
+                bounds.maxWidth >=
                 MediaQuery.textScalerOf(context).scale(16) * 17;
             return Row(
               children: [
@@ -95,25 +96,6 @@ class DailyConceptHero extends StatelessWidget {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _ConceptArt extends StatelessWidget {
-  const _ConceptArt(this.lesson);
-
-  final Lesson lesson;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: AspectRatio(
-          aspectRatio: 1.9,
-          child: LearnArt(subject: lesson.subject.id, concept: lesson.heroKey),
         ),
       ),
     );
@@ -198,7 +180,8 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           onPressed: () => showSectionInfo(
             context: context,
             title: 'Daily concept',
-            message: 'A different lesson appears here each day. Reading this '
+            message:
+                'A different lesson appears here each day. Reading this '
                 'preview keeps your place in the full lesson.',
             onLearnMore: readLesson,
           ),
@@ -214,21 +197,36 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
         key: ValueKey(date),
         children: [
           const SizedBox(height: 10),
-          AyreText(
-            '$localDate · ${lesson.subject.title}',
-            style: c.kicker.copyWith(color: c.chapterInk(lesson.subject.id)),
+          Row(
+            children: [
+              Expanded(
+                child: AyreText(
+                  '$localDate · ${lesson.subject.title}',
+                  style: c.kicker.copyWith(
+                    color: c.chapterInk(lesson.subject.id),
+                  ),
+                ),
+              ),
+              if (MediaQuery.textScalerOf(context).scale(16) < 21) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 84,
+                  height: 48,
+                  child: LearnArt(
+                    subject: lesson.subject.id,
+                    concept: lesson.heroKey,
+                    compact: true,
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 12),
-          Semantics(header: true, child: AyreText(headline, style: c.pageTitle)),
-          const SizedBox(height: 18),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.tint(lesson.subject.id),
-              borderRadius: AppShape.field,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(height: 132, child: _ConceptArt(lesson)),
+          const SizedBox(height: 10),
+          Semantics(
+            header: true,
+            child: AyreText(
+              headline,
+              style: c.pageTitle.copyWith(fontSize: 25, height: 1.22),
             ),
           ),
           if (preview.situation case final situation?) ...[
@@ -241,7 +239,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Educational example · $localDate', style: c.kicker),
+                  Text('Worked example', style: c.kicker),
                   const SizedBox(height: 6),
                   AyreText(example, style: c.reading),
                 ],
@@ -396,8 +394,7 @@ class _Archive extends StatelessWidget {
           if (lesson == null) return const SizedBox.shrink();
           return LearnRow(
             title: concept.titleFor(lesson),
-            subtitle:
-                '${formatDisplayDate(day)} · ${lesson.subject.title}',
+            subtitle: '${formatDisplayDate(day)} · ${lesson.subject.title}',
             leading: SizedBox(
               width: 48,
               height: 48,
@@ -490,8 +487,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
         (true, true) => 'Daily lesson reminder turned off',
         (true, false) => 'Daily lesson reminder saved',
         (false, true) => 'Couldn’t turn off the reminder. Try again.',
-        (false, false) =>
-          'Couldn’t save the reminder. Check notification permissions and try again.',
+        (false, false) => 'Couldn’t save the reminder. Check notification permissions and try again.',
       };
     });
   }

@@ -26,10 +26,25 @@ class Lesson {
 
   int pageIndex(String? id) {
     if (id == null) return -1;
-    // Earlier guides put the caution on a page of its own. An online
-    // lesson may still use that ID for a distinct authored step.
-    final target = usesGuide && id == 'pitfall' ? 'example' : id;
-    return pages.indexWhere((page) => page.id == target);
+    final index = pages.indexWhere((page) => page.id == id);
+    if (index >= 0) return index;
+    if (!usesGuide) {
+      if (id == 'takeaway') return pages.length - 1;
+      if (course.pages.isNotEmpty) return -1;
+      return switch (id) {
+        'opening' || 'idea' => 0,
+        'pitfall' => pages.indexWhere(
+          (page) => page.blocks.any((b) => b.kind == BlockKind.pitfall),
+        ),
+        _ => -1,
+      };
+    }
+    // Old bookmarks and links may predate the combined sections.
+    return switch (id) {
+      'opening' || 'idea' || 'example' => 0,
+      'pitfall' => pages.indexWhere((page) => page.id == 'play'),
+      _ => -1,
+    };
   }
 
   String get heroKey =>
@@ -168,7 +183,10 @@ class Lesson {
 
   int _readingTime() {
     final words = [
-      if (usesGuide) ...guide!.steps,
+      if (usesGuide && pages.first.id == 'play') ...[
+        if (guide!.scene case final scene?) scene.$1,
+        ...guide!.study.text,
+      ],
       if (usesGuide) guide!.prediction,
       for (final page in pages)
         for (final block in page.blocks)
@@ -199,7 +217,10 @@ class Lesson {
     if (interactive) 'interactive',
     if (hasLab) 'lab simulator',
     if (usesGuide) ...[
-      ...guide!.steps,
+      guide!.hook,
+      guide!.example,
+      if (pages.first.id == 'play') ...guide!.study.text,
+      if (guide!.scene case final scene?) scene.$1,
       plainLessonText(guide!.prediction),
       plainLessonText(guide!.activity),
     ],
@@ -243,25 +264,26 @@ class LearningScope extends StatelessWidget {
   static ValueChanged<Widget>? navigatorOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_LibraryView>()?.openInLearn;
 
-  static LearningRepository? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
+  static LearningRepository? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_LibraryView>(
         aspect: _Watch.catalogue,
-      )?.repository;
+      )
+      ?.repository;
 
   static LearningRepository catalogueOf(BuildContext context) =>
       maybeOf(context)!;
 
-  static LearningRepository readerOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
-        aspect: _Watch.reader,
-      )!.repository;
+  static LearningRepository readerOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_LibraryView>(aspect: _Watch.reader)!
+      .repository;
 
   // A covered library page gets the latest progress when its route becomes
   // current again. It needn't rebuild its rows on every step in the reader.
-  static LearningRepository of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_LibraryView>(
+  static LearningRepository of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_LibraryView>(
         aspect: ModalRoute.of(context) ?? _Watch.all,
-      )!.repository;
+      )!
+      .repository;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -357,9 +379,8 @@ class LearningRepository extends ChangeNotifier {
 
   Iterable<Lesson> get all => _byId.values;
   Iterable<Lesson> get articles => all;
-  Iterable<LearningSubject> get collections => subjects.where(
-    (subject) => _bySubject.containsKey(subject.id),
-  );
+  Iterable<LearningSubject> get collections =>
+      subjects.where((subject) => _bySubject.containsKey(subject.id));
 
   Lesson? find(String key) =>
       _byId[_aliases[key] ?? key] ?? _byId['guide/$key'];
@@ -742,10 +763,8 @@ class LearningRepository extends ChangeNotifier {
     if (!entries.remove(key)) entries.add(key);
   }
 
-  Future<void> toggleBookmark(String id) => _change(
-    (state) => _toggle(state.bookmarks, id),
-    readerChanged: true,
-  );
+  Future<void> toggleBookmark(String id) =>
+      _change((state) => _toggle(state.bookmarks, id), readerChanged: true);
 
   Future<void> toggleTerm(String name) =>
       _change((state) => _toggle(state.savedTerms, name));

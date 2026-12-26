@@ -9,6 +9,7 @@ import 'ayre_icons.dart';
 import 'ayre_logo.dart';
 import 'ayre_masthead.dart';
 import 'finance_icons.dart';
+import 'pressable_scale.dart';
 
 /// A labelled text field for the sign-in flow: persistent label, a 6 gap, then a
 /// card-filled 55-high field with a 1px line, radius 13, a 20 leading glyph and
@@ -365,15 +366,15 @@ class AuthTextLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
-      button: true,
+      link: true,
       enabled: onTap != null,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: PressableScale(
         onTap: onTap,
-        highlightColor: t.accentInk.withValues(alpha: .10),
-        borderRadius: AppShape.field,
+        scale: 1,
+        shape: AppShape.field,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: AppSpace.minTarget,

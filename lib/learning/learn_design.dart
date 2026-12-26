@@ -93,7 +93,11 @@ void showLearnPage(BuildContext context, Widget page) {
 /// The fill changes on save. Only the glyph moves, keeping its tap target
 /// fixed. An already bookmarked item opens at rest.
 class LearnBookmarkIcon extends StatelessWidget {
-  const LearnBookmarkIcon({super.key, required this.saved, required this.color});
+  const LearnBookmarkIcon({
+    super.key,
+    required this.saved,
+    required this.color,
+  });
 
   final bool saved;
   final Color color;
@@ -106,10 +110,8 @@ class LearnBookmarkIcon extends StatelessWidget {
       tween: Tween(end: saved ? 1 : 0),
       duration: AppMotion.buttonPress,
       curve: AppMotion.easeInOut,
-      builder: (_, t, child) => Transform.scale(
-        scale: 1 + .4 * t * (1 - t),
-        child: child,
-      ),
+      builder: (_, t, child) =>
+          Transform.scale(scale: 1 + .4 * t * (1 - t), child: child),
       child: icon,
     );
   }
@@ -183,7 +185,9 @@ class LearnPage extends StatelessWidget {
                   // Allow long titles and enlarged actions to scroll while
                   // keeping the lesson body reachable.
                   ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: bounds.maxHeight * .4),
+                    constraints: BoxConstraints(
+                      maxHeight: bounds.maxHeight * .4,
+                    ),
                     child: SingleChildScrollView(
                       primary: false,
                       child: Column(
@@ -215,7 +219,11 @@ class LearnPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: context.tokens.hairline),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: context.tokens.hairline,
+                  ),
                   Expanded(child: child),
                 ],
               );
@@ -332,7 +340,6 @@ class LearnRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final expandSubtitle = MediaQuery.textScalerOf(context).scale(14) > 16;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -371,20 +378,14 @@ class LearnRow extends StatelessWidget {
                         ),
                         if (subtitle != null) ...[
                           const SizedBox(height: 4),
-                          AyreText(
-                            subtitle!,
-                            style: c.meta,
-                            maxLines: expandSubtitle ? null : 2,
-                            overflow: expandSubtitle
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                          ),
+                          AyreText(subtitle!, style: c.meta),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(width: 6),
-                  trailing ?? AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
+                  trailing ??
+                      AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
                 ],
               ),
             );
@@ -571,8 +572,19 @@ class LearnBars extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
             children: [
-              AyreText(item.label, style: c.meta),
-              AyreText(item.display, style: c.label),
+              AyreText(
+                item.label,
+                style: c.meta.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              AyreText(
+                item.display,
+                style: c.label.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 5),
@@ -604,6 +616,7 @@ class LearnPlayback extends StatefulWidget {
   final Widget Function(BuildContext, double) builder;
   final Duration duration;
   final bool autoPlay;
+
   /// For charts that advance in whole trades, days, or flips. Continuous
   /// illustrations leave this unset and still draw every frame.
   final int? steps;
@@ -617,7 +630,11 @@ class _LearnPlaybackState extends State<LearnPlayback>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock;
   final _frame = ValueNotifier(1.0);
-  final _controls = ValueNotifier((playing: false, complete: true, percent: 100));
+  final _controls = ValueNotifier((
+    playing: false,
+    complete: true,
+    percent: 100,
+  ));
   bool _playWhenVisible = false;
   bool _playing = false;
 
@@ -626,13 +643,14 @@ class _LearnPlaybackState extends State<LearnPlayback>
     super.initState();
     final saved = LabMemory.read(context, LabMemory.playback, -1.0);
     _playWhenVisible = saved < 0 && widget.autoPlay;
-    _clock = AnimationController(
-      vsync: this,
-      value: saved < 0 ? 1 : saved.clamp(0.0, 1.0),
-      duration: widget.duration,
-    )
-      ..addListener(_syncProgress)
-      ..addStatusListener(_onStatus);
+    _clock =
+        AnimationController(
+            vsync: this,
+            value: saved < 0 ? 1 : saved.clamp(0.0, 1.0),
+            duration: widget.duration,
+          )
+          ..addListener(_syncProgress)
+          ..addStatusListener(_onStatus);
     _syncProgress();
   }
 

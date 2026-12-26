@@ -80,7 +80,10 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s13,
       children: [
-        Text('Tap a word on the contract.', style: colors.meta),
+        Text(
+          'Select part of the ticket to see its meaning.',
+          style: colors.meta,
+        ),
         ClipPath(
           clipper: const _TicketClipper(),
           child: ColoredBox(
@@ -94,8 +97,8 @@ class _OptionLabelLabState extends State<_OptionLabelLab> {
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Text('ABC · Option ticket', style: colors.meta),
-                      AyreText('₹6 per unit', style: colors.label),
+                      Text('Sample option', style: colors.meta),
+                      AyreText('Premium · ₹6 per unit', style: colors.label),
                     ],
                   ),
                   Wrap(
@@ -227,8 +230,9 @@ class _LabelSegment extends StatelessWidget {
       borderRadius: AppShape.field,
       child: InkWell(
         borderRadius: AppShape.field,
-        focusColor: (selected ? context.tokens.onAccent : context.tokens.focusRing)
-            .withValues(alpha: .15),
+        focusColor:
+            (selected ? context.tokens.onAccent : context.tokens.focusRing)
+                .withValues(alpha: .15),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(
@@ -328,6 +332,11 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           signedLabMoney(result),
           roll: false,
         ),
+        AyreText(
+          '${labMoney(result + _premium)} payoff − ${labMoney(_premium)} premium '
+          '= ${labMoney(result)} before charges',
+          style: colors.label,
+        ),
         ChartDrawOn(
           key: ValueKey(_type),
           builder: (_, progress) => RiskPlot(
@@ -392,12 +401,6 @@ class _OptionPayoffLabState extends State<_OptionPayoffLab> {
           format: labMoney,
           onChanged: _price,
         ),
-        AyreText(
-          'The option is worth ${labMoney(result + _premium)} at expiry. '
-          "Take off the ${labMoney(_premium)} premium you paid, and you’re "
-          'left with ${labMoney(result)} per unit, before fees and taxes.',
-          style: colors.reading,
-        ),
         RiskControls(
           label: 'Change premium and strike',
           children: [
@@ -452,6 +455,10 @@ class _TimeDecayLab extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpace.sm,
     children: [
+      AyreText(
+        'The share stays at the ₹100 strike. The entire ₹20 premium starts as time value.',
+        style: LearnColors.of(context).reading,
+      ),
       LearnPlayback(
         autoPlay: true,
         duration: const Duration(seconds: 8),
@@ -535,13 +542,6 @@ class _TimeDecayLab extends StatelessWidget {
           );
         },
       ),
-      AyreText(
-        'In this example, the share stays at the ₹100 strike the whole time. '
-        'All ₹20 of the premium is time value, which is the extra amount '
-        'people pay for the time left until expiry. The bar shrinks faster '
-        'as expiry gets closer.',
-        style: LearnColors.of(context).reading,
-      ),
     ],
   );
 }
@@ -587,13 +587,13 @@ class _LeverageLabState extends State<_LeverageLab> {
           scale: notional,
           items: [
             (
-              label: 'Notional exposure (the full value of what the contract controls)',
+              label: 'Notional exposure',
               value: notional,
               display: labMoney(notional),
               color: colors.forest,
             ),
             (
-              label: 'Margin deposit (the money you put up to open it)',
+              label: 'Margin deposit',
               value: margin,
               display: labMoney(margin),
               color: colors.gold,
@@ -629,7 +629,8 @@ class _LeverageLabState extends State<_LeverageLab> {
                   height: 56,
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey(_pulse),
-                    duration: MediaQuery.disableAnimationsOf(context) || _pulse == 0
+                    duration:
+                        MediaQuery.disableAnimationsOf(context) || _pulse == 0
                         ? Duration.zero
                         : AppMotion.chartDraw,
                     tween: Tween(begin: 0, end: 1),
@@ -667,9 +668,8 @@ class _LeverageLabState extends State<_LeverageLab> {
           },
         ),
         AyreText(
-          'Every unit moves by the same ₹1, so a small price change adds up '
-          'across all the units. A big loss can be larger than the deposit '
-          'you put up.',
+          'Changing the margin rate changes the deposit. The same $units units '
+          'still gain or lose ${labMoney(units)} for a ₹1 move.',
           style: colors.reading,
         ),
         RiskControls(

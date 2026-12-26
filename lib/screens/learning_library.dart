@@ -86,7 +86,7 @@ class LessonEntryCard extends StatelessWidget {
               children: [
                 AyreText(
                   step > 0
-                      ? 'Resume at step $step of ${lesson.pages.length}'
+                      ? 'Resume · ${lesson.pages[step - 1].label}'
                       : action,
                   style: c.kicker.copyWith(color: c.dark ? c.ink : c.onAccent),
                 ),
@@ -176,7 +176,7 @@ class LessonRow extends StatelessWidget {
       title: activity != null && lesson.usesGuide
           ? activity.label
           : lesson.title,
-      subtitle: note ?? metadata,
+      subtitle: note == null ? metadata : textPreview(note!, words: 24),
       leading: MediaQuery.textScalerOf(context).scale(16) > 20
           ? null
           : Container(
@@ -212,6 +212,33 @@ class LessonRow extends StatelessWidget {
   }
 }
 
+// Use stable lesson keys so an additional published article cannot shift
+// a topic boundary or acquire a bundled lesson number.
+const _topicStarts = {
+  'shares': 'Ownership and prices',
+  'demat': 'From an order to your account',
+  'candlesticks': 'Reading price charts',
+  'indices': 'Companies and indices',
+  'corporate_actions': 'Splits, bonuses and dividends',
+  'levels': 'Entry, exit and risk',
+  'risk_win_rate': 'Gains, losses and size',
+  'cost_drag': 'Costs, samples and averages',
+  'compounding': 'Growth, portfolio risk and tax',
+  'recommendation_card': 'Reading a recommendation',
+  'weekly_report_card': 'Reports and updates',
+  'fundamentals': 'Sales, profit and cash',
+  'pe': 'Valuation and financial ratios',
+  'behavior_scenarios': 'Decisions under pressure',
+  'outcome_bias': 'Judging the evidence',
+  'pretrade_checklist': 'Reviewing your decisions',
+  'futures_options': 'Futures and daily settlement',
+  'call_put': 'Options and pricing',
+  'leverage_lots': 'Exposure and settlement',
+  'sebi_derivatives': 'What the SEBI studies measured',
+  'scams': 'Checking a claim',
+  'complaints': 'Complaints and account protection',
+};
+
 class SubjectScreen extends StatelessWidget {
   const SubjectScreen({super.key, required this.subject});
 
@@ -230,6 +257,7 @@ class SubjectScreen extends StatelessWidget {
       );
     }
     final lessons = library.inSubject(subject);
+    final firstExtra = lessons.where((item) => item.guide == null).firstOrNull;
     final minutes = lessons.fold<int>(0, (sum, item) => sum + item.minutes);
     final done = lessons.where(library.explored).length;
     final current = library.upNextIn(subject);
@@ -294,14 +322,20 @@ class SubjectScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              AyreText(pathLabel, style: c.kicker.copyWith(color: accent)),
+                              AyreText(
+                                pathLabel,
+                                style: c.kicker.copyWith(color: accent),
+                              ),
                               const SizedBox(height: 6),
                               Semantics(
                                 header: true,
                                 child: AyreText(subject.title, style: heading),
                               ),
                               const SizedBox(height: 6),
-                              AyreText('${subject.level} · $minutes min', style: c.meta),
+                              AyreText(
+                                '${subject.level} · $minutes min',
+                                style: c.meta,
+                              ),
                             ],
                           ),
                         ),
@@ -344,19 +378,18 @@ class SubjectScreen extends StatelessWidget {
               const SizedBox(height: 14),
               LessonEntryCard(lesson: current),
             ],
-            LearnHeading(
-              current == null
-                  ? 'Review lessons'
-                  : subject.order.isEmpty
-                  ? 'Articles'
-                  : 'In this path',
-            ),
-            for (final lesson in lessons)
+            if (subject.order.isEmpty) const LearnHeading('Articles'),
+            for (final lesson in lessons) ...[
+              if (_topicStarts[lesson.guide?.key] case final topic?)
+                LearnHeading(topic)
+              else if (subject.order.isNotEmpty && lesson == firstExtra)
+                const LearnHeading('Further reading'),
               _TrailStop(
                 lesson: lesson,
                 done: library.explored(lesson),
                 current: current?.id == lesson.id,
               ),
+            ],
           ],
           if (next != null) ...[
             LearnHeading(next.order.isEmpty ? 'Further reading' : 'Next path'),
@@ -412,7 +445,10 @@ class _TrailStop extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           child: lesson.number == null
-              ? AyreIcon(AyreGlyph.document, color: current ? c.onAccent : accent)
+              ? AyreIcon(
+                  AyreGlyph.document,
+                  color: current ? c.onAccent : accent,
+                )
               : AyreText(
                   lesson.number.toString().padLeft(2, '0'),
                   semanticsLabel: 'Lesson ${lesson.number}',
@@ -432,9 +468,7 @@ class _TrailStop extends StatelessWidget {
         '${lesson.minutes} min',
         if (saved) 'Saved',
       ].join(' · '),
-      trailing: done
-          ? AyreIcon(AyreGlyph.check, color: c.forest)
-          : null,
+      trailing: done ? AyreIcon(AyreGlyph.check, color: c.forest) : null,
       onTap: () => openLesson(context, lesson, resume: !done),
     );
   }
@@ -451,34 +485,13 @@ class BrowseLessons extends StatefulWidget {
 }
 
 const _calculators = <String, (String, String)>{
-  'loss_recovery': (
-    'Loss recovery',
-    'Gain needed to recover',
-  ),
-  'position_size': (
-    'Position size',
-    'Shares within your risk budget',
-  ),
-  'risk_win_rate': (
-    'Risk and win rate',
-    'Wins needed to break even',
-  ),
-  'cost_drag': (
-    'Trading costs',
-    'Your result after costs',
-  ),
-  'compounding': (
-    'Compounding',
-    'Steady growth and setbacks',
-  ),
-  'option_payoff': (
-    'Option payoff',
-    'Buyer’s result at expiry',
-  ),
-  'leverage_lots': (
-    'Leverage and lots',
-    'Price changes across a lot',
-  ),
+  'loss_recovery': ('Loss recovery', 'Gain needed to recover'),
+  'position_size': ('Position size', 'Shares within your risk budget'),
+  'risk_win_rate': ('Risk and win rate', 'Wins needed to break even'),
+  'cost_drag': ('Trading costs', 'Your result after costs'),
+  'compounding': ('Compounding', 'Steady growth and setbacks'),
+  'option_payoff': ('Option payoff', 'Buyer’s result at expiry'),
+  'leverage_lots': ('Leverage and lots', 'Price changes across a lot'),
 };
 
 // A published lesson can contain several activities. Open the page that
@@ -517,7 +530,10 @@ class _BrowseLessonsState extends State<BrowseLessons> {
                 child: LearnRow(
                   title: label,
                   trailing: key == _path
-                      ? AyreIcon(AyreGlyph.check, color: LearnColors.of(sheet).forest)
+                      ? AyreIcon(
+                          AyreGlyph.check,
+                          color: LearnColors.of(sheet).forest,
+                        )
                       : null,
                   onTap: () => Navigator.of(sheet).pop(key),
                 ),
@@ -547,11 +563,8 @@ class _BrowseLessonsState extends State<BrowseLessons> {
                   AyreGlyph.sliders,
                   color: c.chapterInk(subject.id),
                 ),
-                onTap: () => openLesson(
-                  context,
-                  lesson,
-                  initialStep: calculator.step,
-                ),
+                onTap: () =>
+                    openLesson(context, lesson, initialStep: calculator.step),
               ),
             );
           }
@@ -570,8 +583,8 @@ class _BrowseLessonsState extends State<BrowseLessons> {
         )
       else if (widget.labs)
         Text(
-          'Open an activity directly. Use Contents to find the explanation '
-          'or worked example.',
+          'Choose an activity. Use Explain for a worked example or Contents '
+          'to move through the lesson.',
           style: c.reading,
         ),
       if (widget.calculators || widget.labs)
@@ -613,7 +626,9 @@ class _BrowseLessonsState extends State<BrowseLessons> {
         children: [
           if (groups.length > 1)
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutterOf(context)),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpace.gutterOf(context),
+              ),
               child: LearnRow(
                 title: filter?.title ?? 'All paths',
                 leading: AyreIcon(AyreGlyph.filter, color: c.forest),
@@ -692,10 +707,13 @@ class _SavedLibraryState extends State<SavedLibrary> {
         .map(library.find)
         .whereType<Lesson>()
         .toList();
-    final terms = glossaryTerms.where(
-      (term) => progress.savedTerms.contains(term.name),
-    ).toList();
-    final recent = progress.recent.map(library.find).whereType<Lesson>().toList();
+    final terms = glossaryTerms
+        .where((term) => progress.savedTerms.contains(term.name))
+        .toList();
+    final recent = progress.recent
+        .map(library.find)
+        .whereType<Lesson>()
+        .toList();
     final counts = {
       _Shelf.lessons: saved.length,
       _Shelf.terms: terms.length,
@@ -705,8 +723,8 @@ class _SavedLibraryState extends State<SavedLibrary> {
     final shelf = widget.notesOnly
         ? _Shelf.notes
         : _selected ??
-            counts.keys.where((s) => counts[s]! > 0).firstOrNull ??
-            _Shelf.lessons;
+              counts.keys.where((s) => counts[s]! > 0).firstOrNull ??
+              _Shelf.lessons;
     final items = <Widget>[
       if (!widget.notesOnly)
         LayoutBuilder(
@@ -745,7 +763,8 @@ class _SavedLibraryState extends State<SavedLibrary> {
             subtitle: 'Bookmark a lesson to save it',
             onTap: () => showLearnPage(context, const BrowseLessons()),
           ),
-        for (final lesson in saved) LessonRow(lesson: lesson, showSubject: true),
+        for (final lesson in saved)
+          LessonRow(lesson: lesson, showSubject: true),
       ],
       if (shelf == _Shelf.terms) ...[
         if (terms.isEmpty)
