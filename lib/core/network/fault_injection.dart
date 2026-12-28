@@ -37,8 +37,6 @@ enum FaultKind {
 /// recommendations down with it.
 enum DataSurface {
   signals,
-  courses,
-  insightNotes,
   account,
   // Admin-entered historical performance, shown on the Reports tab
   // (`GET /api/weekly-report`). Its own surface so a failed fetch never

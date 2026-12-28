@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/core/lifecycle/app_lifecycle.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
-import 'package:ayre_scanner/data/market/market_models.dart';
-import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
@@ -16,7 +14,6 @@ import 'package:ayre_scanner/features/subscriptions/models/subscription_models.d
 import 'package:ayre_scanner/features/subscriptions/subscription_service.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_avatar.dart';
-import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart';
 import 'package:ayre_scanner/shared/formatting/figure.dart'
     show formatDisplayDate;
@@ -27,22 +24,14 @@ import 'package:ayre_scanner/shared/layout/responsive.dart'
     show singleLineTextWidth;
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
-import 'ayre_insight_carousel.dart';
-import 'insight_note_screen.dart';
-
-/// Home.
-///
-/// Order: masthead with the account greeting →
-/// **Recommendations** (the analyst's published signals) → **Market Insight
-/// carousel** (the analyst's hand-written desk notes). Sections are separated
-/// by `sectionGap` alone. The Weekly Report has its own Reports tab.
+/// Home shows the account greeting and published recommendations.
 ///
 /// Nothing on this screen is sourced from an exchange or market-data feed.
 class HomeTab extends StatefulWidget {
   const HomeTab({
     super.key,
     required this.marketData,
-    this.onAccountResolved,
+    required this.accountName,
     this.onOpenProfile,
     this.onOpenReports,
     this.active = true,
@@ -51,7 +40,7 @@ class HomeTab extends StatefulWidget {
   });
 
   final MarketDataService marketData;
-  final ValueChanged<String>? onAccountResolved;
+  final String accountName;
   final VoidCallback? onOpenProfile;
 
   /// Switches the shell to the Reports tab (the locked Recommendations area
@@ -77,11 +66,6 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  // The Market Insight carousel's source: the admin-curated desk notes
-  // (`/api/insights`). Editorial content that changes a few times a day at
-  // most, so it loads in `_load` and on resume after a long absence.
-  DataResult<List<InsightNote>>? _notes;
-  int _notesRequest = 0;
   // The signals section owns its own fetch (see [SignalsSection]); Home only
   // tracks initial progress and requests reloads through the controller.
   final SignalsSectionController _signalsController =
@@ -90,24 +74,16 @@ class _HomeTabState extends State<HomeTab> {
   // True from a focus request until the page has finished loading, so a layout
   // shift above the Signals section re-anchors it.
   bool _focusPending = false;
-  String _accountName = '';
-  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _signalsController.addListener(_onSignalsLoaded);
     if (widget.signalsFocusToken > 0) _requestSignalsFocus();
-    AppLifecycleService.instance.addListener(_onAppResumed);
   }
 
-  /// Fired once, shortly after the app returns to the foreground. If the app
-  /// was away long enough, the desk notes are reloaded.
-  void _onAppResumed() {
-    if (!mounted || !widget.active) return;
-    if (AppLifecycleService.instance.lastAway > const Duration(minutes: 5)) {
-      _load();
-    }
+  void _onSignalsLoaded() {
+    if (_focusPending) _requestSignalsFocus();
   }
 
   @override
@@ -115,9 +91,11 @@ class _HomeTabState extends State<HomeTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.signalsFocusToken != widget.signalsFocusToken &&
         widget.signalsFocusToken > 0) {
-      // A push can arrive with Home already mounted and no resume event.
-      // If the section mounts later it makes its own initial request.
-      unawaited(_signalsController.reload(silent: true));
+      // Activating Home already requests the feed. Only refresh explicitly
+      // when a tap lands on a board that was already active.
+      if (oldWidget.active && widget.active) {
+        unawaited(_signalsController.reload(silent: true));
+      }
       _requestSignalsFocus();
     }
   }
@@ -141,8 +119,9 @@ class _HomeTabState extends State<HomeTab> {
       }
       return;
     }
-    // Keep the request alive until loading has finished, then stop.
-    if (!_loading) _focusPending = false;
+    // A notification may arrive before the board's first response.
+    _focusPending =
+        !RecommendationAccess.instance.isLocked && _signalsController.loading;
     Scrollable.ensureVisible(
       target,
       // The Home mast scrolls away, leaving the heading at the top.
@@ -156,56 +135,29 @@ class _HomeTabState extends State<HomeTab> {
 
   @override
   void dispose() {
-    AppLifecycleService.instance.removeListener(_onAppResumed);
+    _signalsController.removeListener(_onSignalsLoaded);
     _signalsController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final request = ++_notesRequest;
-    if (!_loading && _notes?.isFailed == true) {
-      setState(() => _loading = true);
-    }
-    final source = _notes != null
-        ? widget.marketData
-        : widget.marketData.withPreview<List<InsightNote>>((saved) {
-            if (!mounted || request != _notesRequest || _notes != null) return;
-            // Like the recommendations above, a preview is still refreshing.
-            setState(() => _notes = saved);
-          });
-    final notes = await source.getInsightNotes();
-    if (!mounted || request != _notesRequest) return;
-
-    final name = AuthService.instance.currentUser?.shownName ?? '';
-
-    setState(() {
-      _accountName = name;
-      _notes = notes.keepingLastGood(_notes);
-      _loading = false;
-    });
-    widget.onAccountResolved?.call(name);
-    // The page above Signals has settled; re-anchor a pending focus request.
-    if (_focusPending) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSignals());
-    }
-    // A5: no completion haptic after a refresh.
-  }
-
   @override
   Widget build(BuildContext context) {
-    final displayName =
-        AuthService.instance.currentUser?.shownName ?? _accountName;
-
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
       header: AyreMasthead.tab(
         tone: AyreMastTone.home,
         height: AppShape.mastHome,
-        child: _Header(name: displayName, onOpenProfile: widget.onOpenProfile),
+        child: ListenableBuilder(
+          listenable: AppLifecycleService.instance,
+          builder: (context, _) => _Header(
+            name: widget.accountName,
+            onOpenProfile: widget.onOpenProfile,
+          ),
+        ),
       ),
       onRefresh: () {
         final store = SubscriptionService.instance;
-        // Retry missing prices without making public content wait for billing.
+        // Retry missing plan prices without delaying the recommendations fetch.
         if (RecommendationAccess.instance.isLocked &&
             store.entitlement == EntitlementState.inactive &&
             store.hasUser &&
@@ -214,7 +166,6 @@ class _HomeTabState extends State<HomeTab> {
           unawaited(store.loadPlans());
         }
         return Future.wait([
-          _load(),
           _signalsController.reload(silent: true),
           store.refresh().catchError((Object _) {}),
         ]);
@@ -246,21 +197,7 @@ class _HomeTabState extends State<HomeTab> {
           onOpenReports: widget.onOpenReports,
         ),
       ],
-      children: [
-        // An empty desk omits the card *and* its gap, so Home doesn't end
-        // in a hole; loading and failed still show their own states.
-        if (_showsInsights) ...[
-          const SizedBox(height: AppSpace.sectionGap),
-          // This lazy row can remount on every visit to the bottom of Home.
-          // Keep it steady while scrolling, including the loading placeholder.
-          _InsightSection(
-            result: _notes,
-            loading: _loading,
-            onReadMore: _openInsight,
-            onRetry: _load,
-          ),
-        ],
-      ],
+      children: const [],
     );
     final access = RecommendationAccess.instance;
     final store = SubscriptionService.instance;
@@ -272,8 +209,7 @@ class _HomeTabState extends State<HomeTab> {
         builder: (context, child) => AyreLoadingFrame(
           loading:
               widget.active &&
-              (_loading ||
-                  access.isResolving ||
+              (access.isResolving ||
                   (access.isLocked &&
                       store.operation == SubscriptionOperation.loadingPlans) ||
                   (access.isUnlocked && _signalsController.loading)),
@@ -282,20 +218,6 @@ class _HomeTabState extends State<HomeTab> {
         ),
       ),
     );
-  }
-
-  /// False only when the desk answered with nothing to show.
-  bool get _showsInsights {
-    if (_loading) return true;
-    final notes = _notes;
-    if (notes == null || notes.isFailed) return true;
-    return notes.isReady && notes.value!.isNotEmpty;
-  }
-
-  void _openInsight(InsightNote note) {
-    Navigator.of(
-      context,
-    ).push(terminalRoute(builder: (_) => InsightNoteScreen(note: note)));
   }
 }
 
@@ -482,69 +404,6 @@ class _AccountControl extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-// ─── Market Insight ────────────────────────────────────────────────────────
-
-/// The carousel's loading / failed / ready states. An empty desk never gets
-/// here — `HomeTab` omits the whole section instead.
-class _InsightSection extends StatelessWidget {
-  const _InsightSection({
-    required this.result,
-    required this.loading,
-    required this.onReadMore,
-    required this.onRetry,
-  });
-
-  final DataResult<List<InsightNote>>? result;
-  final bool loading;
-  final ValueChanged<InsightNote> onReadMore;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = result;
-    if (r == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionLabel(label: 'Market insight'),
-          Semantics(
-            label: 'Loading market insights',
-            liveRegion: true,
-            child: const AyreInsightSkeleton(),
-          ),
-        ],
-      );
-    }
-
-    if (r.isFailed) {
-      return StatePanel.failed(
-        headline: 'Couldn’t load Market insight',
-        message: 'Pull down to try again.',
-        compact: true,
-        onRetry: onRetry,
-        retrying: loading,
-      );
-    }
-
-    final notes = r.value;
-    if (notes == null || notes.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionLabel(label: 'Market insight'),
-        if (!loading && r.stale) ...[
-          Text(
-            'Showing saved insights. Pull down to refresh.',
-            style: AppTypo.hint(context.tokens, color: context.tokens.neutralText),
-          ),
-          const SizedBox(height: AppSpace.s8),
-        ],
-        AyreInsightCarousel(notes: notes, onReadMore: onReadMore),
-      ],
     );
   }
 }

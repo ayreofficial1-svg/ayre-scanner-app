@@ -70,6 +70,9 @@ class PushService extends ChangeNotifier {
   /// `HomeShell` listens and switches tab.
   final ValueNotifier<int> openSignalsRequests = ValueNotifier<int>(0);
 
+  /// Refresh a visible board without navigating away from the user's task.
+  final ValueNotifier<int> recommendationChanges = ValueNotifier<int>(0);
+
   /// Bumps when the user taps a notification that should land on the Alerts
   /// screen (exit calls). `HomeShell` listens and opens it.
   final ValueNotifier<int> openAlertsRequests = ValueNotifier<int>(0);
@@ -776,6 +779,10 @@ class PushService extends ChangeNotifier {
     final notice = _noticeFrom(message);
     if (notice == null) return;
     _record(notice);
+    if (notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised ||
+        notice.kind == NoticeKind.exit) {
+      recommendationChanges.value++;
+    }
     _showBanner(notice);
   }
 

@@ -9,7 +9,7 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 import 'responsive.dart';
 
 /// Standard secondary-page header on the flat page base (Settings, Alerts,
-/// legal, account, lesson, insight detail): a 44 visual-square back button
+/// legal, account, lesson): a 44 visual-square back button
 /// outlined on the card (≥48 hit area), a 13 gap, a 21/800 title and an
 /// optional trailing action. No mast.
 ///

@@ -1,6 +1,6 @@
 # Investee mobile app
 
-This Flutter project contains the iPhone and Android clients. The app shows published recommendations, weekly reports, lessons and desk notes. It connects to the existing server and uses Firebase Authentication and Cloud Messaging (FCM).
+This Flutter project contains the iPhone and Android clients. The app shows published recommendations, weekly reports and bundled lessons. It connects to the existing server and uses Firebase Authentication and Cloud Messaging (FCM).
 
 ## Project structure
 

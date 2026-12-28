@@ -51,20 +51,13 @@ class ApiService {
   }
 
   static http.Client? _client;
-  static final _validated = <Uri, ({String uid, String etag, http.Response body})>{};
   static int _generation = 0;
 
   static void close() {
     _client?.close();
     _client = null;
-    _validated.clear();
     _generation++;
   }
-
-  static const List<String> _contentCacheKeys = [
-    'content_learn_articles',
-    'content_insights',
-  ];
 
   /// Every call in this file goes through this timeout. Without it, a
   /// stalled request (a slow cold-start on the hosted backend, a dropped
@@ -77,16 +70,6 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.containsKey('session_cookie')) {
       await prefs.remove('session_cookie');
-    }
-  }
-
-  /// Clears per-account cached content (called when the user signs out).
-  static Future<void> clearContentCaches() async {
-    close();
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in _contentCacheKeys) {
-      await prefs.remove(key);
-      await prefs.remove('${key}_saved_at');
     }
   }
 
@@ -165,6 +148,7 @@ class ApiService {
     Uri uri, {
     Object? body,
     Duration? timeout,
+    String? ifNoneMatch,
   }) async {
     if (!configured ||
         uri.scheme != 'https' ||
@@ -185,9 +169,8 @@ class ApiService {
 
     // Never retain recommendation bodies, identity responses or POSTs here.
     final conditional = body == null && !uri.hasQuery && const {
-      '/api/learn', '/api/insights', '/api/weekly-report', '/api/compliance',
+      '/api/weekly-report', '/api/compliance',
     }.contains(uri.path);
-    final saved = conditional ? _validated[uri] : null;
 
     // A retry must never pick up a different user's token, particularly on
     // destructive requests. Discard late responses from the old session too.
@@ -204,7 +187,9 @@ class ApiService {
         forceRefresh: refresh,
       ).timeout(remaining());
       requireSameSession();
-      if (saved != null && saved.uid == uid) headers['If-None-Match'] = saved.etag;
+      if (conditional && ifNoneMatch != null) {
+        headers['If-None-Match'] = ifNoneMatch;
+      }
       final cancel = Completer<void>();
       final request = http.AbortableRequest(
         body == null ? 'GET' : 'POST', uri, abortTrigger: cancel.future,
@@ -221,26 +206,6 @@ class ApiService {
             throw TimeoutException('Request deadline');
           });
       requireSameSession();
-      if (response.statusCode == 304 && saved != null && saved.uid == uid) {
-        return saved.body;
-      }
-      if (conditional) {
-        final tag = response.headers['etag'];
-        if (response.statusCode == 200 && tag != null &&
-            response.bodyBytes.length <= 1024 * 1024) {
-          // A raw Response also references request headers and credentials.
-          final snapshot = http.Response.bytes(
-            response.bodyBytes,
-            200,
-            headers: {
-              'content-type': response.headers['content-type'] ?? 'application/json',
-            },
-          );
-          _validated[uri] = (uid: uid!, etag: tag, body: snapshot);
-        } else {
-          _validated.remove(uri);
-        }
-      }
       return response;
     }
 
@@ -267,8 +232,11 @@ class ApiService {
   }
 
   /// Authenticated GET used by every service that talks to the backend.
-  static Future<http.Response> authedGet(Uri uri, {Duration? timeout}) =>
-      _send(uri, timeout: timeout);
+  static Future<http.Response> authedGet(
+    Uri uri, {
+    Duration? timeout,
+    String? ifNoneMatch,
+  }) => _send(uri, timeout: timeout, ifNoneMatch: ifNoneMatch);
 
   /// Authenticated JSON POST.
   static Future<http.Response> authedPost(

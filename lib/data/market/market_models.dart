@@ -1,5 +1,5 @@
 /// Wire models for the research content the app shows: the analyst's
-/// recommendations, Learn courses, desk notes, weekly reports and the
+/// recommendations, Learn courses, weekly reports and the
 /// registration details.
 ///
 /// Each `tryParse` returns null when a field the UI genuinely cannot render
@@ -328,40 +328,6 @@ class Course {
     if (references.isNotEmpty) 'references': references.map((reference) => reference.toJson()).toList(),
     'lessons': ?lessonsTotal,
     'completed': ?lessonsDone,
-  };
-}
-
-/// A written insight on the Insights desk.
-class InsightNote {
-  const InsightNote({
-    required this.title,
-    required this.body,
-    this.category,
-    this.featured = false,
-  });
-
-  final String title;
-  final String body;
-  final String? category;
-  final bool featured;
-
-  static InsightNote? tryParse(Map<String, dynamic> json) {
-    final title = _str(json, const ['title', 'headline']);
-    if (title == null || title.isEmpty) return null;
-    return InsightNote(
-      title: title,
-      body: _str(json, const ['body', 'summary', 'description']) ?? '',
-      category: _str(json, const ['category', 'tag']),
-      featured: json['featured'] == true || json['pinned'] == true,
-    );
-  }
-
-  /// Round-trips through [tryParse]; see [Signal.toJson].
-  Map<String, dynamic> toJson() => {
-    'title': title,
-    'body': body,
-    if (category != null) 'category': category,
-    'featured': featured,
   };
 }
 

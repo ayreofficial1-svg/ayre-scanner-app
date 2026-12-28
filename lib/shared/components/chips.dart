@@ -96,35 +96,3 @@ class AyreChip extends StatelessWidget {
     );
   }
 }
-
-// ─── Tag pill ──────────────────────────────────────────────────────────────
-
-/// A small, neutral, non-market informational tag — the category label on an
-/// Insights note, a topic marker. Distinct from [AyreChip]: chips carry a
-/// state (LIVE, CLOSED, a tier), tags label a piece of content and never
-/// pulse, animate, or carry a glyph. Extracted in Phase 1 per plan §6 as a
-/// **new** shared component: the insight notes' `note.category` label was
-/// previously rendered as a bare uppercase [Text] with no pill/fill at all,
-/// not an inlined variant of this widget — nothing is retired by adding this.
-/// Rewiring that call site onto [TagPill] was left for a later phase.
-class TagPill extends StatelessWidget {
-  const TagPill({super.key, required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: t.optionTrack,
-        borderRadius: AppShape.field,
-      ),
-      child: AyreText(
-        label.toUpperCase(),
-        style: AppTypo.chip(t, color: t.foregroundMuted),
-      ),
-    );
-  }
-}

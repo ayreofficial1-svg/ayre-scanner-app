@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import 'package:ayre_scanner/core/lifecycle/app_lifecycle.dart';
 import 'package:ayre_scanner/core/network/api_service.dart';
+import 'package:ayre_scanner/core/network/reachability.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
 import 'package:ayre_scanner/data/market/market_models.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart';
 import 'package:ayre_scanner/features/notifications/notification_copy.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
+import 'package:ayre_scanner/features/notifications/push_service.dart';
 import 'package:ayre_scanner/features/recommendations/data/seen_signals_store.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_heading.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_levels.dart';
@@ -96,7 +99,7 @@ String _revisionTime(DateTime local) {
   return '${hour == 0 ? 12 : hour}:$minute $period $zone';
 }
 
-class _SignalsSectionState extends State<SignalsSection> {
+class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObserver {
   // A disk preview and a network fallback both arrive marked stale. Only a
   // completed request can establish that the board couldn't be refreshed.
   DataResult<List<Signal>>? _result;
@@ -110,6 +113,8 @@ class _SignalsSectionState extends State<SignalsSection> {
   }
 
   int _request = 0;
+  Timer? _fallback;
+  bool _background = false;
   bool _retrying = false;
   bool _hasShownRecommendations = false;
   bool _animateFirstList = false;
@@ -118,8 +123,12 @@ class _SignalsSectionState extends State<SignalsSection> {
   void initState() {
     super.initState();
     widget.controller?._state = this;
-    if (widget.active) _load();
-    AppLifecycleService.instance.addListener(_onAppResumed);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _background = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    if (widget.active && !_background) _load();
+    WidgetsBinding.instance.addObserver(this);
+    PushService.instance.recommendationChanges.addListener(_onPublication);
+    ReachabilityStore.instance.addListener(_onReachability);
     ApiService.verificationRequired.addListener(_onVerification);
   }
 
@@ -131,20 +140,38 @@ class _SignalsSectionState extends State<SignalsSection> {
     }
   }
 
-  /// Fired once, shortly after the app returns to the foreground. Reloads
-  /// silently if the app was away long enough for the board to be out of date.
-  void _onAppResumed() {
-    if (!mounted || !widget.active || _visible == null) return;
-    if (AppLifecycleService.instance.lastAway < const Duration(seconds: 30)) {
-      return;
+  void _onPublication() {
+    if (widget.active && !_background) unawaited(_load());
+  }
+
+  void _onReachability() {
+    // A different API call can confirm recovery before the next scheduled
+    // refresh. An active timer means our own request already finished.
+    if (!ReachabilityStore.instance.offline && _fallback?.isActive == true &&
+        (_result?.stale == true || _result?.isFailed == true)) {
+      _onPublication();
     }
-    _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _background = true;
+      _fallback?.cancel();
+    } else if (state == AppLifecycleState.resumed && _background) {
+      _background = false;
+      if (widget.active) unawaited(_load());
+    }
   }
 
   @override
   void dispose() {
     if (widget.controller?._state == this) widget.controller!._state = null;
-    AppLifecycleService.instance.removeListener(_onAppResumed);
+    _fallback?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    PushService.instance.recommendationChanges.removeListener(_onPublication);
+    ReachabilityStore.instance.removeListener(_onReachability);
     ApiService.verificationRequired.removeListener(_onVerification);
     super.dispose();
   }
@@ -158,13 +185,31 @@ class _SignalsSectionState extends State<SignalsSection> {
       }
       widget.controller?._state = this;
     }
-    if (!oldWidget.active && widget.active && _request == 0) {
+    if (!widget.active) {
+      _fallback?.cancel();
+    } else if (!oldWidget.active && !_background) {
       _load();
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load() {
+    // A publication or manual refresh can postdate an in-flight snapshot.
+    // Fetch immediately and let only the newest reply update the board.
+    _fallback?.cancel();
     final request = ++_request;
+    return _fetch(request).whenComplete(() {
+      if (!mounted || request != _request) return;
+      // Recovery for a missed push, disabled alerts, or a silent withdrawal.
+      // Start the timer only after the current read finishes.
+      if (widget.active && !_background && _result?.failure?.statusCode != 403) {
+        _fallback = Timer(const Duration(minutes: 1), () {
+          if (mounted && widget.active && !_background) unawaited(_load());
+        });
+      }
+    });
+  }
+
+  Future<void> _fetch(int request) async {
     if (!_retrying && (_result?.stale == true || _result?.isFailed == true)) {
       setState(() => _retrying = true);
     }

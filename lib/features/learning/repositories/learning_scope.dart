@@ -64,23 +64,20 @@ class _LibraryView extends InheritedModel<Object> {
          repository.progress.completed.length,
          repository.historyNotice,
        ),
-       revision = repository._revision,
-       delayed = repository.delayed;
+       revision = repository._revision;
 
   final LearningRepository repository;
   final ValueChanged<Widget>? openInLearn;
   final (int, bool) catalogue;
   final (int, int, String?) reader;
   final int revision;
-  final bool delayed;
 
   @override
   bool updateShouldNotify(_LibraryView old) =>
       repository != old.repository ||
       catalogue != old.catalogue ||
       reader != old.reader ||
-      revision != old.revision ||
-      delayed != old.delayed;
+      revision != old.revision;
 
   @override
   bool updateShouldNotifyDependent(_LibraryView old, Set<Object> aspects) =>

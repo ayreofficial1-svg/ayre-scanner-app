@@ -43,17 +43,10 @@ class GatedMarketDataService implements MarketDataService, PreviewSource {
   }
 
   @override
-  Future<DataResult<List<Course>>> getCourses() => _inner.getCourses();
+  Future<DataResult<List<WeeklyReport>>> getWeeklyReports({bool forceRefresh = false}) =>
+      _inner.getWeeklyReports(forceRefresh: forceRefresh);
 
   @override
-  Future<DataResult<List<InsightNote>>> getInsightNotes() =>
-      _inner.getInsightNotes();
-
-  @override
-  Future<DataResult<List<WeeklyReport>>> getWeeklyReports() =>
-      _inner.getWeeklyReports();
-
-  @override
-  Future<DataResult<ComplianceInfo>> getComplianceInfo() =>
-      _inner.getComplianceInfo();
+  Future<DataResult<ComplianceInfo>> getComplianceInfo({bool forceRefresh = false}) =>
+      _inner.getComplianceInfo(forceRefresh: forceRefresh);
 }

@@ -31,12 +31,10 @@ import 'daily_concept_screen.dart';
 class LearnTab extends StatefulWidget {
   const LearnTab({
     super.key,
-    required this.repository,
     this.active = true,
     this.scrollController,
   });
 
-  final LearningRepository repository;
   final bool active;
   final ScrollController? scrollController;
 
@@ -63,7 +61,6 @@ class _LearnTabState extends State<LearnTab> {
   void initState() {
     super.initState();
     _rollDay();
-    if (widget.active) widget.repository.ensureLoaded();
     AppLifecycleService.instance.addListener(_resume);
   }
 
@@ -72,16 +69,12 @@ class _LearnTabState extends State<LearnTab> {
     super.didUpdateWidget(oldWidget);
     if (widget.active != oldWidget.active) {
       _rollDay();
-      if (widget.active) widget.repository.ensureLoaded();
     }
   }
 
   void _resume() {
     if (!widget.active) return;
     setState(_rollDay);
-    if (AppLifecycleService.instance.lastAway >= const Duration(seconds: 30)) {
-      unawaited(widget.repository.refresh());
-    }
   }
 
   @override
@@ -105,7 +98,6 @@ class _LearnTabState extends State<LearnTab> {
     return AyreTabScroll(
       controller: widget.scrollController,
       maxWidth: readingWidth,
-      onRefresh: library.refresh,
       header: AyreMastScaffold(
         maxWidth: readingWidth,
         mast: AyreMasthead.tab(
@@ -203,14 +195,6 @@ class _LearnTabState extends State<LearnTab> {
           ..._tools(context, library)
         else
           ..._guides(context),
-        if (library.delayed)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Showing offline lessons. Pull down to refresh.',
-              style: c.meta,
-            ),
-          ),
       ],
     );
   }

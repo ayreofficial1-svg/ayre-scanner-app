@@ -66,7 +66,6 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   static const _learnIndex = 2;
   late final _learning = LearningRepository(
-    widget.marketData,
     openProduct: (reports) {
       final target = reports ? 1 : 0;
       _navKeys[target].currentState?.popUntil((route) => route.isFirst);
@@ -76,7 +75,6 @@ class _HomeShellState extends State<HomeShell> {
   );
 
   int _index = 0;
-  String _accountName = '';
   bool _planHandoff = false;
   bool _planInterrupted = false;
   bool _notificationPromptQueued = false;
@@ -449,18 +447,12 @@ class _HomeShellState extends State<HomeShell> {
     await push.setEnabledFromSettings(true);
   }
 
-  void _onAccountResolved(String name) {
-    if (name == _accountName) return;
-    setState(() => _accountName = name);
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: AuthService.instance.user,
       builder: (context, _) {
-        final name =
-            AuthService.instance.currentUser?.shownName ?? _accountName;
+        final name = AuthService.instance.currentUser?.shownName ?? '';
         // The keyboard animates through many inset values. Keep the same
         // shell child until the dock actually changes visibility.
         final closed = Builder(
@@ -488,7 +480,7 @@ class _HomeShellState extends State<HomeShell> {
         return switch (index) {
           0 => HomeTab(
             marketData: widget.marketData,
-            onAccountResolved: _onAccountResolved,
+            accountName: scope.accountName,
             onOpenProfile: () => _select(3),
             onOpenReports: () => _select(1),
             active: scope.index == 0,
@@ -501,7 +493,6 @@ class _HomeShellState extends State<HomeShell> {
             scrollController: controller,
           ),
           _learnIndex => LearnTab(
-            repository: _learning,
             active: scope.index == _learnIndex,
             scrollController: controller,
           ),
@@ -634,7 +625,7 @@ class _ShellScope extends InheritedModel<int> {
   bool updateShouldNotifyDependent(_ShellScope old, Set<int> tabs) =>
       (index != old.index && (tabs.contains(index) || tabs.contains(old.index))) ||
       (tabs.contains(0) && old.signalsFocusToken != signalsFocusToken) ||
-      (tabs.contains(3) && old.accountName != accountName);
+      ((tabs.contains(0) || tabs.contains(3)) && old.accountName != accountName);
 }
 
 /// Reports every change to a tab navigator's stack.

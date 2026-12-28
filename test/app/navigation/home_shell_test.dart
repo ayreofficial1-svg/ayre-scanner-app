@@ -17,19 +17,11 @@ class _SampleMarket implements MarketDataService {
       const DataResult.ready([OnboardingSamples.recommendation]);
 
   @override
-  Future<DataResult<List<WeeklyReport>>> getWeeklyReports() async =>
+  Future<DataResult<List<WeeklyReport>>> getWeeklyReports({bool forceRefresh = false}) async =>
       DataResult.ready([OnboardingSamples.report]);
 
   @override
-  Future<DataResult<List<Course>>> getCourses() async =>
-      const DataResult.empty();
-
-  @override
-  Future<DataResult<List<InsightNote>>> getInsightNotes() async =>
-      const DataResult.empty();
-
-  @override
-  Future<DataResult<ComplianceInfo>> getComplianceInfo() async =>
+  Future<DataResult<ComplianceInfo>> getComplianceInfo({bool forceRefresh = false}) async =>
       const DataResult.empty();
 }
 

@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import 'package:ayre_scanner/data/market/market_data_service.dart';
-import 'package:ayre_scanner/data/market/market_models.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/learning/catalog/learning_catalog.dart';
 import 'package:ayre_scanner/features/learning/models/lesson.dart';
@@ -21,28 +19,25 @@ class _ProgressBatch {
 }
 
 /// Learning content is shared by the tab, contextual links and notifications.
-/// The injected market service already persists the last good online catalogue.
+/// Lessons ship with the app. Only reading progress varies by account.
 class LearningRepository extends ChangeNotifier {
-  LearningRepository(this._market, {required this.openProduct}) {
+  LearningRepository({required this.openProduct}) {
+    _buildCatalogue();
     AuthService.instance.user.addListener(_changeAccount);
     _changeAccount();
   }
 
   final ValueChanged<bool> openProduct;
-  final MarketDataService _market;
   final _byId = <String, Lesson>{};
   final _bySubject = <String, List<Lesson>>{};
   final _aliases = <String, String>{};
   String? _uid;
   String? get reader => _uid;
   bool _disposed = false;
-  int _request = 0;
   int _revision = 0;
   int _catalogueVersion = 0;
   int _readerVersion = 0;
   _ProgressBatch? _pendingEdits;
-  bool _requested = false;
-  bool delayed = false;
   bool hydrated = false;
   bool _saveFailed = false;
   String? get historyNotice {
@@ -158,10 +153,7 @@ class LearningRepository extends ChangeNotifier {
       progress.completed.contains(lesson.id) ||
       (lesson.course.progress ?? 0) >= 1;
 
-  void _setCatalogue(List<Course> published) {
-    final previous = Map.of(_byId);
-    _byId.clear();
-    _aliases.clear();
+  void _buildCatalogue() {
     final local = {for (final guide in guides) guide.key: guide};
     // Bare bundled keys were used before the guide/ namespace existed.
     _aliases.addAll({for (final key in local.keys) key: 'guide/$key'});
@@ -172,74 +164,24 @@ class LearningRepository extends ChangeNotifier {
         _byId[item.id] = item;
       }
     }
-    for (final course in published) {
-      final rawId = course.learningKey;
-      final id = local.containsKey(rawId) ? 'guide/$rawId' : rawId;
-      if (id != rawId) _aliases[rawId] = id;
-      final match = _byId[id];
-      final prior = previous[id];
-      if (match != null && match.course.version > course.version) continue;
-      if (prior != null && prior.course.version > course.version) {
-        _byId[id] = prior;
-        continue;
-      }
-      // A progress-only refresh can follow a step-based edition. Merge
-      // metadata into the newest available text, not the bundled fallback.
-      final base =
-          prior != null &&
-              (match == null ||
-                  prior.course.version > match.course.version ||
-                  (prior.revised &&
-                      match.usesGuide &&
-                      !course.hasLessonContent))
-          ? prior
-          : match;
-      if (base != null && base.guide != null) {
-        if (base.isTool) continue;
-        _byId[id] = Lesson(
-          base.course.withPublishedDetails(course),
-          base.subject,
-          guide: base.guide,
-        );
-      } else if (base != null &&
-          !course.hasLessonContent &&
-          course.widgetKey == null) {
-        _byId[id] = Lesson(
-          base.course.withPublishedDetails(course),
-          base.subject,
-        );
-      } else if (course.hasLessonContent || course.widgetKey != null) {
-        _byId[id] = Lesson(course, Lesson.subjectFor(course));
-      }
-      if (course.id == null) _aliases[course.legacyKey] = id;
-    }
-    _bySubject.clear();
     for (final lesson in _byId.values) {
       (_bySubject[lesson.subject.id] ??= []).add(lesson);
     }
     _bySubject.updateAll((_, lessons) => List<Lesson>.unmodifiable(lessons));
-    _catalogueVersion++;
-    progress.migrateKeys(_aliases);
   }
 
   void _changeAccount() {
     final uid = AuthService.instance.currentUser?.uid;
     if (uid == _uid && hydrated) return;
-    final refreshNeeded = _requested;
     _uid = uid;
     _pendingEdits = null;
     _saveFailed = false;
-    _request++;
-    _requested = false;
-    _byId.clear();
+    _catalogueVersion++;
     progress = LessonProgressSnapshot();
-    _setCatalogue(const []);
-    delayed = false;
     hydrated = uid == null;
     notifyListeners();
     if (uid == null) return;
     unawaited(_restore(uid));
-    if (refreshNeeded) unawaited(refresh());
   }
 
   Future<void> _restore(String uid) async {
@@ -257,34 +199,6 @@ class LearningRepository extends ChangeNotifier {
         notifyListeners();
       }
     }
-  }
-
-  void ensureLoaded() {
-    if (!_requested) unawaited(refresh());
-  }
-
-  Future<void> refresh() async {
-    final initial = !_requested;
-    _requested = true;
-    final request = ++_request;
-    final source = !initial
-        ? _market
-        : _market.withPreview<List<Course>>((saved) {
-            if (_disposed || request != _request) return;
-            _setCatalogue(saved.value!);
-            delayed = true;
-            notifyListeners();
-          });
-    final result = await source.getCourses();
-    if (_disposed || request != _request) return;
-    if (result.invalidatesCache) {
-      _byId.clear();
-      _setCatalogue(const []);
-    } else if (result.isReady) {
-      _setCatalogue(result.value ?? const []);
-    }
-    delayed = result.stale || result.isFailed;
-    notifyListeners();
   }
 
   Future<void> _change(

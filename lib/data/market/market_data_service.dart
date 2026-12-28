@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show compute;
+import 'package:http/http.dart' as http;
 
 import 'package:ayre_scanner/core/network/api_service.dart';
 import 'package:ayre_scanner/core/network/fault_injection.dart';
@@ -13,21 +14,24 @@ import 'market_models.dart';
 /// its ready / empty / failed / stale treatments without knowing anything about
 /// the transport.
 class DataResult<T> {
-  const DataResult.ready(this.value, {this.stale = false})
+  const DataResult.ready(this.value, {this.stale = false, this.etag})
     : failure = null,
       isEmpty = false;
 
   const DataResult.empty({this.stale = false})
-    : value = null,
+    : etag = null,
+      value = null,
       failure = null,
       isEmpty = true;
 
   const DataResult.failed(this.failure)
-    : value = null,
+    : etag = null,
+      value = null,
       stale = false,
       isEmpty = false;
 
   final T? value;
+  final String? etag;
   final DataFailure? failure;
 
   /// Older than the feed's normal cadence. Last-known values stay visible and
@@ -68,16 +72,14 @@ enum DataPhaseSnapshot { ready, empty, failed }
 /// Ayre backend or a QA double) is swappable without touching a widget.
 abstract interface class MarketDataService {
   Future<DataResult<List<Signal>>> getSignals();
-  Future<DataResult<List<Course>>> getCourses();
-  Future<DataResult<List<InsightNote>>> getInsightNotes();
 
   /// Admin-entered weekly performance reports (`GET /api/weekly-report`),
   /// newest week first, shown on the Reports tab.
-  Future<DataResult<List<WeeklyReport>>> getWeeklyReports();
+  Future<DataResult<List<WeeklyReport>>> getWeeklyReports({bool forceRefresh = false});
 
   /// The SEBI Research Analyst registration number and its disclaimer, for
   /// the Research Analyst information screen (`GET /api/compliance`).
-  Future<DataResult<ComplianceInfo>> getComplianceInfo();
+  Future<DataResult<ComplianceInfo>> getComplianceInfo({bool forceRefresh = false});
 }
 
 /// Optional, scoped to one read. A saved preview never completes the
@@ -101,7 +103,7 @@ extension SavedPreview on MarketDataService {
 dynamic _decodeBody(String raw) => jsonDecode(raw);
 
 /// Reads every surface from the Ayre backend. All of it is analyst-published
-/// content: recommendations, Learn lessons, desk notes, weekly reports and the
+/// content: recommendations, weekly reports and the
 /// registration details.
 class RemoteMarketDataService implements MarketDataService {
   const RemoteMarketDataService({
@@ -114,8 +116,6 @@ class RemoteMarketDataService implements MarketDataService {
 
   // ── Endpoint contract, as the backend actually exposes it ────────────────
   static const _signals = '/api/signals';
-  static const _courses = '/api/learn';
-  static const _insightNotes = '/api/insights';
 
   /// Admin-entered, read-only from this app's point of view — the website
   /// writes it via POST/DELETE (Phase 4); the app only ever GETs it.
@@ -131,26 +131,6 @@ class RemoteMarketDataService implements MarketDataService {
       path: _signals,
       rootKeys: const ['signals', 'data'],
       parse: Signal.tryParse,
-    );
-  }
-
-  @override
-  Future<DataResult<List<Course>>> getCourses() {
-    return _parsedList(
-      surface: DataSurface.courses,
-      path: _courses,
-      rootKeys: const ['articles', 'courses', 'lessons', 'data'],
-      parse: Course.tryParse,
-    );
-  }
-
-  @override
-  Future<DataResult<List<InsightNote>>> getInsightNotes() {
-    return _parsedList(
-      surface: DataSurface.insightNotes,
-      path: _insightNotes,
-      rootKeys: const ['insights', 'notes', 'data'],
-      parse: InsightNote.tryParse,
     );
   }
 
@@ -173,7 +153,7 @@ class RemoteMarketDataService implements MarketDataService {
   /// the app was backgrounded, gateway 502/503/504, one timeout) are retried
   /// with a short backoff. The app is only reported offline once every attempt
   /// has failed.
-  Future<String> _get(String path) async {
+  Future<http.Response> _get(String path, {String? etag}) async {
     final uid = AuthService.instance.currentUser?.uid;
     void checkAccount() {
       if (uid == null || AuthService.instance.currentUser?.uid != uid) {
@@ -198,6 +178,7 @@ class RemoteMarketDataService implements MarketDataService {
       try {
         final response = await ApiService.authedGet(
           Uri.parse('$baseUrl$path'),
+          ifNoneMatch: etag,
           timeout: remaining < timeout ? remaining : timeout,
         );
         checkAccount();
@@ -214,11 +195,15 @@ class RemoteMarketDataService implements MarketDataService {
           lastFailure = DataFailure.api(statusCode: response.statusCode);
           continue;
         }
+        if (response.statusCode == 304 && etag != null) {
+          ApiService.notifyReachable(true);
+          return response;
+        }
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw DataFailure.api(statusCode: response.statusCode);
         }
         ApiService.notifyReachable(true);
-        return response.body;
+        return response;
       } on ApiSessionChanged {
         throw const DataFailure.session();
       } on DataFailure {
@@ -266,9 +251,12 @@ class RemoteMarketDataService implements MarketDataService {
     required String path,
     required List<String> rootKeys,
     required T? Function(Map<String, dynamic> json) parse,
+    DataResult<List<T>>? previous,
   }) {
     return _run(surface, () async {
-      final raw = await _get(path);
+      final response = await _get(path, etag: previous?.etag);
+      if (response.statusCode == 304 && previous != null) return previous;
+      final raw = response.body;
       final decoded = raw.length >= 64 * 1024
           ? await compute(_decodeBody, raw)
           : jsonDecode(raw);
@@ -294,13 +282,21 @@ class RemoteMarketDataService implements MarketDataService {
       if (list.isEmpty) return DataResult<List<T>>.empty();
       // A nonempty response with no parseable rows is not a withdrawal.
       if (rows.isEmpty) throw const DataFailure.malformed();
-      return DataResult.ready(rows);
+      return DataResult.ready(
+        rows,
+        etag: path == _weeklyReport && rows.length == list.length
+            ? response.headers['etag'] : null,
+      );
     }, onEmpty: () => DataResult<List<T>>.empty());
   }
 
   @override
-  Future<DataResult<List<WeeklyReport>>> getWeeklyReports() {
+  Future<DataResult<List<WeeklyReport>>> getWeeklyReports({
+    bool forceRefresh = false,
+    DataResult<List<WeeklyReport>>? previous,
+  }) {
     return _parsedList(
+      previous: previous,
       surface: DataSurface.weeklyReport,
       path: _weeklyReport,
       rootKeys: const ['reports', 'data'],
@@ -309,13 +305,18 @@ class RemoteMarketDataService implements MarketDataService {
   }
 
   @override
-  Future<DataResult<ComplianceInfo>> getComplianceInfo() {
+  Future<DataResult<ComplianceInfo>> getComplianceInfo({
+    bool forceRefresh = false,
+    DataResult<ComplianceInfo>? previous,
+  }) {
     return _run(DataSurface.compliance, () async {
-      final decoded = jsonDecode(await _get(_compliance));
+      final response = await _get(_compliance, etag: previous?.etag);
+      if (response.statusCode == 304 && previous != null) return previous;
+      final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) throw const DataFailure.malformed();
       final parsed = ComplianceInfo.tryParse(decoded);
       if (parsed == null) return const DataResult<ComplianceInfo>.empty();
-      return DataResult.ready(parsed);
+      return DataResult.ready(parsed, etag: response.headers['etag']);
     }, onEmpty: () => const DataResult<ComplianceInfo>.empty());
   }
 }

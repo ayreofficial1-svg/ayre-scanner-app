@@ -38,10 +38,10 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(forceRefresh: false);
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = true}) async {
     if (!mounted) return;
     setState(() => _loading = true);
     final request = ++_request;
@@ -51,7 +51,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
             if (!mounted || request != _request) return;
             setState(() => _result = saved);
           });
-    final result = await source.getComplianceInfo();
+    final result = await source.getComplianceInfo(forceRefresh: forceRefresh);
     if (!mounted || request != _request) return;
     setState(() {
       _result = result.keepingLastGood(_result);
@@ -112,7 +112,7 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
                         ? 'Saved copy · Checking for updates…'
                         : saved
                         ? 'Saved copy · Couldn’t check for updates'
-                        : 'Latest record from the research service',
+                        : 'Registration details from the research service',
                     style: AppTypo.hint(t, color: saved ? t.warningInk : null),
                   ),
                 ),
@@ -130,15 +130,13 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
                   selectable: true,
                   style: AppTypo.reading(t),
                 ),
-                if (saved) ...[
-                  const SizedBox(height: AppSpace.s13),
-                  AyreButton(
-                    label: 'Retry',
-                    kind: AyreButtonKind.outline,
-                    busy: _loading,
-                    onPressed: _loading ? null : _load,
-                  ),
-                ],
+                const SizedBox(height: AppSpace.s13),
+                AyreButton(
+                  label: _result?.stale == true ? 'Retry' : 'Check for updates',
+                  kind: AyreButtonKind.outline,
+                  busy: _loading,
+                  onPressed: _loading ? null : _load,
+                ),
               ],
             ),
           ),

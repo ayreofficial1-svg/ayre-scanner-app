@@ -23,140 +23,134 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
 
   // ── cache keys — one per independently-persisted surface ────────────────
   static const _kSignals = 'signals';
-  static const _kCourses = 'courses';
-  static const _kInsightNotes = 'insight_notes';
   static const _kWeeklyReports = 'weekly_reports';
   static const _kCompliance = 'compliance';
 
-  // ── generic plumbing ─────────────────────────────────────────────────────
-
-  Future<DataResult<T>> _persisted<T>(
+  // A recommendation fetch always starts immediately. Slow-changing content
+  // can reuse a verified copy, and manual refresh still validates its ETag.
+  Future<DataResult<T>> _persisted<T extends Object>(
     String key,
-    Future<DataResult<T>> Function() fetch,
-    Object? Function(T value) encode,
-    T? Function(dynamic json) decode,
-  ) async {
-    final request = MarketDataCache.beginRequest(key);
+    Future<DataResult<T>> Function(DataResult<T>? previous) fetch,
+    Object Function(T value) encode,
+    T? Function(dynamic json) decode, {
+    Duration? lifetime,
+    bool forceRefresh = false,
+  }) {
     final user = AuthService.instance.currentUser;
     final uid = user?.uid;
-    final live = fetch();
-    final receive = onSaved;
-    var pending = true;
-    Future<T?>? preview;
-    if (receive != null && user != null &&
-        (key != _kSignals || user.emailVerified)) {
-      preview = MarketDataCache.load<T>(key, decode, ownerUid: uid);
-      unawaited(preview.then((value) {
-        if (pending && value != null && MarketDataCache.isCurrent(key, request) &&
-            AuthService.instance.currentUser?.uid == uid) {
-          receive(value);
+    Future<DataResult<T>> read(Object request) async {
+      bool current() => MarketDataCache.isCurrent(key, request) &&
+          AuthService.instance.currentUser?.uid == uid;
+      final canRead = user != null && (key != _kSignals || user.emailVerified);
+      final receive = onSaved;
+      final immediate = lifetime == null ? fetch(null) : null;
+      var pending = true;
+      Future<SavedMarketData<T>?>? saved;
+      DataResult<T>? previous;
+      if (canRead && (receive != null || lifetime != null)) {
+        saved = MarketDataCache.read<T>(key, decode, ownerUid: uid);
+        if (lifetime != null) {
+          final copy = await saved;
+          if (!current()) return DataResult<T>.empty(stale: true);
+          if (copy != null) {
+            previous = DataResult<T>.ready(copy.value, etag: copy.etag);
+            final checkedAt = copy.checkedAt;
+            if (!forceRefresh && checkedAt != null) {
+              final age = DateTime.now().difference(checkedAt);
+              if (!age.isNegative && age < lifetime) return previous;
+            }
+            receive?.call(copy.value);
+          }
+        } else if (receive != null) {
+          unawaited(saved.then((copy) {
+            if (pending && current() && copy != null) receive(copy.value);
+          }));
         }
-      }));
-    }
-    final result = await live.whenComplete(() {
-      pending = false;
-    });
-    if (AuthService.instance.currentUser?.uid != uid) {
-      return DataResult<T>.empty(stale: true);
-    }
-    // A superseded reply cannot establish an empty notification baseline.
-    if (!MarketDataCache.isCurrent(key, request)) {
-      return DataResult<T>.empty(stale: true);
-    }
-
-    if (result.invalidatesCache) {
-      // clear() invalidates synchronously. Retire the previous on-screen
-      // copy without waiting for the platform's disk operation.
-      unawaited(MarketDataCache.clear(key));
-      return result;
-    }
-    if (result.isReady) {
-      if (!result.stale) {
-        unawaited(
-          MarketDataCache.save(key, encode(result.value as T),
-              request: request, ownerUid: uid),
-        );
       }
-      return result;
+
+      if (!current()) return DataResult<T>.empty(stale: true);
+      final result = await (immediate ?? fetch(previous)).whenComplete(() {
+        pending = false;
+      });
+      if (!current()) return DataResult<T>.empty(stale: true);
+      if (result.invalidatesCache) {
+        unawaited(MarketDataCache.clear(key));
+        return result;
+      }
+      final value = result.value;
+      if (value != null) {
+        if (!result.stale && uid != null) {
+          unawaited(MarketDataCache.save(
+            key, encode(value), request: request, ownerUid: uid, etag: result.etag,
+          ));
+        }
+        return result;
+      }
+      if (!canRead) return result;
+      final copy = await (saved ?? MarketDataCache.read<T>(key, decode, ownerUid: uid));
+      if (!current()) return DataResult<T>.empty(stale: true);
+      return copy == null ? result : DataResult<T>.ready(copy.value, stale: true);
     }
 
-    if (key == _kSignals && user != null && !user.emailVerified) return result;
-    final cached = await (preview ??
-        MarketDataCache.load<T>(key, decode, ownerUid: uid));
-    if (!MarketDataCache.isCurrent(key, request) ||
-        AuthService.instance.currentUser?.uid != uid) {
-      return DataResult<T>.empty(stale: true);
+    if (lifetime == null || uid == null) {
+      return read(MarketDataCache.beginRequest(key));
     }
-    if (cached != null) return DataResult<T>.ready(cached, stale: true);
-    return result;
+    return MarketDataCache.share(key, uid, forceRefresh, read);
   }
 
-  /// Same as [_persisted], for the list-returning surfaces — nearly all of
-  /// them. Kept as a thin wrapper around [_persisted] rather than a
-  /// parallel implementation, so both share one fallback/session-failure
-  /// rule.
-  Future<DataResult<List<T>>> _persistedList<T>(
-    String key,
-    Future<DataResult<List<T>>> Function() fetch,
-    Object? Function(T value) encodeItem,
-    T? Function(dynamic json) decodeItem,
-  ) {
-    return _persisted<List<T>>(
-      key,
-      fetch,
-      (list) => list.map(encodeItem).toList(),
-      (data) {
-        if (data is! List) return null;
-        final out = <T>[];
-        for (final entry in data) {
-          final item = decodeItem(entry);
-          if (item != null) out.add(item);
-        }
-        return out.isEmpty ? null : out;
-      },
+  static List<T>? _decodeList<T>(dynamic data, T? Function(Map<String, dynamic>) parse) {
+    if (data is! List || data.isEmpty) return null;
+    final items = <T>[];
+    for (final row in data) {
+      if (row is! Map) return null;
+      final item = parse(row.cast<String, dynamic>());
+      // An incomplete copy must not validate against a full response's ETag.
+      if (item == null) return null;
+      items.add(item);
+    }
+    return items;
+  }
+
+  @override
+  Future<DataResult<List<Signal>>> getSignals() => _persisted<List<Signal>>(
+    _kSignals,
+    (_) => inner.getSignals(),
+    (items) => items.map((s) => s.toJson()).toList(),
+    (data) => _decodeList(data, Signal.tryParse),
+  );
+
+  @override
+  Future<DataResult<List<WeeklyReport>>> getWeeklyReports({
+    bool forceRefresh = false,
+  }) {
+    final remote = inner;
+    return _persisted<List<WeeklyReport>>(
+      _kWeeklyReports,
+      (previous) => remote is RemoteMarketDataService
+          ? remote.getWeeklyReports(previous: previous)
+          : remote.getWeeklyReports(forceRefresh: forceRefresh),
+      (items) => items.map((w) => w.toJson()).toList(),
+      (data) => _decodeList(data, WeeklyReport.tryParse),
+      lifetime: const Duration(hours: 1),
+      forceRefresh: forceRefresh,
     );
   }
 
-  // ── MarketDataService ────────────────────────────────────────────────────
-
   @override
-  Future<DataResult<List<Signal>>> getSignals() => _persistedList(
-    _kSignals,
-    inner.getSignals,
-    (s) => s.toJson(),
-    (j) => j is Map ? Signal.tryParse(j.cast<String, dynamic>()) : null,
-  );
-
-  @override
-  Future<DataResult<List<Course>>> getCourses() => _persistedList(
-    _kCourses,
-    inner.getCourses,
-    (c) => c.toJson(),
-    (j) => j is Map ? Course.tryParse(j.cast<String, dynamic>()) : null,
-  );
-
-  @override
-  Future<DataResult<List<InsightNote>>> getInsightNotes() => _persistedList(
-    _kInsightNotes,
-    inner.getInsightNotes,
-    (n) => n.toJson(),
-    (j) => j is Map ? InsightNote.tryParse(j.cast<String, dynamic>()) : null,
-  );
-
-  @override
-  Future<DataResult<List<WeeklyReport>>> getWeeklyReports() => _persistedList(
-    _kWeeklyReports,
-    inner.getWeeklyReports,
-    (w) => w.toJson(),
-    (j) => j is Map ? WeeklyReport.tryParse(j.cast<String, dynamic>()) : null,
-  );
-
-  @override
-  Future<DataResult<ComplianceInfo>> getComplianceInfo() => _persisted(
-    _kCompliance,
-    inner.getComplianceInfo,
-    (c) => c.toJson(),
-    (j) =>
-        j is Map ? ComplianceInfo.tryParse(j.cast<String, dynamic>()) : null,
-  );
+  Future<DataResult<ComplianceInfo>> getComplianceInfo({
+    bool forceRefresh = false,
+  }) {
+    final remote = inner;
+    return _persisted<ComplianceInfo>(
+      _kCompliance,
+      (previous) => remote is RemoteMarketDataService
+          ? remote.getComplianceInfo(previous: previous)
+          : remote.getComplianceInfo(forceRefresh: forceRefresh),
+      (info) => info.toJson(),
+      (data) => data is Map
+          ? ComplianceInfo.tryParse(data.cast<String, dynamic>()) : null,
+      lifetime: const Duration(hours: 24),
+      forceRefresh: forceRefresh,
+    );
+  }
 }

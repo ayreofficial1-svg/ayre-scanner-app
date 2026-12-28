@@ -111,7 +111,7 @@ class AccountSession {
   static Future<void> clearLocalData() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_ownerKey);
-    await ApiService.clearContentCaches();
+    ApiService.close();
     await MarketDataCache.clearPrefix('');
     await NotificationLog.instance.clear();
     await SeenSignalsStore.clear();

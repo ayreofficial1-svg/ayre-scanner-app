@@ -43,6 +43,18 @@ class LegacyCachePurge {
   static Future<void> run() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Retire just the two discontinued feeds, including on phones that
+      // already ran the older purge. Do not clear recommendations or progress.
+      for (final key in const [
+        'market_cache::insight_notes',
+        'market_cache::courses',
+        'content_insights',
+        'content_insights_saved_at',
+        'content_learn_articles',
+        'content_learn_articles_saved_at',
+      ]) {
+        if (prefs.containsKey(key)) await prefs.remove(key);
+      }
       if (prefs.getBool(doneFlagKey) == true) return;
       for (final key in exactKeys) {
         await MarketDataCache.clear(key);

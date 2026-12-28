@@ -145,7 +145,6 @@ class _LessonScreenState extends State<LessonScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _library = LearningScope.readerOf(context);
-    _library.ensureLoaded();
     _visible =
         TickerMode.valuesOf(context).enabled &&
         ModalRoute.isCurrentOf(context) != false;

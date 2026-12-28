@@ -68,12 +68,14 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
   @override
   void didUpdateWidget(WeeklyReportsTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active && _request == 0) {
+    if (!oldWidget.active && widget.active) {
       _load();
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _refresh() => _load(forceRefresh: true);
+
+  Future<void> _load({bool forceRefresh = false}) async {
     final request = ++_request;
     if (!_loading && (_result?.isFailed == true || _result?.stale == true)) {
       setState(() => _loading = true);
@@ -85,7 +87,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
             // This is a disk preview. The request is still in flight.
             setState(() => _result = saved);
           });
-    final incoming = await source.getWeeklyReports();
+    final incoming = await source.getWeeklyReports(forceRefresh: forceRefresh);
     if (!mounted || request != _request) return;
     setState(() {
       _result = incoming.keepingLastGood(_result);
@@ -106,7 +108,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
       return WeeklyReportCard(
         reports: reports,
         controller: widget.scrollController,
-        onRefresh: _load,
+        onRefresh: _refresh,
         stale: result!.stale,
         checking: _loading,
       );
@@ -114,7 +116,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
 
     return AyreTabScroll(
       controller: widget.scrollController,
-      onRefresh: _load,
+      onRefresh: _refresh,
       header: result == null
           ? const AyreMastScaffold(
               mast: WeeklyReportMast(hasSummary: true),
@@ -129,7 +131,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
           StatePanel.failed(
             headline: 'Weekly report didn’t load',
             message: 'Pull down or try again in a moment.',
-            onRetry: _load,
+            onRetry: _refresh,
             retrying: _loading,
           )
         else

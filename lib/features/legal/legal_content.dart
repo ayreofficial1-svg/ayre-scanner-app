@@ -93,7 +93,6 @@ final LegalDocument kTermsDocument = LegalDocument(
         'Weekly report: a record of recommendations that were closed during a '
             'week, showing entry and exit prices, the outcome (target or '
             'stop loss) and the resulting return per share.',
-        'Market insight: short written notes from the Research Analyst.',
         'Learn: educational articles about markets and investing.',
         'Alerts: in-app and push notifications about new recommendations and other '
             'messages from the Research Analyst.',

@@ -289,19 +289,7 @@ class _Segment<T> extends StatelessWidget {
 
 // ─── Filter chip ───────────────────────────────────────────────────────────
 
-/// A selectable filter chip (Spec §11.2, used by §13.2's Signals board).
-///
-/// Added in Phase 5, and deliberately a **third** chip-family component rather
-/// than a flag on an existing one. The three do genuinely different jobs and
-/// conflating them produces nonsense:
-///
-/// * [AyreChip] reports a **state** the user cannot change — LIVE, CLOSED, a
-///   tier. A "selected" LIVE chip means nothing.
-/// * [TagPill] labels a **piece of content** — an article's category. It never
-///   pulses, animates, or responds to touch.
-/// * This carries a **choice the user makes**, so it is the only one of the
-///   three that is tappable, has a selected state, and needs a 44pt target.
-///
+/// A selectable filter chip with a 44pt touch target.
 /// A check mark identifies the selected filter even in grayscale.
 class AyreFilterChip extends StatelessWidget {
   const AyreFilterChip({
