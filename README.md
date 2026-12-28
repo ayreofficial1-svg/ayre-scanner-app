@@ -2,6 +2,27 @@
 
 This Flutter project contains the iPhone and Android clients. The app shows published recommendations, weekly reports, lessons and desk notes. It connects to the existing server and uses Firebase Authentication and Cloud Messaging (FCM).
 
+## Project structure
+
+[main.dart](lib/main.dart) starts the app. The [app root](lib/app/app.dart) prepares services and account state. The [startup gate](lib/app/startup_gate.dart) chooses the initial screen, and [HomeShell](lib/app/navigation/home_shell.dart) owns the four tab navigators.
+
+| Directory | What belongs here |
+| --- | --- |
+| [lib/app](lib/app) | Startup, navigation and the cross-tab tutorial |
+| [lib/core](lib/core) | HTTP transport, reachability, Firebase setup, device information and lifecycle |
+| [lib/data/market](lib/data/market) | Market data models, remote reads, persistence and access checks shared by several features |
+| [lib/features](lib/features) | Screens, widgets and state owned by one feature |
+| [lib/shared](lib/shared) | Theme, controls, layout, icons, motion, feedback and formatting used across features |
+| [test](test) | Widget and unit tests grouped by feature, plus app navigation tests |
+
+Start in the feature that owns the change. For example, [recommendations](lib/features/recommendations) owns the board, access gate and seen signals. [Subscriptions](lib/features/subscriptions) owns plans, checkout, entitlement data and the [paywall testing controls](lib/features/subscriptions/testing). [Learn](lib/features/learning) separates the catalogue, reader, labs, journal, glossary and practice material.
+
+Use package imports across directories and relative imports for siblings. Import a Dart library through its entry file when its private widgets live in `part` files. For example, import [app_theme.dart](lib/shared/theme/app_theme.dart) for theme values and [lesson_screen.dart](lib/features/learning/lessons/lesson_screen.dart) for the lesson reader.
+
+Run `flutter analyze` and `flutter test` from the project root. To run just one feature's tests, use a path such as `flutter test test/features/recommendations`.
+
+Design and release notes cover [Learn](docs/LEARN_REVIEW.md), [motion](docs/MOTION_REVIEW.md), [subscriptions](docs/PAYWALL_REVIEW.md) and [legal content](docs/LEGAL_NOTES.md).
+
 ## Prepare a test build
 
 - Use Flutter 3.47 or newer with Dart 3.13 or newer. The Android project uses Java 17 and built-in Kotlin. The iOS deployment target is 15.0.

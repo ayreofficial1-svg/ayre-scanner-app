@@ -16,19 +16,19 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
   flutter_svg: ^2.0.10+1
-  # Push notifications (FCM). See lib/services/push_service.dart.
+  # Push notifications (FCM). See lib/features/notifications/push_service.dart.
   firebase_core: ^4.13.0
   firebase_app_check: ^0.4.9
   firebase_messaging: ^16.7.0
-  # Account sign-in (email + password). Only lib/services/auth_service.dart
+  # Account sign-in (email + password). Only lib/features/authentication/services/auth_service.dart
   # talks to this package.
   firebase_auth: ^6.1.0
   # Opens the required attribution link for the free "Ticker Logos by
   # AllInvestView" service the bundled assets/logos/ images were sourced
-  # from (see lib/screens/credits_screen.dart).
+  # from (see lib/features/settings/credits_screen.dart).
   url_launcher: ^6.3.0
   # Subscriptions through the App Store and Google Play. Only
-  # lib/services/store_subscription_gateway.dart talks to this package.
+  # lib/features/subscriptions/data/store_subscription_gateway.dart talks to this package.
   in_app_purchase: ^3.2.3
   # Read subscription periods and eligible offers on each platform.
   in_app_purchase_android: ^0.5.5
@@ -49,7 +49,7 @@ flutter:
     - assets/brand/investee_mark_on_dark.png
     - assets/brand/investee_mark_on_light.png
     # Bundled company logos for AyreInstrumentTile (see
-    # lib/services/stock_logo_service.dart), one PNG per NSE trading symbol
+    # lib/data/market/stock_logo_service.dart), one PNG per NSE trading symbol
     # covering Nifty 500 + Sensex 30 + Bank Nifty. Declaring the directory
     # (trailing slash) bundles every file inside it.
     - assets/logos/

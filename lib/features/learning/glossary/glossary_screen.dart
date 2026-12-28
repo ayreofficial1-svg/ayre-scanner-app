@@ -1,0 +1,376 @@
+part of 'learning_glossary.dart';
+
+class GlossaryScreen extends StatefulWidget {
+  const GlossaryScreen({super.key});
+
+  @override
+  State<GlossaryScreen> createState() => _GlossaryScreenState();
+}
+
+class _GlossaryScreenState extends State<GlossaryScreen> {
+  final _scroll = ScrollController();
+  final _search = TextEditingController();
+  String _query = '';
+  String? _path;
+  String? _initial;
+  bool _groupByPath = false;
+  bool _savedOnly = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _update(VoidCallback change) {
+    setState(change);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _clear() => _update(() {
+    _search.clear();
+    _query = '';
+    _initial = _path = null;
+    _groupByPath = _savedOnly = false;
+  });
+
+  void _find(String value) => _update(() {
+    _query = value.trim().toLowerCase();
+    _initial = null;
+  });
+
+  void _chooseLetter(Iterable<GlossaryTerm> terms) {
+    FocusScope.of(context).unfocus();
+    final initials = terms.map((term) => term.label[0]).toSet().toList()..sort();
+    showAyreSheet<void>(
+      context: context,
+      builder: (sheet) {
+        final c = LearnColors.of(sheet);
+        return AyreSheet(
+          title: 'Choose a letter',
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final letter in [null, ...initials])
+                Semantics(
+                  selected: letter == _initial,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: letter == _initial ? c.onAccent : c.forest,
+                      backgroundColor: letter == _initial ? c.accent : c.sheetOption,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppShape.field,
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      _update(() => _initial = letter);
+                    },
+                    child: Text(letter ?? 'All'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _choosePath(LearningRepository library) {
+    FocusScope.of(context).unfocus();
+    final paths = glossaryTerms
+        .map((term) => library.find(term.lessonKey)?.subject.id)
+        .toSet();
+    showAyreSheet<void>(
+      context: context,
+      builder: (sheet) {
+        Widget option(String title, {String? id, bool group = false}) {
+          final selected = id == _path && _groupByPath == group;
+          return Semantics(
+            selected: selected,
+            child: LearnRow(
+              title: title,
+              trailing: selected
+                  ? AyreIcon(AyreGlyph.check, color: LearnColors.of(sheet).forest)
+                  : const SizedBox.shrink(),
+              onTap: () {
+                Navigator.pop(sheet);
+                _update(() {
+                  _initial = null;
+                  _path = id;
+                  _groupByPath = group;
+                });
+              },
+            ),
+          );
+        }
+
+        return AyreSheet(
+          title: 'Browse by learning path',
+          child: Column(
+            children: [
+              option('All paths'),
+              option('Group by path', group: true),
+              for (final path in library.collections)
+                if (paths.contains(path.id)) option(path.title, id: path.id),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  int _rank(GlossaryTerm term) {
+    if (_query.isEmpty) return 0;
+    final names = term.names.map((n) => n.toLowerCase());
+    if (names.contains(_query)) return 0;
+    if (names.any((name) => name.startsWith(_query))) return 1;
+    if (names.any((name) => name.contains(_query))) return 2;
+    if (term.definition.toLowerCase().contains(_query)) return 3;
+    if (term.example.toLowerCase().contains(_query)) return 4;
+    return 5;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final library = LearningScope.of(context);
+    final c = LearnColors.of(context);
+    final gutter = AppSpace.gutterOf(context);
+    final floatSearchLabel =
+        c.dark && MediaQuery.textScalerOf(context).scale(15) > 20;
+    final path = library.collections.where((s) => s.id == _path).firstOrNull;
+    final saved = library.progress.savedTerms;
+    final ranked = <GlossaryTerm, int>{
+      for (final term in glossaryTerms)
+        if ((!_savedOnly || saved.contains(term.name)) &&
+            (path == null || library.find(term.lessonKey)?.subject == path))
+          term: _rank(term),
+    };
+    final results = ranked.keys.where((term) =>
+        ranked[term]! < 5 &&
+        (_initial == null || term.label.startsWith(_initial!))).toList()
+      ..sort((a, b) {
+        final rank = ranked[a]!.compareTo(ranked[b]!);
+        return rank == 0
+            ? a.label.toLowerCase().compareTo(b.label.toLowerCase())
+            : rank;
+      });
+    final recent = library.progress.recentTerms
+        .map((name) => _termsByName[name.toLowerCase()])
+        .whereType<GlossaryTerm>()
+        .where(results.contains)
+        .take(4);
+    final sections = <String, List<GlossaryTerm>>{};
+    if (_groupByPath) {
+      for (final subject in library.collections) {
+        final terms = results
+            .where((term) => library.find(term.lessonKey)?.subject == subject)
+            .toList();
+        if (terms.isNotEmpty) sections[subject.title] = terms;
+      }
+    } else {
+      for (final term in results) {
+        final heading = _query.isEmpty
+            ? term.label[0]
+            : switch (ranked[term]) {
+                4 => 'In examples',
+                3 => 'In definitions',
+                _ => 'Terms and aliases',
+              };
+        (sections[heading] ??= []).add(term);
+      }
+    }
+
+    Widget control(String label, VoidCallback onTap, {bool active = false}) {
+      return TextButton.icon(
+        iconAlignment: IconAlignment.end,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          foregroundColor: active ? c.onAccent : c.forest,
+          backgroundColor: active ? c.accent : c.sage,
+          textStyle: c.label,
+        ),
+        icon: AyreIcon(AyreGlyph.down, size: 16, color: active ? c.onAccent : c.forest),
+        label: Text(label),
+        onPressed: onTap,
+      );
+    }
+
+    return LearnPage(
+      title: _savedOnly ? 'Saved terms' : 'Glossary',
+      actions: [
+        AyreFilterChip(
+          label: 'Saved',
+          selected: _savedOnly,
+          onTap: () => _update(() {
+            _initial = null;
+            _savedOnly = !_savedOnly;
+          }),
+        ),
+      ],
+      child: CustomScrollView(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: c.paper,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  floatSearchLabel ? AppSpace.md : AppSpace.xxs,
+                  gutter,
+                  AppSpace.s8,
+                ),
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    labelText: 'Search words and examples',
+                    floatingLabelBehavior: floatSearchLabel
+                        ? FloatingLabelBehavior.always
+                        : null,
+                    prefixIcon: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: AyreIcon(AyreGlyph.search, color: c.muted),
+                    ),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: AyreIcon(AyreGlyph.close, color: c.muted),
+                            onPressed: () {
+                              _search.clear();
+                              _find('');
+                            },
+                          ),
+                  ),
+                  textInputAction: TextInputAction.search,
+                  onChanged: _find,
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  if (_query.isEmpty && _initial == null && !_savedOnly)
+                    Text(
+                      'Look up a word, see it in a short example and follow the lesson link to try it in context.',
+                      style: c.reading,
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_query.isEmpty)
+                        control(
+                          _initial ?? 'A–Z',
+                          () => _chooseLetter(ranked.keys),
+                          active: _initial != null,
+                        ),
+                      control(
+                        path?.title ?? (_groupByPath ? 'By path' : 'All paths'),
+                        () => _choosePath(library),
+                        active: path != null || _groupByPath,
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: AyreText(
+                          '${results.length} ${results.length == 1 ? "term" : "terms"}',
+                          style: c.meta,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_query.isEmpty &&
+                      _initial == null &&
+                      !_savedOnly &&
+                      recent.isNotEmpty) ...[
+                    Text('Recently viewed', style: c.meta),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final term in recent)
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              foregroundColor: c.forest,
+                              minimumSize: const Size(48, 48),
+                              backgroundColor: c.track,
+                            ).copyWith(side: c.optionFocus()),
+                            onPressed: () => showDefinition(context, term),
+                            child: Text(term.label),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (results.isEmpty) ...[
+                    Text(
+                      _savedOnly && saved.isEmpty
+                          ? 'Tap the bookmark beside a word to save it here.'
+                          : "We couldn’t find any matches. Try a shorter word, or look in another path.",
+                      style: c.reading,
+                    ),
+                    TextButton(
+                      onPressed: _clear,
+                      child: const Text('Show all terms'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          for (final section in sections.entries) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 4),
+                child: Semantics(
+                  header: true,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          section.key,
+                          style: c.sectionTitle.copyWith(color: c.forest),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 32, child: Divider(color: c.line)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              sliver: SliverList.builder(
+                itemCount: section.value.length,
+                itemBuilder: (context, index) {
+                  final term = section.value[index];
+                  return LearnRow(
+                    key: ValueKey(term.name),
+                    title: term.label,
+                    subtitle: ranked[term] == 4 ? term.example : term.definition,
+                    trailing: _TermBookmark(library: library, term: term),
+                    onTap: () => showDefinition(context, term),
+                  );
+                },
+              ),
+            ),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+        ],
+      ),
+    );
+  }
+}
