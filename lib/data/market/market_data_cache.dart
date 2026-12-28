@@ -72,7 +72,7 @@ class MarketDataCache {
         jsonEncode({
           'ownerUid': ownerUid,
           'cachedAt': DateTime.now().toUtc().toIso8601String(),
-          if (etag != null) 'etag': etag,
+          'etag': ?etag,
           'data': data,
         }),
       );
