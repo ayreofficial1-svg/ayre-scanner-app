@@ -99,9 +99,11 @@ void main() {
       tester.getCenter(entry).dx,
       closeTo(tester.getCenter(panel).dx, .01),
     );
-    expect(find.text('Per share before costs'), findsOneWidget);
-    expect(find.text('₹100 − ₹90'), findsOneWidget);
-    expect(find.text('₹120 − ₹100'), findsOneWidget);
+    expect(find.text('Loss at stop'), findsOneWidget);
+    expect(find.text('Gain at target'), findsOneWidget);
+    expect(find.text('per share'), findsNWidgets(2));
+    expect(find.textContaining('₹100 − ₹90', findRichText: true), findsNothing);
+    expect(find.textContaining('₹120 − ₹100', findRichText: true), findsNothing);
     expect(
       tester
           .getTopRight(find.descendant(of: panel, matching: find.text('₹10')))
@@ -115,6 +117,15 @@ void main() {
     await tester.tap(info);
     await tester.pumpAndSettle();
     expect(sheet, findsOneWidget);
+    for (final formula in ['₹100 − ₹90', '₹120 − ₹100']) {
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.textContaining(formula, findRichText: true),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(
       find.textContaining('ratio is 1:2', findRichText: true),
       findsOneWidget,

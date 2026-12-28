@@ -8,6 +8,7 @@ import 'ayre_signals_section.dart';
 import 'free_research_links.dart';
 import 'locked_recommendations.dart';
 import 'recommendation_heading.dart';
+import 'recommendation_style.dart';
 
 /// Chooses what Home shows in the Recommendations area:
 ///
@@ -83,10 +84,29 @@ class _AccessPlaceholder extends StatelessWidget {
   const _AccessPlaceholder();
 
   @override
-  Widget build(BuildContext context) => const AyreCard(
-    padding: EdgeInsets.all(AppSpace.md),
-    child: SkeletonGroup(
-      child: SkeletonBlock(height: 102, radius: AppRadius.control),
+  Widget build(BuildContext context) => AyreCard(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppSpace.gutterOf(context),
+      vertical: AppSpace.cardPadding,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'Checking access to stock picks…',
+            style: AppTypo.bodyStrong(context.tokens),
+          ),
+        ),
+        const SizedBox(height: AppSpace.s13),
+        const SkeletonGroup(
+          child: SkeletonBlock(
+            height: RecommendationStyle.levelsHeight,
+            radius: AppSpace.md,
+          ),
+        ),
+      ],
     ),
   );
 }

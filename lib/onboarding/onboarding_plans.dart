@@ -6,7 +6,6 @@ import '../widgets/ayre_components.dart';
 import '../widgets/busy_indicator.dart';
 import '../widgets/figure.dart' show formatPrice;
 import '../widgets/paywall_widgets.dart';
-import '../widgets/pressable_scale.dart';
 import 'onboarding_art.dart';
 import 'plan_choice.dart';
 
@@ -105,12 +104,19 @@ class OnboardingPlans extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Option(
-                  title: 'Free',
-                  detail: 'Weekly reports, lessons and calculators',
+                PlanPriceRows(
                   compact: compact,
-                  checked: free,
-                  onTap: () => onSelected(null),
+                  children: [
+                    PlanChoiceRow(
+                      title: 'Free',
+                      detail: 'Weekly reports, lessons and calculators',
+                      semanticsLabel:
+                          'Free, weekly reports, lessons and calculators',
+                      compact: compact,
+                      selected: free,
+                      onTap: () => onSelected(null),
+                    ),
+                  ],
                 ),
                 SizedBox(height: sectionGap),
                 Semantics(
@@ -151,18 +157,20 @@ class OnboardingPlans extends StatelessWidget {
                   style: AppTypo.subtitle(t),
                 ),
                 SizedBox(height: compact ? AppSpace.s8 : AppSpace.s13),
-                for (final entry in offers.entries) ...[
-                  if (entry.key != PlanTerm.monthly)
-                    SizedBox(height: short ? AppSpace.xxs : AppSpace.s8),
-                  _paidOption(
-                    entry.key,
-                    entry.value,
-                    compact: compact,
-                    allRenew: allRenew,
-                    showListPrices: showListPrices,
-                    sharedWeek: sharedWeek,
-                  ),
-                ],
+                PlanPriceRows(
+                  compact: compact,
+                  children: [
+                    for (final entry in offers.entries)
+                      _paidOption(
+                        entry.key,
+                        entry.value,
+                        compact: compact,
+                        allRenew: allRenew,
+                        showListPrices: showListPrices,
+                        sharedWeek: sharedWeek,
+                      ),
+                  ],
+                ),
                 if (changed || loading || missing)
                   Semantics(
                     liveRegion: true,
@@ -294,8 +302,12 @@ class OnboardingPlans extends StatelessWidget {
     required bool showListPrices,
     required bool sharedWeek,
   }) {
-    final saving = plan == null ? null : savingsVsMonthly(plan, offers[PlanTerm.monthly]);
-    final frequency = term == PlanTerm.yearly ? 'annually' : term.frequency.toLowerCase();
+    final saving = plan == null
+        ? null
+        : savingsVsMonthly(plan, offers[PlanTerm.monthly]);
+    final frequency = term == PlanTerm.yearly
+        ? 'annually'
+        : term.frequency.toLowerCase();
     final detail = plan == null
         ? (showListPrices ? '${term.frequency} · List price' : term.frequency)
         : switch (plan.billingCycles) {
@@ -303,24 +315,34 @@ class OnboardingPlans extends StatelessWidget {
             1 => '${term.frequency} · Prepaid, no renewal',
             final n => '${term.frequency} · $n payments',
           };
-    return _Option(
+    final price = plan?.price ?? (showListPrices ? _listPrice(term) : null);
+    final status = plan == null
+        ? (loading ? 'Checking availability' : 'Plan unavailable')
+        : null;
+    final phases = [
+      if (!sharedWeek && plan != null && plan.trial != null)
+        hasFreeWeek(plan) ? '7-day free trial' : plan.trial!,
+      ?plan?.introductoryPrice,
+    ];
+    return PlanChoiceRow(
       title: term.title,
       compact: compact,
       detail: detail,
-      price: plan?.price ?? (showListPrices ? _listPrice(term) : null),
-      priceStatus: plan == null
-          ? (loading ? 'Checking availability' : 'Plan unavailable')
-          : null,
-      checked: !changed && term == selected && plan != null,
+      price: price,
+      terms: phases.isEmpty ? status : '${phases.join(', then ')}, then $price',
+      selected: !changed && term == selected && plan != null,
       onTap: plan == null || loading
           ? null
           : () => onSelected(choiceFor(term, plan)),
-      saving: saving,
-      phases: [
-        if (!sharedWeek && plan != null && plan.trial != null)
-          hasFreeWeek(plan) ? '7-day free trial' : plan.trial!,
-        ?plan?.introductoryPrice,
-      ],
+      saving: saving == null ? null : 'Save $saving% vs monthly',
+      semanticsLabel: [
+        term.title,
+        ...phases,
+        if (price != null) '${phases.isEmpty ? '' : 'then '}$price',
+        detail,
+        ?status,
+        if (saving != null) 'Save $saving% compared with monthly billing',
+      ].join(', '),
     );
   }
 }
@@ -382,131 +404,6 @@ class _PlanHeader extends StatelessWidget {
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.title,
-    required this.detail,
-    required this.compact,
-    required this.checked,
-    required this.onTap,
-    this.price,
-    this.priceStatus,
-    this.phases = const [],
-    this.saving,
-  });
-
-  final String title;
-  final String detail;
-  final bool compact;
-  final bool checked;
-  final VoidCallback? onTap;
-  final String? price;
-  final String? priceStatus;
-  final List<String> phases;
-  final int? saving;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final enabled = onTap != null;
-    final ink = enabled ? t.textPrimary : t.foregroundMuted;
-    final accent = t.accentInk;
-    return Semantics(
-      container: true,
-      checked: checked,
-      inMutuallyExclusiveGroup: true,
-      enabled: enabled,
-      excludeSemantics: true,
-      onTap: onTap,
-      label: [
-        title,
-        ...phases,
-        if (price != null) '${phases.isEmpty ? '' : 'then '}$price',
-        detail,
-        ?priceStatus,
-        if (saving != null) 'Save $saving% compared with monthly billing',
-      ].join(', '),
-      child: PressableScale(
-        onTap: onTap,
-        shape: AppShape.field,
-        insetFocusRing: checked,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpace.s13,
-            vertical: compact ? AppSpace.s8 : AppSpace.sm,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: AppShape.field,
-            color: checked ? t.accentSoft : t.surface,
-            // A constant border width avoids shifting the other rows.
-            border: Border.all(color: checked ? accent : t.hairline, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              AyreSelectionMark(
-                selected: checked,
-                inactiveBorder: enabled ? t.fieldBorder : t.hairline,
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.s8,
-                      children: [
-                        Text(title, style: AppTypo.sectionHeading(t, color: ink)),
-                        if (price != null)
-                          Text(
-                            price!,
-                            style: AppTypo.num(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                              height: 1.2,
-                              color: ink,
-                            ),
-                          ),
-                      ],
-                    ),
-                    SizedBox(height: compact ? 2 : AppSpace.xxs),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: AppSpace.s8,
-                      children: [
-                        Text(detail, style: AppTypo.hint(t)),
-                        if (saving != null)
-                          Text(
-                            'Save $saving% vs monthly',
-                            style: AppTypo.hint(
-                              t,
-                              color: t.textPrimary,
-                            ).copyWith(fontWeight: FontWeight.w700),
-                          ),
-                      ],
-                    ),
-                    if (priceStatus != null)
-                      Text(priceStatus!, style: AppTypo.hint(t)),
-                    if (phases.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xxs),
-                      Text(
-                        '${phases.join(', then ')}, then $price',
-                        style: AppTypo.hint(t, color: accent),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
             ],
           ),
         ),

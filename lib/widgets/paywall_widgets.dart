@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
-import '../onboarding/onboarding_art.dart';
-import '../onboarding/onboarding_sample_data.dart';
 import '../onboarding/plan_choice.dart';
 import '../screens/privacy_policy_screen.dart';
 import '../screens/terms_screen.dart';
@@ -12,11 +10,12 @@ import 'app_haptics.dart';
 import 'ayre_components.dart';
 import 'ayre_icons.dart';
 import 'ayre_sheet.dart';
-import 'ayre_signals_section.dart';
 import 'busy_indicator.dart';
 import 'figure.dart';
 import 'plan_compare_card.dart';
 import 'pressable_scale.dart';
+import 'recommendation_preview.dart';
+import 'recommendation_style.dart';
 import 'responsive.dart';
 
 /// A complete, optional example for people comparing plans. The sample sheet
@@ -34,11 +33,7 @@ class PaywallIntroduction extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const RecommendationCard.sample(
-              signal: OnboardingSamples.recommendation,
-              showReason: true,
-              publishedLayout: true,
-            ),
+            const RecommendationPreview(),
             const SizedBox(height: AppSpace.md),
             AyreButton(
               label: 'Back to plans',
@@ -53,87 +48,88 @@ class PaywallIntroduction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final mast = t.mast;
-    final title = AppTypo.display(color: mast.ink, height: 1.2);
+    final palette = RecommendationStyle(t);
     return AyreCard(
-      notch: true,
-      color: mast.fill,
-      borderColor: mast.fill,
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.md,
-        AppSpace.md,
-        AppSpace.md,
-        showSample ? AppSpace.xxs : AppSpace.md,
+      color: palette.cardFill,
+      borderColor: palette.cardBorder,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.gutterOf(context),
+        vertical: AppSpace.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Drop decoration before it forces the title onto a third line.
-              final room = constraints.maxWidth -
-                  singleLineTextWidth(context, 'behind each pick', title) -
-                  AppSpace.s8;
-              return Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text('The research behind each pick', style: title),
-                    ),
-                  ),
-                  if (room >= 80) ...[
-                    const SizedBox(width: AppSpace.s8),
-                    SizedBox(
-                      width: room.clamp(80.0, 104.0).toDouble(),
-                      child: const AspectRatio(
-                        aspectRatio: 360 / 210,
-                        child: OnboardingArt(
-                          index: 0,
-                          reveal: AlwaysStoppedAnimation<double>(1),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            'See entry, target and stop loss for current stock picks. '
-            'Get alerts for new picks and revisions.',
-            style: AppTypo.body(t, color: mast.muted),
-          ),
-          if (showSample)
-            Semantics(
-              button: true,
-              label: 'Preview a stock pick',
-              excludeSemantics: true,
-              onTap: () => _preview(context),
-              child: PressableScale(
-                focusColor: mast.ink,
-                onTap: () => _preview(context),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Preview a stock pick',
-                          style: AppTypo.bodyStrong(t, color: mast.ink).copyWith(
-                            decoration: TextDecoration.underline,
-                            decorationColor: mast.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.xxs),
-                      AyreIcon(AyreGlyph.forward, size: 16, color: t.notch),
-                    ],
-                  ),
+          Row(
+            children: [
+              Container(
+                width: AppSpace.minTarget,
+                height: AppSpace.minTarget,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.iconTile),
+                ),
+                alignment: Alignment.center,
+                child: AyreIcon(
+                  AyreGlyph.instrument,
+                  size: 24,
+                  color: t.accentInk,
                 ),
               ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Current stock picks',
+                        style: AppTypo.cardTitle(t).copyWith(fontSize: 18),
+                      ),
+                    ),
+                    Text(
+                      'Analyst research and alerts',
+                      style: AppTypo.body(t, color: t.foregroundMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            'See why each stock was picked, along with its entry, target '
+            'and stop loss.',
+            style: AppTypo.body(t),
+          ),
+          if (showSample) ...[
+            const SizedBox(height: AppSpace.sm),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size.square(AppSpace.minTarget),
+                alignment: AlignmentDirectional.centerStart,
+                backgroundColor: t.accentSoft,
+                foregroundColor: t.link,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppShape.field,
+                ),
+              ),
+              onPressed: () => _preview(context),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Preview a stock pick',
+                      style: AppTypo.bodyStrong(t, color: t.link),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  AyreIcon(AyreGlyph.forward, size: 18, color: t.link),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -238,31 +234,239 @@ class PlanOptions extends StatelessWidget {
           Text(
             sharedTrial == null
                 ? 'Plans renew automatically.'
-                : 'After the trial, plans renew automatically at the prices below.',
+                : 'After the trial, plans auto-renew at these prices.',
             style: AppTypo.hint(t),
           ),
         ],
         const SizedBox(height: AppSpace.sm),
-        for (final plan in plans) ...[
-          if (plan != plans.first) const SizedBox(height: AppSpace.s8),
-          _PlanOption(
-            plan: plan,
-            selected: identical(plan, selected),
-            showTrial: sharedTrial == null,
-            showRenewal: !allRenew,
-            showTitle: plans.any((p) => p != plan && p.period == plan.period),
-            saving: savingsVsMonthly(plan, baseline),
-            onTap: onSelect == null
-                ? null
-                : () {
-                    if (!identical(plan, selected)) {
-                      AppHaptics.selection(context);
+        PlanPriceRows(
+          children: [
+            for (final plan in plans)
+              _PlanOption(
+                plan: plan,
+                selected: identical(plan, selected),
+                showTrial: sharedTrial == null,
+                showRenewal: !allRenew,
+                showTitle: plans.any((p) => p != plan && p.period == plan.period),
+                saving: savingsVsMonthly(plan, baseline),
+                onTap: onSelect == null
+                    ? null
+                    : () {
+                        if (!identical(plan, selected)) {
+                          AppHaptics.selection(context);
+                        }
+                        onSelect!(plan);
+                      },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The loading state, list prices and real offers use the same geometry.
+class PlanPriceRows extends StatelessWidget {
+  const PlanPriceRows({super.key, required this.children, this.compact = false});
+
+  final List<Widget> children;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ClipRRect(
+      borderRadius: RecommendationStyle.rowsRadius,
+      child: ColoredBox(
+        color: t.accentSoft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index > 0)
+                Divider(height: 1, thickness: 1, color: t.hairline),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: compact ? 60 : RecommendationStyle.rowHeight,
+                ),
+                child: child,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Keep choice state and billing disclosure together across registration
+/// and checkout. Reference prices have no selection or tap action.
+class PlanChoiceRow extends StatelessWidget {
+  const PlanChoiceRow({
+    super.key,
+    required this.title,
+    required this.semanticsLabel,
+    required this.selected,
+    required this.onTap,
+    this.price,
+    this.detail,
+    this.saving,
+    this.terms,
+    this.compact = false,
+  }) : assert(selected != null && semanticsLabel != null);
+
+  const PlanChoiceRow.reference({
+    super.key,
+    required this.title,
+    required this.price,
+  }) : assert(price != null),
+       selected = null,
+       onTap = null,
+       semanticsLabel = null,
+       detail = null,
+       saving = null,
+       terms = null,
+       compact = false;
+
+  final String title;
+  final String? semanticsLabel;
+  final bool? selected;
+  final VoidCallback? onTap;
+  final String? price;
+  final String? detail;
+  final String? saving;
+  final String? terms;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final checked = selected;
+    if (checked == null) {
+      return MergeSemantics(child: _content(context, enabled: true));
+    }
+    return Semantics(
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: checked,
+      enabled: onTap != null,
+      onTap: onTap,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: ColoredBox(
+        color: checked ? t.mast.fill : t.accentSoft,
+        child: PressableScale(
+          onTap: onTap,
+          borderRadius: 0,
+          focusColor: checked ? t.mast.ink : t.accentInk,
+          insetFocusRing: true,
+          scale: 1,
+          child: _content(context, enabled: onTap != null),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, {required bool enabled}) {
+    final t = context.tokens;
+    final style = RecommendationStyle(t);
+    final chosen = selected == true;
+    final ink = chosen ? t.mast.ink : t.textPrimary;
+    final muted = chosen ? t.mast.muted : t.foregroundMuted;
+    final labelStyle = style.rowLabel.copyWith(
+      color: enabled || chosen ? ink : muted,
+    );
+    final priceStyle = style.rowPrice.copyWith(color: ink);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: compact ? AppSpace.s8 : AppSpace.sm,
+      ),
+      child: Row(
+        children: [
+          if (selected != null) ...[
+            if (chosen)
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+                child: AyreIcon(AyreGlyph.check, size: 16, color: t.mast.fill),
+              )
+            else
+              AyreSelectionMark(
+                selected: false,
+                inactiveBorder: enabled
+                    ? t.fieldBorder
+                    : Color.lerp(t.fieldBorder, t.accentSoft, .55)!,
+              ),
+            const SizedBox(width: AppSpace.sm),
+          ],
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final label = AyreText(title, style: labelStyle);
+                    final value = price;
+                    if (value == null) return label;
+                    final amount = AyreText(
+                      value,
+                      style: priceStyle,
+                      textAlign: TextAlign.end,
+                    );
+                    final needed =
+                        singleLineTextWidth(context, title, labelStyle) +
+                        AppSpace.s8 +
+                        singleLineTextWidth(context, value, priceStyle);
+                    if (needed <= constraints.maxWidth) {
+                      return Row(
+                        children: [
+                          Expanded(child: label),
+                          const SizedBox(width: AppSpace.s8),
+                          amount,
+                        ],
+                      );
                     }
-                    onSelect!(plan);
+                    // Keep the full localised store price at large text sizes.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [label, amount],
+                    );
                   },
+                ),
+                if (detail != null || saving != null) ...[
+                  SizedBox(height: compact ? 2 : AppSpace.xxs),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.xxs,
+                    children: [
+                      if (detail case final text?)
+                        AyreText(text, style: AppTypo.hint(t, color: muted)),
+                      if (saving case final benefit?)
+                        AyreText(
+                          benefit,
+                          style: AppTypo.fieldLabel(
+                            t,
+                            color: chosen ? ink : t.accentInk,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (terms case final details?) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  AyreText(details, style: AppTypo.hint(t, color: muted)),
+                ],
+              ],
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -288,7 +492,6 @@ class _PlanOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final calendarTerm = PlanTerm.values
         .where((term) => term.months == plan.billingMonths)
         .firstOrNull;
@@ -307,72 +510,21 @@ class _PlanOption extends StatelessWidget {
     final showPhases =
         (showTrial && plan.trial != null) || plan.introductoryPrice != null;
     final benefit = saving == null ? null : 'Save $saving% vs monthly';
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      enabled: onTap != null,
+    return PlanChoiceRow(
+      title: title,
+      price: plan.price,
+      selected: selected,
       onTap: onTap,
-      label: [
+      saving: benefit,
+      terms: showPhases || cycle != null
+          ? [if (showPhases) plan.offer, ?cycle].join(' · ')
+          : null,
+      semanticsLabel: [
         title,
         plan.offer,
         cycle ?? 'Renews automatically',
         ?benefit,
       ].join('. '),
-      excludeSemantics: true,
-      child: AyreCard(
-        onTap: onTap,
-        color: selected ? t.accentSoft : t.surface,
-        borderColor: selected ? t.accentInk : t.hairline,
-        insetFocusRing: selected,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.md,
-          vertical: AppSpace.sm,
-        ),
-        radius: AppRadius.control,
-        child: Row(
-          children: [
-            AyreSelectionMark(selected: selected, inactiveBorder: t.fieldBorder),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.xxs,
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AyreText(title, style: AppTypo.sectionHeading(t)),
-                          if (benefit != null) ...[
-                            const SizedBox(height: AppSpace.xxs),
-                            AyreText(
-                              benefit,
-                              style: AppTypo.fieldLabel(t, color: t.accentInk),
-                            ),
-                          ],
-                        ],
-                      ),
-                      AyreText(plan.price, style: AppTypo.levelPrice(t)),
-                    ],
-                  ),
-                  if (showPhases || cycle != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    AyreText(
-                      [if (showPhases) plan.offer, ?cycle].join(' · '),
-                      style: AppTypo.hint(t),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -413,37 +565,14 @@ class PlanPriceReference extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.sm),
-        AyreCard(
-          radius: AppRadius.control,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md,
-            vertical: AppSpace.xxs,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final term in PlanTerm.values) ...[
-                if (term != PlanTerm.values.first) const HairlineDivider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                  child: MergeSemantics(
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.s8,
-                      children: [
-                        AyreText(term.title, style: AppTypo.rowLabel(t)),
-                        AyreText(
-                          '₹${formatPrice(term.inrListPrice, decimals: 0)}',
-                          style: AppTypo.levelPrice(t),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        PlanPriceRows(
+          children: [
+            for (final term in PlanTerm.values)
+              PlanChoiceRow.reference(
+                title: term.title,
+                price: '₹${formatPrice(term.inrListPrice, decimals: 0)}',
+              ),
+          ],
         ),
         const SizedBox(height: AppSpace.sm),
         Semantics(

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../learning/contextual_learning.dart';
+import '../learning/learning_repository.dart';
 import '../screens/paywall_screen.dart';
 import '../screens/subscription_status_screen.dart';
 import '../services/subscription_models.dart';
@@ -46,22 +48,14 @@ class _LockedRecommendationsSectionState
 
   @override
   Widget build(BuildContext context) {
-    final palette = RecommendationStyle(context.tokens);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const RecommendationHeading(),
-        AyreCard(
-          color: palette.subscriptionFill,
-          borderColor: palette.subscriptionBorder,
-          featured: true,
-          notch: true,
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: ListenableBuilder(
-            listenable: _service,
-            builder: _buildOffer,
-            child: const RecommendationPreview(),
-          ),
+        ListenableBuilder(
+          listenable: _service,
+          builder: _buildOffer,
+          child: const RecommendationPreview(),
         ),
         FreeResearchLinks(onOpenReports: widget.onOpenReports),
       ],
@@ -70,6 +64,20 @@ class _LockedRecommendationsSectionState
 
   Widget _buildOffer(BuildContext context, Widget? example) {
     final t = context.tokens;
+    final palette = RecommendationStyle(t);
+    Widget panel(List<Widget> children) => AyreCard(
+      color: palette.cardFill,
+      borderColor: palette.cardBorder,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.gutterOf(context),
+        vertical: AppSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+
     final pending = _service.entitlement == EntitlementState.pending;
     final unknown = _service.entitlement == EntitlementState.unknown;
     final operation = _service.operation;
@@ -96,76 +104,132 @@ class _LockedRecommendationsSectionState
           'Check your status or restore a purchase before subscribing.',
         ),
       };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Row(
-              children: [
-                AyreIcon(AyreGlyph.delayed, size: 18, color: t.accentInk),
-                const SizedBox(width: AppSpace.s8),
-                Expanded(child: Text(title, style: AppTypo.sectionHeading(t))),
-              ],
-            ),
+      return panel([
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Row(
+            children: [
+              AyreIcon(AyreGlyph.delayed, size: 18, color: t.accentInk),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(child: Text(title, style: AppTypo.sectionHeading(t))),
+            ],
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Text(message, style: AppTypo.body(t, color: t.foregroundMuted)),
-          if (!processing) ...[
-            const SizedBox(height: AppSpace.s13),
-            if (pending)
-              AyreButton(
-                label: 'View subscription status',
-                kind: AyreButtonKind.outline,
-                onPressed: () => Navigator.of(context, rootNavigator: true).push(
-                  terminalRoute<void>(
-                    builder: (_) => const SubscriptionStatusScreen(),
-                  ),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(message, style: AppTypo.body(t, color: t.foregroundMuted)),
+        if (!processing) ...[
+          const SizedBox(height: AppSpace.s13),
+          if (pending)
+            AyreButton(
+              label: 'View subscription status',
+              kind: AyreButtonKind.outline,
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                terminalRoute<void>(
+                  builder: (_) => const SubscriptionStatusScreen(),
                 ),
-              )
-            else
-              AyreButton(
-                label: 'Check subscription',
-                onPressed: () => PaywallScreen.open(context),
               ),
-          ],
+            )
+          else
+            AyreButton(
+              label: 'Check subscription',
+              onPressed: () => PaywallScreen.open(context),
+            ),
         ],
-      );
+      ]);
     }
 
     // Show one exact monthly example, never the annual plan divided by
     // twelve. Ambiguous catalogues belong in the full comparison.
     final plans = _service.plans.where((p) => p.hasBillingTerms);
     final monthly = plans.where((p) => p.billingMonths == 1);
-    final offer = _service.statusUnconfirmed
-        ? 'Already subscribed? Restore in Plans.'
-        : operation == SubscriptionOperation.loadingPlans
+    final checking = operation == SubscriptionOperation.loadingPlans;
+    final offer = checking || _service.statusUnconfirmed
         ? null
         : _offerText(plans.length == 1 ? plans.first : monthly.singleOrNull);
+    // Wait for the store response before showing an error.
+    final priceLine =
+        offer ??
+        switch (operation) {
+          _ when _service.statusUnconfirmed =>
+            'Already subscribed? Restore in Plans.',
+          SubscriptionOperation.loadingPlans => 'Checking store prices…',
+          _ when plans.isEmpty && _service.lastFailure != null =>
+            'Prices unavailable. Try again in Plans.',
+          _ => null,
+        };
+    final offerPanel = panel([
+      Semantics(
+        header: true,
+        child: Row(
+          children: [
+            AyreIcon(AyreGlyph.lock, size: 18, color: t.accentInk),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: Text(
+                'Unlock current picks',
+                style: AppTypo.cardTitle(t).copyWith(fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpace.xxs),
+      Text(
+        'See the analyst’s reasoning and get alerts for new or revised picks.',
+        style: AppTypo.body(t, color: t.foregroundMuted),
+      ),
+      const SizedBox(height: AppSpace.s13),
+      if (priceLine != null) ...[
+        Semantics(
+          liveRegion: true,
+          child: AyreText(
+            priceLine,
+            textAlign: TextAlign.center,
+            style: offer == null ? AppTypo.hint(t) : AppTypo.bodyStrong(t),
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
+      ],
+      AyreButton(
+        label: 'View plans',
+        onPressed: () => PaywallScreen.open(context),
+      ),
+    ]);
+
+    // The dial and its info button are interactive. Give the lesson its own
+    // target instead of making the whole example a link.
+    final lesson = LearningScope.maybeOf(context)
+        ?.find(LearnContext.recommendations.key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: t.accentSoft,
+              foregroundColor: t.link,
+              minimumSize: const Size.square(AppSpace.minTarget),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+              textStyle: AppTypo.bodyStrong(t),
+            ),
+            icon: AyreIcon(AyreGlyph.about, size: 18, color: t.link),
+            label: const Text('How it works'),
+            onPressed: () {
+              if (lesson == null) {
+                showLearnGuide(context, LearnContext.recommendations);
+              } else {
+                openLearnLesson(context, lesson, lab: lesson.hasLab);
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
         example!,
-        const SizedBox(height: AppSpace.md),
-        Semantics(
-          header: true,
-          child: Text('Get current stock picks', style: AppTypo.cardTitle(t)),
-        ),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          'Read the analyst’s reasoning and turn on alerts for new or revised picks.',
-          style: AppTypo.body(t, color: t.foregroundMuted),
-        ),
-        const SizedBox(height: AppSpace.md),
-        AyreButton(
-          label: 'View plans',
-          onPressed: () => PaywallScreen.open(context),
-        ),
-        if (offer != null) ...[
-          const SizedBox(height: AppSpace.s8),
-          AyreText(offer, textAlign: TextAlign.center, style: AppTypo.hint(t)),
-        ],
+        const SizedBox(height: AppSpace.cardGap),
+        offerPanel,
       ],
     );
   }

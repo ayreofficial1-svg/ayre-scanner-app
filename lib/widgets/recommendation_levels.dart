@@ -16,8 +16,6 @@ import 'recommendation_gauge.dart';
 import 'recommendation_style.dart';
 import 'responsive.dart';
 
-typedef _RangeText = ({String low, String high});
-
 /// A quoted midpoint can carry half-paise precision. Don't round a published
 /// input to the display precision used for calculated amounts.
 String recommendationPrice(num value, {int minimumDecimals = 0}) {
@@ -31,306 +29,140 @@ String recommendationPrice(num value, {int minimumDecimals = 0}) {
 
 typedef RecommendationPrices = ({num entry, num target, num stop});
 
-/// Published price ranges and single-price picks share the same card.
+/// The live pick and the fictional Home example share these three rows.
 class RecommendationLevels extends StatelessWidget {
-  const RecommendationLevels({
-    super.key,
-    required this.entry,
-    required this.exit,
-    required this.showRanges,
-    required this.stop,
-  });
+  const RecommendationLevels({super.key, required this.signal});
 
-  final SignalPriceRange? entry;
-  final SignalPriceRange? exit;
-  final bool showRanges;
-  final num? stop;
+  final Signal signal;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final palette = RecommendationStyle(t);
-    final ranges = [entry, exit].nonNulls;
-    final hasPaise = ranges.any((r) => r.low % 1 != 0 || r.high % 1 != 0);
-    final decimals = hasPaise ? 2 : 0;
 
-    _RangeText? format(SignalPriceRange? bounds) => bounds == null
-        ? null
-        : (
-            low: recommendationPrice(bounds.low, minimumDecimals: decimals),
-            high: recommendationPrice(bounds.high, minimumDecimals: decimals),
-          );
+    // Show the published bounds even when the dial uses a single price.
+    SignalPriceRange? quote(SignalPriceRange? bounds, num? price) {
+      if (bounds != null &&
+          bounds.low.isFinite &&
+          bounds.high.isFinite &&
+          bounds.low > 0 &&
+          bounds.high >= bounds.low) {
+        return bounds;
+      }
+      if (price == null || !price.isFinite || price <= 0) return null;
+      return (low: price, high: price);
+    }
 
-    final entryText = format(entry);
-    final targetText = format(exit);
-    final amounts = [
-      for (final r in [entryText, targetText].nonNulls) ...[r.low, r.high],
+    final entry = quote(signal.entryRange, signal.entry);
+    final target = quote(signal.exitRange, signal.exitPrice);
+    final stop = quote(null, signal.stop);
+    final hasPaise = [entry, target, stop].nonNulls.any(
+      (q) => q.low % 1 != 0 || q.high % 1 != 0,
+    );
+    String price(num n) =>
+        recommendationPrice(n, minimumDecimals: hasPaise ? 2 : 0);
+    String amount(SignalPriceRange? q) {
+      if (q == null) return 'Unavailable';
+      if (q.low == q.high) return price(q.low);
+      return '${price(q.low)} – ${price(q.high)}';
+    }
+
+    final rows = [
+      (icon: AyreGlyph.entry, label: 'Entry', value: amount(entry)),
+      (icon: AyreGlyph.target, label: 'Target', value: amount(target)),
+      (icon: AyreGlyph.shield, label: 'Stop loss', value: amount(stop)),
     ];
-    // Preserve the standalone stop and unavailable states when no bounds exist.
-    final bands = amounts.isEmpty
-        ? null
-        : RecommendationRangeStyle(
-            t,
-            highContrast: MediaQuery.highContrastOf(context),
-          );
+    final style = RecommendationStyle(t);
+    final labelStyle = style.rowLabel;
+    final priceStyle = style.rowPrice;
+    const iconSize = 22.0;
+    const separation = AppSpace.xs;
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: bands?.targetFill ?? palette.targetFill,
-        borderRadius: AppShape.field,
-      ),
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: bands?.border ?? palette.border),
-        borderRadius: AppShape.field,
-      ),
+    return ClipRRect(
+      borderRadius: RecommendationStyle.rowsRadius,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Measure all four formatted bounds together, including locale,
-          // system text scaling and bold text. Keep "to" on the same axis.
-          final connector = AppTypo.body(t).copyWith(height: 1.25);
-          final middleWidth =
-              singleLineTextWidth(context, 'to', connector) + 2 * AppSpace.xs;
-          final available = constraints.maxWidth - 2 * AppSpace.sm;
-          final regular = AppTypo.levelPrice(t).copyWith(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            height: 1.22,
-            letterSpacing: -.2,
+          final narrow = constraints.maxWidth < 310;
+          final inset = narrow ? AppSpace.sm : AppSpace.md;
+          final iconGap = narrow ? AppSpace.xs : AppSpace.sm;
+          final room = constraints.maxWidth - 2 * inset - iconSize - iconGap;
+          // Use the same type size and alignment for all three prices. Long
+          // quotes and large text can take a second line without losing digits.
+          bool fits(TextStyle style) => rows.every(
+            (row) =>
+                singleLineTextWidth(context, row.label, labelStyle) +
+                    separation +
+                    singleLineTextWidth(context, row.value, style) <=
+                room,
           );
-          final styles = [regular, regular.copyWith(fontSize: 20)];
-          TextStyle? fittingStyle(double width) {
-            for (final style in styles) {
-              if (amounts.every(
-                (amount) =>
-                    singleLineTextWidth(context, amount, style) <= width,
-              )) {
-                return style;
-              }
-            }
-            return null;
-          }
+          final compact = priceStyle.copyWith(
+            fontSize: AppTextScale.levelPrice,
+          );
+          final regularFits = fits(priceStyle);
+          final stacked = !regularFits && !fits(compact);
+          final valueStyle = regularFits || stacked ? priceStyle : compact;
 
-          final inline = fittingStyle((available - middleWidth) / 2);
-          final stacked = inline == null;
-          // Restore the larger type when each price has a line to itself.
-          final priceStyle = inline ?? fittingStyle(available) ?? styles.last;
+          Widget level(AyreGlyph icon, String label, String value) {
+            final highlighted = icon == AyreGlyph.target;
+            final ink = highlighted ? t.mast.ink : t.textPrimary;
+            final heading = Row(
+              children: [
+                AyreIcon(icon, size: iconSize, color: ink),
+                SizedBox(width: iconGap),
+                Expanded(
+                  child: AyreText(label, style: labelStyle.copyWith(color: ink)),
+                ),
+              ],
+            );
+            final amountText = AyreText(
+              value,
+              style: valueStyle.copyWith(
+                color: icon == AyreGlyph.shield && stop != null
+                    ? t.negativeText
+                    : ink,
+              ),
+              textAlign: TextAlign.end,
+              textDirection: TextDirection.ltr,
+            );
+            return Semantics(
+              label: '$label, ${value.replaceFirst(' – ', ' to ')}',
+              excludeSemantics: true,
+              child: Container(
+                color: highlighted ? t.mast.fill : t.accentSoft,
+                constraints: const BoxConstraints(
+                  minHeight: RecommendationStyle.rowHeight,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: inset,
+                  vertical: AppSpace.sm,
+                ),
+                child: stacked
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          heading,
+                          const SizedBox(height: AppSpace.xxs),
+                          amountText,
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: heading),
+                          const SizedBox(width: separation),
+                          amountText,
+                        ],
+                      ),
+              ),
+            );
+          }
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (bands != null) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(gradient: bands.entryGradient),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpace.md),
-                      _RangeCaption(
-                        label: 'Entry',
-                        icon: AyreGlyph.entry,
-                        labelColor: bands.entryCaption,
-                        bounds: entryText,
-                        priceStyle: priceStyle.copyWith(color: t.accentInk),
-                        connectorStyle: connector.copyWith(
-                          color: bands.entryCaption,
-                        ),
-                        stacked: stacked,
-                      ),
-                      RecommendationDivider(bands: bands),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                _RangeCaption(
-                  label: 'Target',
-                  icon: AyreGlyph.target,
-                  labelColor: bands.targetCaption,
-                  bounds: targetText,
-                  priceStyle: priceStyle.copyWith(color: t.mast.ink),
-                  connectorStyle: connector.copyWith(color: bands.targetCaption),
-                  stacked: stacked,
-                ),
-                const SizedBox(height: AppSpace.md),
-              ] else if (showRanges)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  child: Text(
-                    'Entry and target unavailable',
-                    style: AppTypo.hint(t),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              if (amounts.isNotEmpty || showRanges)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: bands?.stopDivider ?? palette.stopDivider,
-                ),
-              _StopFooter(price: stop, bands: bands),
+              for (final row in rows) level(row.icon, row.label, row.value),
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _RangeCaption extends StatelessWidget {
-  const _RangeCaption({
-    required this.label,
-    required this.icon,
-    required this.labelColor,
-    required this.bounds,
-    required this.priceStyle,
-    required this.connectorStyle,
-    required this.stacked,
-  });
-
-  final String label;
-  final AyreGlyph icon;
-  final Color labelColor;
-  final _RangeText? bounds;
-  final TextStyle priceStyle;
-  final TextStyle connectorStyle;
-  final bool stacked;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final entryIcon = t.isDark && icon == AyreGlyph.entry;
-    final pair = bounds;
-    Widget price(String amount, [TextAlign align = TextAlign.center]) => AyreText(
-      amount,
-      style: priceStyle,
-      textAlign: align,
-      textDirection: TextDirection.ltr,
-    );
-
-    return Semantics(
-      label: pair == null
-          ? '$label unavailable'
-          : pair.low == pair.high
-          ? '$label, ${pair.low}'
-          : '$label, ${pair.low} to ${pair.high}',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AyreIcon(
-                  icon,
-                  size: 18,
-                  color: entryIcon ? t.positive : labelColor,
-                  strokeWidth: entryIcon ? 1.7 : 2,
-                ),
-                const SizedBox(width: AppSpace.sectionLabelBelow),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: AppTypo.bodyStrong(
-                      t,
-                      color: labelColor,
-                    ).copyWith(height: 1.25),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.sectionLabelBelow),
-            if (pair == null)
-              Text('Unavailable', style: connectorStyle)
-            else if (pair.low == pair.high)
-              price(pair.low)
-            else if (stacked) ...[
-              price(pair.low),
-              Text('to', style: connectorStyle, textAlign: TextAlign.center),
-              price(pair.high),
-            ] else
-              Row(
-                textDirection: TextDirection.ltr,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(child: price(pair.low, TextAlign.right)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                    child: Text('to', style: connectorStyle),
-                  ),
-                  Expanded(child: price(pair.high, TextAlign.left)),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StopFooter extends StatelessWidget {
-  const _StopFooter({required this.price, required this.bands});
-
-  final num? price;
-  final RecommendationRangeStyle? bands;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final ink = bands?.stopInk ?? t.negativeText;
-    final value = price;
-    final amount = value == null ? 'Unavailable' : recommendationPrice(value);
-
-    return Semantics(
-      label: 'Stop loss, $amount',
-      excludeSemantics: true,
-      child: ColoredBox(
-        color: bands?.stopFill ?? RecommendationStyle(t).stopFill,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xxs,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AyreIcon(
-                    AyreGlyph.shield,
-                    color: ink,
-                    size: 19,
-                    strokeWidth: 2.1,
-                  ),
-                  const SizedBox(width: AppSpace.xxs),
-                  Flexible(
-                    child: Text(
-                      'Stop loss',
-                      style: AppTypo.bodyStrong(
-                        t,
-                        color: bands == null ? t.negativeText : t.mast.ink,
-                      ).copyWith(height: 1.25),
-                    ),
-                  ),
-                ],
-              ),
-              AyreText(
-                amount,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.center,
-                style: AppTypo.levelPrice(t, color: ink).copyWith(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  height: 1.22,
-                  letterSpacing: -.2,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -379,14 +211,22 @@ class _RiskRewardState extends State<RecommendationRiskReward> {
     // Scale the original price ratio before rounding the example to paise.
     final example = widget.rewardRatio * 100;
     final ratio = RecommendationRiskReward.ratioLabel(widget.rewardRatio);
+    final prices = widget.prices;
     return [
       if (example.isFinite && example >= .005)
         'The ratio is $ratio. Risking ₹100 gives a potential gain of about '
             '₹${formatPrice(example, decimals: example % 1 == 0 ? 0 : 2)} before costs.'
       else
         'The ratio is $ratio. Each ₹1 at risk could earn $gain before costs.',
-      'The needle marks entry. The gap to the stop is your planned loss. '
-          'The gap to the target is your potential gain. Candles are illustrative.',
+      if (prices != null)
+        'The needle marks entry. Both amounts are per share, before costs.\n'
+            'Loss at stop · ${recommendationPrice(prices.entry)} − '
+            '${recommendationPrice(prices.stop)}\n'
+            'Gain at target · ${recommendationPrice(prices.target)} − '
+            '${recommendationPrice(prices.entry)}'
+      else
+        'The needle marks entry. The gap to the stop is your planned loss. '
+            'The gap to the target is your potential gain.',
       'The ratio can’t tell you how likely a gain is. If you sell below '
           'the stop, you can lose more than planned.',
     ].join('\n\n');
@@ -696,24 +536,7 @@ class _RiskRewardDetails extends StatelessWidget {
               AppSpace.s13,
               AppSpace.md,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.s8,
-              children: [
-                if (prices case final quotes?) ...[
-                  Text('Per share before costs', style: AppTypo.meta(t)),
-                  _RiskRewardAmounts(prices: quotes),
-                ] else
-                  AyreText(
-                    'Each ₹1 at risk could earn $gain before costs.',
-                    style: AppTypo.bodyStrong(t),
-                  ),
-                Text(
-                  'The ratio can’t predict the outcome. You can lose more than planned.',
-                  style: AppTypo.hint(t),
-                ),
-              ],
-            ),
+            child: _RiskRewardAmounts(prices: prices, gain: gain),
           ),
         ],
       ),
@@ -721,11 +544,12 @@ class _RiskRewardDetails extends StatelessWidget {
   }
 }
 
-/// Align the two per-share calculations in the expanded recommendation.
+/// Two lines below the gauge. The info sheet keeps the full arithmetic.
 class _RiskRewardAmounts extends StatelessWidget {
-  const _RiskRewardAmounts({required this.prices});
+  const _RiskRewardAmounts({required this.prices, required this.gain});
 
-  final RecommendationPrices prices;
+  final RecommendationPrices? prices;
+  final String gain;
 
   @override
   Widget build(BuildContext context) {
@@ -733,190 +557,90 @@ class _RiskRewardAmounts extends StatelessWidget {
     final palette = RecommendationStyle(t);
     final labelStyle = AppTypo.bodyStrong(t).copyWith(fontSize: 14);
     final amountStyle = AppTypo.value(t, fontSize: 16);
-    final formulaStyle = AppTypo.value(
-      t,
-      color: t.foregroundMuted,
-    ).copyWith(fontWeight: FontWeight.w500);
+    final unitStyle = AppTypo.meta(t);
+    final quotes = prices;
     String difference(num amount) => amount < .01 - 1e-10
         ? '<₹0.01'
         : '₹${formatPrice(amount, decimals: amount % 1 == 0 ? 0 : 2)}';
     final rows = [
       (
-        label: 'Planned loss',
-        amount: difference(prices.entry - prices.stop),
-        left: recommendationPrice(prices.entry),
-        right: recommendationPrice(prices.stop),
+        label: quotes == null ? 'Risk' : 'Loss at stop',
+        short: 'Risk',
+        amount: quotes == null ? '₹1' : difference(quotes.entry - quotes.stop),
         ink: palette.riskInk,
       ),
       (
-        label: 'Potential gain',
-        amount: difference(prices.target - prices.entry),
-        left: recommendationPrice(prices.target),
-        right: recommendationPrice(prices.entry),
+        label: quotes == null ? 'Potential gain' : 'Gain at target',
+        short: 'Gain',
+        amount: quotes == null ? gain : difference(quotes.target - quotes.entry),
         ink: palette.rewardInk,
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stacked = rows.any(
-          (r) =>
-              singleLineTextWidth(context, r.label, labelStyle) +
-                  AppSpace.s13 +
-                  singleLineTextWidth(context, r.amount, amountStyle) >
-              constraints.maxWidth,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, r) in rows.indexed) ...[
-              if (index > 0)
-                Divider(
-                  height: AppSpace.md,
-                  thickness: 0,
-                  color: palette.divider,
-                ),
-              Semantics(
-                excludeSemantics: true,
-                label: [
-                  r.label,
-                  r.amount.replaceFirst('<', 'less than '),
-                  '${r.left} minus ${r.right}',
-                ].join(', '),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Flex(
-                      direction: stacked ? Axis.vertical : Axis.horizontal,
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: stacked
-                          ? CrossAxisAlignment.start
-                          : CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(r.label, style: labelStyle),
-                        Text(
-                          r.amount,
-                          style: amountStyle.copyWith(color: r.ink),
-                          textDirection: TextDirection.ltr,
-                        ),
+        final available = constraints.maxWidth;
+        final widestAmount = rows
+            .map((r) => singleLineTextWidth(context, r.amount, amountStyle))
+            .reduce(math.max);
+        double needed(bool short, String unit) {
+          final labelWidth = rows.map((r) {
+            final text = short ? r.short : r.label;
+            return singleLineTextWidth(context, text, labelStyle);
+          }).reduce(math.max);
+          final suffix = unit.isEmpty
+              ? 0.0
+              : AppSpace.xxs + singleLineTextWidth(context, unit, unitStyle);
+          return labelWidth + AppSpace.sm + widestAmount + suffix;
+        }
+
+        var unit = quotes == null ? '' : 'per share';
+        if (quotes != null && needed(false, unit) > available) unit = '/share';
+        final short = needed(false, unit) > available;
+        final minimum = needed(short, unit);
+        final width = math.max(available, minimum);
+        final lines = SizedBox(
+          width: width,
+          child: Column(
+            spacing: AppSpace.s8,
+            children: [
+              for (final r in rows)
+                Semantics(
+                  excludeSemantics: true,
+                  label: [
+                    r.label,
+                    r.amount.replaceFirst('<', 'less than '),
+                    if (quotes != null) 'per share',
+                    'before costs',
+                  ].join(' '),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(short ? r.short : r.label, style: labelStyle),
+                      const Spacer(),
+                      Text(
+                        r.amount,
+                        style: amountStyle.copyWith(color: r.ink),
+                        textDirection: TextDirection.ltr,
+                      ),
+                      if (unit.isNotEmpty) ...[
+                        const SizedBox(width: AppSpace.xxs),
+                        Text(unit, style: unitStyle),
                       ],
-                    ),
-                    Text(
-                      '${r.left} − ${r.right}',
-                      textDirection: TextDirection.ltr,
-                      style: formulaStyle,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
-          ],
+          ),
+        );
+        // Keep both amounts intact and aligned even under extreme scaling.
+        if (width <= available) return lines;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: lines,
         );
       },
     );
   }
-}
-
-/// Use the same candlestick wave on Home's fictional and published levels.
-class RecommendationDivider extends StatelessWidget {
-  const RecommendationDivider({super.key, required this.bands});
-
-  final RecommendationRangeStyle bands;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return SizedBox(
-      height: AppSpace.s34,
-      child: CustomPaint(
-        painter: _MarketDivider(
-          targetFill: bands.targetFill,
-          candleInk: t.isDark ? t.mast.muted : t.accentInk,
-          fadeStep: t.isDark ? .02 : .04,
-        ),
-      ),
-    );
-  }
-}
-
-/// Mirrored clusters frame the prices without depicting a stock's history.
-class _MarketDivider extends CustomPainter {
-  const _MarketDivider({
-    required this.targetFill,
-    required this.candleInk,
-    required this.fadeStep,
-  });
-
-  final Color targetFill;
-  final Color candleInk;
-  final double fadeStep;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (w <= 0 || h <= 0) return;
-    final paint = Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.2;
-    final step = (w / 26).clamp(4.0, 13.0).toDouble();
-
-    // The two groups fade towards the centre, below the price text.
-    const candles = [
-      (6.0, 7.0),
-      (2.0, 10.0),
-      (7.0, 6.0),
-      (9.0, 6.0),
-      (5.0, 9.0),
-      (9.0, 7.0),
-      (13.0, 5.0),
-    ];
-    for (var i = 0; i < candles.length; i++) {
-      final (top, height) = candles[i];
-      final inset = step * (i + .8);
-      if (inset > w * .32) break;
-      paint.color = candleInk.withValues(alpha: .36 - fadeStep * i);
-      for (final x in [inset, w - inset]) {
-        final bottom = top + 3 + height;
-        canvas.drawLine(Offset(x, top), Offset(x, top + 3), paint);
-        canvas.drawLine(Offset(x, bottom), Offset(x, bottom + 4), paint);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset(x, top + 3 + height / 2),
-              width: step * .52,
-              height: height,
-            ),
-            const Radius.circular(1.2),
-          ),
-          paint,
-        );
-      }
-    }
-
-    final edge = Path()
-      ..moveTo(0, h * .62)
-      ..cubicTo(w * .24, h * .62, w * .30, h, w * .50, h)
-      ..cubicTo(w * .70, h, w * .76, h * .62, w, h * .62);
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..color = targetFill
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    edge
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(edge, paint..color = targetFill);
-  }
-
-  @override
-  bool shouldRepaint(_MarketDivider old) =>
-      targetFill != old.targetFill ||
-      candleInk != old.candleInk ||
-      fadeStep != old.fadeStep;
 }

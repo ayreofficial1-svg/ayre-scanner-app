@@ -177,6 +177,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
     });
   }
 
+  String _purchaseAction(SubscriptionPlan plan) {
+    final label = plan.billingCycles == 1 && plan.trial == null
+        ? 'Buy prepaid plan · ${plan.introductoryPrice ?? plan.price}'
+        : plan.purchaseLabel;
+    final action = label.replaceFirst('/', '/\u2060');
+    return _retryPurchase ? 'Retry · $action' : action;
+  }
+
   Future<void> _purchase(SubscriptionPlan plan) async {
     // A tap on an old frame must never buy a replacement offer.
     if (!identical(_selectedPlan(_service.plans), plan) ||
@@ -448,7 +456,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (canChoose && _offerChanged && !busy) ...[
               const SizedBox(height: AppSpace.sm),
               const PaywallNotice(
-                message: 'Your offer changed. Review the current prices and choose a plan again.',
+                message: 'Your offer changed. Review the current prices '
+                    'and choose a plan again.',
               ),
             ],
             if (restoreFirst || (canChoose && selected != null))
@@ -472,9 +481,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     BillingSummary(plan: selected),
                     const SizedBox(height: AppSpace.s13),
                     AyreButton(
-                      label: _retryPurchase
-                          ? 'Retry · ${selected.purchaseLabel}'
-                          : selected.purchaseLabel.replaceFirst('/', '/\u2060'),
+                      label: _purchaseAction(selected),
                       busy: operation == SubscriptionOperation.purchasing,
                       onPressed: busy ? null : () => _purchase(selected),
                     ),
@@ -513,22 +520,23 @@ class _PlanSkeleton extends StatelessWidget {
         children: [
           const SkeletonBlock(width: 142, height: 20),
           const SizedBox(height: AppSpace.sm),
-          for (final term in PlanTerm.values) ...[
-            if (term != PlanTerm.values.first)
-              const SizedBox(height: AppSpace.s8),
-            const AyreCard(
-              radius: AppRadius.control,
-              child: Row(
-                children: [
-                  SkeletonBlock(width: 22, height: 22),
-                  SizedBox(width: AppSpace.sm),
-                  Expanded(child: SkeletonBlock(height: 14)),
-                  SizedBox(width: AppSpace.s13),
-                  SkeletonBlock(width: 56, height: 14),
-                ],
-              ),
-            ),
-          ],
+          PlanPriceRows(
+            children: [
+              for (final _ in PlanTerm.values)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  child: Row(
+                    children: [
+                      SkeletonBlock(width: 22, height: 22),
+                      SizedBox(width: AppSpace.sm),
+                      Expanded(child: SkeletonBlock(height: 16)),
+                      SizedBox(width: AppSpace.s13),
+                      SkeletonBlock(width: 72, height: 22),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     ),
