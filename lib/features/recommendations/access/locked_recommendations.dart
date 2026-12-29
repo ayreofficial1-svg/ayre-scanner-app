@@ -69,10 +69,7 @@ class _LockedRecommendationsSectionState
     Widget panel(List<Widget> children) => AyreCard(
       color: palette.cardFill,
       borderColor: palette.cardBorder,
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpace.gutterOf(context),
-        vertical: AppSpace.md,
-      ),
+      padding: RecommendationStyle.pickPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -169,7 +166,7 @@ class _LockedRecommendationsSectionState
             Expanded(
               child: Text(
                 'Unlock current picks',
-                style: AppTypo.cardTitle(t).copyWith(fontSize: 18),
+                style: AppTypo.sectionHeading(t),
               ),
             ),
           ],

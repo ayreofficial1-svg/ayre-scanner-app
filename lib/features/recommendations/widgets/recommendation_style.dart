@@ -10,15 +10,33 @@ class RecommendationStyle {
   Color get cardFill => _t.surface;
   Color get cardBorder => Color.lerp(_t.hairline, _t.featuredBorder, .55)!;
 
-  // The Stock Pick and Plans share the same rounded group of price rows.
+  // Keep the plan selectors at their original size. A stock quote can have
+  // two full prices in the space occupied by one subscription price.
   static const rowHeight = 72.0;
-  static const levelsHeight = rowHeight * 3;
   static const rowsRadius = BorderRadius.all(Radius.circular(AppSpace.md));
   TextStyle get rowLabel => AppTypo.bodyStrong(_t).copyWith(fontSize: 16);
   TextStyle get rowPrice => AppTypo.levelPrice(_t).copyWith(
     fontSize: 22,
     height: 1.25,
   );
+
+  static const logoSize = 40.0;
+  static const logoGap = 10.0;
+  static EdgeInsets pickPadding(BuildContext context) => EdgeInsets.symmetric(
+    horizontal: AppSpace.gutterOf(context)
+        .clamp(AppSpace.sm, AppSpace.md)
+        .toDouble(),
+    vertical: AppSpace.md,
+  );
+
+  // Follow the rendered label size, including the phone's text settings.
+  // This is only a minimum. Larger type and multiline quotes can grow.
+  static double levelHeight(BuildContext context) =>
+      switch (MediaQuery.textScalerOf(context).scale(14)) {
+        < 13.25 => 52.0,
+        < 14.75 => 56.0,
+        _ => 60.0,
+      };
 
   Color get entryFill => _t.isDark
       ? _t.surfaceRaised

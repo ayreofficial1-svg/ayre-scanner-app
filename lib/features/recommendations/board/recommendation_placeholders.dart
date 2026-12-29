@@ -37,48 +37,43 @@ class RecommendationsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = AyreCard(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpace.gutterOf(context),
-        vertical: AppSpace.cardPadding,
-      ),
-      child: const Column(
+      padding: RecommendationStyle.pickPadding(context),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
               SkeletonBlock(
-                width: AppSpace.minTarget,
-                height: AppSpace.minTarget,
+                width: RecommendationStyle.logoSize,
+                height: RecommendationStyle.logoSize,
                 radius: AppRadius.iconTile,
               ),
-              SizedBox(width: AppSpace.sm),
+              SizedBox(width: RecommendationStyle.logoGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SkeletonBlock(width: 112, height: 18),
-                    SizedBox(height: AppSpace.xs),
-                    SkeletonBlock(width: 164),
+                    SkeletonBlock(width: 112, height: 17),
+                    SizedBox(height: AppSpace.xxs),
+                    SkeletonBlock(width: 140),
                   ],
                 ),
               ),
             ],
           ),
-          SizedBox(height: AppSpace.md),
-          SkeletonBlock(width: 130),
-          SizedBox(height: AppSpace.lg),
-          SkeletonBlock(width: 112, height: 16),
-          SizedBox(height: AppSpace.xs),
-          SkeletonBlock(),
-          SizedBox(height: AppSpace.xs),
-          SkeletonBlock(width: 184),
-          SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.md),
+          const SkeletonBlock(width: 112, height: 15),
+          const SizedBox(height: AppSpace.xs),
+          const SkeletonBlock(),
+          const SizedBox(height: AppSpace.xs),
+          const SkeletonBlock(width: 184),
+          const SizedBox(height: AppSpace.md),
           SkeletonBlock(
-            height: RecommendationStyle.levelsHeight,
+            height: RecommendationStyle.levelHeight(context) * 3,
             radius: AppSpace.md,
           ),
-          SizedBox(height: AppSpace.s13),
-          SkeletonBlock(height: 64, radius: AppRadius.inset),
+          const SizedBox(height: AppSpace.s13),
+          const SkeletonBlock(height: 64, radius: AppRadius.inset),
         ],
       ),
     );

@@ -3,27 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:ayre_scanner/data/market/stock_logo_service.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
-/// A rounded-square tile for a recommended instrument — the leading element of
-/// the "tile + text lines" row grammar, and the app-wide stand-in for a company logo
-/// wherever a stock's symbol/name is shown.
-///
-/// **Shows a real company logo when one can be found, its monogram
-/// otherwise.** Neither the backend nor NSE's own public data gives this app
-/// company imagery directly, so [StockLogoService] resolves one from a fixed
-/// set of logo images bundled with the app (`assets/logos/`, see that
-/// class's doc). Whenever nothing is found — the stock isn't in the bundled
-/// set, or a bundled asset somehow fails to load — this tile falls back to
-/// the same deterministic, offline monogram it always drew:
-/// a neutral plate with contrasting initials, independent of the direction
-/// of the return. The tile never blocks its row on a network call and never shows
-/// a broken image — a logo either loads or the monogram remains.
-///
-/// Rounded square by design ([AppRadius.iconTile]).
-///
-/// Used by `recommendation_card.dart`'s signal cards and the Weekly Report card
-/// header — every place a stock's symbol/name appears in the app. Passing
-/// [name] wherever the caller has it (most call sites do) sharply improves
-/// logo match confidence; it is optional and never required.
+/// Shows the bundled logo for [symbol] in a rounded square. Initials appear
+/// while [StockLogoService] reads the manifest and if the logo is unavailable.
 class AyreInstrumentTile extends StatefulWidget {
   const AyreInstrumentTile({
     super.key,
@@ -39,8 +20,7 @@ class AyreInstrumentTile extends StatefulWidget {
   final String symbol;
   final double size;
 
-  /// The company name, when the caller has it (e.g. `Signal.name`). Used only to disambiguate the logo lookup — never
-  /// displayed by this tile itself.
+  /// Optional company name. Logo matching uses only the trading symbol.
   final String? name;
 
   /// Up to two letters/digits of [symbol], upper-cased: `RELIANCE` → `RE`,
@@ -58,8 +38,7 @@ class AyreInstrumentTile extends StatefulWidget {
 }
 
 class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
-  /// `null` = not yet resolved this session (monogram shown meanwhile), `''`
-  /// = confidently no logo, anything else = a display URL.
+  /// The bundled path, null while loading, or empty for the monogram.
   String? _logoUrl;
 
   @override
@@ -71,22 +50,12 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
   @override
   void didUpdateWidget(covariant AyreInstrumentTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.symbol != widget.symbol) {
-      _logoUrl = StockLogoService.peek(widget.symbol);
-      _load();
-    }
+    if (oldWidget.symbol != widget.symbol) _load();
   }
 
   void _load() {
-    final cached = StockLogoService.peek(widget.symbol);
-    if (cached != null) {
-      _logoUrl = cached;
-      return;
-    }
-    // Not yet resolved this session: kick off resolution and swap the
-    // monogram for the logo when (and only if) one is found, without ever
-    // showing a loading state — the monogram is a perfectly good interim
-    // and permanent-fallback appearance.
+    _logoUrl = StockLogoService.peek(widget.symbol);
+    if (_logoUrl != null) return;
     final requestedFor = _key;
     StockLogoService.resolve(widget.symbol, name: widget.name).then((url) {
       if (!mounted || _key != requestedFor) return;
@@ -96,9 +65,10 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
 
   String get _key => widget.symbol.trim().toUpperCase();
 
-  void _onLoadFailed() {
+  void _onLoadFailed(String failedPath) {
+    if (!mounted || _logoUrl != failedPath) return;
     StockLogoService.reportBroken(widget.symbol);
-    if (mounted) setState(() => _logoUrl = '');
+    setState(() => _logoUrl = '');
   }
 
   @override
@@ -129,14 +99,14 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
     // ivory, print transparent white marks in dark ink, and reverse the opaque
     // black-and-white mark. A backing alone only affects transparent pixels.
     final lightArtwork = StockLogoService.needsDarkPlate(widget.symbol);
-    final plate = lightArtwork && !t.isDark
-        ? t.mast.fill
-        : t.homeAvatarFill;
+    final plate = lightArtwork && !t.isDark ? t.mast.fill : t.homeAvatarFill;
     final (Color? tint, BlendMode? blend) = switch (t.isDark) {
       false => (null, null),
       true when lightArtwork => (t.surface, BlendMode.srcIn),
-      true when StockLogoService.isWhiteOnBlack(widget.symbol) =>
-        (t.textPrimary, BlendMode.difference),
+      true when StockLogoService.isWhiteOnBlack(widget.symbol) => (
+        t.textPrimary,
+        BlendMode.difference,
+      ),
       true => (t.textPrimary, BlendMode.darken),
     };
     final radius = BorderRadius.circular(AppRadius.iconTile);
@@ -183,7 +153,7 @@ class _AyreInstrumentTileState extends State<AyreInstrumentTile> {
                 // monogram on the next frame — never a broken-image icon.
                 errorBuilder: (_, _, _) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    _onLoadFailed();
+                    _onLoadFailed(logoUrl);
                   });
                   return ColoredBox(
                     color: t.isDark ? t.surfaceOverlay : t.surfaceRaised,

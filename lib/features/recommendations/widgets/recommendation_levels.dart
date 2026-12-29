@@ -61,48 +61,84 @@ class RecommendationLevels extends StatelessWidget {
     );
     String price(num n) =>
         recommendationPrice(n, minimumDecimals: hasPaise ? 2 : 0);
-    String amount(SignalPriceRange? q) {
-      if (q == null) return 'Unavailable';
-      if (q.low == q.high) return price(q.low);
-      return '${price(q.low)} – ${price(q.high)}';
+    ({String label, AyreGlyph icon, String value, bool isRange}) levelData(
+      String label,
+      AyreGlyph icon,
+      SignalPriceRange? q,
+    ) {
+      final low = q == null ? 'Unavailable' : price(q.low);
+      final high = q == null || q.low == q.high ? null : price(q.high);
+      return (
+        label: label,
+        icon: icon,
+        value: high == null ? low : '$low – $high',
+        isRange: high != null,
+      );
     }
 
     final rows = [
-      (icon: AyreGlyph.entry, label: 'Entry', value: amount(entry)),
-      (icon: AyreGlyph.target, label: 'Target', value: amount(target)),
-      (icon: AyreGlyph.shield, label: 'Stop loss', value: amount(stop)),
+      levelData('Entry', AyreGlyph.entry, entry),
+      levelData('Target', AyreGlyph.target, target),
+      levelData('Stop loss', AyreGlyph.shield, stop),
     ];
-    final style = RecommendationStyle(t);
-    final labelStyle = style.rowLabel;
-    final priceStyle = style.rowPrice;
-    const iconSize = 22.0;
-    const separation = AppSpace.xs;
+    final minHeight = RecommendationStyle.levelHeight(context);
 
     return ClipRRect(
       borderRadius: RecommendationStyle.rowsRadius,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final narrow = constraints.maxWidth < 310;
-          final inset = narrow ? AppSpace.sm : AppSpace.md;
-          final iconGap = narrow ? AppSpace.xs : AppSpace.sm;
-          final room = constraints.maxWidth - 2 * inset - iconSize - iconGap;
-          // Use the same type size and alignment for all three prices. Long
-          // quotes and large text can take a second line without losing digits.
-          bool fits(TextStyle style) => rows.every(
-            (row) =>
-                singleLineTextWidth(context, row.label, labelStyle) +
-                    separation +
-                    singleLineTextWidth(context, row.value, style) <=
-                room,
+          // Size to the inside of this card, also used in the Plans sheet.
+          final width = constraints.maxWidth;
+          final (inset, iconSize, iconGap, priceSize) = switch (width) {
+            < 284 => (10.0, 16.0, 5.0, 16.0),
+            < 304 => (AppSpace.sm, 18.0, 6.0, 16.0),
+            < 360 => (AppSpace.sm, 18.0, 6.0, 17.0),
+            _ => (AppSpace.md, 20.0, AppSpace.s8, 18.0),
+          };
+          final labelStyle = width >= 360
+              ? AppTypo.rowLabel(t)
+              : AppTypo.bodyStrong(t);
+          final priceStyle = AppTypo.levelPrice(t).copyWith(
+            fontSize: priceSize,
+            height: 1.25,
+            letterSpacing: -.3,
           );
-          final compact = priceStyle.copyWith(
-            fontSize: AppTextScale.levelPrice,
-          );
-          final regularFits = fits(priceStyle);
-          final stacked = !regularFits && !fits(compact);
-          final valueStyle = regularFits || stacked ? priceStyle : compact;
 
-          Widget level(AyreGlyph icon, String label, String value) {
+          final contentWidth = width - 2 * inset;
+          final room = contentWidth - iconSize - iconGap - AppSpace.s8;
+          final labels = [
+            for (final row in rows)
+              singleLineTextWidth(context, row.label, labelStyle),
+          ];
+          List<double> measurePrices(TextStyle style) => [
+            for (final row in rows)
+              singleLineTextWidth(context, row.value, style),
+          ];
+
+          // Keep a common size for the three values. Allow only one small
+          // adjustment before reflow, so Large still enlarges the numbers.
+          var valueStyle = priceStyle;
+          var prices = measurePrices(valueStyle);
+          bool fits(int i) => labels[i] + prices[i] <= room;
+          if (rows.asMap().keys.any((i) => !fits(i))) {
+            valueStyle = priceStyle.copyWith(fontSize: priceSize - 1);
+            prices = measurePrices(valueStyle);
+          }
+
+          // Pair the range layouts. A long target needn't move a single
+          // stop price to a separate line.
+          final stackRanges = rows.asMap().keys.any(
+            (i) => rows[i].isRange && !fits(i),
+          );
+
+          Widget level(int i) {
+            final (:icon, :label, :value, :isRange) = rows[i];
+            final stacked = !fits(i) || (stackRanges && isRange);
+            // Break only between endpoints, never at a comma or decimal.
+            final splitRange = isRange && prices[i] > contentWidth;
+            final display = splitRange
+                ? value.replaceFirst(' – ', '\nto ')
+                : value;
             final highlighted = icon == AyreGlyph.target;
             final ink = highlighted ? t.mast.ink : t.textPrimary;
             final heading = Row(
@@ -115,7 +151,7 @@ class RecommendationLevels extends StatelessWidget {
               ],
             );
             final amountText = AyreText(
-              value,
+              display,
               style: valueStyle.copyWith(
                 color: icon == AyreGlyph.shield && stop != null
                     ? t.negativeText
@@ -123,18 +159,22 @@ class RecommendationLevels extends StatelessWidget {
               ),
               textAlign: TextAlign.end,
               textDirection: TextDirection.ltr,
+              softWrap: false,
             );
+            // At extreme system sizes a single endpoint can exceed even
+            // the entire card. Keep its digits together and reachable.
+            final needsScroll = splitRange
+                ? measureText(context, display, valueStyle).width > contentWidth
+                : prices[i] > contentWidth;
             return Semantics(
               label: '$label, ${value.replaceFirst(' – ', ' to ')}',
               excludeSemantics: true,
               child: Container(
                 color: highlighted ? t.mast.fill : t.accentSoft,
-                constraints: const BoxConstraints(
-                  minHeight: RecommendationStyle.rowHeight,
-                ),
+                constraints: BoxConstraints(minHeight: minHeight),
                 padding: EdgeInsets.symmetric(
                   horizontal: inset,
-                  vertical: AppSpace.sm,
+                  vertical: AppSpace.xs,
                 ),
                 child: stacked
                     ? Column(
@@ -143,13 +183,19 @@ class RecommendationLevels extends StatelessWidget {
                         children: [
                           heading,
                           const SizedBox(height: AppSpace.xxs),
-                          amountText,
+                          if (needsScroll)
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: amountText,
+                            )
+                          else
+                            amountText,
                         ],
                       )
                     : Row(
                         children: [
                           Expanded(child: heading),
-                          const SizedBox(width: separation),
+                          const SizedBox(width: AppSpace.s8),
                           amountText,
                         ],
                       ),
@@ -160,7 +206,7 @@ class RecommendationLevels extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final row in rows) level(row.icon, row.label, row.value),
+              for (var i = 0; i < rows.length; i++) level(i),
             ],
           );
         },

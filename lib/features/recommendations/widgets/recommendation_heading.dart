@@ -8,7 +8,7 @@ class RecommendationHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+    padding: const EdgeInsets.only(bottom: AppSpace.s8),
     child: Semantics(
       header: true,
       // At large accessibility sizes keep the final letter with the word.
@@ -17,7 +17,7 @@ class RecommendationHeading extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           'Recommendations',
-          style: AppTypo.sectionTitle(context.tokens),
+          style: AppTypo.sectionTitle(context.tokens).copyWith(fontSize: 19),
         ),
       ),
     ),

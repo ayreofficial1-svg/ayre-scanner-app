@@ -86,10 +86,7 @@ class _AccessPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AyreCard(
-    padding: EdgeInsets.symmetric(
-      horizontal: AppSpace.gutterOf(context),
-      vertical: AppSpace.cardPadding,
-    ),
+    padding: RecommendationStyle.pickPadding(context),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,9 +98,9 @@ class _AccessPlaceholder extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpace.s13),
-        const SkeletonGroup(
+        SkeletonGroup(
           child: SkeletonBlock(
-            height: RecommendationStyle.levelsHeight,
+            height: RecommendationStyle.levelHeight(context) * 3,
             radius: AppSpace.md,
           ),
         ),

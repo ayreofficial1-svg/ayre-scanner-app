@@ -41,14 +41,22 @@ class RecommendationCard extends StatelessWidget {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
     final name = signal.name?.trim();
+    final hasCompany =
+        name != null &&
+        name.isNotEmpty &&
+        name.toUpperCase() != signal.symbol.toUpperCase();
     final symbolStyle = marker == null
-        ? AppTypo.cardTitle(t).copyWith(fontSize: 18)
+        ? AppTypo.sectionHeading(t)
         : AppTypo.cardTitle(t);
-    final secondaryStyle = AppTypo.body(t, color: t.foregroundMuted);
+    final secondaryStyle = marker == null
+        ? AppTypo.meta(t)
+        : AppTypo.body(t, color: t.foregroundMuted);
     final nameScaler = AppTextScaler.figuresOf(context);
     final range = _RecommendationRange.fromSignal(signal);
-    final logoSize = marker == null ? AppSpace.minTarget : AppSpace.s34;
-    final logoGap = marker == null ? AppSpace.sm : AppSpace.s8;
+    final logoSize = marker == null
+        ? RecommendationStyle.logoSize
+        : AppSpace.s34;
+    final logoGap = marker == null ? RecommendationStyle.logoGap : AppSpace.s8;
     final RecommendationPrices? calculation = range == null
         ? null
         : (entry: signal.entry!, target: signal.exitPrice!, stop: signal.stop!);
@@ -57,8 +65,16 @@ class RecommendationCard extends StatelessWidget {
     // Older records can have a revision date without a time. In particular,
     // don't infer midnight just because DateTime.tryParse supplies it.
     final changed = revised != null;
-    final revisionHasTime = RegExp(r'[Tt ]\d{2}:?\d{2}')
-        .hasMatch(signal.revisedAt ?? '');
+    // A ticker without a distinct company name has room for its publication
+    // date. Keep publication and revision together when both are present.
+    final publication = !sample && published != null
+        ? 'Published ${formatDisplayDate(published)}'
+        : null;
+    final dateByTicker = marker == null && !hasCompany && !changed;
+    final subtitle = hasCompany ? name : (dateByTicker ? publication : null);
+    final revisionHasTime = RegExp(
+      r'[Tt ]\d{2}:?\d{2}',
+    ).hasMatch(signal.revisedAt ?? '');
     final today = DateUtils.isSameDay(published, DateTime.now());
     final animation = MediaQuery.disableAnimationsOf(context) ? null : reveal;
     // Only the marked walkthrough replaces the standard risk panel with a bar.
@@ -72,8 +88,8 @@ class RecommendationCard extends StatelessWidget {
       badge = chip(const AyreChip(label: 'Saved', tone: ChipTone.neutral));
     } else if (sample || changed) {
       final label = sample ? 'Sample' : 'Revised';
-      const padding = EdgeInsets.symmetric(horizontal: 11, vertical: 6);
-      final style = AppTypo.bodyStrong(t).copyWith(fontSize: 13);
+      const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 5);
+      final style = AppTypo.bodyStrong(t).copyWith(fontSize: 12);
       badge = (
         width: singleLineTextWidth(context, label, style) + padding.horizontal,
         child: Container(
@@ -104,14 +120,14 @@ class RecommendationCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(signal.symbol, style: symbolStyle, textScaler: nameScaler),
-              if (name != null &&
-                  name.isNotEmpty &&
-                  name.toUpperCase() != signal.symbol.toUpperCase())
+              if (subtitle != null) ...[
+                if (marker == null) const SizedBox(height: 2),
                 Text(
-                  name,
+                  subtitle,
                   style: marker == null ? secondaryStyle : AppTypo.body(t),
                   textScaler: nameScaler,
                 ),
+              ],
             ],
           ),
         ),
@@ -129,17 +145,21 @@ class RecommendationCard extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               if (badge == null) return identity;
-              final tickerWidth = logoSize +
-                  logoGap +
-                  singleLineTextWidth(
-                    context,
-                    signal.symbol,
-                    symbolStyle,
-                    textScaler: nameScaler,
-                  );
-              final badgeWidth = badge.width;
-              if (constraints.maxWidth <
-                  tickerWidth + AppSpace.s8 + badgeWidth) {
+              final reserved = logoSize + logoGap + AppSpace.s8 + badge.width;
+              final nameRoom = constraints.maxWidth - reserved;
+              final tickerWidth = singleLineTextWidth(
+                context,
+                signal.symbol,
+                symbolStyle,
+                textScaler: nameScaler,
+              );
+              var subtitleWidth = 0.0;
+              if (marker == null && subtitle != null) {
+                subtitleWidth = dateByTicker
+                    ? singleLineTextWidth(context, subtitle, secondaryStyle)
+                    : widestWordWidth(context, subtitle, secondaryStyle);
+              }
+              if (nameRoom < tickerWidth || nameRoom < subtitleWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -153,34 +173,28 @@ class RecommendationCard extends StatelessWidget {
                 children: [
                   Expanded(child: identity),
                   const SizedBox(width: AppSpace.s8),
-                  SizedBox(width: badgeWidth, child: badge.child),
+                  SizedBox(width: badge.width, child: badge.child),
                 ],
               );
             },
           ),
         ),
-        if (!sample && (published != null || changed)) ...[
-          const SizedBox(height: AppSpace.md),
-          if (published != null)
-            AyreText(
-              'Published ${formatDisplayDate(published)}',
-              style: secondaryStyle,
-            ),
+        if (!sample && !dateByTicker && (publication != null || changed)) ...[
+          SizedBox(height: marker == null ? AppSpace.xs : AppSpace.md),
+          if (publication != null)
+            AyreText(publication, style: secondaryStyle),
           if (revised != null)
-            AyreText(
-              'Revised ${formatDisplayDate(revised)}'
-              '${revisionHasTime ? ' · ${_revisionTime(revised)}' : ''}',
+            _RevisionLine(
+              date: revised,
+              includeTime: revisionHasTime,
               style: secondaryStyle,
             ),
         ],
         if (showReason &&
             marker == null &&
             signal.rationale.trim().isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            'Why this stock?',
-            style: AppTypo.bodyStrong(t).copyWith(fontSize: 16),
-          ),
+          const SizedBox(height: AppSpace.sm),
+          Text('Why this stock?', style: AppTypo.rowLabel(t)),
           const SizedBox(height: AppSpace.xxs),
           _Rationale(
             key: ValueKey(signal.rationale),
@@ -188,7 +202,11 @@ class RecommendationCard extends StatelessWidget {
             expandable: true,
           ),
         ],
-        SizedBox(height: walkthroughSample ? AppSpace.s8 : AppSpace.lg),
+        SizedBox(
+          height: marker == null
+              ? AppSpace.md
+              : (walkthroughSample ? AppSpace.s8 : AppSpace.lg),
+        ),
         if (marker case final markField?)
           _WalkthroughLevels(
             signal: signal,
@@ -205,10 +223,12 @@ class RecommendationCard extends StatelessWidget {
     final card = AyreCard(
       color: palette.cardFill,
       borderColor: palette.cardBorder,
-      padding: EdgeInsets.symmetric(
-        horizontal: walkthroughSample ? AppSpace.s13 : AppSpace.gutterOf(context),
-        vertical: walkthroughSample ? AppSpace.s13 : AppSpace.cardPadding,
-      ),
+      padding: marker == null
+          ? RecommendationStyle.pickPadding(context)
+          : EdgeInsets.symmetric(
+              horizontal: sample ? AppSpace.s13 : AppSpace.gutterOf(context),
+              vertical: sample ? AppSpace.s13 : AppSpace.cardPadding,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -256,6 +276,34 @@ class RecommendationCard extends StatelessWidget {
   }
 }
 
+/// Keep the time and zone on the same line when a revision date is long.
+class _RevisionLine extends StatelessWidget {
+  const _RevisionLine({
+    required this.date,
+    required this.includeTime,
+    required this.style,
+  });
+
+  final DateTime date;
+  final bool includeTime;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = 'Revised ${formatDisplayDate(date)}';
+    if (!includeTime) return AyreText(day, style: style);
+    final time = _revisionTime(date);
+    final line = '$day · $time';
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fits =
+            singleLineTextWidth(context, line, style) <= constraints.maxWidth;
+        return AyreText(fits ? line : '$day\n$time', style: style);
+      },
+    );
+  }
+}
+
 class _Rationale extends StatefulWidget {
   const _Rationale({
     super.key,
@@ -276,8 +324,10 @@ class _RationaleState extends State<_Rationale> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = AppTypo.reading(t);
-    if (!widget.expandable) return AyreText(widget.text, style: style);
+    if (!widget.expandable) {
+      return AyreText(widget.text, style: AppTypo.reading(t));
+    }
+    final style = AppTypo.reading(t).copyWith(fontSize: 15, height: 1.45);
     return LayoutBuilder(
       builder: (context, constraints) {
         const lines = 5;
