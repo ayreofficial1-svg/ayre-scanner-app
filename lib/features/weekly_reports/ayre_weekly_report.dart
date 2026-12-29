@@ -7,7 +7,7 @@ import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart'
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
-import 'package:ayre_scanner/shared/components/ayre_instrument_tile.dart';
+import 'package:ayre_scanner/shared/components/ayre_stock_identity.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/formatting/figure.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';

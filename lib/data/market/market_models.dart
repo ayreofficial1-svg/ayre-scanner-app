@@ -46,11 +46,10 @@ class ComplianceInfo {
 
 typedef SignalPriceRange = ({num low, num high});
 
-/// An analyst recommendation (`GET /api/signals`). Every field is typed by the
-/// research analyst: symbol, name, rationale and the three levels. Nothing
-/// here is sourced from an exchange feed, and any such field that an older
-/// payload might still carry (last price, percent change, "entry reached"
-/// facts) is deliberately ignored by [tryParse] and never written by [toJson].
+/// An analyst recommendation (`GET /api/signals`). The server can fill the
+/// company name from its stock directory. The analyst supplies the rationale
+/// and the three levels. [tryParse] and [toJson] exclude live fields from
+/// older payloads, including prices, percent changes and entry-reached facts.
 class Signal {
   const Signal({
     required this.symbol,
@@ -125,8 +124,7 @@ class Signal {
     );
   }
 
-  /// Round-trips through [tryParse]. Writes analyst-typed fields only, so the
-  /// persistent cache never holds anything derived from market data.
+  /// Round-trips the recommendation and company label without live data.
   Map<String, dynamic> toJson() => {
     'symbol': symbol,
     if (id != null) 'id': id,
@@ -357,8 +355,7 @@ class WeeklyReportStock {
   /// Only `target` and `stop_loss` are confirmed outcomes.
   final String outcome;
 
-  /// Optional company name shown under the symbol (Phase 6). Never required
-  /// — older admin-entered rows simply have this null.
+  /// Company heading above the ticker. Older cached rows may omit it.
   final String? name;
 
   /// Optional bullish/bearish flag (Phase 6). No longer rendered anywhere —

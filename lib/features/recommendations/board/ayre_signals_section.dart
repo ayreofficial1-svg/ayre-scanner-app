@@ -16,7 +16,7 @@ import 'package:ayre_scanner/features/recommendations/widgets/recommendation_hea
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_levels.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_style.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
-import 'package:ayre_scanner/shared/components/ayre_instrument_tile.dart';
+import 'package:ayre_scanner/shared/components/ayre_stock_identity.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart';
 import 'package:ayre_scanner/shared/formatting/figure.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';

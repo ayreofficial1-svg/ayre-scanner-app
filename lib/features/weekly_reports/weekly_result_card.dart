@@ -7,7 +7,7 @@ typedef ReportMarker = Widget Function(ReportField, Widget);
 const _missingPerShare = 'Amount per share unavailable';
 const _detailGap = AppSpace.xs;
 
-TextStyle _symbolStyle(AppThemeTokens t) =>
+TextStyle _companyStyle(AppThemeTokens t) =>
     AppTypo.display(fontSize: 17, height: 1.3, color: t.textPrimary);
 TextStyle _returnStyle(Color color) => AppTypo.ticker(
   fontSize: 18,
@@ -28,9 +28,6 @@ extension _ReportValues on WeeklyReportStock {
   num? get amount => pnlAmount?.isFinite == true ? pnlAmount : null;
   num? get entry => entryPrice?.isFinite == true ? entryPrice : null;
   num? get exit => exitPrice?.isFinite == true ? exitPrice : null;
-  String get company => name?.trim() ?? '';
-  bool get hasCompany =>
-      company.isNotEmpty && company.toUpperCase() != symbol.toUpperCase();
   String get returnText =>
       percent == null ? 'Return —' : _reportPercent(percent!);
   String get perShare => amount == null
@@ -151,8 +148,7 @@ class WeeklyResultCard extends StatelessWidget {
     final loss = t.negativeText;
     final pct = stock.percent;
     final pnl = stock.amount;
-    final name = stock.company;
-    final hasName = stock.hasCompany;
+    final name = stock.name?.trim() ?? '';
     final movement = stock.movement;
     final returnText = stock.returnText;
     final profitPerShare = stock.perShare;
@@ -167,7 +163,7 @@ class WeeklyResultCard extends StatelessWidget {
         : (value > 0 ? gain : loss);
 
     final published = !sample && marker == null;
-    final symbolStyle = _symbolStyle(t);
+    final titleStyle = _companyStyle(t);
     final returnStyle = _returnStyle(
       pct == null ? t.foregroundMuted : signedTone(pct),
     );
@@ -175,31 +171,17 @@ class WeeklyResultCard extends StatelessWidget {
     final profitStyle = _perShareStyle(
       pnl == null ? t.foregroundMuted : signedTone(pnl),
     );
-    final identity = Row(
-      children: [
-        AyreInstrumentTile(
-          symbol: stock.symbol,
-          name: hasName ? name : null,
-          size: published ? AppSpace.s34 : AyreInstrumentTile.defaultSize,
-        ),
-        SizedBox(width: published ? AppSpace.s8 : AppSpace.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AyreText(stock.symbol, style: symbolStyle),
-              if (hasName) ...[
-                const SizedBox(height: 2),
-                AyreText(name, style: secondaryStyle),
-              ] else if (marker != null && movement != null) ...[
-                const SizedBox(height: 2),
-                AyreText(movement, style: secondaryStyle),
-              ],
-            ],
-          ),
-        ),
-      ],
+    final identity = AyreStockIdentity(
+      symbol: stock.symbol,
+      name: name,
+      titleStyle: titleStyle,
+      subtitleStyle: secondaryStyle,
+      logoSize: published ? AppSpace.s34 : AppShape.iconTileSize,
+      logoGap: published ? AppSpace.s8 : AppSpace.sm,
+      sample: !published,
+      fallbackSubtitle: marker != null ? movement : null,
     );
+    final hasName = identity.hasCompany;
     final percentText = AyreText(
       returnText,
       style: returnStyle,
@@ -241,7 +223,7 @@ class WeeklyResultCard extends StatelessWidget {
               spacing: AppSpace.s8,
               runSpacing: AppSpace.xs,
               children: [
-                AyreText(hasName ? name : stock.symbol, style: symbolStyle),
+                AyreText(hasName ? name : stock.symbol, style: titleStyle),
                 sampleChip,
               ],
             ),
@@ -277,8 +259,8 @@ class WeeklyResultCard extends StatelessWidget {
       summary: marker != null
           ? null
           : [
-              stock.symbol,
               if (hasName) name,
+              'NSE: ${stock.symbol}',
               if (pct != null)
                 '${changeLabel(pct)} ${_absoluteDelta(pct, percent: true)}'
               else
@@ -305,20 +287,8 @@ class WeeklyResultCard extends StatelessWidget {
             singleLineTextWidth(context, returnText, returnStyle),
             singleLineTextWidth(context, profitPerShare, profitStyle),
           );
-          const gapsAndLogo = AppSpace.s34 + 2 * AppSpace.s8;
-          final nameRoom = constraints.maxWidth - gapsAndLogo - returnWidth;
-          final symbolWidth = singleLineTextWidth(
-            context,
-            stock.symbol,
-            symbolStyle,
-          );
-          // Reserve the two signed values first. Allow a long ticker or
-          // company to wrap without forcing all other rows into a new layout.
-          final minimumName = math.min(
-            symbolWidth,
-            MediaQuery.textScalerOf(context).scale(17) * 5,
-          );
-          if (published && nameRoom >= minimumName) {
+          final available = constraints.maxWidth - AppSpace.s8 - returnWidth;
+          if (published && available >= identity.minimumWidth(context)) {
             return Row(
               children: [
                 Expanded(child: header),

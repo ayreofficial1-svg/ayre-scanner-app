@@ -40,18 +40,12 @@ class RecommendationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
-    final name = signal.name?.trim();
-    final hasCompany =
-        name != null &&
-        name.isNotEmpty &&
-        name.toUpperCase() != signal.symbol.toUpperCase();
-    final symbolStyle = marker == null
+    final titleStyle = marker == null
         ? AppTypo.sectionHeading(t)
         : AppTypo.cardTitle(t);
     final secondaryStyle = marker == null
         ? AppTypo.meta(t)
         : AppTypo.body(t, color: t.foregroundMuted);
-    final nameScaler = AppTextScaler.figuresOf(context);
     final range = _RecommendationRange.fromSignal(signal);
     final logoSize = marker == null
         ? RecommendationStyle.logoSize
@@ -70,8 +64,6 @@ class RecommendationCard extends StatelessWidget {
     final publication = !sample && published != null
         ? 'Published ${formatDisplayDate(published)}'
         : null;
-    final dateByTicker = marker == null && !hasCompany && !changed;
-    final subtitle = hasCompany ? name : (dateByTicker ? publication : null);
     final revisionHasTime = RegExp(
       r'[Tt ]\d{2}:?\d{2}',
     ).hasMatch(signal.revisedAt ?? '');
@@ -107,32 +99,17 @@ class RecommendationCard extends StatelessWidget {
       badge = null;
     }
 
-    final identity = Row(
-      children: [
-        AyreInstrumentTile(
-          symbol: signal.symbol,
-          name: signal.name,
-          size: logoSize,
-        ),
-        SizedBox(width: logoGap),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(signal.symbol, style: symbolStyle, textScaler: nameScaler),
-              if (subtitle != null) ...[
-                if (marker == null) const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: marker == null ? secondaryStyle : AppTypo.body(t),
-                  textScaler: nameScaler,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+    final identity = AyreStockIdentity(
+      symbol: signal.symbol,
+      name: signal.name,
+      titleStyle: titleStyle,
+      subtitleStyle: secondaryStyle,
+      logoSize: logoSize,
+      logoGap: logoGap,
+      sample: sample || marker != null,
+      fallbackSubtitle: marker == null && !changed ? publication : null,
     );
+    final dateByTicker = !identity.hasCompany && identity.fallbackSubtitle != null;
 
     Widget mark(RecommendationField part, Widget child) =>
         marker?.call(part, child) ?? child;
@@ -145,21 +122,8 @@ class RecommendationCard extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               if (badge == null) return identity;
-              final reserved = logoSize + logoGap + AppSpace.s8 + badge.width;
-              final nameRoom = constraints.maxWidth - reserved;
-              final tickerWidth = singleLineTextWidth(
-                context,
-                signal.symbol,
-                symbolStyle,
-                textScaler: nameScaler,
-              );
-              var subtitleWidth = 0.0;
-              if (marker == null && subtitle != null) {
-                subtitleWidth = dateByTicker
-                    ? singleLineTextWidth(context, subtitle, secondaryStyle)
-                    : widestWordWidth(context, subtitle, secondaryStyle);
-              }
-              if (nameRoom < tickerWidth || nameRoom < subtitleWidth) {
+              final available = constraints.maxWidth - AppSpace.s8 - badge.width;
+              if (available < identity.minimumWidth(context)) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
