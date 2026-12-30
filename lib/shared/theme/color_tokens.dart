@@ -126,6 +126,9 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   // Links and learning progress use brand ink. Gains have their own green.
   Color get link => accentInk;
 
+  /// Selection background on the large-window rail.
+  Color get navSelection => isDark ? mast.fill : accentSoft;
+
   /// Forest section labels on the page background.
   Color get sectionInk => isDark
       ? const Color(0xFFA5D9BD)

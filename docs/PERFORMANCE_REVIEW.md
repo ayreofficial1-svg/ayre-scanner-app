@@ -25,7 +25,7 @@ Motion uses the app's existing timings and reduced-motion preference. It adds no
 
 | Interaction | What moves |
 | --- | --- |
-| Tab change | The selection tint settles under the icon. The marker, page fade, labels and touch targets keep their existing positions. |
+| Tab change | On phones the selected icon rises into a green circle and the bar curves beneath it. Labels and touch targets stay fixed. The side rail keeps its sliding marker. |
 | Change week | The new summary moves in from the older or newer side. The old figures disappear immediately. A data refresh does not replay it. |
 | Learn | The leading content responds to a section change. The next flashcard and progress bar move together. The completion check responds on first completion. |
 | Appearance and account | A short shift confirms a changed theme caption, text-size caption or verification status. The password eye blinks without animating field contents. |
@@ -37,7 +37,7 @@ Source review covered Home and alert navigation, startup, account and subscripti
 | Area | Change | Behavior retained |
 | --- | --- | --- |
 | Launch | Start the version lookup alongside local setup. Only device registration waits for that result. Skip unnecessary deletion calls for absent, retired feeds. | Local migrations and account isolation still precede screen access. Settings and Support receive late version updates. |
-| Navigation | Share label measurements between the dock and its page clearance. Reuse dock and rail measurements across selections. Combine same-frame route notifications and rebuild the shell when Home crosses its root boundary. | Visited stacks, Android Back, reselect, notification routes, fades and the moving marker remain in place. Window, font and text changes invalidate measurements. |
+| Navigation | Share label measurements between the dock and its page clearance. Reuse dock and rail measurements across selections. Combine same-frame route notifications and rebuild the shell when Home crosses its root boundary. | Visited stacks, Android Back, reselect, notification routes and page fades remain in place. Window, font and text changes invalidate measurements. |
 | Scrolling | Create tab row wrappers on demand. Reuse the current week's column measurements and summary, and each mounted recommendation's latest text overflow result. Skip unnecessary text formatting for single words and prices. | Tutorial anchors still mount eagerly. Report columns still consider collapsed rows. Company names, tickers and the recommendation gauge keep their presentation. |
 | Settings and account | Listen for the preference or account field each control displays. Ordinary typing before validation and the verification countdown update fewer widgets. | Theme and text size still apply across the app. Password checks, explicit permission requests and testing controls retain their existing behavior. |
 | Notifications | Separate the saved alert list from its read marker. Only delivery preferences trigger registration work among the settings switches. | Opening history still clears the bell and keeps the visit's New badges. |

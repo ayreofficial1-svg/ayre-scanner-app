@@ -30,7 +30,7 @@ abstract final class AppMotion {
   /// Count-up on first real data only.
   static const Duration countUp = Duration(milliseconds: 400);
 
-  /// The selected-destination marker glides between item centres.
+  /// Selected icon lift on phones and sliding marker on the navigation rail.
   static const Duration navMarker = Duration(milliseconds: 190);
 
   /// Switch all theme-dependent surfaces together without interpolating frames.

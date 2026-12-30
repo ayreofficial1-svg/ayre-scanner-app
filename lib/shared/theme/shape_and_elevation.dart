@@ -51,7 +51,7 @@ abstract final class AppShape {
     Radius.circular(AppRadius.segmentSelected),
   );
 
-  /// Bottom sheet and dock top corners.
+  /// Bottom sheet top corners.
   static const BorderRadius sheetTop = BorderRadius.vertical(
     top: Radius.circular(AppRadius.sheet),
   );
@@ -115,9 +115,8 @@ abstract final class AppShape {
 }
 
 // ─── Elevation ─────────────────────────────────────────────────────────────
-/// Most cards are flat with a border. Shadows appear only on the explicitly
-/// raised hero surfaces (Home card; report summary / profile identity at a
-/// slightly stronger alpha).
+/// Most cards are flat. The raised hero surfaces and the dock use a soft
+/// shadow in light mode. In dark mode their borders define the edges.
 abstract final class AppElevation {
   static const List<BoxShadow> flat = <BoxShadow>[];
 

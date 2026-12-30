@@ -183,7 +183,7 @@ class AyreSegmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpace.xxs),
       decoration: BoxDecoration(
-        color: t.optionTrack,
+        color: t.accentSoft,
         borderRadius: AppShape.field,
       ),
       child: LayoutBuilder(

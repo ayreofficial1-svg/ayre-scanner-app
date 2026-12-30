@@ -29,23 +29,21 @@ typedef AyreRailLayout = ({double width, double labelHeight});
 /// The nav itself, scrolling tabs and pushed detail screens all read their
 /// clearance from here so the numbers cannot drift.
 abstract final class AyreNavMetrics {
-  /// Dock height at baseline (no inset, default text scale).
-  static const double minHeight = 76;
+  // The circle rises above the floating surface. Both states use the same
+  // caption baseline, and all four targets extend through the lifted area.
+  static const double dockInset = AppSpace.sm;
+  static const double horizontalPadding = AppSpace.sm;
+  static const double surfaceTop = 14;
+  static const double restingCenter = 32;
+  static const double activeCenter = 21;
+  static const double activeRadius = 20;
+  static const double wellRadius = activeRadius + 5;
+  static const double labelTop = activeCenter + wellRadius + AppSpace.xxs;
+  static const double labelBottom = 10;
+  static const double dockGlyphSize = 22;
+  static const double dockLabelPadding = AppSpace.xxs;
 
-  /// Padding above the destinations.
-  static const double topPadding = 8;
-
-  /// Minimum space below the destination labels.
-  static const double minBottomPadding = 16;
-
-  /// Extra air kept between the system inset and the label when an inset
-  /// exists.
-  static const double insetAir = 8;
-
-  /// Dock horizontal padding.
-  static const double horizontalPadding = 8;
-
-  /// Selected icon plate per destination (55×34, radius 13).
+  /// The vertical rail keeps its compact icon plate.
   static const double slotWidth = 55;
   static const double slotHeight = 34;
   static const double slotRadius = 13;
@@ -56,12 +54,9 @@ abstract final class AyreNavMetrics {
   /// Gap between slot and label.
   static const double labelGap = 5;
 
-  /// Saffron marker: 34×4 on the dock's top edge, skewed −24°.
-  static const double markerWidth = 34;
+  /// Saffron selection marker on the large-window rail.
   static const double markerHeight = 4;
-  static const double markerSkewDegrees = -24;
 
-  /// Widest the dock gets before it centres ([AppBreakpoints.dockMaxWidth]).
   static const double maxWidth = AppBreakpoints.dockMaxWidth;
 
   static const double labelPadding = 2;
@@ -77,10 +72,19 @@ abstract final class AyreNavMetrics {
   static bool usesRail(double viewportWidth) =>
       viewportWidth >= AppBreakpoints.twoColumn;
 
-  static double dockWidthFor(double viewportWidth) =>
-      viewportWidth >= AppBreakpoints.mediumStart
-      ? math.min(maxWidth, viewportWidth)
-      : viewportWidth;
+  /// Take safe areas outside the floating surface. Sacrifice the outside
+  /// margin first on narrow windows to keep four full-size touch targets.
+  static double dockWidthFor(double safeWidth) {
+    final minimum =
+        kNavDestinations.length * AppSpace.minTarget + 2 * horizontalPadding;
+    final inset = ((safeWidth - minimum) / 2).clamp(0.0, dockInset);
+    return math.min(maxWidth, math.max(0.0, safeWidth - 2 * inset));
+  }
+
+  static double dockWidthOf(BuildContext context) => dockWidthFor(
+    MediaQuery.sizeOf(context).width -
+        MediaQuery.viewPaddingOf(context).horizontal,
+  );
 
   static double _widestLabel(BuildContext context) {
     final style = labelStyleOf(context);
@@ -88,12 +92,6 @@ abstract final class AyreNavMetrics {
             .map((entry) => singleLineTextWidth(context, entry.label, style))
             .reduce(math.max) +
         2 * labelPadding;
-  }
-
-  static double _dockContentWidthOf(BuildContext context) {
-    return dockWidthFor(MediaQuery.sizeOf(context).width) -
-        MediaQuery.viewPaddingOf(context).horizontal -
-        2 * horizontalPadding;
   }
 
   static double railWidthOf(BuildContext context) => math.max(
@@ -118,7 +116,7 @@ abstract final class AyreNavMetrics {
 
   /// Give longer names spare room from shorter siblings before wrapping.
   static List<double> dockWidthsOf(BuildContext context) {
-    final total = _dockContentWidthOf(context);
+    final total = math.max(0.0, dockWidthOf(context) - 2 * horizontalPadding);
     final n = kNavDestinations.length;
     final equal = total / n;
     final widths = List<double>.filled(n, equal);
@@ -128,7 +126,8 @@ abstract final class AyreNavMetrics {
       for (final item in kNavDestinations)
         math.max(
           AppSpace.minTarget,
-          singleLineTextWidth(context, item.label, style) + 2 * labelPadding,
+          singleLineTextWidth(context, item.label, style) +
+              2 * dockLabelPadding,
         ),
     ];
     for (var i = 0; i < n; i++) {
@@ -158,7 +157,7 @@ abstract final class AyreNavMetrics {
           context,
           kNavDestinations[i].label,
           style,
-          maxWidth: math.max(0.0, widths[i] - 2 * labelPadding),
+          maxWidth: math.max(0.0, widths[i] - 2 * dockLabelPadding),
         ).height.ceilToDouble(),
     ].reduce(math.max);
     return (widths: widths, labelHeight: labelHeight);
@@ -168,21 +167,16 @@ abstract final class AyreNavMetrics {
       dockLayoutOf(context).labelHeight;
 
   static double dockItemHeightFor(double labelHeight) =>
-      topPadding + slotHeight + labelGap + labelHeight;
+      labelTop + labelHeight + labelBottom;
 
-  /// Space under the label: the reference breathing room, or the system inset
-  /// plus a little air, whichever is larger. The inset is counted once.
+  /// Keep a gap below the floating bar, even without a home indicator.
   static double bottomPaddingFor(double bottomInset) =>
-      math.max(minBottomPadding, bottomInset + insetAir);
+      math.max(10.0, bottomInset + AppSpace.xxs);
 
-  /// Height of the dock including the bottom safe-area inset.
   static double barHeightFor({
     required double labelHeight,
     double bottomInset = 0,
-  }) {
-    final content = dockItemHeightFor(labelHeight) + bottomPaddingFor(bottomInset);
-    return math.max(minHeight, content);
-  }
+  }) => dockItemHeightFor(labelHeight) + bottomPaddingFor(bottomInset);
 
   /// Space a scrolling body must leave at its end so the last row clears the
   /// dock. `0` with the rail.

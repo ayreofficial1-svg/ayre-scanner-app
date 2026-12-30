@@ -21,8 +21,8 @@ abstract final class AppTheme {
 
   /// System-bar style for [brightness] (the *effective* theme brightness):
   /// transparent status bar with icons contrasting the page canvas; the
-  /// Android navigation bar takes the dock/page colour so the dock meets the
-  /// window edge without a seam.
+  /// Android navigation bar defaults to the navigation surface. The floating
+  /// dock overrides it with the page background below the bar.
   static SystemUiOverlayStyle overlayStyle(Brightness brightness) {
     final dark = brightness == Brightness.dark;
     final t = dark ? _dark : _light;
@@ -57,22 +57,27 @@ abstract final class AppTheme {
   static const _lightMast = MastPalette._lightTab(Color(0xFF0F3D2E));
   static const _ivory = Color(0xFFF4F0E6);
   static const _amber = Color(0xFFE9A23B);
+  static const _darkSage = Color(0xFF25372E);
   static const _darkMast = MastPalette._darkTab(
     Color(0xFF14432F),
     Color(0xFFD0DDD0),
   );
 
-  // Forest uses a distinct canvas, card and selection colour in the dark.
+  // Keep text on bright Material surfaces independent of the page colour.
+  static const _darkInverseInk = Color(0xFF0C1310);
+
+  // Black page and charcoal cards. Use the dark equivalent of light mode's
+  // sage for branded insets, segmented controls, icon tiles and avatars.
   static const _dark = AppThemeTokens(
     isDark: true,
-    background: Color(0xFF0C1310),
-    surface: Color(0xFF17211C),
-    surfaceRaised: Color(0xFF25372E),
-    surfaceSunken: Color(0xFF1F3027),
-    surfaceOverlay: Color(0xFF25372E),
+    background: Color(0xFF000000),
+    surface: Color(0xFF141413),
+    surfaceRaised: Color(0xFF1D1C1A),
+    surfaceSunken: Color(0xFF1D1C1A),
+    surfaceOverlay: Color(0xFF272522),
     accent: _ivory,
     accentInk: _ivory,
-    accentSoft: Color(0xFF25372E),
+    accentSoft: _darkSage,
     onAccent: Color(0xFF133326),
     positive: Color(0xFF80D8AA),
     positiveSoft: Color(0xFF133B2C),
@@ -84,14 +89,14 @@ abstract final class AppTheme {
     foregroundMuted: Color(0xFFBCCBC1),
     foregroundSubtle: Color(0xFFBCCBC1),
     textDisabled: Color(0xFF88988E),
-    hairline: Color(0xFF314439),
-    featuredBorder: Color(0xFF41594B),
-    fieldBorder: Color(0xFF899E90),
-    navHairline: Color(0xFF314439),
+    hairline: Color(0xFF2F2E2C),
+    featuredBorder: Color(0xFF333331),
+    fieldBorder: Color(0xFF817E76),
+    navHairline: Color(0xFF373532),
     shadowColor: transparent,
-    navBg: Color(0xFF17211C),
-    skeleton: Color(0xFF25372E),
-    avatarFill: Color(0xFF25372E),
+    navBg: Color(0xFF1D1C1A),
+    skeleton: Color(0xFF1D1C1A),
+    avatarFill: _darkSage,
     avatarInk: _ivory,
     positiveText: Color(0xFF80D8AA),
     negativeText: Color(0xFFFF9E8C),
@@ -111,7 +116,7 @@ abstract final class AppTheme {
     homeAvatarInk: Color(0xFF14432F),
     focusRing: _ivory,
     scrim: Color(0x99000000),
-    splashTrack: Color(0xFF314439),
+    splashTrack: Color(0xFF333331),
   );
 
   // The existing dial and amount panel have their own calibrated surfaces
@@ -234,7 +239,7 @@ abstract final class AppTheme {
       tertiary: t.highlight,
       onTertiary: t.onHighlight,
       error: t.negativeText,
-      onError: isDark ? t.background : t.surface,
+      onError: isDark ? _darkInverseInk : t.surface,
       surface: t.surface,
       onSurface: t.textPrimary,
       onSurfaceVariant: t.foregroundMuted,
@@ -254,7 +259,7 @@ abstract final class AppTheme {
       surfaceContainerHigh: t.surfaceRaised,
       surfaceContainerHighest: t.surfaceOverlay,
       inverseSurface: t.textPrimary,
-      onInverseSurface: t.background,
+      onInverseSurface: isDark ? _darkInverseInk : t.background,
       // Light's inverse colour is independent of the dark link colour.
       inversePrimary: isDark ? _light.accentInk : const Color(0xFFD2E6DB),
       primaryContainer: t.accentSoft,

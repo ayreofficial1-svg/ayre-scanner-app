@@ -350,7 +350,7 @@ class _SectionPicker extends StatelessWidget {
       strongShadow: true,
       padding: const EdgeInsets.all(AppSpace.xxs),
       radius: AppRadius.control,
-      color: c.track,
+      color: c.sage,
       child: LayoutBuilder(
         builder: (context, bounds) {
           const selectedScale = 1.035;
@@ -370,7 +370,7 @@ class _SectionPicker extends StatelessWidget {
                 button: true,
                 inMutuallyExclusiveGroup: true,
                 child: Material(
-                  color: section == selected ? c.accent : c.track,
+                  color: section == selected ? c.accent : c.sage,
                   animationDuration: Duration.zero,
                   borderRadius: AppShape.field,
                   child: InkWell(
