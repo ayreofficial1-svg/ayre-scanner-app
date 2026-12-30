@@ -116,13 +116,25 @@ class _Ledger extends StatelessWidget {
                 child: Builder(
                   builder: (_) {
                     final total = i == rows.length - 1;
+                    final negative =
+                        row.$2.trimLeft().startsWith('−') ||
+                        row.$2.trimLeft().startsWith('-');
+                    final tone = negative
+                        ? c.loss
+                        : row.$1 == 'Gross gain'
+                        ? c.gain
+                        : total
+                        ? c.forest
+                        : null;
                     final label = AyreText(
                       row.$1,
                       style: total ? c.label : c.reading.copyWith(fontSize: 15),
                     );
                     final value = AyreText(
                       row.$2,
-                      style: total ? amount.copyWith(color: c.forest) : amount,
+                      style: tone == null
+                          ? amount
+                          : amount.copyWith(color: tone),
                       textAlign: stack ? TextAlign.start : TextAlign.end,
                     );
                     if (stack) {

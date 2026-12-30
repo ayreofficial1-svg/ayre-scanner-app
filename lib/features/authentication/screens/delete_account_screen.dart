@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:ayre_scanner/features/authentication/services/account_session.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/authentication/widgets/auth_widgets.dart';
+import 'package:ayre_scanner/features/subscriptions/screens/subscription_status_screen.dart'
+    show openSubscriptionManagement;
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
@@ -26,6 +28,23 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   final TextEditingController _password = TextEditingController();
   bool _busy = false;
   String? _error;
+  bool _openingStore = false;
+  bool _storeFailed = false;
+
+  Future<void> _manageSubscription() async {
+    if (_openingStore || _busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _openingStore = true;
+      _storeFailed = false;
+    });
+    final opened = await openSubscriptionManagement();
+    if (!mounted) return;
+    setState(() {
+      _openingStore = false;
+      _storeFailed = !opened;
+    });
+  }
 
   @override
   void initState() {
@@ -39,7 +58,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     super.dispose();
   }
 
-  bool get _canDelete => _password.text.isNotEmpty && !_busy;
+  bool get _canDelete => _password.text.isNotEmpty && !_busy && !_openingStore;
 
   Future<void> _delete() async {
     if (!_canDelete) return;
@@ -79,15 +98,19 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           'Delete your account?',
           style: AppTypo.sectionTitle(t, color: t.negativeText),
         ),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.s8),
         AyreText(
           email.isEmpty
               ? 'This permanently deletes your Investee account.'
-              : 'This permanently deletes the account for $email.',
-          style: AppTypo.reading(t),
+              : 'This permanently deletes the account for',
+          style: AppTypo.body(t),
         ),
-        const SizedBox(height: AppSpace.lg),
-        RowGroup(
+        if (email.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          AyreText(email, selectable: true, style: AppTypo.bodyStrong(t)),
+        ],
+        const SizedBox(height: AppSpace.md),
+        RowGroup.account(
           children: const [
             _Consequence(
               glyph: AyreGlyph.account,
@@ -95,12 +118,21 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               subtitle: 'Your name, email and password are deleted.',
             ),
             _Consequence(
-              glyph: AyreGlyph.bell,
-              title: 'Alerts stop on this device',
-              subtitle: 'Saved alerts are cleared from this phone.',
+              glyph: AyreGlyph.learn,
+              title: 'Your learning data is cleared',
+              subtitle:
+                  'Lesson progress, notes and journal entries are removed from '
+                  'this device.',
             ),
             _Consequence(
-              glyph: AyreGlyph.close,
+              glyph: AyreGlyph.bell,
+              title: 'Alerts stop on this device',
+              subtitle:
+                  'Saved alerts are cleared from this phone. '
+                  'Your daily reminder is cancelled.',
+            ),
+            _Consequence(
+              glyph: AyreGlyph.about,
               title: 'This can’t be undone',
               subtitle:
                   'To use Investee again you will need to create a new '
@@ -108,9 +140,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.md),
         AyreCard(
           color: t.warningSoft,
+          padding: const EdgeInsets.all(AppSpace.s13),
+          radius: AppRadius.control,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -124,6 +158,21 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 'Cancel it in your app store to stop future charges.',
                 style: AppTypo.body(t),
               ),
+              const SizedBox(height: AppSpace.s13),
+              AyreButton(
+                label: 'Manage subscription',
+                glyph: AyreGlyph.external,
+                kind: AyreButtonKind.outline,
+                busy: _openingStore,
+                onPressed: _busy ? null : _manageSubscription,
+              ),
+              if (_storeFailed) ...[
+                const SizedBox(height: AppSpace.s8),
+                const AuthMessage(
+                  message: 'Couldn’t open your store. Try again or manage '
+                      'subscriptions in your app store account.',
+                ),
+              ],
             ],
           ),
         ),
@@ -141,7 +190,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             if (_error != null) setState(() => _error = null);
           },
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.md),
         AyreButton(
           label: 'Delete account',
           kind: AyreButtonKind.destructive,

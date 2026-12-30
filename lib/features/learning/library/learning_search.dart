@@ -511,20 +511,28 @@ class _SearchResultsState extends State<_SearchResults> {
       controller: _scroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        PinnedHeaderSliver(
-          child: ColoredBox(
-            color: LearnColors.of(context).paper,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
-              child: _SearchFilters(
-                counts: _counts,
-                total: _results.length,
-                selected: _filter,
-                onSelect: _choose,
-                searching: searching,
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            final header = ColoredBox(
+              color: LearnColors.of(context).paper,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+                child: _SearchFilters(
+                  counts: _counts,
+                  total: _results.length,
+                  selected: _filter,
+                  onSelect: _choose,
+                  searching: searching,
+                ),
               ),
-            ),
-          ),
+            );
+            // Let wrapped filters scroll away on short views, particularly
+            // while the keyboard is open or system text is enlarged.
+            final tall = MediaQuery.textScalerOf(context).scale(15) > 20;
+            return tall || constraints.viewportMainAxisExtent < 360
+                ? SliverToBoxAdapter(child: header)
+                : PinnedHeaderSliver(child: header);
+          },
         ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.s34),
@@ -599,10 +607,10 @@ class _SearchFilters extends StatelessWidget {
       spacing: AppSpace.xxs,
       children: [
         resultCount,
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          primary: false,
-          child: Row(spacing: AppSpace.xs, children: chips),
+        Wrap(
+          spacing: AppSpace.s8,
+          runSpacing: AppSpace.s8,
+          children: chips,
         ),
       ],
     );

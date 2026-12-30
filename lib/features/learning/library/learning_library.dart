@@ -106,7 +106,9 @@ class LessonEntryCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 AyreText(
                   details,
-                  style: c.dark ? c.meta : c.meta.copyWith(color: c.onAccent),
+                  style: c.meta.copyWith(
+                    color: c.dark ? context.tokens.mastLearn.muted : c.onAccent,
+                  ),
                 ),
               ],
             ),

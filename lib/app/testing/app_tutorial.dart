@@ -14,12 +14,12 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 /// Launched from Help and support. Only tab selection reaches the live app.
 /// In particular, trying the bell never opens or marks real alerts as read.
-Future<void> showAppTutorial(
+Future<bool> showAppTutorial(
   BuildContext context, {
   required ValueChanged<int> showTab,
 }) async {
   showTab(0);
-  await showGeneralDialog<void>(
+  final finished = await showGeneralDialog<bool>(
     context: context,
     useRootNavigator: true,
     barrierColor: AppTheme.transparent,
@@ -28,6 +28,7 @@ Future<void> showAppTutorial(
         : AppMotion.controlChange,
     pageBuilder: (_, _, _) => _Tutorial(shell: context, showTab: showTab),
   );
+  return finished ?? false;
 }
 
 const _bell = ValueKey<String>('tutorial-home-alerts');
@@ -130,7 +131,7 @@ class _TutorialState extends State<_Tutorial>
       return;
     }
     if (index == _Chapter.values.length) {
-      _close();
+      _close(finished: true);
       return;
     }
     final next = _Chapter.values[index];
@@ -166,11 +167,11 @@ class _TutorialState extends State<_Tutorial>
     }
   }
 
-  void _close() {
+  void _close({bool finished = false}) {
     if (_closing || ModalRoute.of(context)?.isCurrent != true) return;
     _closing = true;
     _generation++;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(finished);
   }
 
   // Find the actual controls after a tab or geometry change, never per tick.
@@ -449,7 +450,7 @@ class _CoachCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: AppSpace.s8,
                       children: [
-                        AyreText(step.toUpperCase(),
+                        AyreText('${chapter.name.toUpperCase()} · ${chapter.index + 1}/$count',
                             style: AppTypo.label(t, color: t.accentInk)),
                         FittedBox(
                           fit: BoxFit.scaleDown,

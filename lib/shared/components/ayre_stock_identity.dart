@@ -83,8 +83,6 @@ class AyreStockIdentity extends StatelessWidget {
               Text(
                 _title,
                 style: titleStyle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 semanticsLabel: hasCompany ? name : null,
               ),
               if (subtitle != null) ...[

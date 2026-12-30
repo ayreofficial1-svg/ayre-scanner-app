@@ -11,6 +11,8 @@ import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart'
 import 'package:ayre_scanner/features/notifications/notification_copy.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/push_service.dart';
+import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
+import 'package:ayre_scanner/features/recommendations/board/saved_copy_notice.dart';
 import 'package:ayre_scanner/features/recommendations/data/seen_signals_store.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_heading.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_levels.dart';
@@ -39,6 +41,10 @@ class SignalsSectionController extends ChangeNotifier {
 
   void _initialLoadFinished() => notifyListeners();
 
+  /// Search only the board currently mounted behind the access gate.
+  Future<bool> focusSignal(String id) async =>
+      await _state?._focusSignal(id) ?? false;
+
   /// Reloads the signals. [silent] is kept for source compatibility; the
   /// section no longer fires a completion haptic (A5).
   Future<void> reload({bool silent = false}) async {
@@ -60,8 +66,10 @@ class SignalsSection extends StatefulWidget {
     required this.marketData,
     this.active = true,
     this.controller,
+    this.onlySignalKey,
     this.forceColumns,
     this.sliverWrap,
+    this.onOpenReports,
   });
 
   final MarketDataService marketData;
@@ -72,6 +80,11 @@ class SignalsSection extends StatefulWidget {
   final bool active;
 
   final SignalsSectionController? controller;
+
+  /// A history link must never show a different company's figures, even
+  /// while refreshing. Filter for display only, after access checks.
+  final String? onlySignalKey;
+  final VoidCallback? onOpenReports;
 
   /// Pins the card grid to this many columns regardless of screen width.
   /// Home passes 1: its content frame is a single reading column, so a
@@ -110,6 +123,57 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     if (_preview != null) return RecommendationStatus.preview;
     if (_result?.stale == true) return RecommendationStatus.saved;
     return RecommendationStatus.current;
+  }
+
+  final _anchors = <int, GlobalKey>{};
+  GlobalKey _anchor(int index) => _anchors.putIfAbsent(index, () => GlobalKey());
+  int _focusRequest = 0;
+
+  Future<bool> _focusSignal(String id) async {
+    final request = ++_focusRequest;
+    // Also handle a focus request made at the end of the current frame.
+    WidgetsBinding.instance.ensureVisualUpdate();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !widget.active || id.isEmpty) return false;
+    final scroll = Scrollable.maybeOf(context)?.position;
+    final duration = MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled ? Duration.zero : AppMotion.pageTransition;
+    final signals = _visible?.value;
+    if (signals == null || scroll == null || !scroll.hasContentDimensions) {
+      return false;
+    }
+    final index = signals.indexWhere((s) => s.seenKey == id || s.id == id);
+    if (index < 0) return false;
+    // Rows vary with the company's rationale and text size. Advance one
+    // viewport at a time so a lazy sliver can build the actual target before
+    // aligning it. Recheck the feed and access after each layout.
+    while (request == _focusRequest && identical(signals, _visible?.value)) {
+      if (!mounted || !widget.active) return false;
+      final target = _anchor(index).currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0,
+          duration: duration,
+          curve: AppMotion.ease,
+        );
+        return mounted && widget.active && identical(signals, _visible?.value);
+      }
+      if (scroll.viewportDimension <= 0 || scroll.isScrollingNotifier.value) {
+        return false;
+      }
+      final earlier = _anchors.entries.any(
+        (item) => item.key > index && item.value.currentContext != null,
+      );
+      final step = earlier ? -scroll.viewportDimension : scroll.viewportDimension;
+      final destination = (scroll.pixels + step)
+          .clamp(scroll.minScrollExtent, scroll.maxScrollExtent)
+          .toDouble();
+      if (destination == scroll.pixels) return false;
+      scroll.jumpTo(destination);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return false;
   }
 
   int _request = 0;
@@ -210,7 +274,8 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
   }
 
   Future<void> _fetch(int request) async {
-    if (!_retrying && (_result?.stale == true || _result?.isFailed == true)) {
+    if (!_retrying && (_result?.stale == true || _result?.isFailed == true ||
+        _result?.isEmpty == true || _result?.value?.isEmpty == true)) {
       setState(() => _retrying = true);
     }
     final source = _visible != null
@@ -266,7 +331,7 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
       final signal = byKey[key]!;
       final revision = revisions[key];
       final copy = NotificationCopy.signal(
-        stock: signal.symbol,
+        stock: NotificationCopy.stockLabel(signal.symbol, signal.name),
         revised: revision != null,
         potentialReturnPct: signal.potentialReturnPct,
       );
@@ -286,22 +351,33 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     final columns = widget.forceColumns ?? AppBreakpoints.columns(context);
 
     final wrap = widget.sliverWrap;
+    final all = _visible?.value ?? const <Signal>[];
+    final key = widget.onlySignalKey;
+    final signals = key == null
+        ? all
+        : all.where((s) => s.seenKey == key).take(1).toList();
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const RecommendationHeading(),
-        ..._board(columns),
+        if (key == null)
+          RecommendationHeading(guide: signals.isNotEmpty)
+        else if (signals.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpace.s8),
+            child: CardLessonLink.recommendation(),
+          ),
+        ..._board(columns, signals),
       ],
     );
     if (wrap == null) return heading;
 
-    final signals = _visible?.value ?? const <Signal>[];
     return SliverMainAxisGroup(slivers: [
       SliverToBoxAdapter(child: wrap(heading)),
       if (signals.isNotEmpty)
         SliverList.builder(
           itemCount: signals.length,
           itemBuilder: (_, index) => wrap(Padding(
+            key: _anchor(index),
             padding: EdgeInsets.only(top: index == 0 ? 0 : AppSpace.cardGap),
             child: _SignalList.card(
               signals[index],
@@ -314,14 +390,14 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     ]);
   }
 
-  List<Widget> _board(int columns) {
+  List<Widget> _board(int columns, List<Signal> signals) {
     final result = _visible;
     if (result == null) return const [RecommendationsSkeleton()];
-    final signals = result.value ?? const <Signal>[];
     if (result.failure?.statusCode == 403) {
       final email = ApiService.verificationRequired.value;
       return [
         StatePanel.failed(
+          primaryAction: true,
           headline: email ? 'Verify your email' : 'Couldn’t verify access',
           message: email
               ? 'Open the link in your email to see recommendations.'
@@ -331,9 +407,28 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
         ),
       ];
     }
+    if (signals.isEmpty && widget.onlySignalKey != null && !result.isFailed) {
+      if (_status == RecommendationStatus.preview) {
+        return const [RecommendationsSkeleton()];
+      }
+      if (!result.stale) {
+        return [
+          StatePanel.empty(
+            primaryAction: true,
+            headline: 'This pick is no longer active',
+            message: 'The latest recommendations no longer include this pick. '
+                'You can check weekly reports for published results.',
+            pullToRefreshHint: false,
+            action: StateAction.viewReports,
+            onRetry: widget.onOpenReports,
+          ),
+        ];
+      }
+    }
     if (result.isFailed || (signals.isEmpty && result.stale)) {
       return [
         StatePanel.failed(
+          primaryAction: true,
           headline: 'Couldn’t load recommendations',
           message: 'Check your connection and pull down to try again.',
           onRetry: _load,
@@ -343,7 +438,41 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     }
 
     if (signals.isEmpty) {
-      return const [_EmptyRecommendations()];
+      return [
+        AyreCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.tokens.accentSoft,
+                    borderRadius: AppShape.field,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.sm),
+                    child: AyreIcon(AyreGlyph.history, color: context.tokens.accentInk),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.s13),
+              const _EmptyRecommendations(),
+              const SizedBox(height: AppSpace.s13),
+              if (widget.onOpenReports != null)
+                AyreButton(
+                  label: 'View weekly reports',
+                  glyph: AyreGlyph.report,
+                  onPressed: widget.onOpenReports,
+                ),
+              TextButton.icon(
+                onPressed: _retrying ? null : _load,
+                icon: const AyreIcon(AyreGlyph.refresh, size: 18),
+                label: AyreActionContent(busy: _retrying, child: const Text('Refresh')),
+              ),
+            ],
+          ),
+        ),
+      ];
     }
 
     // The backend returns every published signal in one neutral order, so
@@ -357,17 +486,19 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
         child: _status == RecommendationStatus.saved
             ? Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: _SavedNotice(
-                  onRetry: _retrying ? null : _load,
+                child: SavedCopyNotice(
+                  checking: _retrying,
+                  checkedAt: result.checkedAt,
+                  onRetry: _load,
                 ),
               )
             : const SizedBox.shrink(),
       ),
-      const CardLessonLink.recommendation(),
-      const SizedBox(height: AppSpace.s8),
+      if (widget.onlySignalKey == null) const FirstUseTip.home(),
       if (widget.sliverWrap == null)
         _SignalList(
           key: const ValueKey('recommendation-list'),
+          anchor: _anchor,
           columns: columns,
           signals: signals,
           status: _status,

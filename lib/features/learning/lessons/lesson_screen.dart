@@ -22,6 +22,7 @@ import 'package:ayre_scanner/features/learning/practice/practice_screen.dart';
 import 'package:ayre_scanner/features/learning/repositories/learning_repository.dart';
 import 'package:ayre_scanner/features/learning/repositories/lesson_progress.dart';
 import 'package:ayre_scanner/features/learning/widgets/learn_design.dart';
+import 'package:ayre_scanner/features/learning/widgets/learning_confirmation.dart';
 import 'package:ayre_scanner/features/legal/screens/grievance_screen.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart'
     show AyreButton;
@@ -52,6 +53,7 @@ class LessonScreen extends StatefulWidget {
     this.lab = false,
     this.initialStep,
     this.fromPath = false,
+    this.sourceLabel,
   });
 
   final Lesson lesson;
@@ -59,6 +61,7 @@ class LessonScreen extends StatefulWidget {
   final bool lab;
   final String? initialStep;
   final bool fromPath;
+  final String? sourceLabel;
 
   @override
   State<LessonScreen> createState() => _LessonScreenState();
@@ -436,6 +439,7 @@ class _LessonScreenState extends State<LessonScreen>
       if (index == _index) _remember();
     },
     onSaveNote: _note,
+    terms: _termsFor(_pages[index]),
   );
 
   Widget _steps() => PageView.builder(
@@ -505,6 +509,39 @@ class _LessonScreenState extends State<LessonScreen>
     }
   }
 
+  // Offer the same definitions as the dotted links, including published
+  // steps with no bundled glossary. Reuse the result on repeated builds.
+  final _terms = <LessonPage, List<GlossaryTerm>>{};
+  List<GlossaryTerm> _termsFor(LessonPage page) => _terms.putIfAbsent(page, () {
+    final lesson = widget.lesson;
+    final names = <String>{};
+    for (final block in page.blocks) {
+      if (block.kind == BlockKind.illustration ||
+          block.kind == BlockKind.formula ||
+          block.kind == BlockKind.reference ||
+          block.kind == BlockKind.definition) {
+        continue;
+      }
+      if (block.kind == BlockKind.example && lesson.usesGuide) {
+        final study = lesson.guide!.study;
+        names.addAll(
+          glossaryMatches(
+            annotateLesson(lesson.key, [?study.intro, study.insight].join(' ')),
+          ),
+        );
+      } else {
+        names.addAll(glossaryMatches(annotateLesson(lesson.key, block.body)));
+      }
+    }
+    return <GlossaryTerm>{
+      if (lesson.usesGuide) ...lessonDefinitions(lesson.key),
+      ...glossaryTerms.where((term) => names.contains(term.name)),
+    }.toList();
+  });
+
+  bool _canExplain(LessonPage page) =>
+      page.simple != null || page.deeper != null || _termsFor(page).isNotEmpty;
+
   void _contents() {
     _remember();
     final lesson = widget.lesson;
@@ -516,6 +553,12 @@ class _LessonScreenState extends State<LessonScreen>
         selected: _index,
         continuous: _continuous,
         hasNote: _library.progress.notes.containsKey(lesson.id),
+        onExplain: !_canExplain(_pages[_index])
+            ? null
+            : () {
+                Navigator.pop(sheetContext);
+                _explain();
+              },
         onNote: () {
           Navigator.pop(sheetContext);
           _note();
@@ -545,7 +588,11 @@ class _LessonScreenState extends State<LessonScreen>
     final page = _pages[_index];
     showAyreSheet<void>(
       context: context,
-      builder: (_) => _ExplanationSheet(page: page, lesson: widget.lesson),
+      builder: (_) => _ExplanationSheet(
+        page: page,
+        lesson: widget.lesson,
+        terms: _termsFor(page),
+      ),
     );
   }
 
@@ -582,14 +629,7 @@ class _LessonScreenState extends State<LessonScreen>
 
   void _note([String? excerpt]) {
     _remember();
-    showAyreSheet<void>(
-      context: context,
-      builder: (_) => _NoteEditor(
-        library: _library,
-        lesson: widget.lesson,
-        excerpt: excerpt,
-      ),
-    );
+    openLessonNote(context, widget.lesson, excerpt: excerpt);
   }
 
   @override
@@ -615,7 +655,9 @@ class _LessonScreenState extends State<LessonScreen>
     };
 
     return LearnPage(
-      title: lesson.subject.title,
+      title: widget.sourceLabel == null
+          ? lesson.subject.title
+          : 'Back to Reports',
       actions: [
         IconButton(
           tooltip: saved ? 'Remove bookmark' : 'Save lesson',
@@ -647,15 +689,28 @@ class _LessonScreenState extends State<LessonScreen>
               },
               child: Column(
                 children: [
+                  if (widget.sourceLabel case final source? when showControls)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpace.gutterOf(context),
+                        6,
+                        AppSpace.gutterOf(context),
+                        0,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AyreText(
+                          '${lesson.subject.title} · $source',
+                          style: c.meta,
+                        ),
+                      ),
+                    ),
                   if (showControls)
                     _StepBar(
                       pages: _pages,
                       index: _index,
                       onContents: _contents,
-                      onExplain:
-                          current.simple != null || current.deeper != null
-                          ? _explain
-                          : null,
+                      onExplain: _canExplain(current) ? _explain : null,
                     ),
                   Expanded(
                     child: _ActiveStep(
@@ -668,6 +723,8 @@ class _LessonScreenState extends State<LessonScreen>
                       last: last,
                       label: nextLabel,
                       onPrevious: canGoBack ? () => _go(_index - 1) : null,
+                      onNote: _index == 0 && !_finishing ? _note : null,
+                      hasNote: _library.progress.notes.containsKey(lesson.id),
                       onNext: _finishing ? null : advance,
                     ),
                 ],

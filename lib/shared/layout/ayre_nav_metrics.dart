@@ -42,7 +42,7 @@ abstract final class AyreNavMetrics {
   /// Dock horizontal padding.
   static const double horizontalPadding = 8;
 
-  /// Transparent icon slot per destination (55×34, radius 13).
+  /// Selected icon plate per destination (55×34, radius 13).
   static const double slotWidth = 55;
   static const double slotHeight = 34;
   static const double slotRadius = 13;

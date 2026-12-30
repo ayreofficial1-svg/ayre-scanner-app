@@ -38,9 +38,8 @@ class _AyreSwitchState extends State<AyreSwitch> {
     final enabled = widget.onChanged != null;
     final value = widget.value;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    const travel = AppShape.switchWidth -
-        2 * AppShape.switchInset -
-        AppShape.switchThumb;
+    const travel =
+        AppShape.switchWidth - 2 * AppShape.switchInset - AppShape.switchThumb;
     final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     final on = enabled && value;
 
@@ -72,9 +71,7 @@ class _AyreSwitchState extends State<AyreSwitch> {
                 padding: const EdgeInsets.all(AppShape.switchInset),
                 foregroundDecoration: _focused
                     ? BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          AppRadius.chip + 3,
-                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.chip + 3),
                         border: Border.all(color: t.focusRing, width: 2),
                       )
                     : null,
@@ -126,15 +123,23 @@ class _AyreSwitchState extends State<AyreSwitch> {
 
 FontWeight _choiceWeight(BuildContext context, {required bool selected}) =>
     selected && Theme.of(context).brightness == Brightness.dark
-        ? FontWeight.w800
-        : FontWeight.w700;
+    ? FontWeight.w800
+    : FontWeight.w700;
 
 class AyreSegment<T> {
-  const AyreSegment({required this.value, required this.label, this.glyph});
+  const AyreSegment({
+    required this.value,
+    required this.label,
+    this.glyph,
+    this.preview,
+  }) : assert(glyph == null || preview == null);
 
   final T value;
   final String label;
   final AyreGlyph? glyph;
+
+  /// An optional visual example. The label remains the accessible name.
+  final Widget? preview;
 }
 
 /// One shared segmented control, used for the appearance selector and similar
@@ -269,9 +274,15 @@ class _Segment<T> extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (segment.glyph != null && !compact) ...[
-                  AyreIcon(segment.glyph!, size: 16, color: fg),
-                  const SizedBox(height: AppSpace.xs),
+                if (!compact && segment.preview != null) ...[
+                  DefaultTextStyle.merge(
+                    style: TextStyle(color: fg),
+                    child: segment.preview!,
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                ] else if (segment.glyph != null && !compact) ...[
+                  AyreIcon(segment.glyph!, size: 18, color: fg),
+                  const SizedBox(height: AppSpace.xxs),
                 ],
                 AyreText(
                   segment.label,

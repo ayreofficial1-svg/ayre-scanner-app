@@ -45,7 +45,11 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
         onPressed: next < 0 || next >= months.length
             ? null
             : () => setState(() => _month = months[next]),
-        icon: FinanceIcon(FinanceGlyph.chevron, quarterTurns: offset > 0 ? 2 : 0, size: 18),
+        icon: FinanceIcon(
+          FinanceGlyph.chevron,
+          quarterTurns: offset > 0 ? 2 : 0,
+          size: 18,
+        ),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(AppSpace.minTarget),
           foregroundColor: t.accentInk,
@@ -76,8 +80,11 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
           ),
           const SizedBox(height: AppSpace.xs),
           for (final (label, report) in [
-            ('Selected', selected),
-            ('Latest', widget.reports.first),
+            if (widget.selectedIndex > 0) ...[
+              ('Selected', selected),
+              ('Latest', widget.reports.first),
+            ] else if (index > 0)
+              ('Latest week · Selected', selected),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.s8),
@@ -105,7 +112,11 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
                         itemHeight: null,
                         menuMaxHeight: MediaQuery.sizeOf(context).height * .5,
                         dropdownColor: t.surface,
-                        icon: AyreIcon(AyreGlyph.down, size: 16, color: t.accentInk),
+                        icon: AyreIcon(
+                          AyreGlyph.down,
+                          size: 16,
+                          color: t.accentInk,
+                        ),
                         items: [
                           for (final month in months)
                             DropdownMenuItem(
@@ -132,8 +143,13 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
             AyreText(dates.formatMonthYear(_month), style: monthStyle),
           const SizedBox(height: AppSpace.s13),
           for (final (i, week) in weeks.indexed) ...[
-            if (i > 0 && week.id != selected.id && weeks[i - 1].id != selected.id)
-              const HairlineDivider(indent: AppSpace.md, endIndent: AppSpace.md),
+            if (i > 0 &&
+                week.id != selected.id &&
+                weeks[i - 1].id != selected.id)
+              const HairlineDivider(
+                indent: AppSpace.md,
+                endIndent: AppSpace.md,
+              ),
             _WeekOption(
               week: week,
               selected: week.id == selected.id,
@@ -143,7 +159,8 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
           if (index > 0 || widget.selectedIndex > 0) ...[
             const SizedBox(height: AppSpace.xs),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(widget.reports.first.id),
+              onPressed: () =>
+                  Navigator.of(context).pop(widget.reports.first.id),
               child: const Text('Go to latest week'),
             ),
           ],
@@ -154,7 +171,11 @@ class _WeekPickerSheetState extends State<_WeekPickerSheet> {
 }
 
 class _WeekOption extends StatelessWidget {
-  const _WeekOption({required this.week, required this.selected, required this.latest});
+  const _WeekOption({
+    required this.week,
+    required this.selected,
+    required this.latest,
+  });
 
   final WeeklyReport week;
   final bool selected;
@@ -164,7 +185,11 @@ class _WeekOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final count = week.stocks.length;
-    final range = formatWeekRange(week.weekStart, week.weekEnd, separator: ' to ');
+    final range = formatWeekRange(
+      week.weekStart,
+      week.weekEnd,
+      separator: ' to ',
+    );
     final detail = '$count ${count == 1 ? 'stock' : 'stocks'}';
     final ink = selected ? t.accentInk : t.textPrimary;
     void choose() => Navigator.of(context).pop(week.id);
@@ -179,10 +204,17 @@ class _WeekOption extends StatelessWidget {
       child: PressableScale(
         onTap: choose,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.sm,
+          ),
           decoration: BoxDecoration(
             color: selected ? t.accentSoft : Colors.transparent,
             borderRadius: AppShape.field,
+            border: Border.all(
+              color: selected ? t.accentInk : Colors.transparent,
+              width: 1.5,
+            ),
           ),
           child: Row(
             children: [
@@ -193,7 +225,11 @@ class _WeekOption extends StatelessWidget {
                     _WeekDates(
                       week: week,
                       inPicker: true,
-                      style: AppTypo.ticker(fontSize: 15, height: 1.35, color: ink),
+                      style: AppTypo.ticker(
+                        fontSize: 15,
+                        height: 1.35,
+                        color: ink,
+                      ),
                     ),
                     const SizedBox(height: AppSpace.xxs),
                     Wrap(
@@ -216,8 +252,13 @@ class _WeekOption extends StatelessWidget {
                               const SizedBox(width: 5),
                               Flexible(
                                 child: Text(
-                                  'Latest week',
-                                  style: AppTypo.fieldLabel(t, color: t.accentInk),
+                                  selected
+                                      ? 'Latest week · Selected'
+                                      : 'Latest week',
+                                  style: AppTypo.fieldLabel(
+                                    t,
+                                    color: t.accentInk,
+                                  ),
                                 ),
                               ),
                             ],
@@ -232,7 +273,10 @@ class _WeekOption extends StatelessWidget {
                 Container(
                   width: AppSpace.xl,
                   height: AppSpace.xl,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: t.accent),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.accent,
+                  ),
                   child: AyreIcon(AyreGlyph.check, size: 16, color: t.onAccent),
                 )
               else

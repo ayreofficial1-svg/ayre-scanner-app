@@ -34,12 +34,25 @@ class SupportScreen extends StatelessWidget {
       title: 'Help and support',
       children: [
         AyreCard(
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Email support', style: AppTypo.sectionTitle(t)),
+              Text('Email support', style: AppTypo.sectionHeading(t)),
               const SizedBox(height: AppSpace.xs),
-              SelectableText(kSupportAddress, style: AppTypo.reading(t)),
+              SelectableText(kSupportAddress, style: AppTypo.bodyStrong(t)),
+              const SizedBox(height: AppSpace.s8),
+              Text(
+                'Tell us what you were doing, what happened and what you expected.',
+                style: AppTypo.body(t, color: t.foregroundMuted),
+              ),
+              if (DeviceInfo.version?.trim().isNotEmpty == true) ...[
+                const SizedBox(height: AppSpace.xs),
+                AyreText(
+                  'App version ${DeviceInfo.versionLabel}',
+                  style: AppTypo.hint(t),
+                ),
+              ],
               const SizedBox(height: AppSpace.s13),
               DeviceAction.copy(
                 kSupportAddress,
@@ -54,26 +67,15 @@ class SupportScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.s13),
-        Text(
-          'Tell us what you were doing, what happened and what you expected.',
-          style: AppTypo.reading(t),
-        ),
-        if (DeviceInfo.version?.trim().isNotEmpty == true) ...[
-          const SizedBox(height: AppSpace.xs),
-          AyreText(
-            'App version ${DeviceInfo.versionLabel}',
-            style: AppTypo.hint(t),
-          ),
-        ],
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Getting started', eyebrow: true),
-        RowGroup(
+        const AccountGroupLabel('Getting started'),
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.course,
               title: 'Replay introduction',
-              subtitle: 'Explore stock recommendations and weekly reports.',
+              subtitle:
+                  'Three short pages about stock picks and weekly reports.',
               onTap: () => Navigator.of(context, rootNavigator: true).push(
                 terminalRoute<void>(
                   builder: (_) => const OnboardingFlow.replay(),

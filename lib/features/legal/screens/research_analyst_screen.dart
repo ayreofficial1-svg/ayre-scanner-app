@@ -6,7 +6,7 @@ import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart'
 import 'package:ayre_scanner/features/legal/legal_content.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart';
-import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
+import 'package:ayre_scanner/shared/formatting/figure.dart' show formatDisplayDate;
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 import 'legal_document_screen.dart';
@@ -65,10 +65,11 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
     final info = _result?.value;
     final saved = _loading || _result?.stale == true;
 
-    return AyrePageScaffold(
+    return LegalDocumentScreen(
+      document: kDisclosuresDocument,
       title: 'Research Analyst information',
-      children: [
-        const SectionLabel(label: 'Registration record', eyebrow: true),
+      preambleTitle: 'Registration record',
+      preamble: [
         if (_loading && info == null)
           Semantics(
             label: 'Loading registration details',
@@ -116,6 +117,14 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
                     style: AppTypo.hint(t, color: saved ? t.warningInk : null),
                   ),
                 ),
+                if (_result?.checkedAt?.toLocal() case final checked?) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    'Record checked · ${formatDisplayDate(checked)} · '
+                    '${TimeOfDay.fromDateTime(checked).format(context)}',
+                    style: AppTypo.caption(t),
+                  ),
+                ],
                 const SizedBox(height: AppSpace.s13),
                 Text('Registration number', style: AppTypo.meta(t)),
                 const SizedBox(height: AppSpace.s8),
@@ -148,7 +157,6 @@ class _ResearchAnalystScreenState extends State<ResearchAnalystScreen> {
           label: 'Disclosures saved with the app',
           subtitle: 'These statements are available offline and may be older than the registration record.',
         ),
-        LegalDocumentBody(document: kDisclosuresDocument),
       ],
     );
   }

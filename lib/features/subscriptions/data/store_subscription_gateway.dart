@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart'
-    show RecurrenceMode;
+    show PurchaseStateWrapper, RecurrenceMode;
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart'
@@ -28,7 +28,10 @@ import 'subscription_gateway.dart';
 ///    the person taps it, because it may prompt for the Apple ID. Passive
 ///    resolution relies on the transaction updates delivered at start-up.
 class StoreSubscriptionGateway implements SubscriptionGateway {
-  StoreSubscriptionGateway();
+  StoreSubscriptionGateway({this._store});
+
+  final InAppPurchase? _store;
+  InAppPurchase get _iap => _store ?? InAppPurchase.instance;
 
   /// Synchronous so the service has applied an update before the purchase is
   /// completed with the store.
@@ -63,7 +66,7 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
     if (_started || !_supported) return;
     _started = true;
     try {
-      _storeSub = InAppPurchase.instance.purchaseStream.listen(
+      _storeSub = _iap.purchaseStream.listen(
         _onPurchases,
         onError: (Object error) {
           debugPrint('Store purchase stream error.');
@@ -78,7 +81,7 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
   Future<bool> isAvailable() async {
     if (!_supported) return false;
     try {
-      return await InAppPurchase.instance.isAvailable();
+      return await _iap.isAvailable();
     } catch (_) {
       return false;
     }
@@ -90,9 +93,7 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
       return PlanLoadResult.failed(SubscriptionFailureKind.storeUnavailable);
     }
     try {
-      final response = await InAppPurchase.instance.queryProductDetails(
-        productIds,
-      );
+      final response = await _iap.queryProductDetails(productIds);
       if (response.notFoundIDs.isNotEmpty) {
         // Product IDs only: no personal data.
         debugPrint('Store products not found: ${response.notFoundIDs}');
@@ -244,7 +245,7 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
     _purchaseWaiter = waiter;
     _purchaseProductId = plan.productId;
     try {
-      final started = await InAppPurchase.instance.buyNonConsumable(
+      final started = await _iap.buyNonConsumable(
         // An opaque id only; never an email.
         purchaseParam: PurchaseParam(
           productDetails: product,
@@ -279,6 +280,15 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
       return SubscriptionOutcome.failed(SubscriptionFailureKind.unknown);
     }
     final owned = _owned(batch);
+    if (owned.isEmpty &&
+        batch.any(
+          (d) =>
+              d is GooglePlayPurchaseDetails &&
+              kSubscriptionProductIds.contains(d.productID) &&
+              _status(d) == PurchaseStatus.pending,
+        )) {
+      return const SubscriptionOutcome(SubscriptionOutcomeKind.pending);
+    }
     return SubscriptionOutcome(
       owned.isEmpty
           ? SubscriptionOutcomeKind.nothingFound
@@ -311,7 +321,7 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
     final waiter = Completer<List<PurchaseDetails>>();
     _batchWaiter = waiter;
     try {
-      await InAppPurchase.instance.restorePurchases();
+      await _iap.restorePurchases();
       return await waiter.future.timeout(timeout);
     } catch (_) {
       return null;
@@ -320,23 +330,49 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
     }
   }
 
-  List<PurchaseDetails> _owned(List<PurchaseDetails> batch) => batch
-      .where(
-        (d) =>
-            kSubscriptionProductIds.contains(d.productID) &&
-            (d.status == PurchaseStatus.purchased ||
-                d.status == PurchaseStatus.restored),
-      )
-      .toList();
+  // Play's restore query labels every returned row "restored", including
+  // orders still awaiting payment. Keep the raw status for batch matching,
+  // but use the underlying purchase state for entitlement and checkout.
+  PurchaseStatus _status(PurchaseDetails details) {
+    if (details is GooglePlayPurchaseDetails &&
+        details.status == PurchaseStatus.restored) {
+      return switch (details.billingClientPurchase.purchaseState) {
+        PurchaseStateWrapper.pending => PurchaseStatus.pending,
+        PurchaseStateWrapper.purchased => PurchaseStatus.restored,
+        _ => PurchaseStatus.error,
+      };
+    }
+    return details.status;
+  }
+
+  List<PurchaseDetails> _owned(List<PurchaseDetails> batch) =>
+      batch.where((details) {
+        final status = _status(details);
+        return kSubscriptionProductIds.contains(details.productID) &&
+            (status == PurchaseStatus.purchased ||
+                status == PurchaseStatus.restored);
+      }).toList();
 
   Future<void> _onPurchases(List<PurchaseDetails> batch) async {
+    // A cancellation listener may start a fresh ownership check. Its
+    // waiter cannot be satisfied by the event that started that check.
+    final waiter = _batchWaiter;
     for (final details in batch) {
       final configured = kSubscriptionProductIds.contains(details.productID);
+      final status = _status(details);
+      // Play can cancel or reject a checkout without creating any order.
+      // Only resolve the active request, never a persisted pending purchase.
+      final noOrder =
+          _isAndroid &&
+          batch.length == 1 &&
+          details.productID.isEmpty &&
+          (status == PurchaseStatus.canceled || status == PurchaseStatus.error);
       final forPurchase =
-          _purchaseWaiter != null && details.productID == _purchaseProductId;
+          _purchaseWaiter != null &&
+          (details.productID == _purchaseProductId || noOrder);
       SubscriptionOutcome? outcome;
 
-      switch (details.status) {
+      switch (status) {
         case PurchaseStatus.pending:
           if (configured) {
             _updates.add(
@@ -364,6 +400,9 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
             outcome = const SubscriptionOutcome(SubscriptionOutcomeKind.success);
           }
         case PurchaseStatus.canceled:
+          if (configured) {
+            _updates.add(GatewayUpdate.cancelled(details.productID));
+          }
           if (forPurchase) {
             outcome = const SubscriptionOutcome(
               SubscriptionOutcomeKind.cancelled,
@@ -377,9 +416,12 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
 
       // Completing also acknowledges Android purchases; an unacknowledged
       // Android purchase is refunded by Google after a few days.
-      if (details.pendingCompletePurchase) {
+      if (details.pendingCompletePurchase &&
+          (details is! GooglePlayPurchaseDetails ||
+              details.billingClientPurchase.purchaseState ==
+                  PurchaseStateWrapper.purchased)) {
         try {
-          await InAppPurchase.instance.completePurchase(details);
+          await _iap.completePurchase(details);
         } catch (_) {
           debugPrint('Could not complete a store purchase.');
         }
@@ -390,8 +432,11 @@ class StoreSubscriptionGateway implements SubscriptionGateway {
       }
     }
 
-    final waiter = _batchWaiter;
-    if (waiter != null && !waiter.isCompleted) waiter.complete(batch);
+    if (waiter != null &&
+        !waiter.isCompleted &&
+        (batch.isEmpty || batch.any((d) => d.status == PurchaseStatus.restored))) {
+      waiter.complete(batch);
+    }
   }
 
   SubscriptionFailureKind _kindOf(IAPError? error) {

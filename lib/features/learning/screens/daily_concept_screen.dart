@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:ayre_scanner/core/device/device_info.dart';
 import 'package:ayre_scanner/features/learning/daily_concepts.dart';
+import 'package:ayre_scanner/features/learning/lessons/worked_example.dart';
 import 'package:ayre_scanner/features/learning/illustrations/learn_art.dart';
 import 'package:ayre_scanner/features/learning/labs/lab_widgets.dart';
 import 'package:ayre_scanner/features/learning/library/learning_library.dart';
@@ -174,7 +176,7 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
     final cards = lesson.questions.length;
     void readLesson() => openLesson(context, lesson, resume: !done);
     return LearnPage(
-      title: widget.day == null ? 'Today’s concept' : 'Archive',
+      title: widget.day == null ? 'Today’s concept' : localDate,
       actions: [
         IconButton(
           tooltip: 'About daily concepts',
@@ -203,7 +205,9 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
             children: [
               Expanded(
                 child: AyreText(
-                  '$localDate · ${lesson.subject.title}',
+                  widget.day == null
+                      ? '$localDate · ${lesson.subject.title}'
+                      : 'Archive · ${lesson.subject.title}',
                   style: c.kicker.copyWith(
                     color: c.chapterInk(lesson.subject.id),
                   ),
@@ -237,16 +241,35 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
           ],
           if (example != null) ...[
             const SizedBox(height: 16),
-            LearnCanvas(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Worked example', style: c.kicker),
-                  const SizedBox(height: 6),
-                  AyreText(example, style: c.reading),
-                ],
+            // Reuse the lesson’s actual ledgers and paths. A revised lesson
+            // must continue to use its own published figures.
+            if (lesson.usesGuide &&
+                (lesson.key == 'cost_drag' ||
+                    lesson.key == 'candlesticks')) ...[
+              LearnCanvas(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Worked example', style: c.kicker),
+                    WorkedExample(
+                      study: lesson.guide!.study,
+                      topic: lesson.key,
+                      embedded: true,
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ] else
+              LearnCanvas(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Worked example', style: c.kicker),
+                    const SizedBox(height: 6),
+                    AyreText(example, style: c.reading),
+                  ],
+                ),
+              ),
           ],
           if (summary != headline &&
               summary != example &&
@@ -258,35 +281,42 @@ class _DailyConceptScreenState extends State<DailyConceptScreen>
             ),
           ],
           const SizedBox(height: 12),
-          LearnRow(
-            title: done
-                ? 'Review lesson'
-                : step > 0
-                ? 'Resume lesson'
-                : 'Start lesson',
-            subtitle: [
-              if (!done && step > 0) 'Step $step of ${lesson.pages.length}',
-              if (lesson.number case final number?) 'Lesson $number',
-              '${lesson.minutes} min',
-            ].join(' · '),
-            leading: AyreIcon(AyreGlyph.learn, color: c.forest),
-            onTap: readLesson,
+          LearnMenu(
+            children: [
+              LearnRow(
+                divider: false,
+                title: done
+                    ? 'Review lesson'
+                    : step > 0
+                    ? 'Resume lesson'
+                    : 'Start lesson',
+                subtitle: [
+                  if (!done && step > 0) 'Step $step of ${lesson.pages.length}',
+                  if (lesson.number case final number?) 'Lesson $number',
+                  '${lesson.minutes} min',
+                ].join(' · '),
+                leading: const LearnSymbolTile(AyreGlyph.learn),
+                onTap: readLesson,
+              ),
+              if (cards > 0)
+                LearnRow(
+                  divider: false,
+                  title: 'Practise this lesson',
+                  subtitle: '$cards ${cards == 1 ? 'flashcard' : 'flashcards'}',
+                  leading: const LearnSymbolTile(AyreGlyph.refresh),
+                  onTap: () =>
+                      showLearnPage(context, PracticeScreen(topic: lesson.key)),
+                ),
+              if (widget.day == null)
+                LearnRow(
+                  divider: false,
+                  leading: const LearnSymbolTile(AyreGlyph.history),
+                  title: 'Archive',
+                  subtitle: 'Revisit earlier questions',
+                  onTap: () => showLearnPage(context, _Archive(today: _today)),
+                ),
+            ],
           ),
-          if (cards > 0)
-            LearnRow(
-              title: 'Practise this lesson',
-              subtitle: '$cards ${cards == 1 ? 'flashcard' : 'flashcards'}',
-              leading: AyreIcon(AyreGlyph.refresh, color: c.forest),
-              onTap: () =>
-                  showLearnPage(context, PracticeScreen(topic: lesson.key)),
-            ),
-          if (widget.day == null)
-            LearnRow(
-              leading: AyreIcon(AyreGlyph.history, color: c.forest),
-              title: 'Archive',
-              subtitle: 'Revisit earlier questions',
-              onTap: () => showLearnPage(context, _Archive(today: _today)),
-            ),
           const SizedBox(height: 18),
           Text(_aboutExamples, style: c.meta),
         ],
@@ -428,6 +458,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
   bool _busy = false;
   bool _cancelling = false;
   bool _failed = false;
+  TimeOfDay? _attempted;
   int _request = 0;
   String? _message;
 
@@ -460,6 +491,24 @@ class _ReminderSheetState extends State<_ReminderSheet>
     }
   }
 
+  Future<void> _settings() async {
+    try {
+      if (await DeviceInfo.channel.invokeMethod<bool>(
+            'openNotificationSettings',
+          ) ==
+          true) {
+        return;
+      }
+    } catch (_) {
+      // Some devices restrict access to system settings.
+    }
+    if (mounted) {
+      setState(
+        () => _message = 'Open your phone’s Settings to manage notifications, then retry saving.',
+      );
+    }
+  }
+
   Future<void> _chooseTime() async {
     final time = await showTimePicker(
       context: context,
@@ -475,6 +524,7 @@ class _ReminderSheetState extends State<_ReminderSheet>
     setState(() {
       _busy = true;
       _cancelling = time == null;
+      _attempted = time;
       _message = null;
     });
     final saved = time == null
@@ -517,13 +567,15 @@ class _ReminderSheetState extends State<_ReminderSheet>
             onPressed: _busy || _loading ? null : _chooseTime,
             busy: _busy && !_cancelling,
           ),
-          if (time != null)
+          if (time != null) ...[
+            const SizedBox(height: AppSpace.s8),
             AyreButton(
               label: 'Turn off reminder',
               kind: AyreButtonKind.outline,
               busy: _busy && _cancelling,
               onPressed: _busy ? null : () => _save(null),
             ),
+          ],
           if (_message case final message?) ...[
             const SizedBox(height: 8),
             Semantics(
@@ -533,6 +585,21 @@ class _ReminderSheetState extends State<_ReminderSheet>
                 style: _failed ? c.meta.copyWith(color: c.loss) : c.meta,
               ),
             ),
+            if (_failed)
+              Wrap(
+                spacing: AppSpace.s8,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : () => _save(_attempted),
+                    child: const Text('Retry'),
+                  ),
+                  if (!_cancelling)
+                    TextButton(
+                      onPressed: _busy ? null : _settings,
+                      child: const Text('Open device settings'),
+                    ),
+                ],
+              ),
           ],
         ],
       ),

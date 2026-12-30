@@ -4,6 +4,7 @@ import 'package:ayre_scanner/core/lifecycle/app_lifecycle.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
 import 'package:ayre_scanner/data/market/market_models.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart';
+import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
 import 'package:ayre_scanner/shared/layout/ayre_tab_scroll.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
@@ -77,7 +78,11 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
 
   Future<void> _load({bool forceRefresh = false}) async {
     final request = ++_request;
-    if (!_loading && (_result?.isFailed == true || _result?.stale == true)) {
+    if (!_loading &&
+        (_result?.isFailed == true ||
+            _result?.stale == true ||
+            _result?.isEmpty == true ||
+            _result?.value?.isEmpty == true)) {
       setState(() => _loading = true);
     }
     final source = _result != null
@@ -110,6 +115,7 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
         controller: widget.scrollController,
         onRefresh: _refresh,
         stale: result!.stale,
+        checkedAt: result.checkedAt,
         checking: _loading,
       );
     }
@@ -125,19 +131,26 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
           : const WeeklyReportMast(),
       children: [
         const SizedBox(height: AppSpace.s13),
-        if (result == null)
+        if (result == null || (_loading && result.stale))
           const WeeklyReportSkeleton()
-        else if (result.isFailed)
+        else if (result.isFailed || result.stale)
           StatePanel.failed(
+            primaryAction: true,
             headline: 'Weekly report didn’t load',
             message: 'Pull down or try again in a moment.',
             onRetry: _refresh,
             retrying: _loading,
           )
         else
-          const StatePanel.empty(
+          StatePanel.empty(
+            primaryAction: true,
             headline: 'No weekly reports yet',
-            message: 'Pull down to check again once a report is published.',
+            glyph: AyreGlyph.report,
+            message: 'The first report will appear here when it’s published. '
+                'Pull down to check again.',
+            onRetry: _refresh,
+            retryLabel: 'Refresh',
+            retrying: _loading,
           ),
       ],
     );

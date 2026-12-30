@@ -88,6 +88,7 @@ class NotificationLog extends ChangeNotifier {
   DateTime? _lastSeen;
 
   List<Notice> get entries => _entries;
+  DateTime? get lastSeen => _lastSeen;
 
   /// Drives the bell's "new" dot.
   bool get hasUnread =>
@@ -229,7 +230,7 @@ class NotificationLog extends ChangeNotifier {
   }
 
   Future<void> markAllSeen() async {
-    if (_entries.isEmpty) return;
+    if (!hasUnread) return;
     final seen = _entries.first.at;
     _lastSeen = seen;
     notifyListeners();

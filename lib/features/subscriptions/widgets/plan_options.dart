@@ -61,7 +61,7 @@ class PlanOptions extends StatelessWidget {
             if (sharedTrial != null)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: t.accentSoft,
+                  color: t.highlightSoft,
                   borderRadius: BorderRadius.circular(AppRadius.control),
                 ),
                 child: Padding(
@@ -69,7 +69,10 @@ class PlanOptions extends StatelessWidget {
                     horizontal: AppSpace.sm,
                     vertical: AppSpace.xxs,
                   ),
-                  child: AyreText(sharedTrial, style: AppTypo.fieldLabel(t)),
+                  child: AyreText(
+                    sharedTrial,
+                    style: AppTypo.fieldLabel(t, color: t.highlightText),
+                  ),
                 ),
               ),
           ],
@@ -85,6 +88,7 @@ class PlanOptions extends StatelessWidget {
         ],
         const SizedBox(height: AppSpace.sm),
         PlanPriceRows(
+          choices: true,
           children: [
             for (final plan in plans)
               _PlanOption(
@@ -92,7 +96,9 @@ class PlanOptions extends StatelessWidget {
                 selected: identical(plan, selected),
                 showTrial: sharedTrial == null,
                 showRenewal: !allRenew,
-                showTitle: plans.any((p) => p != plan && p.period == plan.period),
+                showTitle: plans.any(
+                  (p) => p != plan && p.period == plan.period,
+                ),
                 saving: savingsVsMonthly(plan, baseline),
                 onTap: onSelect == null
                     ? null
@@ -112,14 +118,37 @@ class PlanOptions extends StatelessWidget {
 
 /// The loading state, list prices and real offers use the same geometry.
 class PlanPriceRows extends StatelessWidget {
-  const PlanPriceRows({super.key, required this.children, this.compact = false});
+  const PlanPriceRows({
+    super.key,
+    required this.children,
+    this.compact = false,
+    this.choices = false,
+  });
 
   final List<Widget> children;
+  final bool choices;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    if (choices) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0)
+              SizedBox(height: compact ? AppSpace.s8 : AppSpace.sm),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: compact ? 60 : RecommendationStyle.rowHeight,
+              ),
+              child: child,
+            ),
+          ],
+        ],
+      );
+    }
     return ClipRRect(
       borderRadius: RecommendationStyle.rowsRadius,
       child: ColoredBox(
@@ -198,12 +227,19 @@ class PlanChoiceRow extends StatelessWidget {
       onTap: onTap,
       label: semanticsLabel,
       excludeSemantics: true,
-      child: ColoredBox(
-        color: checked ? t.mast.fill : t.accentSoft,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: checked ? t.accentSoft : t.surface,
+          borderRadius: AppShape.card,
+          border: Border.all(
+            color: checked ? t.accent : t.hairline,
+            width: checked ? 2 : 1,
+          ),
+        ),
         child: PressableScale(
           onTap: onTap,
-          borderRadius: 0,
-          focusColor: checked ? t.mast.ink : t.accentInk,
+          borderRadius: AppRadius.control,
+          focusColor: t.accentInk,
           insetFocusRing: true,
           scale: 1,
           child: _content(context, enabled: onTap != null),
@@ -216,8 +252,8 @@ class PlanChoiceRow extends StatelessWidget {
     final t = context.tokens;
     final style = RecommendationStyle(t);
     final chosen = selected == true;
-    final ink = chosen ? t.mast.ink : t.textPrimary;
-    final muted = chosen ? t.mast.muted : t.foregroundMuted;
+    final ink = chosen ? t.accentInk : t.textPrimary;
+    final muted = t.foregroundMuted;
     final labelStyle = style.rowLabel.copyWith(
       color: enabled || chosen ? ink : muted,
     );
@@ -236,8 +272,8 @@ class PlanChoiceRow extends StatelessWidget {
                 width: 22,
                 height: 22,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
-                child: AyreIcon(AyreGlyph.check, size: 16, color: t.mast.fill),
+                decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                child: AyreIcon(AyreGlyph.check, size: 16, color: t.onAccent),
               )
             else
               AyreSelectionMark(
@@ -295,10 +331,7 @@ class PlanChoiceRow extends StatelessWidget {
                       if (saving case final benefit?)
                         AyreText(
                           benefit,
-                          style: AppTypo.fieldLabel(
-                            t,
-                            color: chosen ? ink : t.accentInk,
-                          ),
+                          style: AppTypo.fieldLabel(t, color: t.positiveText),
                         ),
                     ],
                   ),
@@ -358,6 +391,14 @@ class _PlanOption extends StatelessWidget {
     return PlanChoiceRow(
       title: title,
       price: plan.price,
+      detail: plan.billingCycles != null
+          ? null
+          : switch (calendarTerm) {
+              PlanTerm.monthly => 'Billed monthly',
+              PlanTerm.quarterly => 'Billed quarterly',
+              PlanTerm.yearly => 'Billed annually',
+              null => null,
+            },
       selected: selected,
       onTap: onTap,
       saving: benefit,
@@ -393,6 +434,46 @@ class PlanPriceReference extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Semantics(
+          liveRegion: true,
+          child: AyreCard(
+            color: t.neutralSoft,
+            radius: AppRadius.control,
+            padding: const EdgeInsets.all(AppSpace.s13),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AyreIcon(AyreGlyph.about, color: t.neutralText),
+                const SizedBox(width: AppSpace.s8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!checking) ...[
+                        Text(
+                          'Store prices unavailable',
+                          style: AppTypo.bodyStrong(t, color: t.neutralText),
+                        ),
+                        const SizedBox(height: AppSpace.xxs),
+                      ],
+                      Text(message, style: AppTypo.body(t, color: t.neutralText)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (onRetry != null || checking) ...[
+          const SizedBox(height: AppSpace.sm),
+          AyreButton(
+            label: 'Check store again',
+            glyph: AyreGlyph.refresh,
+            onPressed: onRetry,
+            busy: checking,
+          ),
+        ],
+        const SizedBox(height: AppSpace.sectionGap),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -401,7 +482,10 @@ class PlanPriceReference extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text('India list prices', style: AppTypo.sectionHeading(t)),
+              child: Text(
+                'India list prices',
+                style: AppTypo.sectionHeading(t),
+              ),
             ),
             Text(
               'Reference only',
@@ -420,18 +504,6 @@ class PlanPriceReference extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.sm),
-        Semantics(
-          liveRegion: true,
-          child: Text(message, style: AppTypo.body(t, color: t.foregroundMuted)),
-        ),
-        if (onRetry != null || checking) ...[
-          const SizedBox(height: AppSpace.sm),
-          AyreButton(
-            label: 'Check store again',
-            onPressed: onRetry,
-            busy: checking,
-          ),
-        ],
       ],
     );
   }

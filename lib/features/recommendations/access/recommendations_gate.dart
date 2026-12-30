@@ -27,6 +27,7 @@ class RecommendationsGate extends StatelessWidget {
     required this.marketData,
     this.active = true,
     this.controller,
+    this.onlySignalKey,
     this.forceColumns,
     this.sliverWrap,
     this.onOpenReports,
@@ -35,6 +36,7 @@ class RecommendationsGate extends StatelessWidget {
   final MarketDataService marketData;
   final bool active;
   final SignalsSectionController? controller;
+  final String? onlySignalKey;
   final int? forceColumns;
   final Widget Function(Widget)? sliverWrap;
 
@@ -54,8 +56,10 @@ class RecommendationsGate extends StatelessWidget {
           marketData: marketData,
           active: active,
           controller: controller,
+          onlySignalKey: onlySignalKey,
           forceColumns: forceColumns,
           sliverWrap: wrap,
+          onOpenReports: onOpenReports,
         ),
         RecommendationAccessState.resolving => box(
           Column(

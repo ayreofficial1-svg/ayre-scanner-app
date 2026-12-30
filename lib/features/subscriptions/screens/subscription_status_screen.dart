@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:ayre_scanner/features/profile/support_screen.dart';
 import 'package:ayre_scanner/features/subscriptions/models/subscription_models.dart';
+import 'package:ayre_scanner/features/subscriptions/screens/paywall_screen.dart';
 import 'package:ayre_scanner/features/subscriptions/subscription_config.dart';
 import 'package:ayre_scanner/features/subscriptions/subscription_service.dart';
 import 'package:ayre_scanner/features/subscriptions/widgets/paywall_widgets.dart';
@@ -13,6 +15,20 @@ import 'package:ayre_scanner/shared/formatting/figure.dart'
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
+
+Future<bool> openSubscriptionManagement() async {
+  final url = defaultTargetPlatform == TargetPlatform.iOS
+      ? kIosManageSubscriptionsUrl
+      : kAndroidManageSubscriptionsUrl;
+  try {
+    return await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (_) {
+    return false;
+  }
+}
 
 /// What a subscriber sees: the status, the plan, a link to manage it in the
 /// store, and Restore purchases.
@@ -33,17 +49,19 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
   String? _restoreMessage;
   bool _restoreFailed = false;
   String? _manageError;
+  bool _restored = false;
+  late final bool _openedPending;
 
   @override
   void initState() {
     super.initState();
+    _openedPending = _service.entitlement == EntitlementState.pending;
     // Plans are only needed to turn the product ID into the store's plan name.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           _service.plans.isEmpty &&
           !_service.busy &&
-          (!widget.restoreFirst ||
-              _service.entitlement == EntitlementState.active)) {
+          _service.entitlement == EntitlementState.active) {
         _service.loadPlans();
       }
     });
@@ -80,27 +98,9 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
     }
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-        snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-      );
-  }
-
   Future<void> _manage() async {
     setState(() => _manageError = null);
-    final url = defaultTargetPlatform == TargetPlatform.iOS
-        ? kIosManageSubscriptionsUrl
-        : kAndroidManageSubscriptionsUrl;
-    try {
-      if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
-        return;
-      }
-    } catch (_) {
-      // The device may not be able to open the store page.
-    }
+    if (await openSubscriptionManagement()) return;
     if (mounted) {
       setState(
         () => _manageError =
@@ -127,7 +127,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
     final message = restoreOutcomeMessage(outcome);
     if (message == null) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
-      _toast(message);
+      setState(() => _restored = true);
       if (_service.plans.isEmpty && !_service.busy) await _service.loadPlans();
     } else {
       setState(() {
@@ -149,6 +149,8 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
             ? _service.expiresAt?.toLocal()
             : null;
         final restoring = _service.operation == SubscriptionOperation.restoring;
+        final active = entitlement == EntitlementState.active;
+        final success = active && (_restored || _openedPending);
         final restoreRow = SettingRow(
           glyph: AyreGlyph.refresh,
           title: _restoreFailed ? 'Retry restore' : 'Restore purchases',
@@ -160,14 +162,24 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
           enabled: !_service.busy && !_checking,
           onTap: _service.busy || _checking ? null : _restore,
         );
-        final retry =
-            _service.statusUnconfirmed ||
-            entitlement == EntitlementState.pending;
+        final pending = entitlement == EntitlementState.pending;
+        final retry = _service.statusUnconfirmed || pending;
+        final storeUnavailable = _service.statusUnconfirmed &&
+            _service.lastFailure?.kind == SubscriptionFailureKind.storeUnavailable;
+        final (heading, glyph) = switch (entitlement) {
+          _ when _checking => ('Checking…', AyreGlyph.refresh),
+          EntitlementState.active => ('Subscription active', AyreGlyph.check),
+          EntitlementState.pending => ('Purchase pending', AyreGlyph.delayed),
+          _ when storeUnavailable => ('Store unavailable', AyreGlyph.disconnected),
+          _ when retry => ('Status unconfirmed', AyreGlyph.about),
+          _ => ('Not subscribed', AyreGlyph.report),
+        };
+        final needsAttention = retry && !_checking;
         return AyrePageScaffold(
           title: widget.restoreFirst ? 'Restore purchases' : 'Subscription',
           children: [
             if (widget.restoreFirst) ...[
-              RowGroup(children: [restoreRow]),
+              RowGroup.account(children: [restoreRow]),
               const SizedBox(height: AppSpace.sectionGap),
             ],
             AyreCard(
@@ -176,44 +188,69 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_checking)
-                    const AyreChip(label: 'Checking…', tone: ChipTone.attention)
-                  else
-                    switch (entitlement) {
-                      EntitlementState.active => const AyreChip(
-                        label: 'Active',
-                        tone: ChipTone.brand,
-                        dot: true,
+                  Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: needsAttention ? t.neutralSoft : t.accentSoft,
+                          borderRadius: AppShape.field,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpace.sm),
+                          child: AyreIcon(
+                            glyph,
+                            color: needsAttention ? t.neutralText : t.accentInk,
+                          ),
+                        ),
                       ),
-                      EntitlementState.pending => const AyreChip(
-                        label: 'Purchase pending',
-                        tone: ChipTone.attention,
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          liveRegion: true,
+                          child: Text(heading, style: AppTypo.sectionTitle(t)),
+                        ),
                       ),
-                      EntitlementState.unknown => const AyreChip(
-                        label: 'Checking…',
-                        tone: ChipTone.attention,
-                      ),
-                      EntitlementState.inactive => AyreChip(
-                        label: _service.statusUnconfirmed
-                            ? 'Status unconfirmed'
-                            : 'Not subscribed',
-                        tone: _service.statusUnconfirmed
-                            ? ChipTone.attention
-                            : ChipTone.neutral,
-                      ),
-                    },
+                    ],
+                  ),
                   if (retry && _checkMessage != null) ...[
                     const SizedBox(height: AppSpace.xs),
                     Semantics(
                       liveRegion: true,
                       child: Text(_checkMessage!, style: AppTypo.body(t)),
                     ),
-                  ] else if (entitlement == EntitlementState.pending &&
-                      !_checking) ...[
+                  ] else if (pending && !_checking) ...[
                     const SizedBox(height: AppSpace.xs),
                     Text(
-                      'Your store is still approving this purchase.',
+                      'Your picks will appear on Home when the store confirms your purchase. '
+                      'You can close this page while you wait.',
                       style: AppTypo.body(t, color: t.foregroundMuted),
+                    ),
+                  ],
+                  if (!_checking &&
+                      !active &&
+                      !pending &&
+                      (_checkMessage == null || !retry)) ...[
+                    const SizedBox(height: AppSpace.s8),
+                    Text(
+                      storeUnavailable
+                          ? 'The store didn’t respond. Check again before choosing another plan.'
+                          : retry
+                          ? 'If you already paid, restore your purchase before choosing another plan.'
+                          : 'Weekly reports and Learn are free. A plan adds current picks and alerts.',
+                      style: AppTypo.body(t, color: t.foregroundMuted),
+                    ),
+                  ],
+                  if (active && !_checking) ...[
+                    const SizedBox(height: AppSpace.s8),
+                    Semantics(
+                      liveRegion: success,
+                      child: Text(
+                        _restored
+                            ? '$subscriptionRestoredMessage. You have access to current picks and alerts.'
+                            : 'You have access to current stock picks and recommendation alerts.',
+                        style: AppTypo.body(t, color: t.foregroundMuted),
+                      ),
                     ),
                   ],
                   if (planName != null) ...[
@@ -231,18 +268,31 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                       style: AppTypo.hint(t),
                     ),
                   ],
-                  if (retry)
-                    PaywallTextAction(
-                      label: 'Check status',
+                  if (retry) ...[
+                    const SizedBox(height: AppSpace.s13),
+                    AyreButton(
+                      label: storeUnavailable ? 'Check store again' : 'Check status',
+                      glyph: AyreGlyph.refresh,
                       busy: _checking,
-                      onTap: _service.busy || _checking ? null : _check,
+                      onPressed: _service.busy || _checking ? null : _check,
                     ),
+                  ],
+                  if (entitlement == EntitlementState.inactive && !retry) ...[
+                    const SizedBox(height: AppSpace.s13),
+                    AyreButton(
+                      label: 'View plans',
+                      onPressed: _service.busy || _checking
+                          ? null
+                          : () => PaywallScreen.open(context),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: AppSpace.sectionGap),
-            RowGroup(
+            RowGroup.account(
               children: [
+                if (!widget.restoreFirst && !active) restoreRow,
                 SettingRow(
                   glyph: AyreGlyph.sliders,
                   title: 'Manage subscription',
@@ -251,9 +301,34 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                   error: _manageError,
                   onTap: _manage,
                 ),
-                if (!widget.restoreFirst) restoreRow,
+                if (!widget.restoreFirst && active) restoreRow,
+                SettingRow(
+                  glyph: AyreGlyph.support,
+                  title: 'Help and support',
+                  subtitle: 'Get help with a purchase or restore.',
+                  onTap: () => Navigator.of(context).push(
+                    terminalRoute<void>(builder: (_) => const SupportScreen()),
+                  ),
+                ),
               ],
             ),
+            if (entitlement == EntitlementState.inactive && retry) ...[
+              const SizedBox(height: AppSpace.sectionGap),
+              AyreButton(
+                label: 'View plans',
+                kind: AyreButtonKind.outline,
+                onPressed: _service.busy || _checking
+                    ? null
+                    : () => PaywallScreen.open(context),
+              ),
+            ] else if (success || retry) ...[
+              const SizedBox(height: AppSpace.sectionGap),
+              AyreButton(
+                label: success ? 'Done' : 'Close',
+                kind: success ? AyreButtonKind.primary : AyreButtonKind.outline,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
           ],
         );
       },

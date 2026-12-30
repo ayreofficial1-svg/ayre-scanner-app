@@ -14,24 +14,29 @@ import 'market_models.dart';
 /// its ready / empty / failed / stale treatments without knowing anything about
 /// the transport.
 class DataResult<T> {
-  const DataResult.ready(this.value, {this.stale = false, this.etag})
+  const DataResult.ready(this.value, {this.stale = false, this.etag, this.checkedAt})
     : failure = null,
       isEmpty = false;
 
   const DataResult.empty({this.stale = false})
-    : etag = null,
+    : checkedAt = null,
+      etag = null,
       value = null,
       failure = null,
       isEmpty = true;
 
   const DataResult.failed(this.failure)
-    : etag = null,
+    : checkedAt = null,
+      etag = null,
       value = null,
       stale = false,
       isEmpty = false;
 
   final T? value;
   final String? etag;
+
+  /// Last successful validation. Older saved copies may have no timestamp.
+  final DateTime? checkedAt;
   final DataFailure? failure;
 
   /// Older than the feed's normal cadence. Last-known values stay visible and
@@ -54,7 +59,11 @@ class DataResult<T> {
   DataResult<T> keepingLastGood(DataResult<T>? previous) {
     if (!isFailed || invalidatesCache) return this;
     if (previous == null || !previous.isReady) return this;
-    return DataResult<T>.ready(previous.value, stale: true);
+    return DataResult<T>.ready(
+      previous.value,
+      stale: true,
+      checkedAt: previous.checkedAt,
+    );
   }
 
   DataPhaseSnapshot get phase {
@@ -95,7 +104,11 @@ extension SavedPreview on MarketDataService {
     final source = this;
     if (source is! PreviewSource) return source;
     return (source as PreviewSource).previewing((value) {
-      if (value is T) receive(DataResult<T>.ready(value, stale: true));
+      if (value is DataResult<T>) {
+        receive(value);
+      } else if (value is T) {
+        receive(DataResult<T>.ready(value, stale: true));
+      }
     });
   }
 }

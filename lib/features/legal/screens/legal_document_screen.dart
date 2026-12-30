@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 
 import 'package:ayre_scanner/features/legal/legal_config.dart';
 import 'package:ayre_scanner/features/legal/legal_content.dart';
@@ -14,24 +15,172 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 /// Terms, Privacy Policy, Risk Disclosure, MITC, Investor Charter and the
 /// disclosures block all use this one renderer, so the text lives in
 /// `lib/features/legal/legal_content.dart` and the layout lives here.
-class LegalDocumentScreen extends StatelessWidget {
-  const LegalDocumentScreen({super.key, required this.document, this.footer});
+class LegalDocumentScreen extends StatefulWidget {
+  const LegalDocumentScreen({
+    super.key,
+    required this.document,
+    this.title,
+    this.preambleTitle,
+    this.preamble,
+    this.footer,
+  });
 
   final LegalDocument document;
-
-  /// Optional widgets shown after the last section.
+  final String? title;
+  final String? preambleTitle;
+  final List<Widget>? preamble;
   final List<Widget>? footer;
 
   @override
+  State<LegalDocumentScreen> createState() => _LegalDocumentScreenState();
+}
+
+class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
+  final _body = GlobalKey<_LegalDocumentBodyState>();
+  final _preamble = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    return AyrePageScaffold(
-      title: document.title,
-      children: [
-        LegalDocumentBody(document: document),
-        ...?footer,
-      ],
+    final t = context.tokens;
+    final gutter = AppSpace.gutterOf(context);
+    final title = widget.title ?? widget.document.title;
+    final brief = switch (title) {
+      'Research Analyst information' => 'Analyst',
+      'Most Important Terms and Conditions' => 'MITC',
+      'Investor Charter' => 'Charter',
+      _ => title.split(' ').first,
+    };
+    final titleStyle = AppTypo.sectionTitle(t);
+    final linkStyle = AppTypo.rowLabel(t, color: t.link);
+    return Scaffold(
+      backgroundColor: t.background,
+      body: SafeArea(
+        top: false,
+        child: ContentWidth(
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              // Leave the full title in the reading area when it would
+              // crowd the pinned section picker.
+              final titleSpace =
+                  bounds.maxWidth -
+                  2 * gutter -
+                  AppSpace.minTarget -
+                  2 * AppSpace.xs -
+                  singleLineTextWidth(context, 'Contents', linkStyle) -
+                  32;
+              final compact =
+                  singleLineTextWidth(context, title, titleStyle) > titleSpace;
+              final narrow =
+                  singleLineTextWidth(context, brief, titleStyle) > titleSpace;
+              return Column(
+                children: [
+                  AyrePageHeader(
+                    title: compact ? brief : title,
+                    trailing: narrow && titleSpace < 0
+                        ? IconButton(
+                            tooltip: 'Contents',
+                            onPressed: _jump,
+                            icon: AyreIcon(AyreGlyph.document, color: t.link),
+                          )
+                        : narrow
+                        ? TextButton(
+                            onPressed: _jump,
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size.square(
+                                AppSpace.minTarget,
+                              ),
+                            ),
+                            child: Text('Contents', style: linkStyle),
+                          )
+                        : TextButton.icon(
+                            onPressed: _jump,
+                            style: TextButton.styleFrom(
+                              foregroundColor: t.link,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size.square(
+                                AppSpace.minTarget,
+                              ),
+                            ),
+                            icon: AyreIcon(
+                              AyreGlyph.document,
+                              size: 18,
+                              color: t.link,
+                            ),
+                            label: Text('Contents', style: linkStyle),
+                          ),
+                  ),
+                  const HairlineDivider(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        gutter,
+                        AppSpace.s13,
+                        gutter,
+                        AppSpace.s21,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (compact) ...[
+                            Semantics(
+                              header: true,
+                              child: Text(title, style: titleStyle),
+                            ),
+                            const SizedBox(height: AppSpace.s13),
+                          ],
+                          if (widget.preambleTitle case final text?)
+                            _DocumentTarget(
+                              anchor: _preamble,
+                              child: SectionLabel(label: text, eyebrow: true),
+                            ),
+                          ...?widget.preamble,
+                          LegalDocumentBody(
+                            key: _body,
+                            document: widget.document,
+                          ),
+                          ...?widget.footer,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
+
+  void _jump() => _body.currentState?._jump({
+    _preamble: ?widget.preambleTitle,
+  });
+}
+
+/// Contents moves both reading focus and the keyboard's next tab location.
+/// Headings are not extra stops while tabbing through a document normally.
+class _DocumentTarget extends StatelessWidget {
+  const _DocumentTarget({
+    required this.anchor,
+    required this.child,
+    this.heading = true,
+  });
+
+  final GlobalKey anchor;
+  final Widget child;
+  final bool heading;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    skipTraversal: true,
+    child: Semantics(
+      key: anchor,
+      container: true,
+      header: heading,
+      child: child,
+    ),
+  );
 }
 
 /// The scrollable content of a [LegalDocument], reusable inside other screens.
@@ -51,30 +200,104 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
   GlobalKey _anchor(int section, [int rule = -1]) =>
       _anchors.putIfAbsent((section, rule), () => GlobalKey());
 
+  // Navigation labels only. The published clauses remain verbatim below.
+  static const _clauseTopics = [
+    'Research services and consent',
+    'Fees',
+    'Advance payments',
+    'Payment methods',
+    'Disclosures',
+    'Assured returns',
+    'Limits on guarantees',
+    'Investment risks',
+    'Registration',
+    'Grievances',
+    'Contact details',
+    'Account credentials',
+  ];
+
   // Named sections in policies and individual numbered rules in the MITC.
   Map<GlobalKey, String> _contents() => {
+    _anchor(-1): document.summary != null
+        ? 'In short'
+        : document.intro != null
+        ? 'Introduction'
+        : document.title,
     for (final (i, section) in document.sections.indexed)
       if (section.heading != null)
         _anchor(i): section.heading!
       else
         for (final (j, rule) in section.bullets.indexed)
-          _anchor(i, j): textPreview(rule, words: 9),
+          _anchor(
+            i,
+            j,
+          ): identical(document, kMitcDocument) && j < _clauseTopics.length
+              ? '${j + 1}. ${_clauseTopics[j]}'
+              : textPreview(rule, words: 9),
   };
 
-  Future<void> _jump(Map<GlobalKey, String> contents) async {
+  Future<void> _jump(Map<GlobalKey, String> preamble) async {
+    final contents = {...preamble, ..._contents()};
     final key = await showAyreSheet<GlobalKey>(
       context: context,
+      useRootNavigator: true,
       builder: (sheetContext) => AyreSheet(
-        title: 'Jump to section',
-        padding: EdgeInsets.zero,
         child: Column(
           children: [
-            for (final entry in contents.entries)
-              SettingRow(
-                glyph: AyreGlyph.document,
-                title: entry.value,
-                onTap: () => Navigator.of(sheetContext).pop(entry.key),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Jump to section',
+                      style: AppTypo.sectionTitle(sheetContext.tokens),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(sheetContext).closeButtonTooltip,
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  icon: AyreIcon(
+                    AyreGlyph.close,
+                    color: sheetContext.tokens.foregroundMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s8),
+            RowGroup.account(
+              children: [
+                for (final entry in contents.entries)
+                  TextButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(entry.key),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.square(AppSpace.minTarget),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.md,
+                        vertical: AppSpace.sm,
+                      ),
+                      shape: const RoundedRectangleBorder(),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.value,
+                            style: AppTypo.rowLabel(sheetContext.tokens),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s8),
+                        AyreIcon(
+                          AyreGlyph.forward,
+                          size: 17,
+                          color: sheetContext.tokens.foregroundMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -90,12 +313,19 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
           ? Duration.zero
           : AppMotion.pageTransition,
     );
+    await WidgetsBinding.instance.endOfFrame;
+    if (!destination.mounted || ModalRoute.isCurrentOf(destination) != true) {
+      return;
+    }
+    Focus.maybeOf(destination, createDependency: false)?.requestFocus();
+    destination.findRenderObject()?.sendSemanticsEvent(
+      const FocusSemanticEvent(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final contents = _contents();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -110,8 +340,8 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(
-                  header: true,
+                _DocumentTarget(
+                  anchor: _anchor(-1),
                   child: Text('In short', style: AppTypo.sectionHeading(t)),
                 ),
                 const SizedBox(height: AppSpace.xs),
@@ -122,29 +352,50 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
           const SizedBox(height: AppSpace.s21),
         ],
         if (document.showLastUpdated)
-          AyreText(
-            'Last updated: $kLegalLastUpdated',
-            style: AppTypo.caption(t),
-          ),
-        if (contents.length > 3) ...[
-          const SizedBox(height: AppSpace.s13),
-          AyreButton(
-            label: 'Jump to section',
-            glyph: AyreGlyph.document,
-            kind: AyreButtonKind.outline,
-            onPressed: () => _jump(contents),
-          ),
-        ],
-        if (document.intro != null) ...[
+          if (document.summary == null && document.intro == null)
+            _DocumentTarget(
+              anchor: _anchor(-1),
+              heading: false,
+              child: _updateDate(context),
+            )
+          else
+            _updateDate(context),
+        if (document.intro case final intro?) ...[
           const SizedBox(height: AppSpace.md),
-          AyreText(document.intro!, selectable: true, style: AppTypo.reading(t)),
+          if (document.summary == null)
+            Container(
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: AppShape.card,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DocumentTarget(
+                    anchor: _anchor(-1),
+                    child: Text(
+                      'Introduction',
+                      style: AppTypo.sectionHeading(t),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  AyreText(intro, selectable: true, style: AppTypo.reading(t)),
+                ],
+              ),
+            )
+          else
+            AyreText(intro, selectable: true, style: AppTypo.reading(t)),
         ],
         for (final (i, section) in document.sections.indexed) ...[
           const SizedBox(height: AppSpace.s21),
+          if (i > 0) ...[
+            const HairlineDivider(),
+            const SizedBox(height: AppSpace.s21),
+          ],
           if (section.heading != null) ...[
-            Semantics(
-              key: _anchor(i),
-              header: true,
+            _DocumentTarget(
+              anchor: _anchor(i),
               child: AyreText(section.heading!, style: AppTypo.sectionTitle(t)),
             ),
             const SizedBox(height: AppSpace.s13),
@@ -157,10 +408,32 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
             const SizedBox(height: AppSpace.s13),
           for (final (index, b) in section.bullets.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpace.sm),
-            _Bullet(key: _anchor(i, index), text: b),
+            if (identical(document, kMitcDocument) &&
+                section.heading == null &&
+                index < _clauseTopics.length) ...[
+              if (index > 0) const SizedBox(height: AppSpace.s8),
+              _DocumentTarget(
+                anchor: _anchor(i, index),
+                child: Text(
+                  _clauseTopics[index].toUpperCase(),
+                  style: AppTypo.label(t, color: t.sectionInk),
+                ),
+              ),
+              const SizedBox(height: AppSpace.s8),
+              AyreText(b, selectable: true, style: AppTypo.reading(t)),
+            ] else if (section.heading == null)
+              _DocumentTarget(
+                anchor: _anchor(i, index),
+                heading: false,
+                child: _Bullet(text: b),
+              )
+            else
+              _Bullet(text: b),
           ],
           for (final (index, p) in section.closing.indexed) ...[
-            if (index > 0 || section.paragraphs.isNotEmpty || section.bullets.isNotEmpty)
+            if (index > 0 ||
+                section.paragraphs.isNotEmpty ||
+                section.bullets.isNotEmpty)
               const SizedBox(height: AppSpace.s13),
             AyreText(p, selectable: true, style: AppTypo.reading(t)),
           ],
@@ -168,10 +441,15 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
       ],
     );
   }
+
+  Widget _updateDate(BuildContext context) => AyreText(
+    'Document updated · $kLegalLastUpdated',
+    style: AppTypo.caption(context.tokens),
+  );
 }
 
 class _Bullet extends StatelessWidget {
-  const _Bullet({super.key, required this.text});
+  const _Bullet({required this.text});
 
   final String text;
 

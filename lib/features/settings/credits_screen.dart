@@ -64,6 +64,7 @@ class CreditsScreen extends StatelessWidget {
       title: 'Credits',
       children: [
         AyreCard(
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

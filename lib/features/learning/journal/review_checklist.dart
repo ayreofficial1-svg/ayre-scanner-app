@@ -1,7 +1,12 @@
 part of 'learning_journal.dart';
 
 const _promptNames = [
-  'My plan', 'Evidence', 'Orders', 'Money at risk', 'Shared risks', 'Pressure',
+  'My plan',
+  'Evidence',
+  'Orders',
+  'Money at risk',
+  'Shared risks',
+  'Pressure',
 ];
 const _prompts = [
   'What is my plan, and what led me to it?',
@@ -103,6 +108,20 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     }
   }
 
+  Future<void> _clear(int count) async {
+    final clear = await confirmLearningChange(
+      context,
+      title: 'Clear $count ${count == 1 ? 'mark' : 'marks'}?',
+      cancel: 'Keep marks',
+      message:
+          'This will clear $count ${count == 1 ? 'answer' : 'answers'} on this device. Entries already saved in your journal will stay.',
+      action: 'Clear marks',
+    );
+    if (clear && mounted && _JournalStore.isActiveAccount(widget.uid)) {
+      await _save();
+    }
+  }
+
   Future<void> _attach() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -111,17 +130,11 @@ class _AccountChecklistState extends State<_AccountChecklist> {
         if (mark.isNotEmpty) '${_promptNames[i]}\n${_prompts[i]}\n$mark',
     ].join('\n\n');
     try {
-      final draft = await showAyreSheet<_Draft>(
-        context: context,
-        builder: (_) =>
-            _EntryEditor(original: null, uid: widget.uid, checklist: summary),
+      final saved = await _openEntryEditor(
+        context,
+        _EntryEditor(original: null, uid: widget.uid, checklist: summary),
       );
-      if (!mounted || draft == null) return;
-      await _JournalStore.update(
-        widget.uid,
-        (entries) => _JournalStore.prepend(entries, draft),
-      );
-      if (mounted && _JournalStore.isActiveAccount(widget.uid)) {
+      if (saved && mounted && _JournalStore.isActiveAccount(widget.uid)) {
         AppHaptics.success(context);
         setState(() => _message = 'Copy saved in your journal');
       }
@@ -152,16 +165,37 @@ class _AccountChecklistState extends State<_AccountChecklist> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Semantics(
-          liveRegion: true,
-          child: AyreText(
-            '$considered considered · $flagged to review',
-            style: c.sectionTitle,
+        Container(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(
+            color: c.sage,
+            borderRadius: AppShape.field,
           ),
-        ),
-        Text(
-          "Choose “Considered” when you’ve thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
-          style: c.reading,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.s8,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: AyreText(
+                  '$considered considered · $flagged to review',
+                  style: c.label.copyWith(color: c.forest),
+                ),
+              ),
+              LinearProgressIndicator(
+                semanticsLabel:
+                    '$considered of ${marks.length} prompts considered',
+                value: considered / marks.length,
+                color: c.progress,
+                backgroundColor: c.surface,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              Text(
+                "Choose “Considered” when you’ve thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
+                style: c.reading,
+              ),
+            ],
+          ),
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -180,7 +214,10 @@ class _AccountChecklistState extends State<_AccountChecklist> {
                 icon: const AyreIcon(AyreGlyph.back),
                 onPressed: _index == 0 ? null : () => setState(() => _index--),
               ),
-              AyreText('Prompt ${_index + 1} of ${_prompts.length}', style: c.meta),
+              AyreText(
+                'Prompt ${_index + 1} of ${_prompts.length}',
+                style: c.meta,
+              ),
               IconButton(
                 tooltip: 'Next prompt',
                 icon: const AyreIcon(AyreGlyph.forward),
@@ -210,7 +247,7 @@ class _AccountChecklistState extends State<_AccountChecklist> {
             onPressed: _busy ? null : _attach,
           ),
           TextButton(
-            onPressed: _busy ? null : () => _save(),
+            onPressed: _busy ? null : () => _clear(considered + flagged),
             child: const Text('Clear marks'),
           ),
         ],
@@ -261,7 +298,10 @@ class _CheckRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AyreText(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
+          AyreText(
+            title,
+            style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent),
+          ),
           const SizedBox(height: 6),
           AyreText(prompt, style: c.reading),
           const SizedBox(height: 10),
@@ -276,7 +316,10 @@ class _CheckRow extends StatelessWidget {
                     onPressed: onTap == null ? null : () => onTap!(value),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       backgroundColor: mark == value ? c.accent : idle,
                       foregroundColor: mark == value ? c.onAccent : c.ink,
                     ).copyWith(side: c.optionFocus(selected: mark == value)),

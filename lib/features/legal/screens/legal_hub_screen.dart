@@ -32,8 +32,8 @@ class LegalHubScreen extends StatelessWidget {
     return AyrePageScaffold(
       title: 'Legal and disclosures',
       children: [
-        const SectionLabel(label: 'Using Investee', eyebrow: true),
-        RowGroup(
+        const AccountGroupLabel('Using Investee'),
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.document,
@@ -56,8 +56,8 @@ class LegalHubScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Research Analyst', eyebrow: true),
-        RowGroup(
+        const AccountGroupLabel('Research Analyst'),
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.about,

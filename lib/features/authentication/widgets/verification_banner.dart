@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/authentication/services/email_verification.dart';
+import 'package:ayre_scanner/features/authentication/widgets/auth_widgets.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
@@ -10,13 +11,33 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 const verifiedEmailLabel = 'I’ve verified my email';
 
+/// The account overview and editor use the same verification treatment.
+class EmailVerificationChip extends StatelessWidget {
+  const EmailVerificationChip({super.key, required this.verified});
+
+  final bool verified;
+
+  @override
+  Widget build(BuildContext context) => AyreChip(
+    label: verified ? 'Verified' : 'Unverified',
+    tone: verified ? ChipTone.brand : ChipTone.attention,
+    glyph: verified ? AyreGlyph.check : null,
+  );
+}
+
 /// Shows a dismissible "verify your email" banner above [child] while the
 /// account is unverified. A server-required prompt stays until verified.
 ///
 /// The tree shape never changes whether or not the banner is showing, so the
 /// tabs below keep their state when it appears or goes away.
 class VerificationBannerHost extends StatelessWidget {
-  const VerificationBannerHost({super.key, required this.child});
+  const VerificationBannerHost({
+    super.key,
+    required this.child,
+    this.showBanner = true,
+  });
+
+  final bool showBanner;
 
   final Widget child;
 
@@ -26,7 +47,7 @@ class VerificationBannerHost extends StatelessWidget {
     return ListenableBuilder(
       listenable: service,
       builder: (context, _) {
-        final visible = service.bannerVisible;
+        final visible = showBanner && service.bannerVisible;
         return LayoutBuilder(
           builder: (context, constraints) => Column(
             children: [
@@ -58,10 +79,27 @@ class VerificationBannerHost extends StatelessWidget {
   }
 }
 
+/// On Home the reminder follows the greeting in the page's scroll view.
+class HomeVerificationBanner extends StatelessWidget {
+  const HomeVerificationBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final service = EmailVerificationService.instance;
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) => service.bannerVisible
+          ? _VerificationBanner(service: service, inline: true)
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
 /// Profile uses the same sheet if the reminder has already been dismissed.
 Future<void> showVerificationActions(BuildContext context) async {
   await showAyreSheet<void>(
     context: context,
+    useRootNavigator: true,
     builder: (_) => const _VerificationActions(),
   );
 }
@@ -163,15 +201,14 @@ class _VerificationActionsState extends State<_VerificationActions> {
                 ),
                 const SizedBox(height: AppSpace.s8),
                 AyreButton(
-                  label: service.cooldown > 0
-                      ? 'Resend in ${service.cooldown}s'
-                      : 'Resend email',
+                  label: 'Resend email',
                   kind: AyreButtonKind.outline,
                   busy: service.sending,
                   onPressed: service.canResend && !service.checking
                       ? _resend
                       : null,
                 ),
+                if (!service.sending) ResendStatus(seconds: service.cooldown),
               ],
             ],
           ),
@@ -182,7 +219,9 @@ class _VerificationActionsState extends State<_VerificationActions> {
 }
 
 class _VerificationBanner extends StatelessWidget {
-  const _VerificationBanner({required this.service});
+  const _VerificationBanner({required this.service, this.inline = false});
+
+  final bool inline;
 
   final EmailVerificationService service;
 
@@ -191,7 +230,7 @@ class _VerificationBanner extends StatelessWidget {
     final t = context.tokens;
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: AppSpace.gutterOf(context),
+        horizontal: inline ? 0 : AppSpace.gutterOf(context),
         vertical: AppSpace.xs,
       ),
       child: Material(

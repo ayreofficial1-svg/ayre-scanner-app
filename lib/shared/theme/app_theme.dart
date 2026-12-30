@@ -62,46 +62,44 @@ abstract final class AppTheme {
     Color(0xFFD0DDD0),
   );
 
-  // Reserve black for the page. Warm neutrals separate the content layers,
-  // ivory marks selections, and colour highlights actions and outcomes.
+  // Forest uses a distinct canvas, card and selection colour in the dark.
   static const _dark = AppThemeTokens(
     isDark: true,
-    background: Color(0xFF000000),
-    surface: Color(0xFF141413),
-    surfaceRaised: Color(0xFF1D1C1A),
-    surfaceSunken: Color(0xFF1D1C1A),
-    surfaceOverlay: Color(0xFF272522),
+    background: Color(0xFF0C1310),
+    surface: Color(0xFF17211C),
+    surfaceRaised: Color(0xFF25372E),
+    surfaceSunken: Color(0xFF1F3027),
+    surfaceOverlay: Color(0xFF25372E),
     accent: _ivory,
     accentInk: _ivory,
-    accentSoft: Color(0xFF272522),
-    onAccent: Color(0xFF102D21),
-    positive: Color(0xFF46C28A),
-    positiveSoft: Color(0xFF1A2921),
-    negative: Color(0xFFE5695A),
-    negativeSoft: Color(0xFF31201D),
-    neutral: Color(0xFFDCC38B),
-    neutralSoft: Color(0xFF302A20),
+    accentSoft: Color(0xFF25372E),
+    onAccent: Color(0xFF133326),
+    positive: Color(0xFF80D8AA),
+    positiveSoft: Color(0xFF133B2C),
+    negative: Color(0xFFFF9E8C),
+    negativeSoft: Color(0xFF3C2422),
+    neutral: Color(0xFFFFC076),
+    neutralSoft: Color(0xFF382D1D),
     textPrimary: _ivory,
-    foregroundMuted: Color(0xFFB9B4A8),
-    foregroundSubtle: Color(0xFFB9B4A8),
-    textDisabled: Color(0xFF79766C),
-    // 12% and 14% ivory over a card. Opaque so adjoining edges stay even.
-    hairline: Color(0xFF2F2E2C),
-    featuredBorder: Color(0xFF333331),
-    fieldBorder: Color(0xFF817E76),
-    navHairline: Color(0xFF373532),
+    foregroundMuted: Color(0xFFBCCBC1),
+    foregroundSubtle: Color(0xFFBCCBC1),
+    textDisabled: Color(0xFF88988E),
+    hairline: Color(0xFF314439),
+    featuredBorder: Color(0xFF41594B),
+    fieldBorder: Color(0xFF899E90),
+    navHairline: Color(0xFF314439),
     shadowColor: transparent,
-    navBg: Color(0xFF1D1C1A),
-    skeleton: Color(0xFF1D1C1A),
-    avatarFill: Color(0xFF272522),
+    navBg: Color(0xFF17211C),
+    skeleton: Color(0xFF25372E),
+    avatarFill: Color(0xFF25372E),
     avatarInk: _ivory,
-    positiveText: Color(0xFF5FD3A0),
-    negativeText: Color(0xFFF48777),
-    neutralText: Color(0xFFE5CF9F),
+    positiveText: Color(0xFF80D8AA),
+    negativeText: Color(0xFFFF9E8C),
+    neutralText: Color(0xFFFFC076),
     highlight: _amber,
     onHighlight: Color(0xFF2B1600),
-    highlightSoft: Color(0xFF2E2518),
-    highlightText: _amber,
+    highlightSoft: Color(0xFF382D1D),
+    highlightText: Color(0xFFFFC076),
     mast: _darkMast,
     mastChampagne: MastPalette._darkTab(Color(0xFF25382F), Color(0xFFE5CF9F)),
     mastHome: _darkMast,
@@ -113,8 +111,32 @@ abstract final class AppTheme {
     homeAvatarInk: Color(0xFF14432F),
     focusRing: _ivory,
     scrim: Color(0x99000000),
-    splashTrack: Color(0xFF333331),
+    splashTrack: Color(0xFF314439),
   );
+
+  // The existing dial and amount panel have their own calibrated surfaces
+  // and endpoint colours. Keep these independent of the surrounding cards.
+  static final _darkInstrument = _dark.copyWith(
+    surface: const Color(0xFF141413),
+    surfaceRaised: const Color(0xFF1D1C1A),
+    hairline: const Color(0xFF2F2E2C),
+    featuredBorder: const Color(0xFF333331),
+    foregroundMuted: const Color(0xFFB9B4A8),
+    foregroundSubtle: const Color(0xFFB9B4A8),
+    positive: const Color(0xFF46C28A),
+    negative: const Color(0xFFE5695A),
+    positiveText: const Color(0xFF5FD3A0),
+    negativeText: const Color(0xFFF48777),
+  );
+
+  static ThemeData riskPanelThemeOf(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!context.tokens.isDark) return theme;
+    return theme.copyWith(extensions: [
+      ...theme.extensions.values.where((value) => value is! AppThemeTokens),
+      _darkInstrument,
+    ]);
+  }
 
   // Light — ivory canvas, white cards, deep-green brand.
   static const _light = AppThemeTokens(

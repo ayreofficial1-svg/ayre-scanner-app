@@ -115,7 +115,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
           ),
         for (final entry in progress.notes.entries)
           if (library.find(entry.key) case final lesson?)
-            LessonRow(lesson: lesson, note: entry.value)
+            _SavedNote(lesson: lesson, note: entry.value)
           else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -157,6 +157,91 @@ class _SavedLibraryState extends State<SavedLibrary> {
         ),
       ],
       child: LearnList(key: ValueKey(shelf), children: items),
+    );
+  }
+}
+
+class _SavedNote extends StatelessWidget {
+  const _SavedNote({required this.lesson, required this.note});
+
+  final Lesson lesson;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final library = LearningScope.of(context);
+    final c = LearnColors.of(context);
+    void open() => openLesson(
+      context,
+      lesson,
+      resume: library.stepOf(lesson) > 0 && !library.explored(lesson),
+    );
+    void read() => openLessonNote(context, lesson, onLesson: open);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.s13),
+      child: AyreCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: read,
+              borderRadius: AppShape.field,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (MediaQuery.textScalerOf(context).scale(16) <= 20) ...[
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: LearnArt(
+                            subject: lesson.subject.id,
+                            concept: lesson.heroKey,
+                            compact: true,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s8),
+                      ],
+                      Expanded(child: AyreText(lesson.title, style: c.label)),
+                      if (library.progress.bookmarks.contains(lesson.id)) ...[
+                        const SizedBox(width: AppSpace.s8),
+                        AyreIcon(
+                          AyreGlyph.bookmark,
+                          filled: true,
+                          size: 20,
+                          color: c.forest,
+                          semanticLabel: 'Saved',
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                  AyreText(textPreview(note, words: 24), style: c.reading),
+                ],
+              ),
+            ),
+            Divider(height: AppSpace.s21, color: c.line),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpace.s8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: read,
+                  icon: const AyreIcon(AyreGlyph.document, size: 18),
+                  label: const Text('Read note'),
+                ),
+                TextButton.icon(
+                  onPressed: open,
+                  icon: const AyreIcon(AyreGlyph.learn, size: 18),
+                  label: const Text('Open lesson'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

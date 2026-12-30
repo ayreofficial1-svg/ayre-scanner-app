@@ -893,8 +893,14 @@ final LegalDocument kPrivacyDocument = LegalDocument(
 // FAQ
 // ════════════════════════════════════════════════════════════════════════════
 
+enum FaqLink {
+  intro, analyst, terms, risk, levels, reports, privacy, settings, account,
+  safety, grievance,
+}
+
 class LegalFaq {
-  const LegalFaq(this.question, this.answer, {this.topic});
+  const LegalFaq(this.question, this.answer, {this.topic, required this.link});
+  final FaqLink link;
   final String? topic;
   final String question;
   final String answer;
@@ -906,17 +912,20 @@ final List<LegalFaq> kLegalFaqs = [
     'The app publishes recommendations on listed Indian shares, weekly '
         'reports on closed recommendations, market notes and lessons.',
     topic: 'About $kBrandName',
+    link: FaqLink.intro,
   ),
   LegalFaq(
     'Is the Research Analyst registered with SEBI?',
     'Open Profile > Legal and disclosures > Registration and disclosures '
         'for available registration details. You can check them '
         'on SEBI’s website. $kSebiRegistrationDisclaimer',
+    link: FaqLink.analyst,
   ),
   const LegalFaq(
     'Can I buy or sell stocks in the app?',
     'No. $kBrandName doesn’t place orders or hold your money or securities. '
         'You place trades through your own broker.',
+    link: FaqLink.terms,
   ),
   const LegalFaq(
     'Is a recommendation personal advice for me?',
@@ -924,11 +933,13 @@ final List<LegalFaq> kLegalFaqs = [
         'your finances or how much risk you’re willing to take. Consider '
         'your own situation before acting.',
     topic: 'Stock picks and results',
+    link: FaqLink.risk,
   ),
   const LegalFaq(
     'Are returns guaranteed?',
     'No. Nobody can guarantee returns in the securities market. Offers of '
         'guaranteed returns are prohibited. Report them to SEBI.',
+    link: FaqLink.risk,
   ),
   const LegalFaq(
     'What do entry, target and stop loss mean?',
@@ -936,6 +947,7 @@ final List<LegalFaq> kLegalFaqs = [
         'price will go. A stop loss is a plan to exit if it falls. These levels '
         'aren’t orders. Prices may never reach them or may jump past them. '
         'The exit price is the price at which a trade actually closes.',
+    link: FaqLink.levels,
   ),
   const LegalFaq(
     'What is the weekly report?',
@@ -943,17 +955,20 @@ final List<LegalFaq> kLegalFaqs = [
         'and the result, such as “Target hit” or “Stop loss hit”. Returns are '
         'per share before costs and taxes. Past results don’t predict '
         'future performance.',
+    link: FaqLink.reports,
   ),
   const LegalFaq(
     'Does the app show live prices?',
     'No. The analyst sets the price levels when publishing a recommendation. '
         'Prices may have changed since then. Check the live price with your '
         'broker before placing an order.',
+    link: FaqLink.levels,
   ),
   const LegalFaq(
     'Does $kBrandName use artificial intelligence?',
     'Open Profile > Legal and disclosures > Registration and disclosures '
         'to read how the Research Analyst uses AI tools.',
+    link: FaqLink.analyst,
   ),
   const LegalFaq(
     'What data does the app collect?',
@@ -963,6 +978,7 @@ final List<LegalFaq> kLegalFaqs = [
         'contacts or trading account details. The privacy policy explains '
         'what else is stored and your rights.',
     topic: 'Privacy and notifications',
+    link: FaqLink.privacy,
   ),
   const LegalFaq(
     'How do I stop notifications?',
@@ -970,12 +986,14 @@ final List<LegalFaq> kLegalFaqs = [
         'alerts. To stop alerts about new and revised recommendations, '
         'turn off Recommendation alerts. Turn off Alert history to stop '
         'saving alerts. Manage the Daily lesson reminder in Settings or Today’s concept.',
+    link: FaqLink.settings,
   ),
   const LegalFaq(
     'How do I close my account or ask you to delete my data?',
     'Open Profile > Settings > Delete account. For other requests, write to '
         'the privacy contact in the privacy policy. The Research Analyst must '
         'keep some records for as long as SEBI requires.',
+    link: FaqLink.account,
   ),
   const LegalFaq(
     'Will the Research Analyst ever ask for my passwords, OTPs or money to invest?',
@@ -983,6 +1001,7 @@ final List<LegalFaq> kLegalFaqs = [
         'one-time passwords (OTPs) with anyone. Don’t give the Research '
         'Analyst money to invest for you.',
     topic: 'Safety and complaints',
+    link: FaqLink.safety,
   ),
   const LegalFaq(
     'How do I make a complaint?',
@@ -990,5 +1009,6 @@ final List<LegalFaq> kLegalFaqs = [
         'to the Research Analyst first. If the issue remains unresolved, '
         'you can use SEBI’s SCORES complaint portal and then SMART ODR '
         'for eligible disputes.',
+    link: FaqLink.grievance,
   ),
 ];

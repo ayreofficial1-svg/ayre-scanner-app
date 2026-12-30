@@ -33,13 +33,30 @@ class WeeklyReportMast extends StatelessWidget {
       overlap: hasSummary ? AppShape.mastOverlap : 0,
       contentBottomClearance: hasSummary ? AppSpace.s13 : null,
       child: week == null
-          ? Semantics(header: true, child: title)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(header: true, child: title),
+                if (hasSummary) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(15) * 1.3,
+                  ),
+                ],
+              ],
+            )
           : LayoutBuilder(
               builder: (context, bounds) {
                 // The week buttons stay put when the date changes length.
-                final titleWidth = singleLineTextWidth(context, 'Reports', titleStyle);
-                final shortcuts = total > 1 &&
-                    bounds.maxWidth >= titleWidth + AppSpace.sm + _WeekStepper.width;
+                final titleWidth = singleLineTextWidth(
+                  context,
+                  'Reports',
+                  titleStyle,
+                );
+                final shortcuts =
+                    total > 1 &&
+                    bounds.maxWidth >=
+                        titleWidth + AppSpace.sm + _WeekStepper.width;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -153,7 +170,11 @@ class _WeekSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final p = t.mastReports;
-    final spokenRange = formatWeekRange(week.weekStart, week.weekEnd, separator: ' to ');
+    final spokenRange = formatWeekRange(
+      week.weekStart,
+      week.weekEnd,
+      separator: ' to ',
+    );
     final subtitle = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -202,7 +223,9 @@ class _WeekSelector extends StatelessWidget {
                 focusColor: p.ink,
                 borderRadius: AppRadius.small,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                  constraints: const BoxConstraints(
+                    minHeight: AppSpace.minTarget,
+                  ),
                   child: heading,
                 ),
               ),
@@ -212,7 +235,11 @@ class _WeekSelector extends StatelessWidget {
 }
 
 class _WeekDates extends StatelessWidget {
-  const _WeekDates({required this.week, required this.style, this.inPicker = false});
+  const _WeekDates({
+    required this.week,
+    required this.style,
+    this.inPicker = false,
+  });
 
   final WeeklyReport week;
   final TextStyle style;
@@ -262,9 +289,13 @@ class _WeekDates extends StatelessWidget {
       abbreviated: true,
       showYear: !monthKnown,
     );
-    if (singleLineTextWidth(context, short, style) <= width) return (short, style);
+    if (singleLineTextWidth(context, short, style) <= width) {
+      return (short, style);
+    }
     final compact = style.copyWith(fontSize: 14);
-    if (singleLineTextWidth(context, short, compact) <= width) return (short, compact);
+    if (singleLineTextWidth(context, short, compact) <= width) {
+      return (short, compact);
+    }
 
     final split = formatWeekRange(
       start,
@@ -285,12 +316,23 @@ class _ReportSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final unknown = stocks.where((s) => !s.targetHit && !s.stopLossHit).length;
+    final counts = <_Outcome, int>{};
+    for (final stock in stocks) {
+      counts.update(stock.classification, (v) => v + 1, ifAbsent: () => 1);
+    }
+    final missing = counts[_Outcome.unavailable] ?? 0;
+    final unclassified = counts[_Outcome.unclassified] ?? 0;
+    final other = missing > 0 && unclassified > 0;
     final cells = [
       (stocks.length, 'Total picks'),
-      (stocks.where((stock) => stock.targetHit).length, 'Target hit'),
-      (stocks.where((stock) => stock.stopLossHit).length, 'Stop loss hit'),
-      if (unknown > 0) (unknown, 'Unclassified'),
+      (counts[_Outcome.target] ?? 0, _Outcome.target.label),
+      (counts[_Outcome.stop] ?? 0, _Outcome.stop.label),
+      if (other)
+        (missing + unclassified, 'Other')
+      else if (missing > 0)
+        (missing, _Outcome.unavailable.label)
+      else if (unclassified > 0)
+        (unclassified, _Outcome.unclassified.label),
     ];
     const valueSize = 21.0;
     const valueWeight = FontWeight.w800;
@@ -306,6 +348,11 @@ class _ReportSummary extends StatelessWidget {
         value.toString(),
         fontSize: valueSize,
         fontWeight: valueWeight,
+        color: label == _Outcome.target.label
+            ? t.positiveText
+            : label == _Outcome.stop.label
+            ? t.negativeText
+            : t.textPrimary,
         textAlign: stacked ? TextAlign.end : TextAlign.center,
       );
       final caption = Text(
@@ -314,7 +361,12 @@ class _ReportSummary extends StatelessWidget {
         style: labelStyle,
       );
       return Semantics(
-        label: label == 'Total picks' ? '$value recommendations' : '$value $label',
+        label: switch (label) {
+          'Total picks' => '$value recommendations',
+          'Other' =>
+            '$value other, $missing unavailable, $unclassified unclassified',
+          _ => '$value $label',
+        },
         excludeSemantics: true,
         child: stacked
             ? Padding(
@@ -334,7 +386,11 @@ class _ReportSummary extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: sidePadding),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.start,
-                  children: [figure, const SizedBox(height: AppSpace.xxs), caption],
+                  children: [
+                    caption,
+                    const SizedBox(height: AppSpace.xxs),
+                    figure,
+                  ],
                 ),
               ),
       );
@@ -351,12 +407,60 @@ class _ReportSummary extends StatelessWidget {
           final available = constraints.maxWidth - (cells.length - 1);
           final minimums = [
             for (final (value, label) in cells)
-              2 * sidePadding + math.max(
-                singleLineTextWidth(context, value.toString(), valueStyle),
-                singleLineTextWidth(context, label, labelStyle),
-              ),
+              2 * sidePadding +
+                  math.max(
+                    singleLineTextWidth(context, value.toString(), valueStyle),
+                    singleLineTextWidth(context, label, labelStyle),
+                  ),
           ];
           final required = minimums.reduce((a, b) => a + b);
+          if (required > available && cells.length == 4) {
+            final half = (constraints.maxWidth - 1) / 2;
+            final inline = cells.every(
+              (cell) =>
+                  singleLineTextWidth(context, cell.$1.toString(), valueStyle) +
+                      singleLineTextWidth(context, cell.$2, labelStyle) +
+                      AppSpace.s8 +
+                      2 * AppSpace.md <=
+                  half,
+            );
+            if (inline || minimums.every((width) => width <= half)) {
+              return Column(
+                children: [
+                  for (final start in [0, 2]) ...[
+                    if (start > 0) const HairlineDivider(),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final i in [start, start + 1]) ...[
+                            if (i != start)
+                              VerticalDivider(
+                                width: 1,
+                                thickness: 1,
+                                color: t.hairline,
+                              ),
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: inline ? 0 : AppSpace.xs,
+                                ),
+                                child: metric(
+                                  cells[i].$1,
+                                  cells[i].$2,
+                                  stacked: inline,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
+          }
           if (required > available) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

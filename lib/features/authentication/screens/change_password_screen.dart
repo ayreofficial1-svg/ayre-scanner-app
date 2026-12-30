@@ -28,12 +28,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _busy = false;
   bool _submitted = false;
   bool _confirmTouched = false;
+  final _currentFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmFocus = FocusNode();
   AuthFailure? _error;
 
   @override
   void dispose() {
+    _currentFocus.dispose();
     _current.dispose();
+    _passwordFocus.dispose();
     _password.dispose();
+    _confirmFocus.dispose();
     _confirm.dispose();
     super.dispose();
   }
@@ -55,16 +61,23 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   Future<void> _submit() async {
     if (_busy) return;
-    FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
       _error = null;
     });
-    final ok =
-        _currentError == null &&
-        _newError == null &&
-        AuthValidators.confirm(_password.text, _confirm.text) == null;
-    if (!ok) return;
+    if (_currentError != null) {
+      focusInvalidField(_currentFocus);
+      return;
+    }
+    if (_newError != null) {
+      focusInvalidField(_passwordFocus);
+      return;
+    }
+    if (AuthValidators.confirm(_password.text, _confirm.text) != null) {
+      focusInvalidField(_confirmFocus);
+      return;
+    }
+    FocusScope.of(context).unfocus();
 
     setState(() => _busy = true);
     try {
@@ -82,6 +95,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         _busy = false;
         _error = e;
       });
+      if (e.kind == AuthFailureKind.invalidCredentials) {
+        focusInvalidField(_currentFocus);
+      } else if (e.kind == AuthFailureKind.weakPassword) {
+        focusInvalidField(_passwordFocus);
+      }
     }
   }
 
@@ -107,7 +125,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           'Enter your current password, then your new one twice.',
           style: AppTypo.reading(t),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.md),
         AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,6 +133,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               AuthField(
                 label: 'Current password',
                 controller: _current,
+                focusNode: _currentFocus,
                 hint: 'Your current password',
                 password: true,
                 autofillHints: const [AutofillHints.password],
@@ -123,10 +142,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 enabled: !_busy,
                 onChanged: (_) => setState(() => _error = null),
               ),
-              const SizedBox(height: AppSpace.lg),
+              const SizedBox(height: AppSpace.s13),
               AuthField(
                 label: 'New password',
                 controller: _password,
+                focusNode: _passwordFocus,
                 hint: 'Create a new password',
                 password: true,
                 autofillHints: const [AutofillHints.newPassword],
@@ -140,10 +160,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hasPassword: _password.text.isNotEmpty,
                 canCompareEmail: _email.trim().isNotEmpty,
               ),
-              const SizedBox(height: AppSpace.lg),
+              const SizedBox(height: AppSpace.s13),
               AuthField(
                 label: 'Confirm new password',
                 controller: _confirm,
+                focusNode: _confirmFocus,
                 hint: 'Re-enter your new password',
                 password: true,
                 textInputAction: TextInputAction.done,
@@ -170,7 +191,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           const SizedBox(height: AppSpace.md),
           AuthMessage(message: _error!.message),
         ],
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.md),
         AyreButton(
           label: 'Update password',
           busy: _busy,

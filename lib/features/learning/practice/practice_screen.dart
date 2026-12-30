@@ -10,6 +10,7 @@ import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart'
     show AyreBusyIndicator;
+import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 import 'question_panel.dart';
@@ -62,7 +63,10 @@ class PracticeScreen extends StatelessWidget {
           title: 'Flashcards',
           child: LearnList(
             children: [
-              Text('This lesson has no flashcards available.', style: c.reading),
+              Text(
+                'This lesson has no flashcards available.',
+                style: c.reading,
+              ),
               const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
@@ -210,11 +214,7 @@ class LessonPracticeRow extends StatelessWidget {
 }
 
 class _PracticeDeck extends StatefulWidget {
-  const _PracticeDeck({
-    super.key,
-    required this.cards,
-    this.fromTopic = false,
-  });
+  const _PracticeDeck({super.key, required this.cards, this.fromTopic = false});
 
   final List<_Card> cards;
   final bool fromTopic;
@@ -232,39 +232,72 @@ class _PracticeDeckState extends State<_PracticeDeck> {
   QuestionResponse? _response;
   bool _tomorrow = false;
   bool _saving = false;
-  bool _saveFailed = false;
+  final _unsaved = <String, ({String reader, int day, bool familiar})>{};
+  bool _failedHere = false;
 
-  Future<void> _advance() async {
+  Future<void> _advance({bool skipSave = false}) async {
     final response = _response;
     if (_saving || response == null || _index >= _session.length) return;
     final library = LearningScope.of(context);
     final item = _session[_index];
     final right = response.choice == item.question.answer;
-    if (library.reader != null) {
+    final reader = library.reader;
+    if (reader != null && !skipSave) {
       setState(() => _saving = true);
+      final day = _day();
+      final familiar = right && !_tomorrow;
       try {
-        await library.review(item.id, _day(), familiar: right && !_tomorrow);
+        await library.review(item.id, day, familiar: familiar);
+        _unsaved.remove(item.id);
       } catch (_) {
         if (!mounted) return;
-        _saveFailed = true;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Couldn’t save this card’s review date.')),
-          snackBarAnimationStyle: AppMotion.snackBarStyleOf(context),
-        );
+        _unsaved[item.id] = (reader: reader, day: day, familiar: familiar);
+        setState(() {
+          _saving = false;
+          _failedHere = true;
+        });
+        return;
       }
       if (!mounted) return;
     }
     setState(() {
       if (!right || _tomorrow) _retry.add(item);
+      _failedHere = false;
       _response = null;
       _tomorrow = false;
       _saving = false;
       _index++;
     });
-    if (_index == _session.length && !_saveFailed) {
+    if (_index == _session.length && _unsaved.isEmpty) {
       AppHaptics.success(context);
     }
   }
+
+  Future<void> _retryDates() async {
+    if (_saving) return;
+    final library = LearningScope.of(context);
+    setState(() => _saving = true);
+    for (final entry in _unsaved.entries.toList()) {
+      final review = entry.value;
+      if (!mounted || library.reader != review.reader) break;
+      try {
+        await library.review(entry.key, review.day, familiar: review.familiar);
+        _unsaved.remove(entry.key);
+      } catch (_) {
+        // Retain only unresolved cards, independently of incorrect answers.
+      }
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (_unsaved.isEmpty) AppHaptics.success(context);
+  }
+
+  Widget _retrySaving() => AyreButton(
+    label: 'Retry saving',
+    busy: _saving,
+    kind: AyreButtonKind.outline,
+    onPressed: _failedHere ? _advance : _retryDates,
+  );
 
   void _repeat() {
     setState(() {
@@ -288,16 +321,17 @@ class _PracticeDeckState extends State<_PracticeDeck> {
               style: c.sectionTitle,
             ),
           ),
-          if (_saveFailed) ...[
-            const SizedBox(height: 10),
-            Text('Some review dates couldn’t be saved.', style: c.meta),
+          if (_unsaved.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.s13),
+            LearnFieldError(
+              'Review dates still unsaved for ${_count(_unsaved.length)}.',
+            ),
+            const SizedBox(height: AppSpace.s8),
+            _retrySaving(),
           ],
           if (_retry.isNotEmpty) ...[
             const SizedBox(height: 10),
-            AyreText(
-              '${_count(_retry.length)} to revisit',
-              style: c.reading,
-            ),
+            AyreText('${_count(_retry.length)} to revisit', style: c.reading),
           ],
           const SizedBox(height: 16),
           Wrap(
@@ -307,17 +341,20 @@ class _PracticeDeckState extends State<_PracticeDeck> {
             children: [
               if (_retry.isNotEmpty)
                 TextButton(
-                  onPressed: _repeat,
+                  onPressed: _saving ? null : _repeat,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(88, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   child: const Text('Try again'),
                 ),
               LearnNextButton(
                 label: widget.fromTopic ? 'Done' : 'Back to flashcards',
-                onPressed: () => Navigator.pop(context),
+                onPressed: _saving ? null : () => Navigator.pop(context),
               ),
             ],
           ),
@@ -347,7 +384,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
         children: [
           Semantics(
             liveRegion: true,
-            child: AyreText(position, style: c.meta.copyWith(color: c.forest)),
+            child: AyreText(position, style: c.kicker),
           ),
           const SizedBox(height: 8),
           ExcludeSemantics(
@@ -383,25 +420,49 @@ class _PracticeDeckState extends State<_PracticeDeck> {
                     AyreSegment(value: false, label: 'In $delay days'),
                   ],
                   value: _tomorrow,
-                  onChanged: _saving
+                  onChanged: _saving || _failedHere
                       ? null
                       : (value) => setState(() => _tomorrow = value),
                 ),
               ] else
-                Text('Next review tomorrow', style: c.meta),
+                Row(
+                  children: [
+                    AyreIcon(AyreGlyph.history, size: 18, color: c.muted),
+                    const SizedBox(width: AppSpace.s8),
+                    Expanded(
+                      child: Text('Next review tomorrow', style: c.meta),
+                    ),
+                  ],
+                ),
             const SizedBox(height: 10),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: LearnNextButton(
-                label: _index == _session.length - 1 ? 'Finish practice' : 'Next',
+            if (_failedHere) ...[
+              const LearnFieldError(
+                'Couldn’t save this card’s review date. You can retry here or at the end of practice.',
+              ),
+              const SizedBox(height: AppSpace.s8),
+              _retrySaving(),
+              TextButton(
+                onPressed: _saving ? null : () => _advance(skipSave: true),
+                child: const Text('Continue without saving'),
+              ),
+            ] else
+              AyreButton(
+                label: _index == _session.length - 1
+                    ? 'Finish practice'
+                    : 'Next',
+                glyph: _index == _session.length - 1
+                    ? AyreGlyph.check
+                    : AyreGlyph.forward,
+                busy: _saving,
                 onPressed: _saving ? null : _advance,
               ),
-            ),
           ],
-          if (!widget.fromTopic) ...[
+          if (!widget.fromTopic || _response != null) ...[
             const SizedBox(height: 12),
             LearnRow(
               title: 'Open lesson',
+              leading: AyreIcon(AyreGlyph.learn, color: c.forest),
+              divider: false,
               onTap: () => openLesson(
                 context,
                 item.lesson,

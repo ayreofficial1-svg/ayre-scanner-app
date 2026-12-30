@@ -20,7 +20,30 @@ TextStyle _perShareStyle(Color color) =>
 TextStyle _detailStyle(AppThemeTokens t) =>
     AppTypo.value(t, fontSize: 16).copyWith(height: 1.35);
 
-typedef _ReportDetail = ({String label, String value, String? date, Color color});
+typedef _ReportDetail = ({
+  String label,
+  String value,
+  String? date,
+  Color color,
+});
+
+enum _Outcome {
+  target('Target hit', AyreGlyph.target),
+  stop('Stop loss hit', AyreGlyph.shield),
+  unclassified('Unclassified', AyreGlyph.about),
+  unavailable('Unavailable', AyreGlyph.empty);
+
+  const _Outcome(this.label, this.glyph);
+
+  final String label;
+  final AyreGlyph glyph;
+
+  Color color(AppThemeTokens t) => switch (this) {
+    target => t.positiveText,
+    stop => t.negativeText,
+    _ => t.foregroundMuted,
+  };
+}
 
 /// Keep displayed strings and width calculations on the same formatting path.
 extension _ReportValues on WeeklyReportStock {
@@ -28,6 +51,13 @@ extension _ReportValues on WeeklyReportStock {
   num? get amount => pnlAmount?.isFinite == true ? pnlAmount : null;
   num? get entry => entryPrice?.isFinite == true ? entryPrice : null;
   num? get exit => exitPrice?.isFinite == true ? exitPrice : null;
+  _Outcome get classification => switch (outcome) {
+    'target' => _Outcome.target,
+    'stop_loss' => _Outcome.stop,
+    _ when percent != null || amount != null => _Outcome.unclassified,
+    _ => _Outcome.unavailable,
+  };
+
   String get returnText =>
       percent == null ? 'Return —' : _reportPercent(percent!);
   String get perShare => amount == null
@@ -38,21 +68,13 @@ extension _ReportValues on WeeklyReportStock {
       : null;
 
   List<_ReportDetail> details(WeeklyReport report, AppThemeTokens t) {
-    String price(num? value) =>
-        value == null ? '—' : '₹${formatPrice(value)}';
+    String price(num? value) => value == null ? '—' : '₹${formatPrice(value)}';
     String date(DateTime? value) => value == null
         ? 'No date'
         : formatDisplayDate(
             value,
             includeYear: value.year != report.weekEnd.year,
           );
-    final (result, ink) = switch (outcome) {
-      'target' => ('Target hit', t.positiveText),
-      'stop_loss' => ('Stop loss hit', t.negativeText),
-      _ when percent != null || amount != null =>
-        ('Unclassified', t.foregroundMuted),
-      _ => ('Unavailable', t.foregroundMuted),
-    };
     return [
       (
         label: 'Entry price',
@@ -60,7 +82,12 @@ extension _ReportValues on WeeklyReportStock {
         date: date(dateOfRecommendation),
         color: t.textPrimary,
       ),
-      (label: 'Outcome', value: result, date: null, color: ink),
+      (
+        label: 'Outcome',
+        value: classification.label,
+        date: null,
+        color: classification.color(t),
+      ),
       (
         label: 'Exit price',
         value: price(exit),
@@ -84,10 +111,10 @@ class _ReportColumns {
     final dateStyle = AppTypo.valueSmall(t).copyWith(height: 1.4);
     final valueStyle = _detailStyle(t);
     final widths = <(String, TextStyle), double>{};
-    double width(String text, TextStyle style) => widths.putIfAbsent(
-      (text, style),
-      () => singleLineTextWidth(context, text, style),
-    );
+    double width(String text, TextStyle style) => widths.putIfAbsent((
+      text,
+      style,
+    ), () => singleLineTextWidth(context, text, style));
     for (final stock in stocks) {
       for (final (i, field) in stock.details(report, t).indexed) {
         final caption = math.max(
@@ -96,18 +123,13 @@ class _ReportColumns {
         );
         final value = width(field.value, valueStyle);
         final requiredWidth = math.max(caption, value);
-        if (i == 1) {
-          middle = math.max(middle, requiredWidth);
-        } else {
-          side = math.max(side, requiredWidth);
-        }
+        if (i != 1) side = math.max(side, requiredWidth);
         inline = math.max(inline, caption + _detailGap + value);
       }
     }
   }
 
   double side = 0;
-  double middle = 0;
   double inline = 0;
 }
 
@@ -211,7 +233,8 @@ class WeeklyResultCard extends StatelessWidget {
           'Sample, not a real result',
           hasName ? name : stock.symbol,
           outcome,
-          if (movement != null) 'Entry price $entryValue, exit price $exitValue',
+          if (movement != null)
+            'Entry price $entryValue, exit price $exitValue',
         ].join(', '),
         outcomeColor: outcomeColor,
         header: Column(
@@ -234,86 +257,162 @@ class WeeklyResultCard extends StatelessWidget {
               spacing: AppSpace.s8,
               runSpacing: AppSpace.xs,
               children: [
-                Text(outcome, style: AppTypo.bodyStrong(t, color: outcomeColor)),
-                if (movement != null) AyreText(movement, style: AppTypo.value(t)),
+                Text(
+                  outcome,
+                  style: AppTypo.bodyStrong(t, color: outcomeColor),
+                ),
+                if (movement != null)
+                  AyreText(movement, style: AppTypo.value(t)),
               ],
             ),
           ],
         ),
       );
     }
-    final header = marker?.call(
-      ReportField.identity,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [sampleChip, const SizedBox(height: AppSpace.xs), identity],
-      ),
-    ) ?? identity;
+    final header =
+        marker?.call(
+          ReportField.identity,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sampleChip,
+              const SizedBox(height: AppSpace.xs),
+              identity,
+            ],
+          ),
+        ) ??
+        identity;
     final result = marker?.call(ReportField.returns, returns) ?? returns;
     String changeLabel(num value) =>
         value > 0 ? 'Gain' : (value < 0 ? 'Loss' : 'No change');
 
     final widths = _columns ?? _ReportColumns.measure(context, report, [stock]);
-    final frame = _ReportStockFrame(
-      published: published,
-      summary: marker != null
-          ? null
-          : [
-              if (hasName) name,
-              'NSE: ${stock.symbol}',
-              if (pct != null)
-                '${changeLabel(pct)} ${_absoluteDelta(pct, percent: true)}'
-              else
-                'Return unavailable',
-              if (pnl != null)
-                '${changeLabel(pnl)} per share '
-                    '${_absoluteDelta(pnl, percent: false)}'
-              else
-                _missingPerShare,
-              if (stock.entry == null)
-                'Entry price unavailable, ${fields.first.date}'
-              else
-                'Entry price, $entryValue, ${fields.first.date}',
-              'Outcome, $outcome',
-              if (stock.exit == null)
-                'Exit price unavailable, ${fields.last.date}'
-              else
-                'Exit price, $exitValue, ${fields.last.date}',
-            ].join(', '),
-      outcomeColor: outcomeColor,
-      header: LayoutBuilder(
-        builder: (context, constraints) {
-          final returnWidth = math.max(
-            singleLineTextWidth(context, returnText, returnStyle),
-            singleLineTextWidth(context, profitPerShare, profitStyle),
-          );
-          final available = constraints.maxWidth - AppSpace.s8 - returnWidth;
-          if (published && available >= identity.minimumWidth(context)) {
-            return Row(
-              children: [
-                Expanded(child: header),
-                const SizedBox(width: AppSpace.s8),
-                SizedBox(width: returnWidth, child: result),
-              ],
-            );
-          }
-          return Column(
+    final details = _StockDetails(
+      marker: marker,
+      fields: fields,
+      widths: widths,
+    );
+    if (marker != null) {
+      return Semantics(
+        container: true,
+        label: 'Sample, not a real result',
+        child: _ReportStockFrame(
+          outcomeColor: outcomeColor,
+          header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
               const SizedBox(height: AppSpace.xs),
               result,
             ],
-          );
-        },
-      ),
-      details: _StockDetails(marker: marker, fields: fields, widths: widths),
+          ),
+          details: details,
+        ),
+      );
+    }
+
+    final summary = [
+      if (hasName) name,
+      'NSE: ${stock.symbol}',
+      if (pct != null)
+        '${changeLabel(pct)} ${_absoluteDelta(pct, percent: true)}'
+      else
+        'Return unavailable',
+      if (pnl != null)
+        '${changeLabel(pnl)} per share '
+            '${_absoluteDelta(pnl, percent: false)}'
+      else
+        _missingPerShare,
+      if (stock.entry == null)
+        'Entry price unavailable, ${fields.first.date}'
+      else
+        'Entry price, $entryValue, ${fields.first.date}',
+      'Outcome, $outcome',
+      if (stock.exit == null)
+        'Exit price unavailable, ${fields.last.date}'
+      else
+        'Exit price, $exitValue, ${fields.last.date}',
+    ].join(', ');
+
+    // The company and ticker always have the full header. Keep the reported
+    // outcome and return together even if they differ in direction.
+    final kind = stock.classification;
+    final labelStyle = AppTypo.bodyStrong(t, color: outcomeColor);
+    final status = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AyreIcon(kind.glyph, color: outcomeColor, size: 18),
+        const SizedBox(width: AppSpace.s8),
+        Flexible(child: Text(outcome, style: labelStyle)),
+      ],
     );
-    if (marker == null) return frame;
+    const padding = EdgeInsets.symmetric(
+      horizontal: AppSpace.md,
+      vertical: AppSpace.s13,
+    );
     return Semantics(
       container: true,
-      label: 'Sample, not a real result',
-      child: frame,
+      excludeSemantics: true,
+      label: summary,
+      child: AyreCard(
+        padding: EdgeInsets.zero,
+        borderColor: t.hairline,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: padding, child: header),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: switch (kind) {
+                  _Outcome.target => t.positiveSoft,
+                  _Outcome.stop => t.negativeSoft,
+                  _ => t.surfaceRaised,
+                },
+                border: BorderDirectional(
+                  start: BorderSide(color: outcomeColor, width: 3),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.s8,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final amountWidth = math.max(
+                      singleLineTextWidth(context, returnText, returnStyle),
+                      singleLineTextWidth(context, profitPerShare, profitStyle),
+                    );
+                    final titleWidth =
+                        18 +
+                        AppSpace.s8 +
+                        singleLineTextWidth(context, outcome, labelStyle);
+                    if (titleWidth + AppSpace.s8 + amountWidth <=
+                        constraints.maxWidth) {
+                      return Row(
+                        children: [
+                          Expanded(child: status),
+                          const SizedBox(width: AppSpace.s8),
+                          SizedBox(width: amountWidth, child: result),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        status,
+                        const SizedBox(height: AppSpace.xs),
+                        result,
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+            Padding(padding: padding, child: details),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -347,7 +446,12 @@ class _ReportStockFrame extends StatelessWidget {
     final t = context.tokens;
 
     // Only the details sit on the tinted background in a published report.
-    final fill = Color.lerp(t.surface, t.positiveSoft, .60)!;
+    final tint = outcomeColor == t.negativeText
+        ? Color.alphaBlend(t.negativeSoft, t.surface)
+        : outcomeColor == null || outcomeColor == t.positiveText
+        ? t.positiveSoft
+        : t.surface;
+    final fill = Color.lerp(t.surface, tint, .60)!;
     final edge = Color.lerp(fill, t.foregroundMuted, .19)!;
     Widget withStripe(Widget child, {required bool inDetails}) {
       if (outcomeColor == null || inDetails != published) return child;
@@ -445,18 +549,12 @@ class _StockDetails extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns =
-            marker == null &&
-            widths.side * 2 + widths.middle + 2 * gap <= width;
-        // Keep the two prices on one baseline even when the outcome
-        // needs its own row. At very large sizes, switch to a list.
-        final paired =
-            !columns && marker == null && widths.side * 2 + gap <= width;
-        final inline = !columns && widths.inline <= width;
+        final paired = marker == null && widths.side * 2 + gap <= width;
+        final inline = widths.inline <= width;
         Widget detail(int i, {bool line = false}) {
           final field = fields[i];
           final align = switch (i) {
-            _ when line || (!columns && !paired) => TextAlign.start,
+            _ when line || !paired => TextAlign.start,
             0 => TextAlign.start,
             1 => TextAlign.center,
             _ => TextAlign.end,
@@ -495,43 +593,24 @@ class _StockDetails extends StatelessWidget {
           return marker?.call(_parts[i], body) ?? body;
         }
 
-        // The middle stays on the card's centerline even for unequal prices.
-        if (columns) {
+        if (paired) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: detail(0)),
               const SizedBox(width: gap),
-              SizedBox(width: widths.middle, child: detail(1)),
-              const SizedBox(width: gap),
               Expanded(child: detail(2)),
-            ],
-          );
-        }
-        if (paired) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: detail(0)),
-                  const SizedBox(width: gap),
-                  Expanded(child: detail(2)),
-                ],
-              ),
-              const SizedBox(height: AppSpace.sm),
-              detail(1, line: inline),
             ],
           );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < fields.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpace.sm),
-              detail(i, line: inline),
-            ],
+            for (var i = 0; i < fields.length; i++)
+              if (marker != null || i != 1) ...[
+                if (i > 0) const SizedBox(height: AppSpace.sm),
+                detail(i, line: inline),
+              ],
           ],
         );
       },
@@ -570,7 +649,9 @@ class _ExpandToggle extends StatelessWidget {
               child: AyreText(
                 expanded
                     ? 'Show less'
-                    : count == 1 ? 'See 1 stock' : 'See all $count stocks',
+                    : count == 1
+                    ? 'See 1 stock'
+                    : 'See all $count stocks',
                 style: AppTypo.ui(
                   fontSize: AppTextScale.body,
                   fontWeight: FontWeight.w700,

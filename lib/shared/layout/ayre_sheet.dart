@@ -9,9 +9,13 @@ Future<T?> showAyreSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isDismissible = true,
+  // Confirmations and editors must also cover the tab dock and rail.
+  bool useRootNavigator = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
+    requestFocus: true,
     isScrollControlled: true,
     useSafeArea: true,
     isDismissible: isDismissible,

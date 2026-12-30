@@ -223,8 +223,18 @@ class GatewayUpdate {
     this.productId,
     this.expiresAt,
     this.failure,
-  });
+  }) : cancelledPending = false;
 
+  /// A store cancellation only ends the corresponding pending order.
+  /// It is not proof that the account has no other subscription.
+  const GatewayUpdate.cancelled(String product)
+      : state = EntitlementState.inactive,
+        productId = product,
+        cancelledPending = true,
+        expiresAt = null,
+        failure = null;
+
+  final bool cancelledPending;
   final EntitlementState state;
   final String? productId;
   final DateTime? expiresAt;

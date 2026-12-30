@@ -16,7 +16,7 @@ abstract final class AppTextScale {
 
   /// Hint / body copy.
   static const double hint = 13;
-  static const double body = 14;
+  static const double body = 15;
 
   /// Subtitle, greeting.
   static const double subtitle = 15;
@@ -244,17 +244,17 @@ abstract final class AppTypo {
 
   // ── UI roles ─────────────────────────────────────────────────────────────
 
-  /// Body: 14 / 500 / 1.4.
+  /// Body: 15 / 500 / 1.47.
   static TextStyle body(AppThemeTokens t, {Color? color}) => ui(
     fontSize: AppTextScale.body,
     fontWeight: FontWeight.w500,
     color: color ?? t.textPrimary,
-    height: 1.4,
+    height: 1.47,
   );
 
-  /// Emphasised body / subtitle strong: 14 / 700.
+  /// Emphasised body / subtitle strong: 15 / 700.
   static TextStyle bodyStrong(AppThemeTokens t, {Color? color}) => ui(
-    fontSize: 14,
+    fontSize: AppTextScale.body,
     fontWeight: FontWeight.w700,
     color: color ?? t.textPrimary,
     height: 1.4,

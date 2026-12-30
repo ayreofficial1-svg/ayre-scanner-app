@@ -31,6 +31,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _submitted = false;
   bool _sent = false;
   final _cooldown = ValueNotifier(0);
+  final _emailFocus = FocusNode();
   AuthFailure? _error;
 
   @override
@@ -43,6 +44,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   void dispose() {
     _timer?.cancel();
     _cooldown.dispose();
+    _emailFocus.dispose();
     _email.dispose();
     super.dispose();
   }
@@ -58,12 +60,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _send() async {
     if (_loading || _cooldown.value > 0) return;
-    FocusScope.of(context).unfocus();
     setState(() {
       _submitted = true;
       _error = null;
     });
-    if (AuthValidators.email(_email.text) != null) return;
+    if (AuthValidators.email(_email.text) != null) {
+      focusInvalidField(_emailFocus);
+      return;
+    }
+    FocusScope.of(context).unfocus();
 
     setState(() {
       _loading = true;
@@ -85,6 +90,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         _loading = false;
         _error = e;
       });
+      if (e.kind == AuthFailureKind.invalidEmail) {
+        focusInvalidField(_emailFocus);
+      }
     }
   }
 
@@ -101,12 +109,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       title: 'Forgot password',
       subtitle: _sent ? null : 'Enter your email to request a reset link.',
       tone: AyreMastTone.standard,
-      mastHeight: AppShape.mastRegister,
-      bodyTop: AppSpace.s21,
       children: [
         AuthField(
           label: 'Email',
           controller: _email,
+          focusNode: _emailFocus,
           hint: 'you@example.com',
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
@@ -137,12 +144,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: AppSpace.s21),
         ValueListenableBuilder(
           valueListenable: _cooldown,
-          builder: (_, seconds, _) => AyreButton(
-            label: seconds > 0
-                ? 'Resend in ${seconds}s'
-                : (_sent ? 'Resend link' : 'Send reset link'),
-            busy: _loading,
-            onPressed: seconds == 0 ? _send : null,
+          builder: (_, seconds, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AyreButton(
+                label: _sent ? 'Resend link' : 'Send reset link',
+                busy: _loading,
+                onPressed: seconds == 0 ? _send : null,
+              ),
+              if (!_loading) ResendStatus(seconds: seconds),
+            ],
           ),
         ),
         const SizedBox(height: AppSpace.s13),

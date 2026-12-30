@@ -5,12 +5,16 @@ class _StepControls extends StatelessWidget {
     required this.last,
     required this.label,
     required this.onPrevious,
+    required this.onNote,
+    required this.hasNote,
     required this.onNext,
   });
 
   final bool last;
   final String label;
   final VoidCallback? onPrevious;
+  final VoidCallback? onNote;
+  final bool hasNote;
   final VoidCallback? onNext;
 
   @override
@@ -26,10 +30,20 @@ class _StepControls extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: compact ? 1 : 4,
+            flex: compact && onNote == null ? 1 : 4,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: onPrevious == null
+              child: onNote != null
+                  ? TextButton(
+                      onPressed: onNote,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: c.link,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      child: Text(hasNote ? 'Edit note' : 'Add a note'),
+                    )
+                  : onPrevious == null
                   ? const SizedBox.shrink()
                   : compact
                   ? IconButton(
@@ -205,30 +219,37 @@ class _StepBar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onExplain != null)
-                if (short)
-                  IconButton(
-                    tooltip: 'Explain this step',
-                    onPressed: onExplain,
-                    icon: AyreIcon(AyreGlyph.insights, color: c.forest),
-                  )
-                else
-                  TextButton.icon(
+              if (onExplain != null) ...[
+                const SizedBox(width: AppSpace.s8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth:
+                        (MediaQuery.sizeOf(context).width - gutter * 2) * .43,
+                  ),
+                  child: TextButton.icon(
                     onPressed: onExplain,
                     style: TextButton.styleFrom(
                       foregroundColor: c.forest,
                       backgroundColor: c.sage,
                       textStyle: c.meta.copyWith(fontSize: 13),
-                      minimumSize: const Size(48, 34),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(48, 38),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
-                    icon: AyreIcon(
-                      AyreGlyph.insights,
-                      color: c.forest,
-                      size: 16,
-                    ),
+                    icon: short
+                        ? null
+                        : AyreIcon(
+                            AyreGlyph.insights,
+                            color: c.forest,
+                            size: 16,
+                          ),
                     label: const Text('Explain'),
                   ),
+                ),
+              ],
             ],
           ),
           if (pages.length > 1)

@@ -579,9 +579,9 @@ class _MarketRolesState extends State<_MarketRoles> {
       children: [
         Text('Who works with an investor?', style: AppTypo.sectionTitle(t)),
         const SizedBox(height: AppSpace.s13),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s8,
           children: [
             for (final (i, role) in _services.indexed)
               StoryChoice(

@@ -9,12 +9,8 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 import 'responsive.dart';
 
 /// Standard secondary-page header on the flat page base (Settings, Alerts,
-/// legal, account, lesson): a 44 visual-square back button
-/// outlined on the card (≥48 hit area), a 13 gap, a 21/800 title and an
-/// optional trailing action. No mast.
-///
-/// Reference top is y = 55 including the safe inset; the title wraps rather
-/// than truncating and the back control always stays reachable.
+/// legal, account, lesson). The back arrow has a full 48-point tap area.
+/// The title and actions can wrap independently when text is enlarged.
 class AyrePageHeader extends StatelessWidget {
   const AyrePageHeader({
     super.key,
@@ -37,20 +33,17 @@ class AyrePageHeader extends StatelessWidget {
 
   /// Width between the two 48px targets at the smallest header spacing.
   static double compactTitleWidth(BuildContext context, double width) =>
-      width - 2 * (AppSpace.gutterOf(context) + AppSpace.minTarget + AppSpace.s8);
+      width -
+      2 * (AppSpace.gutterOf(context) + AppSpace.minTarget + AppSpace.s8);
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final top = MediaQuery.paddingOf(context).top;
     final gutter = AppSpace.gutterOf(context);
-    final singleIcon = switch (trailing) {
-      IconButton() || Semantics(child: IconButton()) => true,
-      _ => false,
-    };
     final topPad = MediaQuery.sizeOf(context).height < 480
         ? AppSpace.s8
-        : (42 - top).clamp(AppSpace.s8, 42.0);
+        : (28 - top).clamp(AppSpace.s8, 28.0);
 
     final VoidCallback? back = !backEnabled
         ? null
@@ -71,33 +64,23 @@ class AyrePageHeader extends StatelessWidget {
           width: AppSpace.minTarget,
           height: AppSpace.minTarget,
           child: Center(
-            child: Container(
-              width: AppShape.iconTileSize,
-              height: AppShape.iconTileSize,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: backEnabled ? t.surface : t.surfaceRaised,
-                borderRadius: AppShape.field,
-                border: Border.all(color: t.fieldBorder),
-              ),
-              child: AyreIcon(
-                AyreGlyph.back,
-                size: 20,
-                color: backEnabled ? t.textPrimary : t.textDisabled,
-              ),
+            child: AyreIcon(
+              AyreGlyph.back,
+              size: 22,
+              color: backEnabled ? t.accentInk : t.textDisabled,
             ),
           ),
         ),
       ),
     );
-    final style = AppTypo.sectionTitle(t);
+    final style = AppTypo.sectionTitle(t).copyWith(fontSize: 19);
     final heading = Semantics(header: true, child: Text(title, style: style));
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
-        gutter,
+        showBack ? gutter - AppSpace.s8 : gutter,
         top + topPad,
         gutter,
-        AppSpace.xxs,
+        6,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -106,35 +89,28 @@ class AyrePageHeader extends StatelessWidget {
           final remaining = width - backWidth;
           final word = widestWordWidth(context, title, style);
           final below = word > remaining;
-          final separateAction =
-              trailing != null &&
-              !below &&
-              (singleIcon
-                  ? word + AppSpace.xs + AppSpace.minTarget > remaining
-                  : word > (remaining - AppSpace.xs) / 2);
+          // Let the rendered action take its natural width. A fixed share
+          // of the row wastes space on short actions such as Clear all.
+          final leading = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showBack) backButton,
+              if (!below) ...[
+                if (showBack) const SizedBox(width: AppSpace.xs),
+                Flexible(child: heading),
+              ],
+            ],
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  if (showBack) backButton,
-                  if (!below) ...[
-                    if (showBack) const SizedBox(width: AppSpace.xs),
-                    Expanded(child: heading),
-                  ] else
-                    const Spacer(),
-                  if (trailing != null && !separateAction) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    if (singleIcon) trailing! else Flexible(child: trailing!),
-                  ],
-                ],
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                spacing: AppSpace.xs,
+                overflowAlignment: OverflowBarAlignment.start,
+                children: [leading, ?trailing],
               ),
               if (below) heading,
-              if (separateAction)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: trailing,
-                ),
             ],
           );
         },
@@ -175,10 +151,11 @@ class AyrePageScaffold extends StatelessWidget {
                 trailing: trailing,
                 backEnabled: backEnabled,
               ),
+              Divider(height: 1, thickness: 1, color: context.tokens.hairline),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   gutter,
-                  AppSpace.s8,
+                  AppSpace.s13,
                   gutter,
                   AppSpace.s21,
                 ),

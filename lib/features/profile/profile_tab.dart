@@ -4,8 +4,10 @@ import 'package:ayre_scanner/data/market/market_data_service.dart';
 import 'package:ayre_scanner/features/authentication/services/account_session.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/authentication/services/email_verification.dart';
+import 'package:ayre_scanner/features/authentication/widgets/auth_widgets.dart'
+    show AuthMessage;
 import 'package:ayre_scanner/features/authentication/widgets/verification_banner.dart'
-    show showVerificationActions;
+    show EmailVerificationChip, showVerificationActions;
 import 'package:ayre_scanner/features/legal/screens/grievance_screen.dart';
 import 'package:ayre_scanner/features/legal/screens/legal_hub_screen.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
@@ -14,11 +16,11 @@ import 'package:ayre_scanner/features/settings/settings_screen.dart';
 import 'package:ayre_scanner/shared/components/ayre_avatar.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
-import 'package:ayre_scanner/shared/feedback/busy_indicator.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
 import 'package:ayre_scanner/shared/layout/ayre_sheet.dart';
 import 'package:ayre_scanner/shared/layout/ayre_tab_scroll.dart';
+import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 import 'edit_profile_screen.dart';
@@ -32,12 +34,16 @@ class ProfileTab extends StatefulWidget {
     required this.accountName,
     required this.marketData,
     this.onPreviewTutorial,
+    this.onOpenReports,
+    this.settingsKey,
     this.scrollController,
   });
 
   final String accountName;
   final MarketDataService marketData;
   final VoidCallback? onPreviewTutorial;
+  final VoidCallback? onOpenReports;
+  final Key? settingsKey;
 
   /// Optional controller for the tab's scroll view (A2: re-tap scrolls to
   /// top). Null keeps the previous behaviour.
@@ -88,6 +94,7 @@ class _ProfileTabState extends State<ProfileTab> {
     final uid = AuthService.instance.currentUser?.uid;
     final confirmed = await showAyreSheet<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (_) => const _SignOutSheet(),
     );
     if (!mounted ||
@@ -121,19 +128,19 @@ class _ProfileTabState extends State<ProfileTab> {
 
     return AyreTabScroll(
       controller: widget.scrollController,
-      header: AyreMastScaffold(
-        mast: AyreMasthead.tab(
-          tone: tone,
-          overlap: AppShape.mastOverlap,
-          child: Semantics(
-            header: true,
-            child: Text(
-              'Profile',
-              style: AppTypo.pageTitle(t, color: p.ink),
-            ),
-          ),
+      // The tour needs the Settings anchor even below a tall profile card.
+      eager: widget.settingsKey != null,
+      header: AyreMasthead.tab(
+        tone: tone,
+        height: 92,
+        child: Semantics(
+          header: true,
+          child: Text('Profile', style: AppTypo.pageTitle(t, color: p.ink)),
         ),
-        overlapChild: ListenableBuilder(
+      ),
+      children: [
+        const SizedBox(height: AppSpace.md),
+        ListenableBuilder(
           listenable: auth.user,
           builder: (context, _) => _IdentityCard(
             name: _name,
@@ -142,8 +149,6 @@ class _ProfileTabState extends State<ProfileTab> {
             onTap: auth.currentUser == null ? null : _editProfile,
           ),
         ),
-      ),
-      children: [
         ListenableBuilder(
           listenable: Listenable.merge([auth.user, verification]),
           builder: (context, _) {
@@ -155,7 +160,7 @@ class _ProfileTabState extends State<ProfileTab> {
             }
             return Padding(
               padding: const EdgeInsets.only(top: AppSpace.s13),
-              child: RowGroup(
+              child: RowGroup.account(
                 children: [
                   SettingRow(
                     glyph: AyreGlyph.mail,
@@ -169,12 +174,12 @@ class _ProfileTabState extends State<ProfileTab> {
           },
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Account', eyebrow: true),
+        const AccountGroupLabel('Account'),
         ListenableBuilder(
           listenable: NotificationLog.instance,
           builder: (context, _) {
             final unread = NotificationLog.instance.hasUnread;
-            return RowGroup(
+            return RowGroup.account(
               children: [
                 SettingRow(
                   glyph: AyreGlyph.bell,
@@ -187,6 +192,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   onTap: () => _push(const NotificationsScreen()),
                 ),
                 SettingRow(
+                  key: widget.settingsKey,
                   glyph: AyreGlyph.sliders,
                   title: 'Settings',
                   subtitle: 'Appearance, notifications and account',
@@ -198,8 +204,8 @@ class _ProfileTabState extends State<ProfileTab> {
           },
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Help', eyebrow: true),
-        RowGroup(
+        const AccountGroupLabel('Help'),
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.support,
@@ -213,7 +219,12 @@ class _ProfileTabState extends State<ProfileTab> {
               glyph: AyreGlyph.about,
               title: 'FAQ',
               subtitle: 'Answers to common questions',
-              onTap: () => _push(const FaqScreen()),
+              onTap: () => _push(
+                FaqScreen(
+                  marketData: widget.marketData,
+                  onOpenReports: widget.onOpenReports,
+                ),
+              ),
             ),
             SettingRow(
               glyph: AyreGlyph.flag,
@@ -224,8 +235,8 @@ class _ProfileTabState extends State<ProfileTab> {
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const SectionLabel(label: 'Legal', eyebrow: true),
-        RowGroup(
+        const AccountGroupLabel('Legal'),
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.shield,
@@ -236,25 +247,23 @@ class _ProfileTabState extends State<ProfileTab> {
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        RowGroup(
-          children: [
-            SettingRow(
-              glyph: AyreGlyph.signOut,
-              title: _signOutFailed ? 'Retry sign out' : 'Sign out',
-              error: _signOutFailed
-                  ? 'Couldn’t sign out. You’re still signed in on this device.'
-                  : null,
-              enabled: !_signingOut,
-              trailing: _signingOut
-                  ? const AyreBusyIndicator(
-                      semanticsLabel: 'Signing out',
-                      size: 16,
-                      strokeWidth: 2,
-                    )
-                  : null,
-              onTap: _signingOut ? null : _confirmSignOut,
-            ),
-          ],
+        if (_signOutFailed) ...[
+          const AuthMessage(
+            message:
+                'Couldn’t sign out. You’re still signed in on this device.',
+          ),
+          const SizedBox(height: AppSpace.s8),
+        ],
+        AyreButton(
+          glyph: AyreGlyph.signOut,
+          kind: AyreButtonKind.outline,
+          label: _signingOut
+              ? 'Signing out'
+              : _signOutFailed
+              ? 'Retry sign out'
+              : 'Sign out',
+          busy: _signingOut,
+          onPressed: _signingOut ? null : _confirmSignOut,
         ),
       ],
     );
@@ -295,64 +304,78 @@ class _IdentityCard extends StatelessWidget {
       ].join(', '),
       child: AyreCard(
         onTap: onTap,
-        strongShadow: true,
-        notch: true,
+        padding: const EdgeInsets.all(AppSpace.md),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compact =
-                constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(15) > 19;
+            const avatarSize = 40.0;
             final avatar = AyreAvatar(
               initials: initialsFor(name),
-              size: compact ? 44 : 55,
-              fontSize: 17,
-              square: true,
+              size: avatarSize,
+              fontSize: AppTextScale.rowLabel,
             );
-            final details = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AyreText(name, style: AppTypo.cardTitle(t)),
-                if (email != null) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  AyreText(
-                    email!,
-                    style: AppTypo.body(t, color: t.foregroundMuted),
-                  ),
-                ],
-                if (verified != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  AyreChip(
-                    label: verified! ? 'Verified' : 'Unverified',
-                    tone: verified! ? ChipTone.brand : ChipTone.attention,
-                    glyph: verified! ? AyreGlyph.check : null,
-                  ),
-                ],
-              ],
-            );
+            final style = AppTypo.caption(t);
+            final alongside =
+                email != null &&
+                singleLineTextWidth(context, email!, style) <=
+                    constraints.maxWidth - avatarSize - AppSpace.s13;
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
                     avatar,
-                    if (compact)
-                      const Spacer()
-                    else ...[
-                      const SizedBox(width: AppSpace.s13),
-                      Expanded(child: details),
-                    ],
-                    if (onTap != null) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      AyreIcon(
-                        AyreGlyph.edit,
-                        size: 18,
-                        color: t.foregroundMuted,
+                    const SizedBox(width: AppSpace.s13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AyreText(name, style: AppTypo.sectionHeading(t)),
+                          if (alongside) ...[
+                            const SizedBox(height: AppSpace.xxs),
+                            AyreText(email!, style: style),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
-                if (compact) ...[const SizedBox(height: AppSpace.xs), details],
+                if (email != null && !alongside) ...[
+                  const SizedBox(height: AppSpace.s8),
+                  AyreText(email!, style: style),
+                ],
+                if (verified != null || onTap != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Divider(height: 1, color: t.hairline),
+                  const SizedBox(height: AppSpace.sm),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.s8,
+                    children: [
+                      if (verified != null)
+                        EmailVerificationChip(verified: verified!),
+                      if (onTap != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AyreIcon(AyreGlyph.edit, size: 18, color: t.link),
+                            const SizedBox(width: AppSpace.xs),
+                            Flexible(
+                              child: Text(
+                                'Edit',
+                                style: AppTypo.rowLabel(t, color: t.link)
+                                    .copyWith(
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: t.link,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
               ],
             );
           },
@@ -373,6 +396,7 @@ class _SignOutSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
+            'Signing out clears saved alerts on this phone. '
             'You’ll need your email and password to sign back in on this device.',
             style: AppTypo.reading(context.tokens),
           ),

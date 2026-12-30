@@ -70,7 +70,12 @@ class _HomeShellState extends State<HomeShell> {
       final target = reports ? 1 : 0;
       _navKeys[target].currentState?.popUntil((route) => route.isFirst);
       _select(target);
-      if (!reports) setState(() => _signalsFocusToken++);
+      if (!reports) {
+        setState(() {
+          _signalKey = null;
+          _signalsFocusToken++;
+        });
+      }
     },
   );
 
@@ -82,6 +87,7 @@ class _HomeShellState extends State<HomeShell> {
   /// Bumped each time a signal notification asks to see Signals; Home scrolls
   /// the Signals section into view whenever it changes.
   int _signalsFocusToken = 0;
+  String? _signalKey;
 
   /// Only the Home stack can change whether Android Back exits the shell.
   /// Other stacks are consulted on demand, without rebuilding all four
@@ -91,6 +97,9 @@ class _HomeShellState extends State<HomeShell> {
       GlobalKey<NavigatorState>(debugLabel: 'tab-${d.label}'),
   ];
   late final _homeObserver = _StackObserver(_onStackChanged);
+  late final _learnObserver = _LessonReturnObserver((origin) {
+    if (mounted && _index == _learnIndex) _select(origin);
+  });
   // Each root subscribes to _ShellScope. Reuse the navigators themselves
   // through selection, keyboard and theme changes.
   final _tabsKey = GlobalKey(debugLabel: 'visited-tabs');
@@ -116,7 +125,9 @@ class _HomeShellState extends State<HomeShell> {
     // A notification tapped while the app was closed lands here on first
     // build; one tapped while it's running arrives through the notifier.
     // Signals live on Home (index 0) now, so a signal tap opens Home.
-    if (push.consumePendingOpenSignals()) {
+    final signal = push.consumePendingOpenSignals();
+    if (signal != null) {
+      _signalKey = signal.key;
       _index = 0;
       _signalsFocusToken = 1;
     }
@@ -264,24 +275,31 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
-  bool _tutorialOpen = false;
+  int? _tourTab;
+  final _settingsRow = GlobalKey();
 
   Future<void> _previewTutorial() async {
-    if (_tutorialOpen) return;
-    _tutorialOpen = true;
+    if (_tourTab != null) return;
     try {
-      await showAppTutorial(
+      final finished = await showAppTutorial(
         context,
         showTab: (tab) {
           if (!mounted) return;
-          _navKeys[tab].currentState?.popUntil((route) => route.isFirst);
-          _select(tab);
-          final scroll = _scrollControllers[tab];
-          if (tab == 0 && scroll.hasClients) scroll.jumpTo(0);
+          setState(() => _tourTab = tab);
+          if (tab == 3) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final row = _settingsRow.currentContext;
+              if (row != null) Scrollable.ensureVisible(row, alignment: .15);
+            });
+          }
         },
       );
+      // Only a completed tour leaves Help. Skip and system Back restore it.
+      if (mounted && finished && _index == 3) {
+        await _navKeys[3].currentState?.maybePop();
+      }
     } finally {
-      _tutorialOpen = false;
+      if (mounted) setState(() => _tourTab = null);
     }
   }
 
@@ -291,8 +309,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   /// Alerts open on Home's navigator (A3), so the dock stays visible. Home is
-  /// selected and returned to its root first so the push is what the person
-  /// sees, whatever tab or depth they were at.
+  /// selected without discarding a detail the reader has already opened.
   void _openAlerts({bool retried = false}) {
     if (!mounted) return;
     if (_planHandoff) _planInterrupted = true;
@@ -306,7 +323,6 @@ class _HomeShellState extends State<HomeShell> {
       }
       return;
     }
-    nav.popUntil((route) => route.isFirst);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _navKeys[0].currentState?.push(
@@ -317,31 +333,39 @@ class _HomeShellState extends State<HomeShell> {
 
   void _onOpenSignalsRequested() {
     if (!mounted) return;
-    // Signals live on Home (index 0).
-    if (PushService.instance.consumePendingOpenSignals()) {
-      _navKeys[0].currentState?.popUntil((route) => route.isFirst);
-      setState(() {
-        _index = 0;
-        _signalsFocusToken++;
-      });
+    final request = PushService.instance.consumePendingOpenSignals();
+    if (request == null) return;
+    final nav = _navKeys[0].currentState;
+    _select(0);
+    if (nav != null && nav.canPop()) {
+      nav.pushNamed<void>(NotificationsScreen.pickRoute, arguments: request.key);
+      return;
     }
+    setState(() {
+      _signalKey = request.key;
+      _signalsFocusToken++;
+    });
   }
 
   void _onOpenDailyConceptRequested() {
     if (!mounted || !PushService.instance.consumePendingOpenDailyConcept()) {
       return;
     }
-    _select(_learnIndex);
-    _queueDailyConcept();
+    _openInLearn(const DailyConceptScreen());
   }
 
+  // A contextual lesson is a detour. Back should reveal the original week,
+  // alert or card, with both tabs' scroll positions and nested routes intact.
   void _openInLearn(Widget page) {
+    final origin = _index;
     _select(_learnIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _index != _learnIndex) return;
-      _navKeys[_learnIndex].currentState?.push(
-        terminalRoute<void>(builder: (_) => page),
-      );
+      final nav = _navKeys[_learnIndex].currentState;
+      if (nav == null) return;
+      final route = terminalRoute<void>(builder: (_) => page);
+      if (origin != _learnIndex) _learnObserver.origins[route] = origin;
+      nav.push(route);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -350,7 +374,6 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _index != _learnIndex) return;
       final nav = _navKeys[_learnIndex].currentState;
-      nav?.popUntil((route) => route.isFirst);
       nav?.push(terminalRoute(builder: (_) => const DailyConceptScreen()));
     });
     // The Learn tab may already be selected when a reminder is tapped.
@@ -367,6 +390,7 @@ class _HomeShellState extends State<HomeShell> {
   /// if it is already there, scrolls it to the top; if it is already at the
   /// top, does nothing. User taps only: notifications use [_select].
   void _onReselected(int index) {
+    if (index == _learnIndex) _learnObserver.origins.clear();
     final nav = _navKeys[index].currentState;
     if (nav != null && nav.canPop()) {
       nav.popUntil((route) => route.isFirst);
@@ -472,34 +496,38 @@ class _HomeShellState extends State<HomeShell> {
   /// The root page of one tab. Reads the shell's live values from
   /// [_ShellScope], because a route's page is built once and would otherwise
   /// never see later changes to the active tab or the account name.
-  Widget _tabRoot(int index) {
+  Widget _tabRoot(int index, {bool preview = false}) {
     return Builder(
       builder: (context) {
         final scope = _ShellScope.of(context, index);
-        final controller = _scrollControllers[index];
+        final controller = preview ? null : _scrollControllers[index];
         return switch (index) {
           0 => HomeTab(
             marketData: widget.marketData,
             accountName: scope.accountName,
             onOpenProfile: () => _select(3),
             onOpenReports: () => _select(1),
-            active: scope.index == 0,
-            signalsFocusToken: scope.signalsFocusToken,
+            active: preview ||
+                (scope.index == 0 && ModalRoute.isCurrentOf(context) == true),
+            signalsFocusToken: preview ? 0 : scope.signalsFocusToken,
+            signalKey: _signalKey,
             scrollController: controller,
           ),
           1 => WeeklyReportsTab(
             marketData: widget.marketData,
-            active: scope.index == 1,
+            active: preview || scope.index == 1,
             scrollController: controller,
           ),
           _learnIndex => LearnTab(
-            active: scope.index == _learnIndex,
+            active: preview || scope.index == _learnIndex,
             scrollController: controller,
           ),
           _ => ProfileTab(
             accountName: scope.accountName,
             marketData: widget.marketData,
             onPreviewTutorial: _previewTutorial,
+            onOpenReports: () => _select(1),
+            settingsKey: preview ? _settingsRow : null,
             scrollController: controller,
           ),
         };
@@ -510,13 +538,34 @@ class _HomeShellState extends State<HomeShell> {
   Widget _tabNavigator(int index) {
     return Navigator(
       key: _navKeys[index],
-      observers: [if (index == 0) _homeObserver],
-      onGenerateRoute: (settings) => PageRouteBuilder<void>(
-        settings: settings,
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => _tabRoot(index),
-      ),
+      observers: [
+        if (index == 0) _homeObserver,
+        if (index == _learnIndex) _learnObserver,
+      ],
+      onGenerateRoute: (settings) {
+        // A history link belongs to the stack it came from, including
+        // Profile. Returning should reveal that same list and scroll offset.
+        if (settings.name == NotificationsScreen.pickRoute) {
+          return terminalRoute<void>(
+            settings: settings,
+            builder: (context) => HomeTab(
+              marketData: widget.marketData,
+              accountName: '',
+              fromAlert: true,
+              active: _ShellScope.of(context, index).index == index &&
+                  ModalRoute.isCurrentOf(context) == true,
+              signalKey: settings.arguments as String?,
+              onOpenReports: () => _select(1),
+            ),
+          );
+        }
+        return PageRouteBuilder<void>(
+          settings: settings,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (context, _, _) => _tabRoot(index),
+        );
+      },
     );
   }
 
@@ -542,8 +591,25 @@ class _HomeShellState extends State<HomeShell> {
       });
     }
     final tabContent = VerificationBannerHost(
+      showBanner: _tourTab == null && (_index != 0 || _activeTabCanPop),
       key: _tabsKey,
-      child: _TabFade(index: _index, tabs: _tabs),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(
+            offstage: _tourTab != null,
+            child: TickerMode(
+              enabled: _tourTab == null,
+              child: _TabFade(index: _index, tabs: _tabs),
+            ),
+          ),
+          if (_tourTab case final tab?)
+            KeyedSubtree(
+              key: ValueKey(tab),
+              child: _tabRoot(tab, preview: true),
+            ),
+        ],
+      ),
     );
 
     final body = _ShellScope(
@@ -556,7 +622,7 @@ class _HomeShellState extends State<HomeShell> {
             ? Row(
                 children: [
                   AyreNavRail(
-                    selectedIndex: _index,
+                    selectedIndex: _tourTab ?? _index,
                     onSelected: _select,
                     onReselected: _onReselected,
                   ),
@@ -588,7 +654,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
         bottomNavigationBar: showDock
             ? AyreBottomNav(
-                selectedIndex: _index,
+                selectedIndex: _tourTab ?? _index,
                 onSelected: _select,
                 onReselected: _onReselected,
               )
@@ -626,6 +692,32 @@ class _ShellScope extends InheritedModel<int> {
       (index != old.index && (tabs.contains(index) || tabs.contains(old.index))) ||
       (tabs.contains(0) && old.signalsFocusToken != signalsFocusToken) ||
       ((tabs.contains(0) || tabs.contains(3)) && old.accountName != accountName);
+}
+
+/// A lesson can replace itself with its path or next lesson. That completes
+/// the original push Future, but only a real Back should restore the source.
+class _LessonReturnObserver extends NavigatorObserver {
+  _LessonReturnObserver(this.onReturn);
+
+  final ValueChanged<int> onReturn;
+  final origins = <Route<dynamic>, int>{};
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final origin = origins.remove(oldRoute);
+    if (newRoute != null && origin != null) origins[newRoute] = origin;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final origin = origins.remove(route);
+    if (origin != null) onReturn(origin);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    origins.remove(route);
+  }
 }
 
 /// Reports every change to a tab navigator's stack.

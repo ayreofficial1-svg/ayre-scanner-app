@@ -12,6 +12,7 @@ import 'package:ayre_scanner/shared/components/ayre_components.dart'
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_sheet.dart';
+import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 import 'glossary_terms.dart';
@@ -28,7 +29,8 @@ void showDefinition(
 }) {
   final library = LearningScope.catalogueOf(context);
   unawaited(library.viewTerm(term.name));
-  final current = fromExplanation ??
+  final current =
+      fromExplanation ??
       context.findAncestorWidgetOfExactType<LessonScreen>()?.lesson;
   final lesson = library.find(term.lessonKey);
   final reading = lesson != null && lesson.id == current?.id;
@@ -59,7 +61,17 @@ void showDefinition(
             ),
             Semantics(
               header: true,
-              child: Text(term.label, style: c.pageTitle),
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final fits =
+                      widestWordWidth(context, term.label, c.pageTitle) <=
+                      bounds.maxWidth;
+                  return Text(
+                    term.label,
+                    style: fits ? c.pageTitle : c.sectionTitle,
+                  );
+                },
+              ),
             ),
             AyreText(term.definition, style: c.reading),
             DecoratedBox(
@@ -83,8 +95,8 @@ void showDefinition(
               LearnRow(
                 title: reading
                     ? fromExplanation == null
-                        ? 'Back to lesson'
-                        : 'Back to explanation'
+                          ? 'Back to lesson'
+                          : 'Back to explanation'
                     : 'Open lesson',
                 subtitle: lesson.title,
                 leading: MediaQuery.textScalerOf(sheet).scale(16) <= 22
@@ -108,7 +120,10 @@ void showDefinition(
                     return;
                   }
                   // Back from a linked lesson restores this exact definition.
-                  showLearnPage(sheet, LessonScreen(lesson: lesson, resume: true));
+                  showLearnPage(
+                    sheet,
+                    LessonScreen(lesson: lesson, resume: true),
+                  );
                 },
               ),
           ],

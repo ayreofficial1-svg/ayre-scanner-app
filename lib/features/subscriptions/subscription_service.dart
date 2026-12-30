@@ -41,6 +41,8 @@ class SubscriptionService extends ChangeNotifier {
   SubscriptionOperation _operation = SubscriptionOperation.idle;
   SubscriptionFailure? _lastFailure;
   final List<GatewayUpdate> _held = [];
+  String? _checkoutProduct;
+  SubscriptionOutcomeKind? _checkoutDecision;
 
   EntitlementState get entitlement => _entitlement;
 
@@ -187,6 +189,8 @@ class SubscriptionService extends ChangeNotifier {
     _plans = const [];
     _lastFailure = null;
     _held.clear();
+    _checkoutProduct = null;
+    _checkoutDecision = null;
     _operation = SubscriptionOperation.idle;
     notifyListeners();
     if (leaving != null) unawaited(EntitlementCache.clear(leaving));
@@ -225,6 +229,9 @@ class SubscriptionService extends ChangeNotifier {
         _operation == SubscriptionOperation.restoring) {
       return const SubscriptionOutcome(SubscriptionOutcomeKind.ignored);
     }
+    final uid = _uid;
+    _checkoutProduct = plan.productId;
+    _checkoutDecision = null;
     _operation = SubscriptionOperation.purchasing;
     _lastFailure = null;
     notifyListeners();
@@ -234,6 +241,20 @@ class SubscriptionService extends ChangeNotifier {
       outcome = await _gateway.purchase(plan, accountId: _uid);
     } catch (_) {
       outcome = SubscriptionOutcome.failed(SubscriptionFailureKind.unknown);
+    }
+    if (uid != _uid || _operation != SubscriptionOperation.purchasing) {
+      return const SubscriptionOutcome(SubscriptionOutcomeKind.ignored);
+    }
+    // A single store batch can contain a pending event and its resolution.
+    // The stream has already applied that decision by the time we resume.
+    final decision = _checkoutDecision;
+    _checkoutProduct = null;
+    _checkoutDecision = null;
+    if (outcome.kind == SubscriptionOutcomeKind.pending && decision != null) {
+      _operation = SubscriptionOperation.idle;
+      _loadActivePlanIfNeeded();
+      notifyListeners();
+      return SubscriptionOutcome(decision);
     }
     return _finish(outcome, productId: plan.productId);
   }
@@ -345,6 +366,22 @@ class SubscriptionService extends ChangeNotifier {
   }
 
   void _applyUpdate(GatewayUpdate update) {
+    if (_checkoutProduct != null && update.productId == _checkoutProduct) {
+      if (update.state == EntitlementState.active) {
+        _checkoutDecision = SubscriptionOutcomeKind.success;
+      } else if (update.cancelledPending && _entitlement != EntitlementState.active) {
+        _checkoutDecision = SubscriptionOutcomeKind.cancelled;
+      }
+    }
+    if (update.cancelledPending) {
+      if (_entitlement == EntitlementState.pending && _productId == update.productId) {
+        _setEntitlement(EntitlementState.inactive, confirmed: false);
+        // Re-check ownership separately. A cancelled order says nothing
+        // about any other subscription in the same store account.
+        unawaited(refresh());
+      }
+      return;
+    }
     if (update.failure != null) _lastFailure = _adapt(update.failure);
     _setEntitlement(
       update.state,

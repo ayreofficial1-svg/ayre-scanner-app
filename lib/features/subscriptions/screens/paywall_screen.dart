@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/features/subscriptions/models/plan_choice.dart';
 import 'package:ayre_scanner/features/subscriptions/models/subscription_models.dart';
-import 'package:ayre_scanner/features/subscriptions/subscription_config.dart'
-    show kEntitlementResolveTimeout;
 import 'package:ayre_scanner/features/subscriptions/subscription_service.dart';
 import 'package:ayre_scanner/features/subscriptions/widgets/paywall_widgets.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
@@ -46,7 +44,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   final _checkoutKey = GlobalKey();
 
   SubscriptionPlan? _choice;
-  bool _openedActive = false;
+  bool _showStatus = false;
   bool _loadedOnce = false;
   bool _restoreIntent = false;
   bool _purchaseIntent = false;
@@ -54,7 +52,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
   bool _retryRestore = false;
   bool _offerChanged = false;
   String? _confirmation;
-  bool _checking = false;
   String? _message;
 
   @override
@@ -66,9 +63,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _offerChanged =
         _loadedOnce &&
         matchChoice(_service.plans, widget.onboardingChoice!) == null;
-    _openedActive = _service.entitlement == EntitlementState.active;
+    _showStatus = _service.entitlement != EntitlementState.inactive;
     _service.addListener(_onService);
-    if (!_openedActive && !_loadedOnce) {
+    if (!_showStatus && !_loadedOnce) {
       // After the first frame so listeners elsewhere are not notified while
       // the tree is building.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -86,7 +83,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// A purchase that completes while this screen is open (including one that
   /// was waiting for approval) is confirmed here.
   void _onService() {
-    if (!mounted || _openedActive || _confirmation != null) return;
+    if (!mounted || _confirmation != null) return;
+    if (_showStatus) {
+      // Approval may follow pending before the status screen's first frame.
+      if (_purchaseIntent && _service.entitlement == EntitlementState.active) {
+        _showStatus = false;
+        _confirm('You’re subscribed');
+      }
+      return;
+    }
+    // A deferred purchase uses the same status and recovery actions as
+    // Home, Profile and Settings, including after the store resolves it.
+    if (_service.entitlement == EntitlementState.pending ||
+        _service.entitlement == EntitlementState.unknown) {
+      setState(() => _showStatus = true);
+      return;
+    }
     if (_service.entitlement == EntitlementState.active) {
       _confirm(
         _restoreIntent ? subscriptionRestoredMessage : 'You’re subscribed',
@@ -105,17 +117,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _confirm(String text) {
     if (_confirmation != null) return;
-    if (_purchaseIntent || _restoreIntent || _checking) {
+    if (_purchaseIntent || _restoreIntent) {
       AppHaptics.success(context);
     }
     setState(() => _confirmation = text);
-    Future<void>.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted &&
-          ModalRoute.isCurrentOf(context) == true &&
-          !MediaQuery.accessibleNavigationOf(context)) {
-        Navigator.of(context).maybePop();
-      }
-    });
   }
 
   Future<void> _loadPlans() async {
@@ -190,7 +195,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Future<void> _purchase(SubscriptionPlan plan) async {
     // A tap on an old frame must never buy a replacement offer.
     if (!identical(_selectedPlan(_service.plans), plan) ||
-        _checking ||
         !plan.hasBillingTerms ||
         !_loadedOnce ||
         _service.busy ||
@@ -219,7 +223,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _restore() async {
-    if (_service.busy || _checking) return;
+    if (_service.busy) return;
     setState(() {
       _message = null;
       _restoreIntent = true;
@@ -252,35 +256,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
-  Future<void> _checkAccess() async {
-    if (_checking || _service.busy) return;
-    setState(() {
-      _checking = true;
-      _message = null;
-      _retryRestore = false;
-    });
-    try {
-      await _service.refresh().timeout(
-        kEntitlementResolveTimeout,
-        onTimeout: () {},
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _checking = false;
-          if (_service.statusUnconfirmed) {
-            _message = 'The store hasn’t confirmed your status yet. Please try again later.';
-          } else if (_service.entitlement == EntitlementState.pending) {
-            _message = 'Still waiting for your store to approve this purchase.';
-          }
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_openedActive) return const SubscriptionStatusScreen();
+    if (_showStatus) return const SubscriptionStatusScreen();
     return ListenableBuilder(
       listenable: _service,
       builder: (context, _) {
@@ -319,13 +297,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         textAlign: TextAlign.center,
                         style: AppTypo.sectionTitle(t),
                       ),
-                      if (MediaQuery.accessibleNavigationOf(context)) ...[
-                        const SizedBox(height: AppSpace.s13),
-                        AyreButton(
-                          label: 'Done',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                      ],
+                      const SizedBox(height: AppSpace.s13),
+                      AyreButton(
+                        label: 'Done',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
                     ],
                   ),
                 ),
@@ -346,10 +322,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (otherMonths != null) return 1;
             return (a.billingDays ?? 0).compareTo(b.billingDays ?? 0);
           });
-        final pending = _service.entitlement == EntitlementState.pending;
-        final unknown = _service.entitlement == EntitlementState.unknown;
         final operation = _service.operation;
-        final busy = !_loadedOnce || _service.busy || _checking;
+        final busy = !_loadedOnce || _service.busy;
         final loading =
             !_loadedOnce || operation == SubscriptionOperation.loadingPlans;
         final selected = _selectedPlan(plans);
@@ -369,45 +343,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
         );
 
         return AyrePageScaffold(
-          title: pending
-              ? 'Purchase pending'
-              : unknown
-              ? 'Check subscription'
-              : _offerChanged
+          title: _offerChanged
               ? 'Offer changed'
               : _retryPurchase
               ? 'Purchase failed'
               : 'Investee plans',
           children: [
-            if (!pending && !unknown) ...[
-              PaywallIntroduction(showSample: widget.onboardingChoice == null),
-              const SizedBox(height: AppSpace.sectionGap),
-            ],
-            if (pending)
-              PaywallNotice(
-                glyph: AyreGlyph.delayed,
-                message: _checking
-                    ? 'Checking your purchase…'
-                    : message ??
-                          'Your picks will appear on Home once the store '
-                              'confirms your purchase.',
-                actionLabel: 'Check status',
-                actionBusy: _checking,
-                onAction: busy ? null : _checkAccess,
-              )
-            else if (unknown)
-              PaywallNotice(
-                glyph: AyreGlyph.delayed,
-                message: _checking || (loading && message == null)
-                    ? 'Checking your subscription…'
-                    : message ??
-                          'We couldn’t confirm your subscription. Check '
-                              'again or restore your purchase before subscribing.',
-                actionLabel: 'Check status',
-                actionBusy: _checking,
-                onAction: busy ? null : _checkAccess,
-              )
-            else if (plans.isEmpty && !_loadedOnce)
+            PaywallIntroduction(showSample: widget.onboardingChoice == null),
+            Divider(height: AppSpace.sectionGap, thickness: 1, color: t.hairline),
+            if (plans.isEmpty && !_loadedOnce)
               const _PlanSkeleton()
             else if (plans.isEmpty && currency != null && currency != 'INR')
               PaywallNotice(
@@ -448,7 +392,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 child: Text('Checking store prices…', style: AppTypo.hint(t)),
               ),
             ],
-            if (message != null && !unknown && !pending) ...[
+            if (message != null) ...[
               const SizedBox(height: AppSpace.sm),
               PaywallNotice(
                 message: message,
@@ -458,7 +402,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             if (canChoose && _offerChanged && !busy) ...[
               const SizedBox(height: AppSpace.sm),
               const PaywallNotice(
-                message: 'Your offer changed. Review the current prices '
+                message:
+                    'Your offer changed. Review the current prices '
                     'and choose a plan again.',
               ),
             ],
@@ -473,7 +418,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: AppSpace.s8,
                       children: [
-                        if (!unknown && message == null)
+                        if (message == null)
                           Text('Already subscribed?', style: AppTypo.hint(t)),
                         restore,
                       ],

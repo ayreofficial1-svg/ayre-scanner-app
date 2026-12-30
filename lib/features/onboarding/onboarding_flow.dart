@@ -168,7 +168,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     if (_finished ||
         _registering ||
         _moving ||
-        _index != 3 ||
+        (_index != 3 && (submit != null || restore || _index != 0)) ||
         (_pages.hasClients && _pages.position.isScrollingNotifier.value)) {
       return;
     }
@@ -267,6 +267,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     total: _total,
                     pages: reduced ? null : _pages,
                     onBack: _back,
+                    onSignIn: widget.onFinished == null ? null : () => _finish(),
                     onAction: _index == 3
                         ? () => _finish()
                         : _replay
@@ -330,6 +331,7 @@ class _Navigation extends StatelessWidget {
     required this.total,
     required this.pages,
     required this.onBack,
+    required this.onSignIn,
     required this.onAction,
   });
 
@@ -337,6 +339,7 @@ class _Navigation extends StatelessWidget {
   final int total;
   final PageController? pages;
   final VoidCallback onBack;
+  final VoidCallback? onSignIn;
   final VoidCallback onAction;
 
   @override
@@ -347,7 +350,9 @@ class _Navigation extends StatelessWidget {
         ? 'Sign in'
         : total == 3
         ? 'Close'
-        : 'Skip';
+        : onSignIn == null
+        ? 'Skip'
+        : 'Skip to plans';
     return Material(
       color: t.mast.fill,
       child: SafeArea(
@@ -381,7 +386,22 @@ class _Navigation extends StatelessWidget {
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: page == 0
-                            ? const SizedBox.shrink()
+                            ? onSignIn == null
+                                ? const SizedBox.shrink()
+                                : TextButton(
+                                    key: const ValueKey('onboarding-sign-in'),
+                                    onPressed: onSignIn,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: ink,
+                                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                                      minimumSize: const Size.square(AppSpace.minTarget),
+                                    ),
+                                    child: Text(
+                                      'Sign in',
+                                      style: AppTypo.rowLabel(t, color: ink),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  )
                             : IconButton(
                                 tooltip: 'Back',
                                 onPressed: onBack,

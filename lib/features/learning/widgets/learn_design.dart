@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/shared/components/ayre_components.dart'
-    show ContentWidth;
+    show AyreCard, ContentWidth;
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
-import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 /// Use the same typography, surfaces and mast colours as the product tabs.
@@ -155,18 +154,6 @@ class LearnPage extends StatelessWidget {
   final Widget child;
   final List<Widget> actions;
 
-  bool _needsActionRow(BuildContext context, double width) {
-    if (actions.isEmpty) return false;
-    final enlarged = MediaQuery.textScalerOf(context).scale(15) > 20;
-    if (actions.length > 1) return width < 480 || enlarged;
-    if (!enlarged) {
-      return false;
-    }
-    final style = AppTypo.sectionTitle(context.tokens);
-    return widestWordWidth(context, title, style) >
-        AyrePageHeader.compactTitleWidth(context, width);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -176,7 +163,6 @@ class LearnPage extends StatelessWidget {
         child: ContentWidth(
           child: LayoutBuilder(
             builder: (context, bounds) {
-              final separateActions = _needsActionRow(context, bounds.maxWidth);
               return Column(
                 children: [
                   // Allow long titles and enlarged actions to scroll while
@@ -187,32 +173,17 @@ class LearnPage extends StatelessWidget {
                     ),
                     child: SingleChildScrollView(
                       primary: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AyrePageHeader(
-                            title: title,
-                            trailing: switch (actions) {
-                              [] => null,
-                              _ when separateActions => null,
-                              [final action] => action,
-                              _ => Wrap(
-                                alignment: WrapAlignment.end,
-                                children: actions,
-                              ),
-                            },
+                      child: AyrePageHeader(
+                        title: title,
+                        trailing: switch (actions) {
+                          [] => null,
+                          [final action] => action,
+                          _ => Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: AppSpace.s8,
+                            children: actions,
                           ),
-                          if (separateActions)
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppSpace.gutterOf(context),
-                              ),
-                              child: Wrap(
-                                alignment: WrapAlignment.end,
-                                children: actions,
-                              ),
-                            ),
-                        ],
+                        },
                       ),
                     ),
                   ),
@@ -281,7 +252,15 @@ class LearnList extends StatelessWidget {
 }
 
 class LearnHeading extends StatelessWidget {
-  const LearnHeading(this.text, {super.key, this.action, this.onTap});
+  const LearnHeading(
+    this.text, {
+    super.key,
+    this.action,
+    this.onTap,
+    this.first = false,
+  });
+
+  final bool first;
 
   final String text;
   final String? action;
@@ -289,28 +268,81 @@ class LearnHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        children: [
-          Semantics(
-            header: true,
-            child: AyreText(text, style: LearnColors.of(context).sectionTitle),
-          ),
-          if (action != null)
-            TextButton(
-              onPressed: onTap,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: LearnColors.of(context).link,
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: EdgeInsets.only(top: first ? 0 : 20, bottom: 8),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            Semantics(
+              header: true,
+              child: AyreText(
+                text,
+                style: LearnColors.of(context).sectionTitle,
               ),
-              child: Text(action!, style: LearnColors.of(context).linkLabel),
             ),
-        ],
+            if (action != null)
+              TextButton(
+                onPressed: onTap,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: LearnColors.of(context).link,
+                ),
+                child: Text(action!, style: LearnColors.of(context).linkLabel),
+              ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// The same grouped actions appear on Learn and below each daily concept.
+class LearnMenu extends StatelessWidget {
+  const LearnMenu({super.key, required this.children, this.color});
+
+  final List<Widget> children;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => AyreCard(
+    color: color,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s13),
+    child: Column(
+      children: [
+        for (final (index, row) in children.indexed) ...[
+          if (index > 0)
+            Divider(
+              indent: AppShape.iconTileSize + AppSpace.s13,
+              color: context.tokens.hairline,
+              height: 1,
+            ),
+          row,
+        ],
+      ],
+    ),
+  );
+}
+
+class LearnSymbolTile extends StatelessWidget {
+  const LearnSymbolTile(this.glyph, {super.key});
+  final AyreGlyph glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    return Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.dark ? c.raised : c.tint('market'),
+        borderRadius: AppShape.field,
+      ),
+      child: AyreIcon(glyph, color: c.forest, size: 23),
     );
   }
 }
@@ -325,6 +357,7 @@ class LearnRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.external = false,
+    this.divider = true,
   });
 
   final String title;
@@ -332,6 +365,7 @@ class LearnRow extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
   final bool external;
+  final bool divider;
   final VoidCallback onTap;
 
   @override
@@ -358,9 +392,11 @@ class LearnRow extends StatelessWidget {
                     )
                   : null,
               constraints: const BoxConstraints(minHeight: 56),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.line)),
-              ),
+              decoration: divider
+                  ? BoxDecoration(
+                      border: Border(bottom: BorderSide(color: c.line)),
+                    )
+                  : null,
               padding: const EdgeInsets.symmetric(vertical: 13),
               child: Row(
                 children: [
@@ -380,7 +416,7 @@ class LearnRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.s13),
                   trailing ??
                       AyreIcon(AyreGlyph.forward, color: c.muted, size: 20),
                 ],

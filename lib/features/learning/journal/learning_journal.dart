@@ -11,6 +11,7 @@ import 'package:ayre_scanner/features/learning/library/learning_library.dart'
     show openLesson;
 import 'package:ayre_scanner/features/learning/repositories/learning_repository.dart';
 import 'package:ayre_scanner/features/learning/widgets/learn_design.dart';
+import 'package:ayre_scanner/features/learning/widgets/learning_confirmation.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart'
@@ -60,29 +61,18 @@ Future<void> saveLessonTakeaway(
     notice('Sign in to keep a journal on this device.');
     return;
   }
-  final draft = await showAyreSheet<_Draft>(
-    context: context,
-    builder: (_) => _EntryEditor(
+  final saved = await _openEntryEditor(
+    context,
+    _EntryEditor(
       uid: uid,
       original: null,
       lessonTitle: title,
       takeaway: takeaway,
     ),
   );
-  if (draft == null || !_JournalStore.isActiveAccount(uid)) return;
-  try {
-    await _JournalStore.update(
-      uid,
-      (entries) => _JournalStore.prepend(entries, draft),
-    );
-    if (_JournalStore.isActiveAccount(uid)) {
-      if (context.mounted) AppHaptics.success(context);
-      notice('Saved in your journal on this device');
-    }
-  } catch (_) {
-    if (_JournalStore.isActiveAccount(uid)) {
-      notice('Couldn’t save your journal entry.');
-    }
+  if (saved && context.mounted && _JournalStore.isActiveAccount(uid)) {
+    AppHaptics.success(context);
+    notice('Saved in your journal on this device');
   }
 }
 
@@ -165,37 +155,14 @@ class _AccountJournalState extends State<_AccountJournal> {
       _error = null;
     });
     try {
-      final draft = await showAyreSheet<_Draft>(
-        context: context,
-        builder: (_) =>
-            _EntryEditor(original: original, uid: widget.uid, weekly: weekly),
+      final saved = await _openEntryEditor(
+        context,
+        _EntryEditor(original: original, uid: widget.uid, weekly: weekly),
       );
-      if (!_isCurrent || draft == null) return;
-      final entries = await _JournalStore.update(widget.uid, (entries) {
-        if (original != null) {
-          final index = entries.indexWhere(
-            (item) => item.at.isAtSameMomentAs(original.at),
-          );
-          if (index == -1 ||
-              entries[index].note != original.note ||
-              entries[index].emotion != original.emotion ||
-              entries[index].title != original.title) {
-            throw StateError('This entry changed while it was open.');
-          }
-          entries[index] = _JournalEntry(
-            at: original.at,
-            title: draft.title,
-            note: draft.note,
-            emotion: draft.emotion,
-          );
-          return entries;
-        }
-        return _JournalStore.prepend(entries, draft);
-      });
-      if (mounted && _JournalStore.isActiveAccount(widget.uid)) {
+      if (saved && mounted && _JournalStore.isActiveAccount(widget.uid)) {
         AppHaptics.success(context);
+        // The store’s revision listener refreshes all mounted journal views.
         setState(() {
-          _entries = entries;
           _search.clear();
           if (original == null) _visibleEntries = _pageSize;
         });
@@ -216,29 +183,13 @@ class _AccountJournalState extends State<_AccountJournal> {
       _error = null;
     });
     try {
-      final confirmed = await showAyreSheet<bool>(
-        context: context,
-        builder: (context) => AyreSheet(
-          title: 'Delete journal entry?',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AyreText(entry.title, style: AppTypo.reading(context.tokens)),
-              const SizedBox(height: AppSpace.s13),
-              AyreButton(
-                label: 'Delete entry',
-                kind: AyreButtonKind.destructive,
-                onPressed: () => Navigator.pop(context, true),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-            ],
-          ),
-        ),
+      final confirmed = await confirmLearningChange(
+        context,
+        title: 'Delete journal entry?',
+        message: entry.title,
+        action: 'Delete entry',
       );
-      if (!_isCurrent || confirmed != true) return;
+      if (!_isCurrent || !confirmed) return;
       final entries = await _JournalStore.update(widget.uid, (entries) {
         return entries
             .where((item) => !item.at.isAtSameMomentAs(entry.at))
@@ -360,7 +311,8 @@ class _AccountJournalState extends State<_AccountJournal> {
                     title: entry.title,
                     subtitle: [
                       formatDisplayDate(entry.at.toLocal()),
-                      if (entry.emotion case final emotion?) _emotionLabel(emotion),
+                      if (entry.emotion case final emotion?)
+                        _emotionLabel(emotion),
                     ].join(' · '),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

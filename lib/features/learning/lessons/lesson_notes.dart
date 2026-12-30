@@ -68,14 +68,52 @@ class _Related extends StatelessWidget {
   }
 }
 
+Future<void> openLessonNote(
+  BuildContext context,
+  Lesson lesson, {
+  String? excerpt,
+  VoidCallback? onLesson,
+}) async {
+  final library = LearningScope.readerOf(context);
+  final reader = library.reader;
+  final follow = await showAyreSheet<bool>(
+    context: context,
+    isDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => ListenableBuilder(
+      listenable: library,
+      builder: (context, child) => library.reader == reader
+          ? child!
+          : AyreSheet(
+              title: 'This session has ended.',
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ),
+      child: _NoteEditor(
+        library: library,
+        lesson: lesson,
+        excerpt: excerpt,
+        showLesson: onLesson != null,
+      ),
+    ),
+  );
+  if (follow == true && context.mounted && library.reader == reader) {
+    onLesson?.call();
+  }
+}
+
 class _NoteEditor extends StatefulWidget {
   const _NoteEditor({
     required this.library,
     required this.lesson,
+    required this.showLesson,
     this.excerpt,
   });
 
   final String? excerpt;
+  final bool showLesson;
 
   final LearningRepository library;
   final Lesson lesson;
@@ -85,35 +123,75 @@ class _NoteEditor extends StatefulWidget {
 }
 
 class _NoteEditorState extends State<_NoteEditor> {
+  final _focus = FocusNode();
+  late final _original = widget.library.progress.notes[widget.lesson.id];
   late final _text = TextEditingController(text: _draft());
 
   String _draft() {
-    final existing = widget.library.progress.notes[widget.lesson.id] ?? '';
+    final existing = _original ?? '';
     final extra = widget.excerpt;
     if (extra == null || existing.contains(extra)) return existing;
     return existing.isEmpty ? extra : '$existing\n\n$extra';
   }
 
   bool _busy = false;
-  bool _failed = false;
+  bool _confirming = false;
+  String? _error;
 
-  Future<void> _save() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  Future<void> _cancel({bool openLesson = false}) async {
+    if (_busy || _confirming) return;
+    _confirming = true;
+    final discard =
+        _text.text.trim() == (_original ?? '') ||
+        await confirmDiscardDraft(context);
+    _confirming = false;
+    if (mounted && discard) Navigator.pop(context, openLesson);
+  }
+
+  Future<void> _save({bool remove = false}) async {
+    if (_busy || _confirming) return;
+    if (remove) {
+      _confirming = true;
+      final confirmed = await confirmLearningChange(
+        context,
+        title: 'Remove note?',
+        message:
+            'This will delete your note for “${widget.lesson.title}” from this device. Your lesson progress will stay.',
+        action: 'Remove note',
+        cancel: 'Keep note',
+      );
+      _confirming = false;
+      if (!mounted || !confirmed) return;
+    } else if (_text.text.trim().isEmpty) {
+      _focus.requestFocus();
+      setState(
+        () => _error = _original == null
+            ? 'Enter a note.'
+            : 'Enter a note or choose Remove note.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      await widget.library.saveNote(widget.lesson.id, _text.text);
+      await widget.library.saveNote(widget.lesson.id, remove ? '' : _text.text);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _failed = true;
+        _error = remove
+            ? 'Couldn’t remove your note. Try again.'
+            : 'Couldn’t save your note. Try again.';
       });
     }
   }
 
   @override
   void dispose() {
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -121,37 +199,66 @@ class _NoteEditorState extends State<_NoteEditor> {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    return AyreSheet(
-      title: widget.library.progress.notes.containsKey(widget.lesson.id)
-          ? 'Edit lesson note'
-          : 'Add lesson note',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AyreText(widget.lesson.title, style: c.label),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _text,
-            maxLength: 2000,
-            minLines: 3,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: 'Your note',
-              error: _failed
-                  ? const LearnFieldError('Couldn’t save your note. Try again.')
-                  : null,
+    return PopScope<bool>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: AyreSheet(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LearningEditorHeader(
+              title: _original != null ? 'Edit lesson note' : 'Add lesson note',
+              onClose: _busy ? null : _cancel,
             ),
-          ),
-          Text(
-            'This note is saved on this device, for your account. '
-            'Please leave out sensitive details. '
-            'To remove the note, clear the text and save.',
-            style: c.meta,
-          ),
-          const SizedBox(height: 12),
-          AyreButton(label: 'Save note', busy: _busy, onPressed: _save),
-        ],
+            AyreText(widget.lesson.title, style: c.label),
+            const SizedBox(height: 12),
+            LearningField(
+              label: 'Your note',
+              child: TextField(
+                controller: _text,
+                focusNode: _focus,
+                readOnly: _busy,
+                maxLength: 2000,
+                minLines: 3,
+                maxLines: 8,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  error: _error == null ? null : LearnFieldError(_error!),
+                ),
+              ),
+            ),
+            Text(
+              'This note is saved on this device, for your account. '
+              'Please leave out sensitive details.',
+              style: c.meta,
+            ),
+            const SizedBox(height: 12),
+            AyreButton(label: 'Save note', busy: _busy, onPressed: _save),
+            Wrap(
+              spacing: AppSpace.s8,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: _busy ? null : _cancel,
+                  child: const Text('Cancel'),
+                ),
+                if (widget.showLesson)
+                  TextButton(
+                    onPressed: _busy ? null : () => _cancel(openLesson: true),
+                    child: const Text('Open lesson'),
+                  ),
+                if (_original != null)
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: c.loss),
+                    onPressed: _busy ? null : () => _save(remove: true),
+                    child: const Text('Remove note'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

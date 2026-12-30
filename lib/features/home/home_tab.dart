@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/core/lifecycle/app_lifecycle.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
+import 'package:ayre_scanner/features/authentication/widgets/verification_banner.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
-import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
 import 'package:ayre_scanner/features/recommendations/access/recommendation_access.dart';
 import 'package:ayre_scanner/features/recommendations/access/recommendations_gate.dart';
 import 'package:ayre_scanner/features/recommendations/board/ayre_signals_section.dart';
@@ -19,6 +19,7 @@ import 'package:ayre_scanner/shared/formatting/figure.dart'
     show formatDisplayDate;
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
+import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
 import 'package:ayre_scanner/shared/layout/ayre_tab_scroll.dart';
 import 'package:ayre_scanner/shared/layout/responsive.dart'
     show singleLineTextWidth;
@@ -36,6 +37,8 @@ class HomeTab extends StatefulWidget {
     this.onOpenReports,
     this.active = true,
     this.signalsFocusToken = 0,
+    this.signalKey,
+    this.fromAlert = false,
     this.scrollController,
   });
 
@@ -56,6 +59,10 @@ class HomeTab extends StatefulWidget {
   /// Changes whenever something (a signal notification) asks Home to bring the
   /// Signals section into view. Zero means no request.
   final int signalsFocusToken;
+  final String? signalKey;
+
+  /// When Home already has a page open, keep it beneath a focused board.
+  final bool fromAlert;
 
   /// Optional controller for the tab's scroll view (A2: re-tap scrolls to
   /// top). Null keeps the previous behaviour.
@@ -93,11 +100,36 @@ class _HomeTabState extends State<HomeTab> {
         widget.signalsFocusToken > 0) {
       // Activating Home already requests the feed. Only refresh explicitly
       // when a tap lands on a board that was already active.
-      if (oldWidget.active && widget.active) {
-        unawaited(_signalsController.reload(silent: true));
+      if (oldWidget.active && widget.active && !_signalsController.loading) {
+        unawaited(_refreshAndFocus(widget.signalsFocusToken));
+      } else {
+        _requestSignalsFocus();
       }
-      _requestSignalsFocus();
     }
+  }
+
+  Future<void> _refreshAndFocus(int token) async {
+    await _signalsController.reload(silent: true);
+    if (mounted && widget.active && widget.signalsFocusToken == token) {
+      _requestSignalsFocus();
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
+  Future<void> _focusPick(String key, int token) async {
+    final found = await _signalsController.focusSignal(key);
+    if (!mounted || !widget.active || token != widget.signalsFocusToken ||
+        !RecommendationAccess.instance.isUnlocked || found) {
+      return;
+    }
+    final heading = _signalsKey.currentContext;
+    if (heading != null && heading.mounted) {
+      await Scrollable.ensureVisible(heading);
+    }
+    if (!mounted || !widget.active) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('This pick is unavailable on the current board.')),
+    );
   }
 
   void _requestSignalsFocus() {
@@ -122,6 +154,11 @@ class _HomeTabState extends State<HomeTab> {
     // A notification may arrive before the board's first response.
     _focusPending =
         !RecommendationAccess.instance.isLocked && _signalsController.loading;
+    final key = widget.signalKey;
+    if (!_focusPending && key != null && RecommendationAccess.instance.isUnlocked) {
+      unawaited(_focusPick(key, widget.signalsFocusToken));
+      return;
+    }
     Scrollable.ensureVisible(
       target,
       // The Home mast scrolls away, leaving the heading at the top.
@@ -144,7 +181,7 @@ class _HomeTabState extends State<HomeTab> {
   Widget build(BuildContext context) {
     final scroll = AyreTabScroll(
       controller: widget.scrollController,
-      header: AyreMasthead.tab(
+      header: widget.fromAlert ? null : AyreMasthead.tab(
         tone: AyreMastTone.home,
         height: AppShape.mastHome,
         child: ListenableBuilder(
@@ -176,13 +213,7 @@ class _HomeTabState extends State<HomeTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: AppSpace.s13),
-              // Keep the first-use tip for when real picks are available.
-              ListenableBuilder(
-                listenable: RecommendationAccess.instance,
-                builder: (context, _) => RecommendationAccess.instance.isUnlocked
-                    ? const FirstUseTip.home()
-                    : const SizedBox.shrink(),
-              ),
+              if (!widget.fromAlert) const HomeVerificationBanner(),
               // Keep this destination mounted even far down the lazy list.
               SizedBox(key: _signalsKey, height: 0),
             ],
@@ -192,6 +223,7 @@ class _HomeTabState extends State<HomeTab> {
           marketData: widget.marketData,
           active: widget.active,
           controller: _signalsController,
+          onlySignalKey: widget.fromAlert ? widget.signalKey : null,
           forceColumns: 1,
           sliverWrap: wrap,
           onOpenReports: widget.onOpenReports,
@@ -201,7 +233,7 @@ class _HomeTabState extends State<HomeTab> {
     );
     final access = RecommendationAccess.instance;
     final store = SubscriptionService.instance;
-    return ColoredBox(
+    final board = ColoredBox(
       color: context.tokens.background,
       child: ListenableBuilder(
         listenable: Listenable.merge([access, _signalsController, store]),
@@ -215,6 +247,19 @@ class _HomeTabState extends State<HomeTab> {
                   (access.isUnlocked && _signalsController.loading)),
           semanticsLabel: 'Updating Home',
           child: child!,
+        ),
+      ),
+    );
+    if (!widget.fromAlert) return board;
+    return Scaffold(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AyrePageHeader(title: 'Stock update'),
+            Expanded(child: board),
+          ],
         ),
       ),
     );

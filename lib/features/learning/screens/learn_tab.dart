@@ -29,11 +29,7 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 import 'daily_concept_screen.dart';
 
 class LearnTab extends StatefulWidget {
-  const LearnTab({
-    super.key,
-    this.active = true,
-    this.scrollController,
-  });
+  const LearnTab({super.key, this.active = true, this.scrollController});
 
   final bool active;
   final ScrollController? scrollController;
@@ -200,56 +196,63 @@ class _LearnTabState extends State<LearnTab> {
   }
 
   List<Widget> _tools(BuildContext context, LearningRepository library) {
-    final c = LearnColors.of(context);
     Widget tool(String title, String detail, AyreGlyph glyph, Widget page) =>
         LearnRow(
-          leading: _SymbolTile(glyph),
+          divider: false,
+          leading: LearnSymbolTile(glyph),
           title: title,
           subtitle: detail,
           onTap: () => showLearnPage(context, page),
         );
 
     return [
-      Text('Exercises', style: c.sectionTitle),
-      const SizedBox(height: 8),
-      tool(
-        'Flashcards',
-        'Review due cards or choose a lesson',
-        AyreGlyph.refresh,
-        const PracticeScreen(),
-      ),
-      tool(
-        'Interactive lessons',
-        'Go straight to an activity',
-        AyreGlyph.play,
-        const BrowseLessons(labs: true),
-      ),
-      tool(
-        'Educational calculators',
-        'Explore costs, returns and risk',
-        AyreGlyph.sliders,
-        const BrowseLessons(calculators: true),
+      const LearnHeading('Exercises', first: true),
+      LearnMenu(
+        children: [
+          tool(
+            'Flashcards',
+            'Review due cards or choose a lesson',
+            AyreGlyph.refresh,
+            const PracticeScreen(),
+          ),
+          tool(
+            'Interactive lessons',
+            'Go straight to an activity',
+            AyreGlyph.play,
+            const BrowseLessons(labs: true),
+          ),
+          tool(
+            'Educational calculators',
+            'Explore costs, returns and risk',
+            AyreGlyph.sliders,
+            const BrowseLessons(calculators: true),
+          ),
+        ],
       ),
       const LearnHeading('Notes and reflection'),
-      if (library.find('pretrade_checklist') case final checklist?)
-        tool(
-          'Review checklist',
-          'Check your assumptions',
-          AyreGlyph.check,
-          ReflectionTool(lesson: checklist),
-        ),
-      if (library.find('trade_journal') case final journal?)
-        tool(
-          'Personal journal',
-          'Reflect on your decisions',
-          AyreGlyph.edit,
-          ReflectionTool(lesson: journal),
-        ),
-      tool(
-        'Saved notes',
-        'Revisit lesson notes',
-        AyreGlyph.document,
-        const SavedLibrary(notesOnly: true),
+      LearnMenu(
+        children: [
+          if (library.find('pretrade_checklist') case final checklist?)
+            tool(
+              'Review checklist',
+              'Check your assumptions',
+              AyreGlyph.check,
+              ReflectionTool(lesson: checklist),
+            ),
+          if (library.find('trade_journal') case final journal?)
+            tool(
+              'Personal journal',
+              'Reflect on your decisions',
+              AyreGlyph.edit,
+              ReflectionTool(lesson: journal),
+            ),
+          tool(
+            'Saved notes',
+            'Revisit lesson notes',
+            AyreGlyph.document,
+            const SavedLibrary(notesOnly: true),
+          ),
+        ],
       ),
     ];
   }
@@ -257,37 +260,56 @@ class _LearnTabState extends State<LearnTab> {
   List<Widget> _guides(BuildContext context) {
     final c = LearnColors.of(context);
     return [
-      Text('Terms and definitions', style: c.sectionTitle),
-      const SizedBox(height: 8),
-      LearnRow(
-        title: 'Glossary',
-        subtitle: 'Find a term or abbreviation',
-        leading: const _SymbolTile(AyreGlyph.learn),
-        onTap: () => showLearnPage(context, const GlossaryScreen()),
+      const LearnHeading('Terms and definitions', first: true),
+      LearnMenu(
+        color: c.sage,
+        children: [
+          LearnRow(
+            divider: false,
+            title: 'Glossary',
+            subtitle: 'Find a term or abbreviation',
+            leading: const LearnSymbolTile(AyreGlyph.learn),
+            onTap: () => showLearnPage(context, const GlossaryScreen()),
+          ),
+        ],
       ),
       const LearnHeading('Investee guides'),
-      for (final (topic, icon, detail) in const [
-        (
-          LearnContext.recommendations,
-          AyreGlyph.document,
-          'Explore a sample card',
-        ),
-        (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
-        (LearnContext.updates, AyreGlyph.bell, 'What an exit update means'),
-        (LearnContext.registration, AyreGlyph.shield, 'Check SEBI’s register'),
-      ])
-        LearnRow(
-          title: topic.title,
-          subtitle: detail,
-          leading: _SymbolTile(icon),
-          onTap: () => showLearnGuide(context, topic),
-        ),
+      LearnMenu(
+        children: [
+          for (final (topic, icon, detail) in const [
+            (
+              LearnContext.recommendations,
+              AyreGlyph.document,
+              'Explore a sample card',
+            ),
+            (LearnContext.reports, AyreGlyph.report, 'Dates and outcomes'),
+            (LearnContext.updates, AyreGlyph.bell, 'What an exit update means'),
+            (
+              LearnContext.registration,
+              AyreGlyph.shield,
+              'Check SEBI’s register',
+            ),
+          ])
+            LearnRow(
+              divider: false,
+              title: topic.title,
+              subtitle: detail,
+              leading: LearnSymbolTile(icon),
+              onTap: () => showLearnGuide(context, topic),
+            ),
+        ],
+      ),
       const LearnHeading('About Learn'),
-      LearnRow(
-        title: 'About Investee Learn',
-        subtitle: 'Research and market risks',
-        leading: const _SymbolTile(AyreGlyph.about),
-        onTap: () => showLearnPage(context, const _AboutLearn()),
+      LearnMenu(
+        children: [
+          LearnRow(
+            divider: false,
+            title: 'About Investee Learn',
+            subtitle: 'Research and market risks',
+            leading: const LearnSymbolTile(AyreGlyph.about),
+            onTap: () => showLearnPage(context, const _AboutLearn()),
+          ),
+        ],
       ),
     ];
   }
@@ -395,26 +417,6 @@ class _SectionPicker extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _SymbolTile extends StatelessWidget {
-  const _SymbolTile(this.glyph);
-  final AyreGlyph glyph;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = LearnColors.of(context);
-    return Container(
-      width: 44,
-      height: 44,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: c.dark ? c.raised : c.tint('market'),
-        borderRadius: AppShape.field,
-      ),
-      child: AyreIcon(glyph, color: c.forest, size: 23),
     );
   }
 }
@@ -630,8 +632,6 @@ class _AboutLearn extends StatelessWidget {
       title: 'About Investee Learn',
       child: LearnList(
         children: [
-          Text('Investee Learn', style: c.pageTitle),
-          const SizedBox(height: 12),
           Text(
             'What happens after you place an order? Why can a business make a profit and still run short of cash? Start with the question you have today, or work through a learning path from the beginning.',
             style: c.reading,

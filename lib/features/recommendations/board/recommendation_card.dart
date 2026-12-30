@@ -76,25 +76,14 @@ class RecommendationCard extends StatelessWidget {
     final ({Widget child, double width})? badge;
     if (marker != null) {
       badge = chip(const AyreChip(label: 'Sample', tone: ChipTone.neutral));
-    } else if (!sample && status != RecommendationStatus.current) {
-      badge = chip(const AyreChip(label: 'Saved', tone: ChipTone.neutral));
-    } else if (sample || changed) {
-      final label = sample ? 'Sample' : 'Revised';
-      const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 5);
-      final style = AppTypo.bodyStrong(t).copyWith(fontSize: 12);
-      badge = (
-        width: singleLineTextWidth(context, label, style) + padding.horizontal,
-        child: Container(
-          padding: padding,
-          decoration: ShapeDecoration(
-            color: t.accentSoft,
-            shape: const StadiumBorder(),
-          ),
-          child: AyreText(label, style: style),
-        ),
-      );
+    } else if (sample) {
+      badge = chip(const AyreChip(label: 'Sample', uppercase: false));
+    } else if (status != RecommendationStatus.current) {
+      badge = chip(const AyreChip(label: 'Saved', tone: ChipTone.attention));
+    } else if (changed) {
+      badge = chip(const AyreChip(label: 'Revised', tone: ChipTone.brand, uppercase: false));
     } else if (today) {
-      badge = chip(const AyreChip(label: 'New', tone: ChipTone.badge));
+      badge = chip(const AyreChip(label: 'New', tone: ChipTone.badge, uppercase: false));
     } else {
       badge = null;
     }
@@ -153,6 +142,16 @@ class RecommendationCard extends StatelessWidget {
               includeTime: revisionHasTime,
               style: secondaryStyle,
             ),
+        ],
+        if (!sample && status == RecommendationStatus.preview) ...[
+          const SizedBox(height: AppSpace.xs),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Checking for updates…',
+              style: AppTypo.fieldLabel(t, color: t.neutralText),
+            ),
+          ),
         ],
         if (showReason &&
             marker == null &&
@@ -218,13 +217,27 @@ class RecommendationCard extends StatelessWidget {
           ],
           if (range != null && !walkthroughSample) ...[
             const SizedBox(height: AppSpace.s13),
+            if (marker == null) ...[
+              Text('Per ₹1 at risk', style: AppTypo.fieldLabel(t)),
+              if (calculation != null &&
+                  (signal.entryRange != null || signal.exitRange != null))
+                AyreText(
+                  'Based on entry ${recommendationPrice(calculation.entry)} '
+                  'and target ${recommendationPrice(calculation.target)}.',
+                  style: AppTypo.meta(t),
+                ),
+              const SizedBox(height: AppSpace.s8),
+            ],
             mark(
               RecommendationField.riskReward,
-              RecommendationRiskReward(
-                rewardRatio: range.rewardRatio,
-                prices: calculation,
-                interactive: marker == null,
-                animateDial: status == RecommendationStatus.current && marker == null,
+              Theme(
+                data: AppTheme.riskPanelThemeOf(context),
+                child: RecommendationRiskReward(
+                  rewardRatio: range.rewardRatio,
+                  prices: calculation,
+                  interactive: marker == null,
+                  animateDial: status == RecommendationStatus.current && marker == null,
+                ),
               ),
             ),
           ],

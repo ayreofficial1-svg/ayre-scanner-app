@@ -31,12 +31,16 @@ class AyreChip extends StatelessWidget {
     this.tone = ChipTone.neutral,
     this.glyph,
     this.dot = false,
+    this.uppercase = true,
   });
 
   final String label;
   final ChipTone tone;
   final AyreGlyph? glyph;
   final bool dot;
+  final bool uppercase;
+
+  String get _displayLabel => uppercase ? label.toUpperCase() : label;
 
   static const double _horizontalPadding = 10;
   static const double _dotSize = 6;
@@ -49,7 +53,7 @@ class AyreChip extends StatelessWidget {
           : (glyph != null ? _glyphSize + AppSpace.xs : 0)) +
       singleLineTextWidth(
         context,
-        label.toUpperCase(),
+        _displayLabel,
         AppTypo.chip(context.tokens),
       );
 
@@ -89,7 +93,7 @@ class AyreChip extends StatelessWidget {
           ],
           // Status words wrap, never truncate (D-1 floor: chips are 11 sp).
           Flexible(
-            child: AyreText(label.toUpperCase(), style: AppTypo.chip(t, color: fg)),
+            child: AyreText(_displayLabel, style: AppTypo.chip(t, color: fg)),
           ),
         ],
       ),

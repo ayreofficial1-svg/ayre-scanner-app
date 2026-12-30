@@ -12,6 +12,24 @@ import 'package:ayre_scanner/shared/icons/finance_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
+/// Wait for validation messages to lay out and disabled inputs to re-enable.
+/// A field can already have focus when submitting from the keyboard.
+void focusInvalidField(FocusNode node) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = node.context;
+    if (context == null || !context.mounted || !node.canRequestFocus) return;
+    node.requestFocus();
+    Scrollable.of(context, axis: Axis.vertical).position.ensureVisible(
+      context.findRenderObject()!,
+      alignment: .35,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.controlChange,
+      curve: AppMotion.ease,
+    );
+  });
+}
+
 /// A labelled text field for the sign-in flow: persistent label, a 6 gap, then a
 /// card-filled 55-high field with a 1px line, radius 13, a 20 leading glyph and
 /// 15/600 content. Password fields are obscured by default with a show/hide
@@ -33,7 +51,6 @@ class AuthField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.enabled = true,
-    this.floatingLabel = false,
     this.icon,
   });
 
@@ -50,9 +67,6 @@ class AuthField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool enabled;
-
-  /// Keep the label inside the field on compact forms with several inputs.
-  final bool floatingLabel;
 
   /// Leading glyph. Defaults to lock (password), mail (email keyboard) or
   /// profile.
@@ -90,14 +104,12 @@ class _AuthFieldState extends State<AuthField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.floatingLabel) ...[
-          ExcludeSemantics(
-            child: Text(widget.label, style: AppTypo.fieldLabel(t)),
-          ),
-          const SizedBox(height: 6),
-        ],
+        ExcludeSemantics(
+          child: Text(widget.label, style: AppTypo.fieldLabel(t)),
+        ),
+        const SizedBox(height: 6),
         Semantics(
-          label: widget.floatingLabel ? null : widget.label,
+          label: widget.label,
           textField: true,
           child: TextField(
             controller: widget.controller,
@@ -118,11 +130,6 @@ class _AuthFieldState extends State<AuthField> {
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
-              labelText: widget.floatingLabel ? widget.label : null,
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              labelStyle: widget.floatingLabel
-                  ? AppTypo.fieldValue(t, color: t.foregroundMuted)
-                  : null,
               hintText: compact || widget.password ? null : widget.hint,
               hintMaxLines: 4,
               hintStyle: AppTypo.fieldValue(t, color: t.foregroundSubtle),
@@ -185,6 +192,46 @@ class _AuthFieldState extends State<AuthField> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Keep the countdown in readable ink. Only the transition to ready is live.
+class ResendStatus extends StatefulWidget {
+  const ResendStatus({super.key, required this.seconds});
+
+  final int seconds;
+
+  @override
+  State<ResendStatus> createState() => _ResendStatusState();
+}
+
+class _ResendStatusState extends State<ResendStatus> {
+  bool _ready = false;
+
+  @override
+  void didUpdateWidget(ResendStatus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.seconds > 0) {
+      _ready = false;
+    } else if (oldWidget.seconds > 0) {
+      _ready = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.seconds <= 0 && !_ready) return const SizedBox.shrink();
+    return Semantics(
+      liveRegion: _ready,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s8),
+        child: Text(
+          _ready ? 'You can resend now.' : 'Resend in ${widget.seconds}s',
+          textAlign: TextAlign.center,
+          style: AppTypo.hint(context.tokens),
+        ),
+      ),
     );
   }
 }
@@ -261,36 +308,44 @@ class PasswordChecklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Required', style: AppTypo.fieldLabel(context.tokens)),
-        _Row(
-          ok: hasPassword ? check.length : null,
-          text:
-              '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters',
-        ),
-        _Row(
-          ok: hasPassword ? check.upper : null,
-          text: 'One uppercase letter',
-        ),
-        _Row(
-          ok: hasPassword ? check.lower : null,
-          text: 'One lowercase letter',
-        ),
-        _Row(ok: hasPassword ? check.number : null, text: 'One number'),
-        _Row(
-          ok: canCompareEmail && check.length ? check.notEmail : null,
-          text: 'Different from your email',
-        ),
-        if (!check.special) ...[
-          const SizedBox(height: AppSpace.s8),
-          Text(
-            'Optional tip · Add a special character.',
-            style: AppTypo.hint(context.tokens),
+    final t = context.tokens;
+    return Container(
+      decoration: BoxDecoration(
+        color: t.accentSoft,
+        borderRadius: AppShape.field,
+      ),
+      padding: const EdgeInsets.all(AppSpace.s13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Password requirements', style: AppTypo.fieldLabel(t)),
+          _Row(
+            ok: hasPassword ? check.length : null,
+            text:
+                '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters',
           ),
+          _Row(
+            ok: hasPassword ? check.upper : null,
+            text: 'One uppercase letter',
+          ),
+          _Row(
+            ok: hasPassword ? check.lower : null,
+            text: 'One lowercase letter',
+          ),
+          _Row(ok: hasPassword ? check.number : null, text: 'One number'),
+          _Row(
+            ok: canCompareEmail && check.length ? check.notEmail : null,
+            text: 'Different from your email',
+          ),
+          if (!check.special) ...[
+            const SizedBox(height: AppSpace.s8),
+            Text(
+              'Optional tip · Add a special character.',
+              style: AppTypo.hint(t),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -420,10 +475,6 @@ class AuthScaffold extends StatelessWidget {
     this.subtitle,
     this.showBack = false,
     this.tone = AyreMastTone.standard,
-    this.mastHeight = AppShape.mastRegister,
-    this.largeTitle = false,
-    this.titleGap = AppSpace.s55,
-    this.bodyTop = AppSpace.s8,
   });
 
   final List<Widget> children;
@@ -431,18 +482,6 @@ class AuthScaffold extends StatelessWidget {
   final String? subtitle;
   final bool showBack;
   final AyreMastTone tone;
-
-  /// Reference mast height at 390 (322 sign in, 233 register / reset).
-  final double mastHeight;
-
-  /// 44/800 sign-in title instead of the 34/800 page title.
-  final bool largeTitle;
-
-  /// Gap between the brand row and the title (89 sign in, 55 elsewhere).
-  final double titleGap;
-
-  /// Space between the mast and the first field (21 sign in, 8 elsewhere).
-  final double bodyTop;
 
   static const double _maxWidth = 480;
 
@@ -452,25 +491,16 @@ class AuthScaffold extends StatelessWidget {
     final p = tone.paletteOf(t);
     final gutter = AppSpace.gutterOf(context);
     final media = MediaQuery.of(context);
-    final keyboard = media.viewInsets.bottom > 0;
-    final room = keyboard || media.textScaler.scale(16) > 19
-        ? 0.0
-        : ((media.size.height - 780) / 120).clamp(0.0, 1.0).toDouble();
-    final compactMast = room == 0;
-    final minimum = keyboard
-        ? 120.0
-        : (media.size.height * .21).clamp(120.0, 168.0).toDouble();
-    final height = minimum + (mastHeight - minimum) * room;
-    final gap = AppSpace.s8 + (titleGap - AppSpace.s8) * room;
-    final regularTop = math.max(AppSpace.s13, 55 - media.padding.top);
-    final titleStyle = largeTitle && !compactMast
-        ? AppTypo.signInTitle(t, color: p.ink)
-        : AppTypo.pageTitle(t, color: p.ink);
+    final compact = media.viewInsets.bottom > 0 || media.size.height < 480;
+    final titleStyle = AppTypo.pageTitle(t, color: p.ink).copyWith(
+      fontSize: media.size.width < 360 ? 26 : 29,
+      height: 1.17,
+    );
 
     final mastChild = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxWidth - 42),
+        constraints: BoxConstraints(maxWidth: _maxWidth - 2 * gutter),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -489,7 +519,7 @@ class AuthScaffold extends StatelessWidget {
                 Flexible(child: LogoMark(placement: LogoPlacement.auth, color: p.ink)),
               ],
             ),
-            SizedBox(height: gap),
+            SizedBox(height: compact ? AppSpace.s8 : AppSpace.s13),
             Semantics(header: true, child: Text(title, style: titleStyle)),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpace.xs),
@@ -507,12 +537,14 @@ class AuthScaffold extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AyreMasthead(
-              palette: p,
-              height: height,
+            // Use the shorter Forest diagonal and let the title and subtitle
+            // determine the height, including when the text wraps.
+            AyreMasthead.tab(
+              tone: tone,
+              height: 0,
               padding: EdgeInsetsDirectional.fromSTEB(
                 gutter,
-                AppSpace.s8 + (regularTop - AppSpace.s8) * room,
+                compact ? AppSpace.s8 : math.max(AppSpace.s8, 29 - media.padding.top),
                 gutter,
                 0,
               ),
@@ -527,7 +559,7 @@ class AuthScaffold extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       gutter,
-                      compactMast ? AppSpace.s8 : bodyTop,
+                      compact ? AppSpace.s8 : AppSpace.md,
                       gutter,
                       AppSpace.s34 + media.padding.bottom,
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_validators.dart';
 import 'package:ayre_scanner/features/authentication/widgets/auth_widgets.dart';
+import 'package:ayre_scanner/features/authentication/widgets/verification_banner.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
@@ -74,46 +75,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final canSave = _dirty && _valid && !_saving;
-    final verified = AuthService.instance.currentUser?.emailVerified;
 
     return AyrePageScaffold(
       title: 'Edit profile',
       backEnabled: !_saving,
       children: [
-        AyreCard(
-          child: AuthField(
-            label: 'Display name',
-            controller: _name,
-            hint: 'How the app should address you',
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            errorText: _dirty && !_valid ? _problem : _saveError,
-            onSubmitted: canSave ? (_) => _save() : null,
-          ),
+        AuthField(
+          label: 'Display name',
+          controller: _name,
+          hint: 'How the app should address you',
+          enabled: !_saving,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          errorText: _dirty && !_valid ? _problem : _saveError,
+          onSubmitted: canSave ? (_) => _save() : null,
         ),
         if (widget.handle case final email? when email.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s21),
-          AyreCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Sign-in email', style: AppTypo.fieldLabel(t)),
-                const SizedBox(height: AppSpace.xs),
-                SelectableText(email, style: AppTypo.fieldValue(t)),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  'This email identifies your account and can’t be edited here.',
-                  style: AppTypo.caption(t),
-                ),
-                if (verified != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  AyreChip(
-                    label: verified ? 'Verified' : 'Unverified',
-                    tone: verified ? ChipTone.brand : ChipTone.attention,
+          const SizedBox(height: AppSpace.md),
+          ValueListenableBuilder(
+            valueListenable: AuthService.instance.user,
+            builder: (context, user, _) => AyreCard(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.xs,
+                    children: [
+                      Text('Sign-in email', style: AppTypo.rowLabel(t)),
+                      if (user != null)
+                        EmailVerificationChip(verified: user.emailVerified),
+                    ],
                   ),
+                  const SizedBox(height: AppSpace.s8),
+                  SelectableText(email, style: AppTypo.sectionHeading(t)),
+                  const SizedBox(height: AppSpace.s8),
+                  Text(
+                    'This email identifies your account and can’t be edited here.',
+                    style: AppTypo.caption(t),
+                  ),
+                  if (user != null && !user.emailVerified)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AuthTextLink(
+                        label: 'Verify your email',
+                        onTap: _saving
+                            ? null
+                            : () => showVerificationActions(context),
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
         ],

@@ -165,19 +165,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: 'Settings',
         children: [
           // ── Appearance ───────────────────────────────────────────────
-          const _SettingsGroupLabel('Appearance'),
+          const AccountGroupLabel('Appearance'),
           AyreCard(
-            borderColor: AppTheme.transparent,
+            padding: const EdgeInsets.all(AppSpace.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Theme', style: AppTypo.rowLabel(t)),
+                Text('Theme', style: AppTypo.sectionHeading(t)),
                 const SizedBox(height: AppSpace.xs),
                 AyreSegmented<ThemeMode>(
                   segments: const [
-                    AyreSegment(value: ThemeMode.system, label: 'System'),
-                    AyreSegment(value: ThemeMode.light, label: 'Light'),
-                    AyreSegment(value: ThemeMode.dark, label: 'Dark'),
+                    AyreSegment(
+                      value: ThemeMode.system,
+                      label: 'System',
+                      glyph: AyreGlyph.appearance,
+                    ),
+                    AyreSegment(
+                      value: ThemeMode.light,
+                      label: 'Light',
+                      glyph: AyreGlyph.sun,
+                    ),
+                    AyreSegment(
+                      value: ThemeMode.dark,
+                      label: 'Dark',
+                      glyph: AyreGlyph.moon,
+                    ),
                   ],
                   value: theme.themeMode,
                   onChanged: (mode) {
@@ -197,13 +209,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ThemeMode.dark => 'Always dark.',
                   }, style: AppTypo.caption(t)),
                 ),
-                const _SettingsDivider(height: AppSpace.s21),
-                Text('Text size', style: AppTypo.rowLabel(t)),
+                Divider(height: AppSpace.xl, color: t.hairline),
+                Text('Text size', style: AppTypo.sectionHeading(t)),
                 const SizedBox(height: AppSpace.s8),
                 AyreSegmented<AppTextSize>(
                   segments: [
                     for (final size in AppTextSize.values)
-                      AyreSegment(value: size, label: size.label),
+                      AyreSegment(
+                        value: size,
+                        label: size.label,
+                        preview: SizedBox(
+                          height: MediaQuery.textScalerOf(context).scale(22),
+                          child: Center(
+                            child: Text(
+                              'Aa',
+                              style: TextStyle(
+                                fontFamily: AppTypo.family,
+                                fontWeight: FontWeight.w800,
+                                fontSize:
+                                    AppTextScale.sectionHeading * size.scale,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                   value: settings.textSize,
                   onChanged: (size) {
@@ -212,18 +242,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: AppSpace.sm),
-                Text(
-                  'Default follows your phone’s text size.',
-                  style: AppTypo.caption(t),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(switch (settings.textSize) {
+                    AppTextSize.compact => 'Small · 10% smaller than Default.',
+                    AppTextSize.standard =>
+                      'Default · Follows your phone’s text size.',
+                    AppTextSize.large => 'Large · 10% larger than Default.',
+                  }, style: AppTypo.caption(t)),
                 ),
+                if (settings.textSize != AppTextSize.standard) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    'Default follows your phone’s text size.',
+                    style: AppTypo.caption(t),
+                  ),
+                ],
               ],
             ),
           ),
 
           if (AppHaptics.supported) ...[
             const SizedBox(height: AppSpace.sectionGap),
-            const _SettingsGroupLabel('Interactions'),
-            _SettingsGroup(
+            const AccountGroupLabel('Interactions'),
+            RowGroup.account(
               children: [
                 _SwitchRow(
                   glyph: AyreGlyph.sliders,
@@ -257,6 +299,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // choice is kept and comes back when recommendations unlock.
               final access = RecommendationAccess.instance;
               final recommendationsLocked = !access.isUnlocked;
+              final phone =
+                  push.available &&
+                  push.recommendationAlertsRegistered &&
+                  settings.pushEnabled;
+              final route = switch ((phone, settings.inAppAlerts)) {
+                (true, true) => 'Phone and history',
+                (true, false) => 'Phone only',
+                (false, true) => 'Saved here only',
+                (false, false) => 'Waiting for phone delivery',
+              };
+              final paused = settings.newSignalAlerts
+                  ? 'Paused · Preference saved. '
+                  : '';
+              final String delivery;
+              if (access.isResolving) {
+                delivery = 'Checking subscription access…';
+              } else if (recommendationsLocked) {
+                final store = SubscriptionService.instance;
+                final reason = store.statusUnconfirmed
+                    ? 'Check your subscription status.'
+                    : store.entitlement == EntitlementState.pending
+                    ? 'Purchase pending.'
+                    : 'Requires a subscription.';
+                delivery = '$paused$reason';
+              } else if (!anyChannel) {
+                delivery = push.available
+                    ? '${paused}Turn on push notifications or alert history first.'
+                    : '${paused}Turn on alert history first.';
+              } else {
+                delivery = settings.newSignalAlerts
+                    ? pushBlocked
+                          ? '$route · Phone delivery is blocked for new and revised stock picks.'
+                          : '$route · New and revised stock picks.'
+                    : 'Off · New and revised stock picks.';
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -264,15 +341,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       push.dailyReminderAvailable ||
                       (kDebugMode && push.debugToken != null)) ...[
                     const SizedBox(height: AppSpace.sectionGap),
-                    const _SettingsGroupLabel('Notifications'),
-                    _SettingsGroup(
+                    const AccountGroupLabel('Notifications'),
+                    RowGroup.account(
                       children: [
                         if (push.available)
                           _SwitchRow(
                             glyph: AyreGlyph.bell,
                             title: 'Push notifications',
                             subtitle: pushBlocked
-                                ? 'Blocked in your phone’s settings.'
+                                ? 'On in Investee · Blocked by your phone.'
                                 : push.status,
                             value: settings.pushEnabled,
                             onChanged: push.setEnabledFromSettings,
@@ -287,17 +364,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           SettingRow(
                             glyph: AyreGlyph.sliders,
                             title: 'Open device settings',
+                            externalLink: true,
                             subtitle:
                                 _settingsError ??
                                 'Manage permission on this phone.',
                             onTap: _openNotificationSettings,
                           ),
                         if (kDebugMode && push.debugToken != null)
-                          SettingRow(
-                            glyph: AyreGlyph.bell,
-                            title: 'Show Firebase test token',
-                            subtitle: 'For private single-device testing only.',
-                            onTap: _showDebugToken,
+                          RowGroup.standardRow(
+                            SettingRow(
+                              glyph: AyreGlyph.bell,
+                              title: 'Show Firebase test token',
+                              subtitle:
+                                  'For private single-device testing only.',
+                              onTap: _showDebugToken,
+                            ),
                           ),
                         if (push.dailyReminderAvailable)
                           const _DailyReminderRow(),
@@ -305,8 +386,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                   const SizedBox(height: AppSpace.sectionGap),
-                  const _SettingsGroupLabel('Saved alerts'),
-                  _SettingsGroup(
+                  const AccountGroupLabel('Saved alerts'),
+                  RowGroup.account(
                     children: [
                       _SwitchRow(
                         glyph: AyreGlyph.alerts,
@@ -329,19 +410,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpace.sectionGap),
-                  const _SettingsGroupLabel('Subscription alerts'),
-                  _SettingsGroup(
+                  const AccountGroupLabel('Subscription alerts'),
+                  RowGroup.account(
                     children: [
                       _SwitchRow(
                         glyph: AyreGlyph.trendUp,
                         title: 'Recommendation alerts',
-                        subtitle: access.isResolving
-                            ? 'Checking subscription access…'
-                            : recommendationsLocked
-                            ? 'Requires a subscription.'
-                            : !anyChannel
-                            ? 'Turn on push notifications or alert history first.'
-                            : 'Notify me about new and revised stock picks.',
+                        subtitle: delivery,
                         value: settings.newSignalAlerts,
                         enabled: anyChannel && !recommendationsLocked,
                         onChanged: settings.setNewSignalAlerts,
@@ -362,9 +437,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ── Account ──────────────────────────────────────────────────
           if (_user != null) ...[
             const SizedBox(height: AppSpace.sectionGap),
-            const _SettingsGroupLabel('Account'),
-            _SettingsGroup(
+            const AccountGroupLabel('Account'),
+            RowGroup.account(
               children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Signed in as', style: AppTypo.caption(t)),
+                      const SizedBox(height: AppSpace.xxs),
+                      SelectableText(_user!.email, style: AppTypo.rowLabel(t)),
+                    ],
+                  ),
+                ),
                 SettingRow(
                   glyph: AyreGlyph.lock,
                   title: 'Change password',
@@ -386,18 +475,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            _GroupNote('Signed in as ${_user!.email}.'),
           ],
 
           // ── Subscription ─────────────────────────────────────────────
           const SizedBox(height: AppSpace.sectionGap),
-          const _SettingsGroupLabel('Subscription'),
+          const AccountGroupLabel('Subscription'),
           Builder(
             builder: (context) {
               final service = SubscriptionService.instance;
               final restoring =
                   service.operation == SubscriptionOperation.restoring;
-              return _SettingsGroup(
+              return RowGroup.account(
                 children: [
                   const PlanStatusRow.settings(),
                   SettingRow(
@@ -421,8 +509,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // ── About ────────────────────────────────────────────────────
           const SizedBox(height: AppSpace.sectionGap),
-          const _SettingsGroupLabel('About'),
-          _SettingsGroup(
+          const AccountGroupLabel('About'),
+          RowGroup.account(
             children: [
               SettingRow(
                 glyph: AyreGlyph.about,
@@ -443,9 +531,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 glyph: AyreGlyph.equity,
                 title: 'Credits',
                 subtitle: 'App and company logos',
-                onTap: () => Navigator.of(context).push(
-                  terminalRoute(builder: (_) => const CreditsScreen()),
-                ),
+                onTap: () => Navigator.of(context)
+                    .push(terminalRoute(builder: (_) => const CreditsScreen())),
               ),
             ],
           ),
@@ -453,43 +540,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-}
-
-/// Insert rules after conditional options have been resolved. Standalone
-/// settings keep the same padding as a group without an extra edge rule.
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final inset = AppSpace.gutterOf(context);
-    return RowGroup(
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index > 0) _SettingsDivider(inset: inset),
-          child,
-        ],
-      ],
-    );
-  }
-}
-
-class _SettingsDivider extends StatelessWidget {
-  const _SettingsDivider({this.height = 1, this.inset = 0});
-
-  final double height;
-  final double inset;
-
-  @override
-  Widget build(BuildContext context) => Divider(
-    height: height,
-    thickness: 0, // One physical pixel at any display density.
-    indent: inset,
-    endIndent: inset,
-    color: context.tokens.hairline,
-  );
 }
 
 /// The lesson reminder uses the local device schedule independently of stock alerts.
@@ -542,6 +592,8 @@ class _DailyReminderRowState extends State<_DailyReminderRow>
             ? 'Checking schedule…'
             : time == null
             ? 'Off · Choose a time on this device'
+            : PushService.instance.permissionDenied
+            ? '${time.format(context)} local time · Check notification permission on your phone.'
             : 'On · ${time.format(context)} local time',
         onTap: () async {
           await showDailyLessonReminder(context);
@@ -566,13 +618,13 @@ class PlanStatusRow extends StatelessWidget {
       listenable: service,
       builder: (context, _) {
         final status = switch (service.entitlement) {
-          EntitlementState.active => service.checkingPlanName
-              ? 'Active · Checking plan…'
-              : service.activePlanName ?? 'Active',
+          EntitlementState.active =>
+            service.checkingPlanName
+                ? 'Active · Checking plan…'
+                : service.activePlanName ?? 'Active',
           EntitlementState.pending => 'Purchase pending',
-          EntitlementState.unknown => 'Checking…',
-          EntitlementState.inactive =>
-            service.statusUnconfirmed ? 'Status unavailable' : 'Free',
+          EntitlementState.unknown || EntitlementState.inactive =>
+            service.statusUnconfirmed ? 'Status unconfirmed' : 'Free',
         };
         final t = context.tokens;
         final expires = service.entitlement == EntitlementState.active
@@ -583,23 +635,24 @@ class PlanStatusRow extends StatelessWidget {
           glyph: AyreGlyph.lock,
           title: pending
               ? status
-              : _profile ? 'Plan: $status' : 'Subscription',
+              : _profile
+              ? 'Plan · $status'
+              : 'Subscription',
           subtitle: pending
               ? 'Your store is still approving this purchase.'
               : expires != null
               ? 'Current period ends ${formatDisplayDate(expires)}'
-              : null,
+              : _profile
+              ? 'Subscription and purchases'
+              : status,
           titleColor: pending ? t.warningInk : null,
-          status: _profile || pending ? null : status,
-          trailing: _profile || pending
-              ? null
-              : AyreText(
-                  status,
-                  style: AppTypo.hint(t),
-                  textAlign: TextAlign.end,
-                ),
+          status: !_profile && expires != null ? status : null,
+          trailing: !_profile && expires != null
+              ? AyreText(status, style: AppTypo.fieldLabel(t, color: t.link))
+              : null,
           onTap: () {
-            if (service.entitlement == EntitlementState.active) {
+            if (service.entitlement != EntitlementState.inactive ||
+                service.statusUnconfirmed) {
               Navigator.of(context).push(
                 terminalRoute(builder: (_) => const SubscriptionStatusScreen()),
               );
@@ -611,19 +664,6 @@ class PlanStatusRow extends StatelessWidget {
       },
     );
   }
-}
-
-class _SettingsGroupLabel extends StatelessWidget {
-  const _SettingsGroupLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => SectionLabel(
-    label: label,
-    eyebrow: true,
-    padding: const EdgeInsets.only(bottom: AppSpace.s8),
-  );
 }
 
 /// A short explanation under a group — the iOS "group footer".

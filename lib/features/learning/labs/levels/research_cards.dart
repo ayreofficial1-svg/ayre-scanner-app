@@ -41,29 +41,16 @@ class _RecommendationLabState extends State<_RecommendationLab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  AyreInstrumentTile(symbol: _plan.symbol, name: _plan.name),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 10,
-                          children: [
-                            Text(_plan.symbol, style: c.sectionTitle),
-                            Text('Published $date', style: c.meta),
-                          ],
-                        ),
-                        Text('${_plan.name} · Fictional stock', style: c.meta),
-                      ],
-                    ),
-                  ),
-                ],
+              AyreStockIdentity(
+                symbol: _plan.symbol,
+                name: _plan.name,
+                sample: true,
+                titleStyle: c.sectionTitle,
+                subtitleStyle: c.meta,
+                logoGap: 10,
               ),
+              const SizedBox(height: AppSpace.s8),
+              Text('Fictional stock · Published $date', style: c.meta),
               Divider(height: 22, color: c.line),
               level(
                 'Entry price',
@@ -172,7 +159,7 @@ class _ReportLabState extends State<_ReportLab> {
     final outcomes = [
       for (final stock in stocks)
         (
-          '${stock.symbol} · ${stock.targetHit ? 'Target hit' : 'Stop loss hit'}',
+          stock.targetHit ? 'Target hit' : 'Stop loss hit',
           '${stock.profitPct! > 0 ? '+' : '−'}${stock.profitPct!.abs().toInt()}%',
         ),
     ];
@@ -186,7 +173,7 @@ class _ReportLabState extends State<_ReportLab> {
     final totals = [
       for (final stock in stocks)
         (
-          '${stock.symbol} ${stock.targetHit ? 'gain' : 'loss'}',
+          '${stock.name} · ${stock.symbol} ${stock.targetHit ? 'gain' : 'loss'}',
           '$_shares × ${labMoney(stock.pnlAmount!.abs())} = ${labMoney(stock.pnlAmount!.abs() * _shares)}',
         ),
     ];
@@ -205,6 +192,15 @@ class _ReportLabState extends State<_ReportLab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 5,
         children: [
+          AyreStockIdentity(
+            symbol: stock.symbol,
+            name: stock.name,
+            sample: true,
+            titleStyle: c.label,
+            subtitleStyle: c.meta,
+            logoGap: 10,
+            logoSize: 36,
+          ),
           _LabelValue.at(outcomes, index, ink: tone),
           AyreText(
             'Exit ${formatDisplayDate(date, includeYear: false)} · $days calendar days',

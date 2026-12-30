@@ -204,7 +204,7 @@ class _Introduction extends StatelessWidget {
                       painter: _BrushStroke(t.notch),
                       child: Text(
                         'pick?',
-                        style: title.copyWith(color: t.notch),
+                        style: title.copyWith(color: t.highlightText),
                       ),
                     ),
                   ),
@@ -296,7 +296,7 @@ class _Recommendations extends StatelessWidget {
         const _Heading('Fictional stock pick', 'Three prices to watch'),
         const SizedBox(height: AppSpace.sm),
         Text(
-          'The analyst picked ${stock.name} because repeat orders grew.',
+          'The analyst picked ${stock.name} (${stock.symbol}) because repeat orders grew.',
           style: AppTypo.reading(t, color: t.foregroundMuted),
         ),
         const SizedBox(height: AppSpace.s13),
@@ -355,8 +355,8 @@ class _WeeklyOverview extends StatelessWidget {
           if (stock != stocks.first) Divider(height: 1, color: t.hairline),
           _ExampleLine(
             glyph: stock.outcome == 'target' ? AyreGlyph.target : AyreGlyph.shield,
-            label: stock.name!,
-            detail: stock.outcome == 'target' ? 'Target reached' : 'Stop loss hit',
+            label: '${stock.name!} · ${stock.symbol}',
+            detail: stock.outcome == 'target' ? 'Target hit' : 'Stop loss hit',
             amount: '${stock.pnlAmount! > 0 ? '+' : '−'}₹${stock.pnlAmount!.abs()}',
             color: stock.pnlAmount! > 0 ? t.positiveText : t.negativeText,
           ),

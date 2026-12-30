@@ -22,7 +22,10 @@ class GatedMarketDataService implements MarketDataService, PreviewSource {
     final source = _inner;
     if (source is! PreviewSource) return this;
     return GatedMarketDataService((source as PreviewSource).previewing((value) {
-      if (value is List<Signal> && !_allowed) return;
+      if (!_allowed &&
+          (value is List<Signal> || value is DataResult<List<Signal>>)) {
+        return;
+      }
       receive(value);
     }));
   }

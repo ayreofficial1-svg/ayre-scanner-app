@@ -15,6 +15,7 @@ import 'onboarding_art.dart';
 class OnboardingPlans extends StatelessWidget {
   const OnboardingPlans({
     super.key,
+    this.summaryKey,
     required this.offers,
     required this.selected,
     required this.changed,
@@ -27,6 +28,7 @@ class OnboardingPlans extends StatelessWidget {
     this.onRestore,
   });
 
+  final Key? summaryKey;
   final Map<PlanTerm, SubscriptionPlan?> offers;
   final PlanTerm? selected;
   final bool changed;
@@ -106,6 +108,7 @@ class OnboardingPlans extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 PlanPriceRows(
+                  choices: true,
                   compact: compact,
                   children: [
                     PlanChoiceRow(
@@ -123,7 +126,8 @@ class OnboardingPlans extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Wrap(
-                    spacing: AppSpace.sm,
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: AppSpace.s8,
                     runSpacing: AppSpace.xxs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -131,8 +135,8 @@ class OnboardingPlans extends StatelessWidget {
                       if (sharedWeek)
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            color: t.surfaceRaised,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            color: t.highlightSoft,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -141,10 +145,7 @@ class OnboardingPlans extends StatelessWidget {
                             ),
                             child: Text(
                               '7-day free trial',
-                              style: AppTypo.hint(
-                                t,
-                                color: t.textPrimary,
-                              ).copyWith(fontWeight: FontWeight.w800),
+                              style: AppTypo.fieldLabel(t, color: t.highlightText),
                             ),
                           ),
                         ),
@@ -159,6 +160,7 @@ class OnboardingPlans extends StatelessWidget {
                 ),
                 SizedBox(height: compact ? AppSpace.s8 : AppSpace.s13),
                 PlanPriceRows(
+                  choices: true,
                   compact: compact,
                   children: [
                     for (final entry in offers.entries)
@@ -216,16 +218,12 @@ class OnboardingPlans extends StatelessWidget {
       ],
     );
 
-    final actions = ContentWidth(
+    final next = ContentWidth(
       maxWidth: 512,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          AppSpace.s8,
-          gutter,
-          compact ? AppSpace.s8 : AppSpace.md,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: AppSpace.s8),
         child: Column(
+          key: summaryKey,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (chosen != null && !loading) ...[
@@ -254,6 +252,22 @@ class OnboardingPlans extends StatelessWidget {
                   : 'Continue',
               onPressed: onContinue,
             ),
+          ],
+        ),
+      ),
+    );
+    final alternatives = ContentWidth(
+      maxWidth: 512,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          gutter,
+          0,
+          gutter,
+          compact ? AppSpace.s8 : AppSpace.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             if (!free)
               PaywallTextAction(
                 label: 'Continue for free',
@@ -275,22 +289,36 @@ class OnboardingPlans extends StatelessWidget {
       ),
     );
 
-    // Keep the button near the thumb with room to spare. At larger type
-    // sizes or with introductory phases it follows the terms in the scroll.
+    // Make the default Free route visible immediately. A paid action always
+    // follows its full billing terms, which the parent reveals on selection.
     return SafeArea(
       top: false,
       child: LayoutBuilder(
-        builder: (context, viewport) => SingleChildScrollView(
-          primary: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: viewport.maxHeight),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [comparison, actions],
-            ),
-          ),
-        ),
+        builder: (context, viewport) {
+          final pinFree = free &&
+              !preview &&
+              viewport.maxHeight >= 400 &&
+              MediaQuery.textScalerOf(context).scale(16) <= 21;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      comparison,
+                      if (!pinFree) next,
+                      alternatives,
+                    ],
+                  ),
+                ),
+              ),
+              if (pinFree) ...[const HairlineDivider(), next],
+            ],
+          );
+        },
       ),
     );
   }

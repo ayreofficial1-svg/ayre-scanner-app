@@ -30,6 +30,7 @@ class _StoryPage extends StatefulWidget {
     required this.initialFraction,
     required this.onScroll,
     required this.onSaveNote,
+    required this.terms,
   });
 
   final LessonPage page;
@@ -40,6 +41,7 @@ class _StoryPage extends StatefulWidget {
   final double initialFraction;
   final ValueChanged<double> onScroll;
   final ValueChanged<String> onSaveNote;
+  final List<GlossaryTerm> terms;
 
   @override
   State<_StoryPage> createState() => _StoryPageState();
@@ -130,15 +132,12 @@ class _StoryPageState extends State<_StoryPage>
         if (checkAt > 0 || opening || showTitle) const SizedBox(height: 16),
         Semantics(
           header: true,
-          child: Text(
-            switch (lesson.usesGuideQuestions ? guide?.key : null) {
-              'recommendation_card' => 'Check the reasoning',
-              'weekly_report_card' => 'Compare the dates',
-              'levels' => 'Calculate the ratio',
-              _ => 'Quick check · Optional',
-            },
-            style: c.sectionTitle,
-          ),
+          child: Text(switch (lesson.usesGuideQuestions ? guide?.key : null) {
+            'recommendation_card' => 'Check the reasoning',
+            'weekly_report_card' => 'Compare the dates',
+            'levels' => 'Calculate the ratio',
+            _ => 'Quick check · Optional',
+          }, style: c.sectionTitle),
         ),
         const SizedBox(height: 10),
         LessonQuickCheck(lesson: lesson),
@@ -199,9 +198,12 @@ class _StoryPageState extends State<_StoryPage>
               const SizedBox(height: 8),
             ],
             if (showTitle)
-              LayoutBuilder(
-                builder: (context, bounds) {
-                  final heading = Semantics(
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: AppSpace.s8,
+                children: [
+                  Semantics(
                     header: true,
                     child: AyreText(
                       page.label,
@@ -210,29 +212,9 @@ class _StoryPageState extends State<_StoryPage>
                         height: 1.25,
                       ),
                     ),
-                  );
-                  if (!showReset) return heading;
-                  if (bounds.maxWidth <
-                      MediaQuery.textScalerOf(context).scale(19) * 16) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        heading,
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: reset,
-                        ),
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: heading),
-                      const SizedBox(width: 8),
-                      reset,
-                    ],
-                  );
-                },
+                  ),
+                  if (showReset) reset,
+                ],
               ),
           ],
           if (!opening && page.heroKey != null) ...[
@@ -269,6 +251,26 @@ class _StoryPageState extends State<_StoryPage>
             ],
           ],
           if (check && checkAt == page.blocks.length) quickCheck(),
+          if (widget.terms.isNotEmpty &&
+              !page.blocks.any((block) => block.kind == BlockKind.lab))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: AyreIcon(AyreGlyph.learn, size: 18, color: c.forest),
+                label: Text(
+                  'Key terms · ${widget.terms.length}',
+                  style: c.linkLabel,
+                ),
+                onPressed: () => showAyreSheet<void>(
+                  context: context,
+                  builder: (_) => AyreSheet(
+                    title: 'Key terms',
+                    child: _DefinitionRows(terms: widget.terms, lesson: lesson),
+                  ),
+                ),
+              ),
+            ),
           if (historical && guide != null && !last)
             for (final source in lesson.course.references)
               _ReferenceLink(reference: source),

@@ -142,12 +142,14 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
         ),
         LayoutBuilder(
           builder: (_, constraints) {
-            const height = 268.0;
-            const px = (height - 56) / 28;
             final width = constraints.maxWidth;
-            final rail = math.min(92.0, width * .35);
+            final rail = math.min(118.0, width * .36);
+            final (handle, grip) = _priceHandleSize(context, rail, _fields);
+            final spacing = handle + 8;
+            final height = math.max(212 + spacing, 2 * spacing);
+            final px = (height - spacing) / 28;
             final points = [
-              for (final price in values) 28 + (114 - price) * px,
+              for (final price in values) spacing / 2 + (114 - price) * px,
             ];
             final labels = [...points];
             // Keep handles apart even when the open, close and extremes coincide.
@@ -156,13 +158,13 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                 separate(b, a);
                 return;
               }
-              if (labels[b] - labels[a] >= 52) return;
+              if (labels[b] - labels[a] >= spacing) return;
               final middle = ((labels[a] + labels[b]) / 2).clamp(
-                52.0,
-                height - 52,
+                spacing,
+                height - spacing,
               );
-              labels[a] = middle - 26;
-              labels[b] = middle + 26;
+              labels[a] = middle - spacing / 2;
+              labels[b] = middle + spacing / 2;
             }
 
             separate(1, 2);
@@ -199,10 +201,11 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
                     Positioned(
                       key: ValueKey(i),
                       left: i == 1 || i == 2 ? 0 : width - rail,
-                      top: labels[i] - 24,
+                      top: labels[i] - handle / 2,
                       width: rail,
-                      height: 48,
+                      height: handle,
                       child: _PriceHandle(
+                        showGrip: grip,
                         label: _fields[i],
                         value: values[i],
                         min: lower[i],
@@ -356,11 +359,41 @@ class _Anatomy extends CustomPainter {
       old.points != points || old.part != part || old.c != c;
 }
 
+(double, bool) _priceHandleSize(
+  BuildContext context,
+  double rail,
+  Iterable<String> fields,
+) {
+  final c = LearnColors.of(context);
+  // Measure the entire price range once per layout so dragging a
+  // value across ₹100 never moves the scale under the finger.
+  final priceWidth = singleLineTextWidth(context, '₹888', c.label);
+  final grip = rail >= priceWidth + 22;
+  final labelHeight = fields
+      .map(
+        (field) =>
+            measureText(context, field, c.meta, maxWidth: rail - 6).height,
+      )
+      .reduce(math.max);
+  final valueHeight = measureText(
+    context,
+    '₹888',
+    c.label,
+    maxWidth: rail - (grip ? 20 : 6),
+  ).height;
+  final handle = math.max(
+    48.0,
+    (labelHeight + math.max(14.0, valueHeight) + 10).ceilToDouble(),
+  );
+  return (handle, grip);
+}
+
 /// The chart can still scroll vertically outside the individual handles.
 /// Deltas in global pixels avoid jumps when a handle moves under the finger.
 class _PriceHandle extends StatefulWidget {
   const _PriceHandle({
     required this.label,
+    required this.showGrip,
     required this.value,
     required this.min,
     required this.max,
@@ -370,6 +403,7 @@ class _PriceHandle extends StatefulWidget {
     required this.onChanged,
   });
   final String label;
+  final bool showGrip;
   final int value, min, max;
   final double pixelsPerRupee;
   final bool selected;
@@ -443,23 +477,24 @@ class _PriceHandleState extends State<_PriceHandle> {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  children: [
-                    AyreText(widget.label, style: c.meta.copyWith(color: ink)),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AyreText(widget.label, style: c.meta.copyWith(color: ink)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.showGrip)
                         AyreIcon(AyreGlyph.handle, size: 14, color: ink),
-                        AyreText(
+                      Flexible(
+                        child: AyreText(
                           '₹${widget.value}',
                           style: c.label.copyWith(color: ink),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

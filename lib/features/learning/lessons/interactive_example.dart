@@ -567,8 +567,15 @@ class _Breakdown extends StatelessWidget {
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: amount / 1000,
-              child: ColoredBox(
-                color: c.gold,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.gold,
+                  border: amount > 0 && amount < 1000
+                      ? BorderDirectional(
+                          end: BorderSide(color: c.surface, width: 2),
+                        )
+                      : null,
+                ),
                 child: const SizedBox(height: 32),
               ),
             ),

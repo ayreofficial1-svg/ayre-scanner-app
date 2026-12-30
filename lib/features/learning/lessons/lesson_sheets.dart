@@ -8,6 +8,7 @@ class _LessonContents extends StatelessWidget {
     required this.onStep,
     required this.hasNote,
     required this.onNote,
+    required this.onExplain,
     required this.onChangeMode,
     required this.onPractice,
     required this.onPath,
@@ -19,6 +20,7 @@ class _LessonContents extends StatelessWidget {
   final ValueChanged<int> onStep;
   final bool hasNote;
   final VoidCallback onNote;
+  final VoidCallback? onExplain;
   final VoidCallback onChangeMode;
   final VoidCallback onPractice;
   final VoidCallback onPath;
@@ -79,6 +81,12 @@ class _LessonContents extends StatelessWidget {
                 ),
               ),
             ),
+          if (onExplain case final explain?)
+            LearnRow(
+              title: 'Explain this step',
+              leading: AyreIcon(AyreGlyph.insights, color: c.forest),
+              onTap: explain,
+            ),
           if (lesson.pages.length > 1)
             LearnRow(
               title: continuous ? 'Read step by step' : 'Read on one page',
@@ -115,7 +123,13 @@ class _LessonContents extends StatelessWidget {
 }
 
 class _ExplanationSheet extends StatelessWidget {
-  const _ExplanationSheet({required this.page, required this.lesson});
+  const _ExplanationSheet({
+    required this.page,
+    required this.lesson,
+    required this.terms,
+  });
+
+  final List<GlossaryTerm> terms;
 
   final LessonPage page;
   final Lesson lesson;
@@ -123,9 +137,6 @@ class _ExplanationSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
-    final terms = lesson.usesGuide
-        ? lessonDefinitions(lesson.key)
-        : const <GlossaryTerm>[];
     final (summaryTitle, detailTitle) = switch (page.id) {
       'opening' when lesson.usesGuide => ('In brief', 'More detail'),
       'play' when lesson.usesGuide => ('Key idea', 'Worked example'),
@@ -167,26 +178,32 @@ class _ExplanationSheet extends StatelessWidget {
                 title: detailTitle,
                 child: AyreText(plainLessonText(deeper), style: c.reading),
               ),
-          if (terms.isNotEmpty)
-            LearnDisclosure(
-              title: 'Key terms',
-              child: Column(
-                children: [
-                  for (final term in terms)
-                    LearnRow(
-                      title: term.label,
-                      subtitle: term.definition,
-                      onTap: () => showDefinition(
-                        context,
-                        term,
-                        fromExplanation: lesson,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          if (terms.isNotEmpty) ...[
+            const LearnHeading('Key terms'),
+            _DefinitionRows(terms: terms, lesson: lesson),
+          ],
         ],
       ),
     );
   }
+}
+
+class _DefinitionRows extends StatelessWidget {
+  const _DefinitionRows({required this.terms, required this.lesson});
+
+  final List<GlossaryTerm> terms;
+  final Lesson lesson;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final term in terms)
+        LearnRow(
+          title: term.label,
+          subtitle: term.definition,
+          divider: term != terms.last,
+          onTap: () => showDefinition(context, term, fromExplanation: lesson),
+        ),
+    ],
+  );
 }

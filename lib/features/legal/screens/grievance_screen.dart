@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/features/legal/legal_config.dart';
+import 'package:ayre_scanner/features/legal/screens/privacy_policy_screen.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/device_action.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
@@ -97,6 +98,19 @@ class GrievanceScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.xl),
 
+        if ([
+          kGrievanceEmail, kGrievancePhone, kRaName, kRaAddress,
+          kRaasbComplaintEmail, kPrivacyContactName, kPrivacyEmail,
+        ].any((value) => value.trim().startsWith('['))) ...[
+          AyreCard(
+            color: t.warningSoft,
+            child: Text(
+              'Contact details in brackets are unavailable.',
+              style: AppTypo.bodyStrong(t, color: t.warningInk),
+            ),
+          ),
+          const SizedBox(height: AppSpace.s13),
+        ],
         heading('1. Contact the analyst'),
         const SizedBox(height: AppSpace.s13),
         AyreText(
@@ -105,7 +119,7 @@ class GrievanceScreen extends StatelessWidget {
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.md),
-        RowGroup(
+        RowGroup.account(
           children: [
             SettingRow(
               glyph: AyreGlyph.delayed,
@@ -135,7 +149,7 @@ class GrievanceScreen extends StatelessWidget {
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.md),
-        RowGroup(
+        RowGroup.account(
           children: [
             portal(_scoresUrl, 'Open the SCORES portal'),
             contact(
@@ -157,7 +171,7 @@ class GrievanceScreen extends StatelessWidget {
           style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.md),
-        RowGroup(children: [portal(_smartOdrUrl, 'Open the SMART ODR portal')]),
+        RowGroup.account(children: [portal(_smartOdrUrl, 'Open the SMART ODR portal')]),
 
         const SizedBox(height: AppSpace.xl),
         heading('Write to SEBI'),
@@ -167,22 +181,33 @@ class GrievanceScreen extends StatelessWidget {
         const SizedBox(height: AppSpace.xl),
         heading('Complaints about personal data'),
         const SizedBox(height: AppSpace.sm),
-        RowGroup(
+        RowGroup.account(
           children: [
             contact(
               'Privacy contact · $kPrivacyContactName',
               kPrivacyEmail,
               AyreGlyph.mail,
             ),
+            SettingRow(
+              glyph: AyreGlyph.shield,
+              title: 'Privacy policy',
+              subtitle: 'Your rights and further complaint routes.',
+              onTap: () => Navigator.of(context).push(
+                terminalRoute<void>(builder: (_) => const PrivacyPolicyScreen()),
+              ),
+            ),
           ],
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          'See the Privacy Policy for your rights and further complaint routes.',
-          style: AppTypo.reading(t),
         ),
         const SizedBox(height: AppSpace.xl),
         heading('Complaints · $_complaintMonth'),
+        if (_complaintRows.any((row) => row.$2.trim().startsWith('['))) ...[
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            'Figures in brackets are unavailable. A bracketed zero does '
+            'not confirm that there were no complaints.',
+            style: AppTypo.hint(t),
+          ),
+        ],
         const SizedBox(height: AppSpace.xs),
         AyreCard(
           child: Column(

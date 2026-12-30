@@ -6,6 +6,7 @@ import 'package:ayre_scanner/features/authentication/services/auth_validators.da
 import 'package:ayre_scanner/features/authentication/widgets/auth_widgets.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
+import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
@@ -31,26 +32,35 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _loading = false;
   bool _submitted = false;
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
   AuthFailure? _error;
 
   @override
   void dispose() {
+    _emailFocus.dispose();
     _email.dispose();
+    _passwordFocus.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _signIn() async {
     if (_loading) return;
-    FocusScope.of(context).unfocus();
     AuthService.instance.clearNotice();
     setState(() {
       _submitted = true;
       _error = null;
     });
-    if (AuthValidators.email(_email.text) != null || _password.text.isEmpty) {
+    if (AuthValidators.email(_email.text) != null) {
+      focusInvalidField(_emailFocus);
       return;
     }
+    if (_password.text.isEmpty) {
+      focusInvalidField(_passwordFocus);
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() => _loading = true);
     try {
       await AuthService.instance.signIn(
@@ -65,6 +75,9 @@ class _LoginScreenState extends State<LoginScreen> {
         _loading = false;
         _error = e;
       });
+      if (e.kind == AuthFailureKind.invalidEmail) {
+        focusInvalidField(_emailFocus);
+      }
     }
   }
 
@@ -86,17 +99,40 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return AuthScaffold(
       title: 'Sign in',
-      subtitle: widget.restoring
-          ? 'Sign in to your existing account to restore purchases.'
-          : MediaQuery.sizeOf(context).height >= 800
+      subtitle: !widget.restoring && MediaQuery.sizeOf(context).height >= 800
           ? 'Welcome back.'
           : null,
-      largeTitle: true,
       tone: AyreMastTone.standard,
-      mastHeight: AppShape.mastLogin,
-      titleGap: AppSpace.s89,
-      bodyTop: AppSpace.s21,
       children: [
+        if (widget.restoring) ...[
+          AyreCard(
+            color: context.tokens.accentSoft,
+            padding: const EdgeInsets.all(AppSpace.s13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AyreIcon(AyreGlyph.refresh, color: context.tokens.accentInk),
+                    const SizedBox(width: AppSpace.s8),
+                    Expanded(
+                      child: Text(
+                        'Restore purchases',
+                        style: AppTypo.sectionHeading(context.tokens),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.xxs),
+                Text(
+                  'Sign in to your existing account to restore purchases.',
+                  style: AppTypo.body(context.tokens),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s13),
+        ],
         ValueListenableBuilder<String?>(
           valueListenable: AuthService.instance.notice,
           builder: (context, notice, _) => notice == null
@@ -113,6 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
               AuthField(
                 label: 'Email',
                 controller: _email,
+                focusNode: _emailFocus,
                 hint: 'you@example.com',
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
@@ -124,6 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
               AuthField(
                 label: 'Password',
                 controller: _password,
+                focusNode: _passwordFocus,
                 hint: 'Your password',
                 password: true,
                 textInputAction: TextInputAction.done,

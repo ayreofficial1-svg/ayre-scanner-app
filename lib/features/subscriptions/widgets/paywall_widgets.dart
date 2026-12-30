@@ -35,10 +35,34 @@ class PaywallIntroduction extends StatelessWidget {
     showAyreSheet<void>(
       context: context,
       builder: (sheet) => AyreSheet(
-        title: 'Fictional example',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Fictional example',
+                      style: AppTypo.sectionTitle(sheet.tokens),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(sheet).closeButtonTooltip,
+                  onPressed: () => Navigator.of(sheet).pop(),
+                  icon: AyreIcon(
+                    AyreGlyph.close,
+                    color: sheet.tokens.foregroundMuted,
+                  ),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(AppSpace.minTarget),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s8),
             const RecommendationPreview(),
             const SizedBox(height: AppSpace.md),
             AyreButton(
@@ -54,90 +78,74 @@ class PaywallIntroduction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final palette = RecommendationStyle(t);
-    return AyreCard(
-      color: palette.cardFill,
-      borderColor: palette.cardBorder,
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpace.gutterOf(context),
-        vertical: AppSpace.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: AppSpace.minTarget,
-                height: AppSpace.minTarget,
-                decoration: BoxDecoration(
-                  color: t.accentSoft,
-                  borderRadius: BorderRadius.circular(AppRadius.iconTile),
-                ),
-                alignment: Alignment.center,
-                child: AyreIcon(
-                  AyreGlyph.instrument,
-                  size: 24,
-                  color: t.accentInk,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: BorderRadius.circular(AppRadius.iconTile),
               ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Current stock picks',
-                        style: AppTypo.cardTitle(t).copyWith(fontSize: 18),
-                      ),
-                    ),
-                    Text(
-                      'Analyst research and alerts',
-                      style: AppTypo.body(t, color: t.foregroundMuted),
-                    ),
-                  ],
-                ),
+              alignment: Alignment.center,
+              child: AyreIcon(
+                AyreGlyph.instrument,
+                size: 24,
+                color: t.accentInk,
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            'See why each stock was picked, along with its entry, target '
-            'and stop loss.',
-            style: AppTypo.body(t),
-          ),
-          if (showSample) ...[
-            const SizedBox(height: AppSpace.sm),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size.square(AppSpace.minTarget),
-                alignment: AlignmentDirectional.centerStart,
-                backgroundColor: t.accentSoft,
-                foregroundColor: t.link,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppShape.field,
-                ),
-              ),
-              onPressed: () => _preview(context),
-              child: Row(
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  Semantics(
+                    header: true,
                     child: Text(
-                      'Preview a stock pick',
-                      style: AppTypo.bodyStrong(t, color: t.link),
+                      'Current stock picks',
+                      style: AppTypo.cardTitle(t).copyWith(fontSize: 18),
                     ),
                   ),
-                  const SizedBox(width: AppSpace.s8),
-                  AyreIcon(AyreGlyph.forward, size: 18, color: t.link),
+                  Text(
+                    'Analyst research and alerts',
+                    style: AppTypo.body(t, color: t.foregroundMuted),
+                  ),
                 ],
               ),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          'See why each stock was picked, along with its entry, target '
+          'and stop loss.',
+          style: AppTypo.body(t),
+        ),
+        if (showSample) ...[
+          const SizedBox(height: AppSpace.xxs),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              minimumSize: const Size.square(AppSpace.minTarget),
+              alignment: AlignmentDirectional.centerStart,
+              foregroundColor: t.link,
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+              shape: const RoundedRectangleBorder(borderRadius: AppShape.field),
+            ),
+            onPressed: () => _preview(context),
+            icon: AyreIcon(AyreGlyph.trendUp, size: 18, color: t.link),
+            label: Text(
+              'Preview a stock pick',
+              style: AppTypo.bodyStrong(t, color: t.link).copyWith(
+                decoration: TextDecoration.underline,
+                decorationColor: t.link,
+              ),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

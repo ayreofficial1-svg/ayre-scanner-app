@@ -59,9 +59,9 @@ class AyreMasthead extends StatelessWidget {
     required this.child,
     this.overlap = 0,
     this.contentBottomClearance,
+    this.padding,
   }) : _tab = true,
-       palette = null,
-       padding = null;
+       palette = null;
 
   final AyreMastTone tone;
 

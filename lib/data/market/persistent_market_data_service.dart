@@ -43,6 +43,9 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
           AuthService.instance.currentUser?.uid == uid;
       final canRead = user != null && (key != _kSignals || user.emailVerified);
       final receive = onSaved;
+      DataResult<T> preview(SavedMarketData<T> copy) => DataResult<T>.ready(
+        copy.value, stale: true, checkedAt: copy.checkedAt,
+      );
       final immediate = lifetime == null ? fetch(null) : null;
       var pending = true;
       Future<SavedMarketData<T>?>? saved;
@@ -53,17 +56,19 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
           final copy = await saved;
           if (!current()) return DataResult<T>.empty(stale: true);
           if (copy != null) {
-            previous = DataResult<T>.ready(copy.value, etag: copy.etag);
+            previous = DataResult<T>.ready(
+              copy.value, etag: copy.etag, checkedAt: copy.checkedAt,
+            );
             final checkedAt = copy.checkedAt;
             if (!forceRefresh && checkedAt != null) {
               final age = DateTime.now().difference(checkedAt);
               if (!age.isNegative && age < lifetime) return previous;
             }
-            receive?.call(copy.value);
+            receive?.call(preview(copy));
           }
         } else if (receive != null) {
           unawaited(saved.then((copy) {
-            if (pending && current() && copy != null) receive(copy.value);
+            if (pending && current() && copy != null) receive(preview(copy));
           }));
         }
       }
@@ -84,12 +89,15 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
             key, encode(value), request: request, ownerUid: uid, etag: result.etag,
           ));
         }
-        return result;
+        if (result.stale) return result;
+        return DataResult<T>.ready(
+          value, etag: result.etag, checkedAt: result.checkedAt ?? DateTime.now(),
+        );
       }
       if (!canRead) return result;
       final copy = await (saved ?? MarketDataCache.read<T>(key, decode, ownerUid: uid));
       if (!current()) return DataResult<T>.empty(stale: true);
-      return copy == null ? result : DataResult<T>.ready(copy.value, stale: true);
+      return copy == null ? result : preview(copy);
     }
 
     if (lifetime == null || uid == null) {

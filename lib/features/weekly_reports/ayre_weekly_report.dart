@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:ayre_scanner/data/market/market_models.dart';
 import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart';
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
+import 'package:ayre_scanner/features/recommendations/board/saved_copy_notice.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/components/ayre_stock_identity.dart';
@@ -39,6 +40,7 @@ class WeeklyReportCard extends StatefulWidget {
     this.controller,
     this.onRefresh,
     this.stale = false,
+    this.checkedAt,
     this.checking = false,
   });
 
@@ -47,6 +49,7 @@ class WeeklyReportCard extends StatefulWidget {
   final ScrollController? controller;
   final Future<void> Function()? onRefresh;
   final bool stale;
+  final DateTime? checkedAt;
   final bool checking;
 
   @override
@@ -107,7 +110,8 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     final selectedIndex = _index;
     final id = await showAyreSheet<String>(
       context: context,
-      builder: (_) => _WeekPickerSheet(reports: reports, selectedIndex: selectedIndex),
+      builder: (_) =>
+          _WeekPickerSheet(reports: reports, selectedIndex: selectedIndex),
     );
     // A refresh can change the list behind the sheet.
     if (!mounted || id == null) return;
@@ -142,7 +146,21 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           onNewer: index > 0 ? () => _select(index - 1) : null,
           onPick: reports.length > 1 ? _openPicker : null,
         ),
-        overlapChild: _ReportSummary(stocks: stocks),
+        overlapChild: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.stale) ...[
+              SavedCopyNotice(
+                label: 'Saved report',
+                checking: widget.checking,
+                checkedAt: widget.checkedAt,
+                onRetry: widget.onRefresh,
+              ),
+              const SizedBox(height: AppSpace.s8),
+            ],
+            _ReportSummary(stocks: stocks),
+          ],
+        ),
       ),
       leadingSlivers: (wrap) => [
         SliverToBoxAdapter(
@@ -151,46 +169,32 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpace.s13),
-                if (stocks.isNotEmpty) _reportGuide,
-                if (widget.stale && widget.checking) ...[
-                  const Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AyreChip(label: 'Saved report', tone: ChipTone.neutral),
-                  ),
-                  const SizedBox(height: AppSpace.s8),
-                ] else if (widget.stale) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: AyreCard(
-                      radius: AppRadius.control,
-                      color: context.tokens.neutralSoft,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s13,
-                        vertical: AppSpace.s8,
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpace.s8,
-                        children: [
-                          Text(
-                            'Saved report · couldn’t check for updates',
-                            style: AppTypo.hint(
+                if (stocks.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpace.s8,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'RESULTS',
+                            style: AppTypo.label(
                               context.tokens,
-                              color: context.tokens.neutralText,
+                              color: context.tokens.accentInk,
                             ),
                           ),
-                          if (widget.onRefresh != null)
-                            TextButton(
-                              onPressed: widget.onRefresh,
-                              child: const Text('Retry'),
-                            ),
-                        ],
-                      ),
+                        ),
+                        CardLessonLink.report(
+                          compact: true,
+                          sourceLabel:
+                              'Reports · ${formatWeekRange(report.weekStart, report.weekEnd, abbreviated: true)}',
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: AppSpace.s13),
-                ],
                 if (reports.length > 1) const FirstUseTip.reports(),
                 if (visible < stocks.length) ...[
                   Text(
@@ -210,18 +214,20 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
           itemCount: visible,
           itemBuilder: (context, i) {
             final offset = i - (_revealFrom ?? visible);
-            return wrap(Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.cardGap),
-              child: Entrance(
-                index: math.max(0, offset),
-                animate: offset >= 0 && offset < 3,
-                child: WeeklyResultCard._published(
-                  stock: stocks[i],
-                  report: report,
-                  columns: columns,
+            return wrap(
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.cardGap),
+                child: Entrance(
+                  index: math.max(0, offset),
+                  animate: offset >= 0 && offset < 3,
+                  child: WeeklyResultCard._published(
+                    stock: stocks[i],
+                    report: report,
+                    columns: columns,
+                  ),
                 ),
               ),
-            ));
+            );
           },
         ),
       ],

@@ -26,7 +26,7 @@ enum DataPhase {
   failed,
 }
 
-/// The four action verbs of Spec §14.5, which are **not** interchangeable.
+/// The action verbs of Spec §14.5, which are **not** interchangeable.
 ///
 /// The app used to have one `retryLabel` string that each call site filled in
 /// by hand, which is exactly how a codebase ends up offering "Retry" for an
@@ -48,11 +48,13 @@ enum StateAction {
   tryAgain('Try again'),
   retry('Retry'),
   refreshNow('Refresh now'),
-  signInAgain('Sign in again');
+  signInAgain('Sign in again', AyreGlyph.lock),
+  viewReports('View weekly reports', AyreGlyph.report);
 
-  const StateAction(this.label);
+  const StateAction(this.label, [this.glyph = AyreGlyph.refresh]);
 
   final String label;
+  final AyreGlyph glyph;
 }
 
 /// How a state panel reads: which glyph, which tone, and which verb its action
@@ -159,6 +161,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   });
 
@@ -173,6 +176,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = true,
   }) : preset = StatePreset.empty;
 
@@ -188,6 +192,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.noResults;
 
@@ -202,6 +207,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.failed;
 
@@ -216,6 +222,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.offline;
 
@@ -231,6 +238,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.sessionExpired;
 
@@ -245,6 +253,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.stale;
 
@@ -259,6 +268,7 @@ class StatePanel extends StatelessWidget {
     this.retrying = false,
     this.action,
     this.retryLabel,
+    this.primaryAction = false,
     this.pullToRefreshHint = false,
   }) : preset = StatePreset.permanent;
 
@@ -290,6 +300,9 @@ class StatePanel extends StatelessWidget {
   /// actions outside the §14.5 verb set — "Clear filters" on a
   /// [StatePanel.noResults], say, which is neither a retry nor a refresh.
   final String? retryLabel;
+
+  /// Fill the available width when this is the page's main recovery action.
+  final bool primaryAction;
 
   /// Inline "pull down to try again" text, where the gesture is the mechanism.
   final bool pullToRefreshHint;
@@ -342,14 +355,11 @@ class StatePanel extends StatelessWidget {
               const SizedBox(height: AppSpace.s13),
               AyreButton(
                 label: resolvedActionLabel,
-                // The refresh glyph belongs to states that re-fetch. An expired
-                // session isn't refetched, so pairing it with a circular-arrow
-                // would promise the wrong thing.
-                glyph: preset == StatePreset.sessionExpired
-                    ? AyreGlyph.lock
-                    : AyreGlyph.refresh,
-                kind: AyreButtonKind.outline,
-                expand: false,
+                glyph: (action ?? preset.action).glyph,
+                kind: primaryAction
+                    ? AyreButtonKind.primary
+                    : AyreButtonKind.outline,
+                expand: primaryAction,
                 busy: retrying,
                 onPressed: onRetry,
               ),

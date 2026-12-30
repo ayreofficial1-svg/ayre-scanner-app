@@ -134,8 +134,14 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                 (box.maxWidth * .24).clamp(48.0, 78.0),
               );
               final span = math.max(3 * w, box.maxWidth * .72);
-              const height = _GuidePainter.height;
-              const pixels = (height - 2 * _GuidePainter.inset) / 40;
+              final (handle, grip) = _priceHandleSize(
+                context,
+                w,
+                _Guide.values.map((guide) => guide.label),
+              );
+              final inset = handle / 2 + 4;
+              final height = 220 + 2 * inset;
+              const pixels = 220 / 40;
               return SizedBox(
                 height: height,
                 child: Stack(
@@ -156,6 +162,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                               tokens: t,
                               reveal: fraction,
                               trendHandleEnd: span,
+                              inset: inset,
                             ),
                           ),
                         ),
@@ -168,11 +175,12 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                     ])
                       Positioned(
                         left: x,
-                        top: _GuidePainter.inset + (120 - v) * pixels - 24,
-                        height: 48,
+                        top: inset + (120 - v) * pixels - handle / 2,
+                        height: handle,
                         width: w,
                         child: _PriceHandle(
                           label: guide.label,
+                          showGrip: grip,
                           min: guide == _Guide.resistance
                               ? _support.round() + 2
                               : 80,
@@ -236,12 +244,12 @@ class _GuidePainter extends CustomPainter {
     required this.tokens,
     required this.reveal,
     required this.trendHandleEnd,
+    required this.inset,
   });
 
   final double reveal;
   final double trendHandleEnd;
-  static const height = 272.0;
-  static const inset = 26.0;
+  final double inset;
 
   final double support;
   final double resistance;
@@ -252,7 +260,7 @@ class _GuidePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const sample = [94, 96, 92, 103, 98, 108, 101, 110, 105, 113, 88];
-    final left = math.min(size.width / 3, inset);
+    final left = math.min(size.width / 3, 26.0);
     final width = size.width - left * 2;
     double y(num price) =>
         inset + (120 - price) / 40 * (size.height - inset * 2);
@@ -324,6 +332,7 @@ class _GuidePainter extends CustomPainter {
   @override
   bool shouldRepaint(_GuidePainter oldDelegate) =>
       oldDelegate.reveal != reveal ||
+      oldDelegate.inset != inset ||
       oldDelegate.trendHandleEnd != trendHandleEnd ||
       oldDelegate.support != support ||
       oldDelegate.resistance != resistance ||

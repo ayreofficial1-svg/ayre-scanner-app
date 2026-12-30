@@ -101,7 +101,10 @@ class _QuestionPanelState extends State<QuestionPanel> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: AyreText(plainLessonText(option), style: c.reading),
+                      child: AyreText(
+                        plainLessonText(option),
+                        style: c.reading,
+                      ),
                     ),
                   ],
                 ),
@@ -124,24 +127,44 @@ class _QuestionPanelState extends State<QuestionPanel> {
                       'Your answer · ${plainLessonText(q.options[choice])}',
                       style: c.reading,
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AyreFeedbackIcon(
-                        animate: _answeredHere,
-                        child: AyreIcon(
-                          right ? AyreGlyph.check : AyreGlyph.insights,
-                          color: c.forest,
+                  Container(
+                    padding: const EdgeInsets.all(AppSpace.s13),
+                    decoration: BoxDecoration(
+                      color: c.sage,
+                      borderRadius: AppShape.field,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpace.xs,
+                      children: [
+                        Row(
+                          children: [
+                            AyreFeedbackIcon(
+                              animate: _answeredHere,
+                              child: AyreIcon(
+                                right ? AyreGlyph.check : AyreGlyph.insights,
+                                color: c.forest,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.s8),
+                            Expanded(
+                              child: Text(
+                                '$outcome · Option ${String.fromCharCode(65 + q.answer)}',
+                                style: c.kicker,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: AyreText(
-                          '$outcome · ${plainLessonText(q.options[q.answer])}',
-                          style: c.label.copyWith(color: c.forest),
+                        AyreText(
+                          plainLessonText(q.options[q.answer]),
+                          style: c.label.copyWith(
+                            color: c.forest,
+                            fontSize: 18,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   AyreText(plainLessonText(q.explanation), style: c.reading),
                 ],

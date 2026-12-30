@@ -1,6 +1,16 @@
+import 'package:ayre_scanner/shared/components/ayre_stock_identity.dart';
+
 /// Shared wording for alerts shown or saved by the app.
 class NotificationCopy {
   const NotificationCopy._();
+
+  static String stockLabel(String symbol, String? name) {
+    final ticker = symbol.trim().toUpperCase();
+    final company = name?.trim() ?? '';
+    if (company.isEmpty || company.toUpperCase() == ticker) return ticker;
+    final title = AyreStockIdentity.compactName(company);
+    return ticker.isEmpty ? title : '$title · $ticker';
+  }
 
   static ({String title, String body}) signal({
     required String stock,
@@ -49,11 +59,10 @@ class NotificationCopy {
         ? ''
         : title.substring(separator + 1).trim();
     final stock = name.isEmpty ? fromTitle : name;
-    // Prefer the symbol when the full name would exceed the title budget.
-    if (symbol.isNotEmpty && (stock.isEmpty || exitTitle(stock).length > 40)) {
-      return symbol;
+    if (symbol.isEmpty || stock.toUpperCase().endsWith('· $symbol')) {
+      return stock;
     }
-    return stock;
+    return stockLabel(symbol, stock);
   }
 
   static String exitBody(String body) => body
@@ -62,6 +71,12 @@ class NotificationCopy {
       .replaceAll('Stop loss reached', 'Stop loss hit')
       .replaceAll('Stop hit', 'Stop loss hit')
       .replaceAll('Open Alerts', 'Open Alert history');
+
+  // Only remove the redundant instruction inside history itself. Keep
+  // any other guidance, and preserve the full text on incoming banners.
+  static String savedExitBody(String body) => exitBody(body)
+      .replaceFirst(RegExp(r'\s*Open Alert history for details\.?\s*$'), '')
+      .trim();
 
   static ({String title, String body}) exitSignal({
     required String stock,

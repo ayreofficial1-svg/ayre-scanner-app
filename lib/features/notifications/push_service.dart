@@ -95,7 +95,7 @@ class PushService extends ChangeNotifier {
   String _status = 'Checking notification access…';
   bool _canRetry = false;
   bool _denied = false;
-  bool _pendingOpenSignals = false;
+  ({String? key})? _pendingOpenSignals;
   bool _pendingOpenAlerts = false;
   bool _pendingOpenDailyConcept = false;
   String? _token;
@@ -105,6 +105,8 @@ class PushService extends ChangeNotifier {
   String get status => _status;
   bool get canRetry => _canRetry;
   bool get registered => _lastSynced != null && !_denied && !_canRetry;
+  bool get recommendationAlertsRegistered =>
+      registered && _token != null && _lastSynced == '$_token|true';
   bool get quiet => _quiet;
 
   /// For an explicit single-device Firebase console send during development.
@@ -183,16 +185,15 @@ class PushService extends ChangeNotifier {
   }
 
   void _requestOpenDailyConcept() {
-    navigatorKey.currentState?.popUntil((route) => route.isFirst);
     _pendingOpenDailyConcept = true;
     openDailyConceptRequests.value++;
   }
 
   /// A tap that arrived before `HomeShell` existed (cold start). The shell
   /// consumes it on first build.
-  bool consumePendingOpenSignals() {
+  ({String? key})? consumePendingOpenSignals() {
     final pending = _pendingOpenSignals;
-    _pendingOpenSignals = false;
+    _pendingOpenSignals = null;
     return pending;
   }
 
@@ -248,7 +249,7 @@ class PushService extends ChangeNotifier {
     _requestPermission = false;
     _retryTimer?.cancel();
     _lastSynced = null;
-    _pendingOpenSignals = false;
+    _pendingOpenSignals = null;
     _pendingOpenAlerts = false;
     _pendingOpenDailyConcept = false;
     messengerKey.currentState?.clearSnackBars();
@@ -690,7 +691,7 @@ class PushService extends ChangeNotifier {
         );
         final revised = type == _typeRevised || revisedAt != null;
         final fallback = NotificationCopy.signal(
-          stock: symbol,
+          stock: NotificationCopy.stockLabel(symbol, data['stock_name']?.toString()),
           revised: revised,
           potentialReturnPct: NotificationCopy.parseAmount(
             data['potential_return_pct'],
@@ -798,26 +799,21 @@ class PushService extends ChangeNotifier {
     if (notice != null) _record(notice);
     if (type == _typeSignal || type == _typeRevised ||
         (type == _typeExit && _recommendationsLocked)) {
-      _requestOpenSignals();
+      _openRecommendation(notice?.signalKey);
     } else if (notice != null) {
       _requestOpenAlerts();
     }
   }
 
-  void _requestOpenSignals() {
-    _pendingOpenSignals = true;
+  /// Carry the published identifier across cold and warm app starts.
+  void _openRecommendation(String? key) {
+    _pendingOpenSignals = (key: key);
     openSignalsRequests.value++;
-    // Clears whatever sits on the *root* navigator (sheets, dialogs). Details
-    // pushed inside a tab live on that tab's own navigator; `HomeShell`
-    // selects Home and pops its stack when it handles the request (A3).
-    navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   void _requestOpenAlerts() {
     _pendingOpenAlerts = true;
     openAlertsRequests.value++;
-    // Root-level overlays only; `HomeShell` opens Alerts on Home's navigator.
-    navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   void _showBanner(Notice notice, {VoidCallback? onOpen}) {
@@ -826,7 +822,7 @@ class PushService extends ChangeNotifier {
     final context = navigatorKey.currentContext;
 
     final VoidCallback? onView = onOpen ?? switch (notice.kind) {
-      NoticeKind.signal || NoticeKind.revised => _requestOpenSignals,
+      NoticeKind.signal || NoticeKind.revised => () => _openRecommendation(notice.signalKey),
       NoticeKind.exit => _requestOpenAlerts,
       NoticeKind.general => null,
     };

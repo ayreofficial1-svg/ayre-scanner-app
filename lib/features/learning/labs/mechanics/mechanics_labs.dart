@@ -10,6 +10,7 @@ import 'package:ayre_scanner/features/learning/widgets/learn_design.dart';
 import 'package:ayre_scanner/shared/animations/spring.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
+import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 part 'order_types.dart';

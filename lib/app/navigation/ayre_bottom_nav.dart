@@ -230,6 +230,7 @@ class AyreNavRail extends StatelessWidget {
 
     return Container(
       width: width + leadingInset,
+      height: double.infinity,
       decoration: BoxDecoration(
         color: t.navBg,
         border: BorderDirectional(end: BorderSide(color: t.navHairline)),
@@ -237,7 +238,8 @@ class AyreNavRail extends StatelessWidget {
       child: SafeArea(
         left: leftToRight,
         right: !leftToRight,
-        child: SingleChildScrollView(
+        child: Center(
+          child: SingleChildScrollView(
           child: FocusTraversalGroup(
             policy: ReadingOrderTraversalPolicy(),
             child: Stack(
@@ -298,6 +300,7 @@ class AyreNavRail extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -366,7 +369,10 @@ class _NavItemState extends State<_NavItem> {
               curve: AppMotion.ease,
               builder: (context, strength, _) => DecoratedBox(
                 decoration: BoxDecoration(
-                  color: t.accentInk.withValues(alpha: 0.10 * strength),
+                  color: Color.alphaBlend(
+                    t.accentInk.withValues(alpha: 0.10 * strength),
+                    selected ? t.accentSoft : AppTheme.transparent,
+                  ),
                   borderRadius: radius,
                   border: _focused
                       ? Border.all(color: t.focusRing, width: 2)

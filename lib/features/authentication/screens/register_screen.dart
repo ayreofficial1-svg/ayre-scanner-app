@@ -92,7 +92,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     final invalid = _firstInvalidField;
     if (invalid != null) {
-      invalid.requestFocus();
+      focusInvalidField(invalid);
       return;
     }
 
@@ -115,9 +115,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
       if (e.kind == AuthFailureKind.invalidEmail ||
           e.kind == AuthFailureKind.emailInUse) {
-        _emailFocus.requestFocus();
+        focusInvalidField(_emailFocus);
       } else if (e.kind == AuthFailureKind.weakPassword) {
-        _passwordFocus.requestFocus();
+        focusInvalidField(_passwordFocus);
       }
     }
   }
@@ -150,7 +150,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             AuthField(
               label: 'Full name',
-              floatingLabel: inline,
               controller: _name,
               focusNode: _nameFocus,
               hint: 'Your name',
@@ -163,7 +162,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: AppSpace.s13),
             AuthField(
               label: 'Email',
-              floatingLabel: inline,
               controller: _email,
               focusNode: _emailFocus,
               hint: 'you@example.com',
@@ -178,7 +176,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: AppSpace.s13),
             AuthField(
               label: 'Password',
-              floatingLabel: inline,
               controller: _password,
               focusNode: _passwordFocus,
               hint: 'Create a password',
@@ -201,7 +198,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: AppSpace.s13),
             AuthField(
               label: 'Confirm password',
-              floatingLabel: inline,
               controller: _confirm,
               focusNode: _confirmFocus,
               hint: 'Re-enter your password',
@@ -289,8 +285,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       showBack: widget.onSignIn == null,
       title: 'Create account',
       tone: AyreMastTone.standard,
-      mastHeight: AppShape.mastRegister,
-      bodyTop: AppSpace.s8,
       children: [
         ...fields,
         AyreButton(
