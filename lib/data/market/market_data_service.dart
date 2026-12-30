@@ -113,7 +113,44 @@ extension SavedPreview on MarketDataService {
   }
 }
 
-dynamic _decodeBody(String raw) => jsonDecode(raw);
+// Keep the HTTP response and service on the caller's isolate. Only the raw
+// text, simple metadata and a static model parser cross to the worker.
+typedef _FeedInput<T> = ({
+  String raw,
+  List<String> rootKeys,
+  T? Function(Map<String, dynamic>) parse,
+  String? etag,
+});
+
+DataResult<List<T>> _decodeFeed<T>(_FeedInput<T> input) {
+  final decoded = jsonDecode(input.raw);
+  List<dynamic>? list;
+  if (decoded is List) {
+    list = decoded;
+  } else if (decoded is Map<String, dynamic>) {
+    for (final key in input.rootKeys) {
+      if (decoded[key] is List) {
+        list = decoded[key] as List;
+        break;
+      }
+    }
+  }
+  if (list == null) throw const DataFailure.malformed();
+  if (list.isEmpty) return DataResult<List<T>>.empty();
+
+  final rows = <T>[];
+  for (final entry in list) {
+    if (entry is! Map) continue;
+    final parsed = input.parse(entry.cast<String, dynamic>());
+    if (parsed != null) rows.add(parsed);
+  }
+  // A nonempty response with no parseable rows is not a withdrawal.
+  if (rows.isEmpty) throw const DataFailure.malformed();
+  return DataResult.ready(
+    rows,
+    etag: rows.length == list.length ? input.etag : null,
+  );
+}
 
 /// Reads every surface from the Ayre backend. All of it is analyst-published
 /// content: recommendations, weekly reports and the
@@ -269,37 +306,18 @@ class RemoteMarketDataService implements MarketDataService {
     return _run(surface, () async {
       final response = await _get(path, etag: previous?.etag);
       if (response.statusCode == 304 && previous != null) return previous;
-      final raw = response.body;
-      final decoded = raw.length >= 64 * 1024
-          ? await compute(_decodeBody, raw)
-          : jsonDecode(raw);
-      List<dynamic>? list;
-      if (decoded is List) {
-        list = decoded;
-      } else if (decoded is Map<String, dynamic>) {
-        for (final key in rootKeys) {
-          if (decoded[key] is List) {
-            list = decoded[key] as List;
-            break;
-          }
-        }
-      }
-      if (list == null) throw const DataFailure.malformed();
-
-      final rows = <T>[];
-      for (final entry in list) {
-        if (entry is! Map) continue;
-        final parsed = parse(entry.cast<String, dynamic>());
-        if (parsed != null) rows.add(parsed);
-      }
-      if (list.isEmpty) return DataResult<List<T>>.empty();
-      // A nonempty response with no parseable rows is not a withdrawal.
-      if (rows.isEmpty) throw const DataFailure.malformed();
-      return DataResult.ready(
-        rows,
-        etag: path == _weeklyReport && rows.length == list.length
-            ? response.headers['etag'] : null,
+      final input = (
+        raw: response.body,
+        rootKeys: rootKeys,
+        parse: parse,
+        etag: path == _weeklyReport ? response.headers['etag'] : null,
       );
+      // Large responses already used a worker for JSON. Construct the typed
+      // rows there too, including each week's nested stocks and their dates.
+      if (input.raw.length >= 64 * 1024) {
+        return compute(_decodeFeed<T>, input, debugLabel: 'Decode $path');
+      }
+      return _decodeFeed<T>(input);
     }, onEmpty: () => DataResult<List<T>>.empty());
   }
 

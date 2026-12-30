@@ -17,7 +17,12 @@ class _SupportTrendLab extends StatefulWidget {
   State<_SupportTrendLab> createState() => _SupportTrendLabState();
 }
 
-class _SupportTrendLabState extends State<_SupportTrendLab> {
+class _SupportTrendLabState extends State<_SupportTrendLab>
+    with _PriceHandleLayout<_SupportTrendLab> {
+  @override
+  Iterable<String> get _handleLabels =>
+      _Guide.values.map((guide) => guide.label);
+
   late bool _reveal = LabMemory.read(context, 'reveal', false);
   late _Guide _guide =
       _Guide.values[LabMemory.read(context, 'guide', 0).clamp(0, 2)];
@@ -134,11 +139,7 @@ class _SupportTrendLabState extends State<_SupportTrendLab> {
                 (box.maxWidth * .24).clamp(48.0, 78.0),
               );
               final span = math.max(3 * w, box.maxWidth * .72);
-              final (handle, grip) = _priceHandleSize(
-                context,
-                w,
-                _Guide.values.map((guide) => guide.label),
-              );
+              final (handle, grip) = _handleSize(w);
               final inset = handle / 2 + 4;
               final height = 220 + 2 * inset;
               const pixels = 220 / 40;

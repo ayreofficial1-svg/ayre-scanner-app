@@ -124,6 +124,8 @@ class PushService extends ChangeNotifier {
       (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
 
+  bool get hasPendingDailyConcept => _pendingOpenDailyConcept;
+
   bool consumePendingOpenDailyConcept() {
     final pending = _pendingOpenDailyConcept;
     _pendingOpenDailyConcept = false;
@@ -216,7 +218,9 @@ class PushService extends ChangeNotifier {
     });
     unawaited(_consumeNativeDailyConcept());
     unawaited(_syncDailyTopics());
-    SettingsStore.instance.addListener(_queue);
+    // Only these two preferences affect device registration.
+    SettingsStore.instance.pushEnabledListenable.addListener(_queue);
+    SettingsStore.instance.newSignalAlertsListenable.addListener(_queue);
     RecommendationAccess.instance.addListener(_queue);
     AuthService.instance.user.addListener(_queue);
     ApiService.verificationRequired.addListener(_onVerification);
@@ -324,7 +328,11 @@ class PushService extends ChangeNotifier {
     unawaited(OnboardingStore.instance.clearNotificationsIntent());
     _requestPermission = enabled;
     try {
-      await SettingsStore.instance.setPushEnabled(enabled);
+      final settings = SettingsStore.instance;
+      // A first-use prompt can confirm the default, already-enabled value.
+      // In that case no change listener will fire to request permission.
+      if (settings.pushEnabled == enabled) _queue();
+      await settings.setPushEnabled(enabled);
     } catch (_) {
       // The preference and listener notification are applied synchronously.
       debugPrint('Could not save the notification preference.');
@@ -511,6 +519,7 @@ class PushService extends ChangeNotifier {
       // Remember a potential server write across process death, including a
       // lost response. Firebase itself retains the token.
       await _setRegistrationPending(true);
+      await DeviceInfo.load();
       if (!_active(session) || !settings.pushEnabled || _dirty) return;
       final registration = ApiService.registerDevice(
         token: token,

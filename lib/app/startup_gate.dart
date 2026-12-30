@@ -80,10 +80,12 @@ class AuthUnavailableScreen extends StatelessWidget {
 class _StartupGate extends StatelessWidget {
   const _StartupGate({
     required this.accountState,
+    required this.openingSignals,
     required this.retryAccount,
   });
 
   final ValueNotifier<_AccountState> accountState;
+  final OpeningSignals openingSignals;
   final VoidCallback retryAccount;
 
   @override
@@ -126,7 +128,7 @@ class _StartupGate extends StatelessWidget {
                 onRetry: retryAccount,
                 localDataError: true,
               ),
-              _AccountState.ready => const HomeShell(),
+              _AccountState.ready => HomeShell(openingSignals: openingSignals),
             },
           ),
         };

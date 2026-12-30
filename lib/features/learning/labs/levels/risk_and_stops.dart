@@ -182,6 +182,11 @@ class _GapStopLabState extends State<_GapStopLab> {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final hit = _opening <= 90;
+    final prices = <double>[100, 98, 96, _opening];
+    final priceChange = AyreText(
+      '₹96 close → ${labMoney(_opening)} open',
+      style: c.meta,
+    );
     return LabColumn(
       children: [
         LearnPlayback(
@@ -204,18 +209,17 @@ class _GapStopLabState extends State<_GapStopLab> {
                   style: c.label,
                 ),
                 _PricePlot(
-                  values: [100, 98, 96, _opening],
-                  progress: progress,
+                  values: prices,
+                  // The trace is stationary between the close and reopening.
+                  // The scrubber still follows the full playback clock.
+                  progress: opened ? 1 : math.min(progress, .5),
                   gap: true,
                   hit: filled,
                   description:
                       'Entry ₹100. Stop loss ₹90. The market closes at ₹96. '
                       '${opened ? 'It reopens at ${labMoney(_opening)}.' : 'Waiting for the next session.'}',
                 ),
-                AyreText(
-                  '₹96 close → ${labMoney(_opening)} open',
-                  style: c.meta,
-                ),
+                priceChange,
                 LearnBars(
                   scale: 30,
                   items: [

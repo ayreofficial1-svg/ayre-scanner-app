@@ -91,9 +91,12 @@ class RecommendationAccess extends ChangeNotifier {
 
   /// The resolve timeout runs only while the answer is genuinely awaited.
   void _syncTimer() {
-    final waiting =
-        _paywallEnforced &&
-        SubscriptionService.instance.entitlement == EntitlementState.unknown;
+    // Push may subscribe before authentication finishes. Starting a timeout
+    // then could purge the returning account's saved feed before it attaches.
+    final service = SubscriptionService.instance;
+    final waiting = _paywallEnforced &&
+        service.hasUser &&
+        service.entitlement == EntitlementState.unknown;
     if (!waiting) {
       _timer?.cancel();
       _timer = null;

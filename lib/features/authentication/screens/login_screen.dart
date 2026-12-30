@@ -45,6 +45,9 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  // Until validation starts, the text fields handle edits on their own.
+  void _onEdited(String _) => setState(() => _error = null);
+
   Future<void> _signIn() async {
     if (_loading) return;
     AuthService.instance.clearNotice();
@@ -155,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 autofillHints: const [AutofillHints.email],
                 errorText: emailError,
                 enabled: !_loading,
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: _submitted ? _onEdited : null,
               ),
               const SizedBox(height: AppSpace.s13),
               AuthField(
@@ -168,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 autofillHints: const [AutofillHints.password],
                 errorText: passError,
                 enabled: !_loading,
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: _submitted ? _onEdited : null,
                 onSubmitted: (_) => _signIn(),
               ),
             ],

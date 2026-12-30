@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/core/network/api_service.dart';
+import 'package:ayre_scanner/core/network/fault_injection.dart';
 import 'package:ayre_scanner/core/network/reachability.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
 import 'package:ayre_scanner/data/market/market_models.dart';
@@ -12,6 +13,7 @@ import 'package:ayre_scanner/features/notifications/notification_copy.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/push_service.dart';
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
+import 'package:ayre_scanner/features/recommendations/board/opening_signals.dart';
 import 'package:ayre_scanner/features/recommendations/board/saved_copy_notice.dart';
 import 'package:ayre_scanner/features/recommendations/data/seen_signals_store.dart';
 import 'package:ayre_scanner/features/recommendations/widgets/recommendation_heading.dart';
@@ -34,10 +36,20 @@ part 'recommendation_placeholders.dart';
 /// owning its data. Attached by the section's state; every call is a no-op
 /// while nothing is attached (before mount, after dispose).
 class SignalsSectionController extends ChangeNotifier {
+  SignalsSectionController({this.opening});
+
+  final OpeningSignals? opening;
   _SignalsSectionState? _state;
 
   /// A cached preview is still waiting on the initial network response.
   bool get loading => _state?._result == null;
+
+  /// An alert can be newer than the request started during sign-in.
+  bool get readPredatesAlert {
+    final read = _state?._reading;
+    return read != null &&
+        read.opens != PushService.instance.openSignalsRequests.value;
+  }
 
   void _initialLoadFinished() => notifyListeners();
 
@@ -99,8 +111,12 @@ class SignalsSection extends StatefulWidget {
 
 enum RecommendationStatus { preview, current, saved }
 
-DateTime? _revisionDate(Signal signal) =>
-    DateTime.tryParse(signal.revisedAt ?? '')?.toLocal();
+DateTime? _localSignalDate(String? value) =>
+    value == null || value.isEmpty ? null : DateTime.tryParse(value)?.toLocal();
+
+DateTime? _revisionDate(Signal signal) => _localSignalDate(signal.revisedAt);
+
+final _revisionTimePattern = RegExp(r'[Tt ]\d{2}:?\d{2}');
 
 String _revisionTime(DateTime local) {
   final hour = local.hour % 12;
@@ -176,6 +192,16 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     return false;
   }
 
+  // A second board (for example, a history link) can supersede this
+  // board's cache request. Only the latest read can survive a quick detour.
+  static int _latestRead = 0;
+  ({
+    int id,
+    String? uid,
+    int publication,
+    int opens,
+    MarketDataService source,
+  })? _reading;
   int _request = 0;
   Timer? _fallback;
   bool _background = false;
@@ -197,7 +223,20 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
   }
 
   void _onVerification() {
-    if (!ApiService.verificationRequired.value &&
+    // A read made before verification changed cannot cover a return to Home.
+    _reading = null;
+    if (ApiService.verificationRequired.value) {
+      if (_visible?.stale == true) {
+        _fallback?.cancel();
+        setState(() {
+          _preview = null;
+          if (_result != null) _result = _verificationFailure;
+        });
+      }
+      return;
+    }
+    // Returning to this tab or resuming the app already fetches the board.
+    if (widget.active && !_background &&
         AuthService.instance.currentUser?.emailVerified == true &&
         _result?.failure?.statusCode == 403) {
       _load();
@@ -222,6 +261,7 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       _background = true;
+      _reading = null;
       _fallback?.cancel();
     } else if (state == AppLifecycleState.resumed && _background) {
       _background = false;
@@ -252,6 +292,16 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     if (!widget.active) {
       _fallback?.cancel();
     } else if (!oldWidget.active && !_background) {
+      final pending = _reading;
+      if (pending != null &&
+          pending.id == _latestRead &&
+          pending.uid == AuthService.instance.currentUser?.uid &&
+          pending.publication == PushService.instance.recommendationChanges.value &&
+          pending.opens == PushService.instance.openSignalsRequests.value &&
+          identical(pending.source, widget.marketData) &&
+          oldWidget.onlySignalKey == widget.onlySignalKey) {
+        return;
+      }
       _load();
     }
   }
@@ -261,8 +311,16 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     // Fetch immediately and let only the newest reply update the board.
     _fallback?.cancel();
     final request = ++_request;
+    _reading = (
+      id: ++_latestRead,
+      uid: AuthService.instance.currentUser?.uid,
+      publication: PushService.instance.recommendationChanges.value,
+      opens: PushService.instance.openSignalsRequests.value,
+      source: widget.marketData,
+    );
     return _fetch(request).whenComplete(() {
       if (!mounted || request != _request) return;
+      _reading = null;
       // Recovery for a missed push, disabled alerts, or a silent withdrawal.
       // Start the timer only after the current read finishes.
       if (widget.active && !_background && _result?.failure?.statusCode != 403) {
@@ -273,25 +331,44 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     });
   }
 
+  static const _verificationFailure =
+      DataResult<List<Signal>>.failed(DataFailure.api(statusCode: 403));
+
+  bool get _canRetainCopy => !ApiService.verificationRequired.value &&
+      AuthService.instance.currentUser?.emailVerified != false;
+
   Future<void> _fetch(int request) async {
     if (!_retrying && (_result?.stale == true || _result?.isFailed == true ||
         _result?.isEmpty == true || _result?.value?.isEmpty == true)) {
       setState(() => _retrying = true);
     }
-    final source = _visible != null
-        ? widget.marketData
-        : widget.marketData.withPreview<List<Signal>>((saved) {
-            if (!mounted || request != _request || _visible != null) return;
-            if (saved.value?.isNotEmpty != true) return;
-            setState(() {
-              _preview = saved;
-              _hasShownRecommendations = true;
-            });
-          });
-    final incoming = await source.getSignals();
+    void preview(DataResult<List<Signal>> saved) {
+      if (!mounted || request != _request || _visible != null) return;
+      if (!_canRetainCopy || saved.value?.isNotEmpty != true) return;
+      setState(() {
+        _preview = saved;
+        _hasShownRecommendations = true;
+      });
+    }
+
+    // A saved copy that arrived before mount can populate the first build.
+    final opening = request == 1 ? widget.controller?.opening?.take(preview) : null;
+    final incoming = await (opening ??
+        (_visible != null
+            ? widget.marketData
+            : widget.marketData.withPreview<List<Signal>>(preview)).getSignals());
     if (!mounted || request != _request) return;
+    _reading = null;
     final initial = _result == null;
-    final result = incoming.keepingLastGood(_visible);
+    // Verification may have changed while a preview was on screen. A
+    // transient network error must not bring that copy back.
+    var result = incoming;
+    if (_canRetainCopy) {
+      result = incoming.keepingLastGood(_visible);
+    } else if (incoming.stale ||
+        (incoming.isFailed && ApiService.verificationRequired.value)) {
+      result = _verificationFailure;
+    }
     setState(() {
       _result = result;
       _preview = null;

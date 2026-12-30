@@ -24,6 +24,39 @@ class MarketDataCache {
     String uid, Object request, bool forced, Future<Object> result,
   })>{};
 
+  // A mounted Reports tab may already own the decoded list. Remember a
+  // single weak reference, never a second copy or a history of reports.
+  static ({
+    String key,
+    String uid,
+    String raw,
+    WeakReference<List<Object?>> rows,
+    DateTime? checkedAt,
+    String? etag,
+  })? _lastList;
+
+  static final _etagPattern = RegExp(r'^(?:W/)?"[a-zA-Z0-9._-]{1,128}"$');
+  static String? _validTag(Object? tag) =>
+      tag is String && _etagPattern.hasMatch(tag) ? tag : null;
+
+  static void _rememberList(
+    String key,
+    String uid,
+    String raw,
+    List<Object?> rows,
+    DateTime? checkedAt,
+    String? etag,
+  ) {
+    _lastList = (
+      key: key,
+      uid: uid,
+      raw: raw,
+      rows: WeakReference<List<Object?>>(rows),
+      checkedAt: checkedAt,
+      etag: etag,
+    );
+  }
+
   /// A manual refresh must never join a read that can return from disk alone.
   /// A purge or a change of account disqualifies any earlier request.
   static Future<T> share<T extends Object>(
@@ -61,22 +94,27 @@ class MarketDataCache {
     Object? request,
     String? ownerUid,
     String? etag,
+    List<Object?>? decodedRows,
   }) async {
     if (data == null) return;
     final owner = request ?? beginRequest(key);
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!isCurrent(key, owner)) return;
-      final saved = await prefs.setString(
-        '$_prefix$key',
-        jsonEncode({
-          'ownerUid': ownerUid,
-          'cachedAt': DateTime.now().toUtc().toIso8601String(),
-          'etag': ?etag,
-          'data': data,
-        }),
-      );
-      if (saved && isCurrent(key, owner)) _invalidated.remove(key);
+      if (_lastList?.key == key) _lastList = null;
+      final checkedAt = DateTime.now().toUtc();
+      final raw = jsonEncode({
+        'ownerUid': ownerUid,
+        'cachedAt': checkedAt.toIso8601String(),
+        'etag': ?etag,
+        'data': data,
+      });
+      final saved = await prefs.setString('$_prefix$key', raw);
+      if (!saved || !isCurrent(key, owner)) return;
+      _invalidated.remove(key);
+      if (decodedRows != null && ownerUid != null) {
+        _rememberList(key, ownerUid, raw, decodedRows, checkedAt, _validTag(etag));
+      }
     } catch (_) {
       // Best-effort — see class doc.
     }
@@ -90,12 +128,23 @@ class MarketDataCache {
     String key,
     T? Function(dynamic data) decode, {
     String? ownerUid,
+    bool reuseList = false,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (_invalidated.contains(key)) return null;
       final raw = prefs.getString('$_prefix$key');
       if (raw == null) return null;
+      final request = _requests[key];
+      final last = reuseList ? _lastList : null;
+      // Reuse only the exact stored envelope, after checking ownership.
+      // The caller still enforces freshness, manual refresh and ETag checks.
+      if (last != null && last.key == key && last.uid == ownerUid &&
+          identical(last.raw, raw)) {
+        if (last.rows.target case final T rows when rows != null) {
+          return (value: rows, checkedAt: last.checkedAt, etag: last.etag);
+        }
+      }
       final envelope = raw.length >= 64 * 1024
           ? await compute(_decodeEnvelope, raw)
           : jsonDecode(raw);
@@ -104,13 +153,13 @@ class MarketDataCache {
       if (envelope['ownerUid'] != ownerUid) return null;
       final value = decode(envelope['data']);
       if (value == null) return null;
-      final tag = envelope['etag'];
-      return (
-        value: value,
-        checkedAt: DateTime.tryParse(envelope['cachedAt']?.toString() ?? ''),
-        etag: tag is String && RegExp(r'^(?:W/)?"[a-zA-Z0-9._-]{1,128}"$').hasMatch(tag)
-            ? tag : null,
-      );
+      final etag = _validTag(envelope['etag']);
+      final checkedAt = DateTime.tryParse(envelope['cachedAt']?.toString() ?? '');
+      if (reuseList && value is List<Object?> && ownerUid != null &&
+          request != null && isCurrent(key, request)) {
+        _rememberList(key, ownerUid, raw, value, checkedAt, etag);
+      }
+      return (value: value, checkedAt: checkedAt, etag: etag);
     } catch (_) {
       return null;
     }
@@ -123,6 +172,7 @@ class MarketDataCache {
     // network reply must never restore data after this call.
     _requests.remove(key);
     _inFlight.remove(key);
+    if (_lastList?.key == key) _lastList = null;
     _invalidated.add(key);
     try {
       final prefs = await SharedPreferences.getInstance();

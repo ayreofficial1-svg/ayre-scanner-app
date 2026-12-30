@@ -32,6 +32,7 @@ class _SignalList extends StatelessWidget {
       key: ValueKey((signal.seenKey, signal.addedOn)),
       index: index,
       animate: animate && index < 3,
+      fade: index != 0,
       child: RecommendationCard(signal: signal, status: status),
     );
   }

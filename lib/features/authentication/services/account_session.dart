@@ -94,8 +94,8 @@ class AccountSession {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_ownerKey) != uid) {
       await clearLocalData();
+      await prefs.setString(_ownerKey, uid);
     }
-    await prefs.setString(_ownerKey, uid);
     // After the owner key is set, so a different account's cached entitlement
     // is never read.
     if (AuthService.instance.currentUser?.uid == uid) {

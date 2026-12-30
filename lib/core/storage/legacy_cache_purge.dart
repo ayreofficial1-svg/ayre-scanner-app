@@ -57,7 +57,11 @@ class LegacyCachePurge {
       }
       if (prefs.getBool(doneFlagKey) == true) return;
       for (final key in exactKeys) {
-        await MarketDataCache.clear(key);
+        // Fresh installs have none of the retired feeds. Still invalidate
+        // signals unconditionally because that key can have a live request.
+        if (key == 'signals' || prefs.containsKey('market_cache::$key')) {
+          await MarketDataCache.clear(key);
+        }
       }
       for (final prefix in prefixes) {
         await MarketDataCache.clearPrefix(prefix);

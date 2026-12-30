@@ -19,6 +19,7 @@ import 'package:ayre_scanner/features/subscriptions/subscription_service.dart';
 import 'package:ayre_scanner/features/subscriptions/testing/paywall_toggle_row.dart';
 import 'package:ayre_scanner/features/subscriptions/widgets/paywall_widgets.dart'
     show restoreOutcomeMessage;
+import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/formatting/figure.dart'
@@ -40,10 +41,15 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String? _restoreError;
-  String? _settingsError;
+  final _restoreError = ValueNotifier<String?>(null);
+  final _settingsError = ValueNotifier<String?>(null);
 
-  AuthUser? get _user => AuthService.instance.currentUser;
+  @override
+  void dispose() {
+    _restoreError.dispose();
+    _settingsError.dispose();
+    super.dispose();
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -64,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _restorePurchases() async {
     final service = SubscriptionService.instance;
     if (service.busy) return;
-    setState(() => _restoreError = null);
+    _restoreError.value = null;
     final outcome = await service.restore();
     if (!mounted) return;
     if (outcome.kind == SubscriptionOutcomeKind.success) {
@@ -75,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     final message = restoreOutcomeMessage(outcome);
     if (outcome.kind == SubscriptionOutcomeKind.failed) {
-      setState(() => _restoreError = message);
+      _restoreError.value = message;
     } else if (message != null) {
       _toast(message);
     }
@@ -88,7 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _openNotificationSettings() async {
-    setState(() => _settingsError = null);
+    _settingsError.value = null;
     try {
       final opened = await DeviceInfo.channel.invokeMethod<bool>(
         'openNotificationSettings',
@@ -102,10 +108,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Older host builds may not register the channel.
     }
     if (mounted) {
-      setState(
-        () => _settingsError =
-            'Open your phone’s Settings to manage notifications.',
-      );
+      _settingsError.value =
+          'Open your phone’s Settings to manage notifications.';
     }
   }
 
@@ -151,392 +155,464 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final settings = SettingsStore.instance;
-    final theme = AppThemeController.of(context);
+    return AyrePageScaffold(
+      title: 'Settings',
+      children: [
+        // ── Appearance ───────────────────────────────────────────────
+        const AccountGroupLabel('Appearance'),
+        const _AppearanceCard(),
 
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        settings,
-        AuthService.instance.user,
-        SubscriptionService.instance,
-      ]),
-      builder: (context, _) => AyrePageScaffold(
-        title: 'Settings',
-        children: [
-          // ── Appearance ───────────────────────────────────────────────
-          const AccountGroupLabel('Appearance'),
-          AyreCard(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Theme', style: AppTypo.sectionHeading(t)),
-                const SizedBox(height: AppSpace.xs),
-                AyreSegmented<ThemeMode>(
-                  segments: const [
-                    AyreSegment(
-                      value: ThemeMode.system,
-                      label: 'System',
-                      glyph: AyreGlyph.appearance,
-                    ),
-                    AyreSegment(
-                      value: ThemeMode.light,
-                      label: 'Light',
-                      glyph: AyreGlyph.sun,
-                    ),
-                    AyreSegment(
-                      value: ThemeMode.dark,
-                      label: 'Dark',
-                      glyph: AyreGlyph.moon,
-                    ),
-                  ],
-                  value: theme.themeMode,
-                  onChanged: (mode) {
-                    if (mode == theme.themeMode) return;
-                    theme.setThemeMode(mode);
-                  },
-                ),
-                const SizedBox(height: AppSpace.sm),
-                AppMotion.resize(
-                  context,
-                  duration: AppMotion.controlChange,
-                  curve: AppMotion.ease,
-                  alignment: AlignmentDirectional.topStart,
-                  child: Text(switch (theme.themeMode) {
-                    ThemeMode.system => 'Matches your phone’s setting.',
-                    ThemeMode.light => 'Always light.',
-                    ThemeMode.dark => 'Always dark.',
-                  }, style: AppTypo.caption(t)),
-                ),
-                Divider(height: AppSpace.xl, color: t.hairline),
-                Text('Text size', style: AppTypo.sectionHeading(t)),
-                const SizedBox(height: AppSpace.s8),
-                AyreSegmented<AppTextSize>(
-                  segments: [
-                    for (final size in AppTextSize.values)
-                      AyreSegment(
-                        value: size,
-                        label: size.label,
-                        preview: SizedBox(
-                          height: MediaQuery.textScalerOf(context).scale(22),
-                          child: Center(
-                            child: Text(
-                              'Aa',
-                              style: TextStyle(
-                                fontFamily: AppTypo.family,
-                                fontWeight: FontWeight.w800,
-                                fontSize:
-                                    AppTextScale.sectionHeading * size.scale,
-                                height: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  value: settings.textSize,
-                  onChanged: (size) {
-                    if (size == settings.textSize) return;
-                    settings.setTextSize(size);
-                  },
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(switch (settings.textSize) {
-                    AppTextSize.compact => 'Small · 10% smaller than Default.',
-                    AppTextSize.standard =>
-                      'Default · Follows your phone’s text size.',
-                    AppTextSize.large => 'Large · 10% larger than Default.',
-                  }, style: AppTypo.caption(t)),
-                ),
-                if (settings.textSize != AppTextSize.standard) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(
-                    'Default follows your phone’s text size.',
-                    style: AppTypo.caption(t),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          if (AppHaptics.supported) ...[
-            const SizedBox(height: AppSpace.sectionGap),
-            const AccountGroupLabel('Interactions'),
-            RowGroup.account(
-              children: [
-                _SwitchRow(
+        if (AppHaptics.supported) ...[
+          const SizedBox(height: AppSpace.sectionGap),
+          const AccountGroupLabel('Interactions'),
+          RowGroup.account(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: settings.hapticsListenable,
+                builder: (context, enabled, _) => _SwitchRow(
                   glyph: AyreGlyph.sliders,
                   title: 'Haptic feedback',
                   subtitle: 'Feel taps for selections and action results.',
-                  value: settings.haptics,
+                  value: enabled,
                   onChanged: settings.setHaptics,
                 ),
-              ],
-            ),
-          ],
-
-          // ── Notifications ────────────────────────────────────────────
-          ListenableBuilder(
-            // Push availability and permission can change after this
-            // screen opens (the OS prompt resolves asynchronously), and
-            // the saved-alert count changes as alerts arrive.
-            listenable: Listenable.merge([
-              PushService.instance,
-              NotificationLog.instance,
-              RecommendationAccess.instance,
-            ]),
-            builder: (context, _) {
-              final push = PushService.instance;
-              final saved = NotificationLog.instance.entries.length;
-              final pushBlocked = push.permissionDenied && settings.pushEnabled;
-              final anyChannel =
-                  settings.inAppAlerts ||
-                  (push.available && settings.pushEnabled && !pushBlocked);
-              // Recommendation alerts are part of the subscription. The stored
-              // choice is kept and comes back when recommendations unlock.
-              final access = RecommendationAccess.instance;
-              final recommendationsLocked = !access.isUnlocked;
-              final phone =
-                  push.available &&
-                  push.recommendationAlertsRegistered &&
-                  settings.pushEnabled;
-              final route = switch ((phone, settings.inAppAlerts)) {
-                (true, true) => 'Phone and history',
-                (true, false) => 'Phone only',
-                (false, true) => 'Saved here only',
-                (false, false) => 'Waiting for phone delivery',
-              };
-              final paused = settings.newSignalAlerts
-                  ? 'Paused · Preference saved. '
-                  : '';
-              final String delivery;
-              if (access.isResolving) {
-                delivery = 'Checking subscription access…';
-              } else if (recommendationsLocked) {
-                final store = SubscriptionService.instance;
-                final reason = store.statusUnconfirmed
-                    ? 'Check your subscription status.'
-                    : store.entitlement == EntitlementState.pending
-                    ? 'Purchase pending.'
-                    : 'Requires a subscription.';
-                delivery = '$paused$reason';
-              } else if (!anyChannel) {
-                delivery = push.available
-                    ? '${paused}Turn on push notifications or alert history first.'
-                    : '${paused}Turn on alert history first.';
-              } else {
-                delivery = settings.newSignalAlerts
-                    ? pushBlocked
-                          ? '$route · Phone delivery is blocked for new and revised stock picks.'
-                          : '$route · New and revised stock picks.'
-                    : 'Off · New and revised stock picks.';
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (push.available ||
-                      push.dailyReminderAvailable ||
-                      (kDebugMode && push.debugToken != null)) ...[
-                    const SizedBox(height: AppSpace.sectionGap),
-                    const AccountGroupLabel('Notifications'),
-                    RowGroup.account(
-                      children: [
-                        if (push.available)
-                          _SwitchRow(
-                            glyph: AyreGlyph.bell,
-                            title: 'Push notifications',
-                            subtitle: pushBlocked
-                                ? 'On in Investee · Blocked by your phone.'
-                                : push.status,
-                            value: settings.pushEnabled,
-                            onChanged: push.setEnabledFromSettings,
-                          ),
-                        if (push.available && push.canRetry)
-                          SettingRow(
-                            glyph: AyreGlyph.bell,
-                            title: 'Retry push notifications',
-                            onTap: push.retry,
-                          ),
-                        if (push.available && (pushBlocked || push.quiet))
-                          SettingRow(
-                            glyph: AyreGlyph.sliders,
-                            title: 'Open device settings',
-                            externalLink: true,
-                            subtitle:
-                                _settingsError ??
-                                'Manage permission on this phone.',
-                            onTap: _openNotificationSettings,
-                          ),
-                        if (kDebugMode && push.debugToken != null)
-                          RowGroup.standardRow(
-                            SettingRow(
-                              glyph: AyreGlyph.bell,
-                              title: 'Show Firebase test token',
-                              subtitle:
-                                  'For private single-device testing only.',
-                              onTap: _showDebugToken,
-                            ),
-                          ),
-                        if (push.dailyReminderAvailable)
-                          const _DailyReminderRow(),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: AppSpace.sectionGap),
-                  const AccountGroupLabel('Saved alerts'),
-                  RowGroup.account(
-                    children: [
-                      _SwitchRow(
-                        glyph: AyreGlyph.alerts,
-                        title: 'Alert history',
-                        subtitle: 'Save alerts on this device, even when push is off.',
-                        value: settings.inAppAlerts,
-                        onChanged: settings.setInAppAlerts,
-                      ),
-                      SettingRow(
-                        glyph: AyreGlyph.trash,
-                        title: 'Clear alert history',
-                        subtitle: saved == 0
-                            ? 'No alerts saved on this device.'
-                            : 'Remove $saved saved '
-                                  '${saved == 1 ? 'alert' : 'alerts'} '
-                                  'from this device.',
-                        enabled: saved > 0,
-                        onTap: saved > 0 ? _clearAlertHistory : null,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.sectionGap),
-                  const AccountGroupLabel('Subscription alerts'),
-                  RowGroup.account(
-                    children: [
-                      _SwitchRow(
-                        glyph: AyreGlyph.trendUp,
-                        title: 'Recommendation alerts',
-                        subtitle: delivery,
-                        value: settings.newSignalAlerts,
-                        enabled: anyChannel && !recommendationsLocked,
-                        onChanged: settings.setNewSignalAlerts,
-                      ),
-                    ],
-                  ),
-                  if (push.registered &&
-                      settings.pushEnabled &&
-                      RecommendationAccess.instance.isUnlocked)
-                    const _GroupNote(
-                      'You’ll still get exit updates and messages from our team.',
-                    ),
-                ],
-              );
-            },
+              ),
+            ],
           ),
+        ],
 
-          // ── Account ──────────────────────────────────────────────────
-          if (_user != null) ...[
+        // ── Notifications ────────────────────────────────────────────
+        ListenableBuilder(
+          // Permission can change while the OS prompt is open.
+          listenable: Listenable.merge([
+            PushService.instance,
+            settings.pushEnabledListenable,
+            _settingsError,
+          ]),
+          builder: (context, _) {
+            final push = PushService.instance;
+            final pushBlocked = push.permissionDenied && settings.pushEnabled;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (push.available ||
+                    push.dailyReminderAvailable ||
+                    (kDebugMode && push.debugToken != null)) ...[
+                  const SizedBox(height: AppSpace.sectionGap),
+                  const AccountGroupLabel('Notifications'),
+                  RowGroup.account(
+                    children: [
+                      if (push.available)
+                        _SwitchRow(
+                          glyph: AyreGlyph.bell,
+                          title: 'Push notifications',
+                          subtitle: pushBlocked
+                              ? 'On in Investee · Blocked by your phone.'
+                              : push.status,
+                          value: settings.pushEnabled,
+                          onChanged: push.setEnabledFromSettings,
+                        ),
+                      if (push.available && push.canRetry)
+                        SettingRow(
+                          glyph: AyreGlyph.bell,
+                          title: 'Retry push notifications',
+                          onTap: push.retry,
+                        ),
+                      if (push.available && (pushBlocked || push.quiet))
+                        SettingRow(
+                          glyph: AyreGlyph.sliders,
+                          title: 'Open device settings',
+                          externalLink: true,
+                          subtitle:
+                              _settingsError.value ??
+                              'Manage permission on this phone.',
+                          onTap: _openNotificationSettings,
+                        ),
+                      if (kDebugMode && push.debugToken != null)
+                        RowGroup.standardRow(
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Show Firebase test token',
+                            subtitle:
+                                'For private single-device testing only.',
+                            onTap: _showDebugToken,
+                          ),
+                        ),
+                      if (push.dailyReminderAvailable)
+                        const _DailyReminderRow(),
+                    ],
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             const SizedBox(height: AppSpace.sectionGap),
-            const AccountGroupLabel('Account'),
+            const AccountGroupLabel('Saved alerts'),
             RowGroup.account(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.md,
-                    vertical: AppSpace.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Signed in as', style: AppTypo.caption(t)),
-                      const SizedBox(height: AppSpace.xxs),
-                      SelectableText(_user!.email, style: AppTypo.rowLabel(t)),
-                    ],
+                ValueListenableBuilder<bool>(
+                  valueListenable: settings.inAppAlertsListenable,
+                  builder: (context, enabled, _) => _SwitchRow(
+                    glyph: AyreGlyph.alerts,
+                    title: 'Alert history',
+                    subtitle:
+                        'Save alerts on this device, even when push is off.',
+                    value: enabled,
+                    onChanged: settings.setInAppAlerts,
                   ),
                 ),
-                SettingRow(
-                  glyph: AyreGlyph.lock,
-                  title: 'Change password',
-                  subtitle: 'Enter your current password and a new one.',
-                  onTap: _changePassword,
-                ),
-                SettingRow(
-                  glyph: AyreGlyph.trash,
-                  title: 'Delete account',
-                  subtitle: 'Permanently remove your account.',
-                  danger: true,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      terminalRoute(
-                        builder: (_) => const DeleteAccountScreen(),
-                      ),
+                ListenableBuilder(
+                  listenable: NotificationLog.instance.entriesListenable,
+                  builder: (context, _) {
+                    final saved = NotificationLog.instance.entries.length;
+                    return SettingRow(
+                      glyph: AyreGlyph.trash,
+                      title: 'Clear alert history',
+                      subtitle: saved == 0
+                          ? 'No alerts saved on this device.'
+                          : 'Remove $saved saved '
+                                '${saved == 1 ? 'alert' : 'alerts'} '
+                                'from this device.',
+                      enabled: saved > 0,
+                      onTap: saved > 0 ? _clearAlertHistory : null,
                     );
                   },
                 ),
               ],
             ),
           ],
+        ),
 
-          // ── Subscription ─────────────────────────────────────────────
-          const SizedBox(height: AppSpace.sectionGap),
-          const AccountGroupLabel('Subscription'),
-          Builder(
-            builder: (context) {
-              final service = SubscriptionService.instance;
-              final restoring =
-                  service.operation == SubscriptionOperation.restoring;
-              return RowGroup.account(
-                children: [
-                  const PlanStatusRow.settings(),
-                  SettingRow(
-                    glyph: AyreGlyph.refresh,
-                    title: _restoreError == null
-                        ? 'Restore purchases'
-                        : 'Retry restore',
-                    subtitle: restoring
-                        ? 'Restoring…'
-                        : 'Get back a subscription you already bought.',
-                    error: _restoreError,
-                    enabled: !service.busy,
-                    onTap: service.busy ? null : _restorePurchases,
+        ListenableBuilder(
+          // The delivery explanation also distinguishes pending purchases
+          // from other locked states, even when access itself is unchanged.
+          listenable: Listenable.merge([
+            PushService.instance,
+            settings.pushEnabledListenable,
+            settings.inAppAlertsListenable,
+            settings.newSignalAlertsListenable,
+            RecommendationAccess.instance,
+            SubscriptionService.instance,
+          ]),
+          builder: (context, _) {
+            final push = PushService.instance;
+            final pushBlocked = push.permissionDenied && settings.pushEnabled;
+            final anyChannel =
+                settings.inAppAlerts ||
+                (push.available && settings.pushEnabled && !pushBlocked);
+            // Recommendation alerts are part of the subscription. The stored
+            // choice is kept and comes back when recommendations unlock.
+            final access = RecommendationAccess.instance;
+            final recommendationsLocked = !access.isUnlocked;
+            final phone =
+                push.available &&
+                push.recommendationAlertsRegistered &&
+                settings.pushEnabled;
+            final route = switch ((phone, settings.inAppAlerts)) {
+              (true, true) => 'Phone and history',
+              (true, false) => 'Phone only',
+              (false, true) => 'Saved here only',
+              (false, false) => 'Waiting for phone delivery',
+            };
+            final paused = settings.newSignalAlerts
+                ? 'Paused · Preference saved. '
+                : '';
+            final String delivery;
+            if (access.isResolving) {
+              delivery = 'Checking subscription access…';
+            } else if (recommendationsLocked) {
+              final store = SubscriptionService.instance;
+              final reason = store.statusUnconfirmed
+                  ? 'Check your subscription status.'
+                  : store.entitlement == EntitlementState.pending
+                  ? 'Purchase pending.'
+                  : 'Requires a subscription.';
+              delivery = '$paused$reason';
+            } else if (!anyChannel) {
+              delivery = push.available
+                  ? '${paused}Turn on push notifications or alert history first.'
+                  : '${paused}Turn on alert history first.';
+            } else {
+              delivery = settings.newSignalAlerts
+                  ? pushBlocked
+                        ? '$route · Phone delivery is blocked for new and revised stock picks.'
+                        : '$route · New and revised stock picks.'
+                  : 'Off · New and revised stock picks.';
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpace.sectionGap),
+                const AccountGroupLabel('Subscription alerts'),
+                RowGroup.account(
+                  children: [
+                    _SwitchRow(
+                      glyph: AyreGlyph.trendUp,
+                      title: 'Recommendation alerts',
+                      subtitle: delivery,
+                      value: settings.newSignalAlerts,
+                      enabled: anyChannel && !recommendationsLocked,
+                      onChanged: settings.setNewSignalAlerts,
+                    ),
+                  ],
+                ),
+                if (push.registered &&
+                    settings.pushEnabled &&
+                    RecommendationAccess.instance.isUnlocked)
+                  const _GroupNote(
+                    'You’ll still get exit updates and messages from our team.',
                   ),
-                ],
-              );
-            },
-          ),
+              ],
+            );
+          },
+        ),
 
-          const PaywallTestingGroup(),
+        // ── Account ──────────────────────────────────────────────────
+        ListenableBuilder(
+          listenable: AuthService.instance.user,
+          builder: (context, _) {
+            final t = context.tokens;
+            final user = AuthService.instance.currentUser;
+            if (user == null) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpace.sectionGap),
+                const AccountGroupLabel('Account'),
+                RowGroup.account(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.md,
+                        vertical: AppSpace.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Signed in as', style: AppTypo.caption(t)),
+                          const SizedBox(height: AppSpace.xxs),
+                          SelectableText(
+                            user.email,
+                            style: AppTypo.rowLabel(t),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SettingRow(
+                      glyph: AyreGlyph.lock,
+                      title: 'Change password',
+                      subtitle: 'Enter your current password and a new one.',
+                      onTap: _changePassword,
+                    ),
+                    SettingRow(
+                      glyph: AyreGlyph.trash,
+                      title: 'Delete account',
+                      subtitle: 'Permanently remove your account.',
+                      danger: true,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          terminalRoute(
+                            builder: (_) => const DeleteAccountScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
 
-          // ── About ────────────────────────────────────────────────────
-          const SizedBox(height: AppSpace.sectionGap),
-          const AccountGroupLabel('About'),
-          RowGroup.account(
-            children: [
-              SettingRow(
+        // ── Subscription ─────────────────────────────────────────────
+        const SizedBox(height: AppSpace.sectionGap),
+        const AccountGroupLabel('Subscription'),
+        RowGroup.account(
+          children: [
+            const PlanStatusRow.settings(),
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                SubscriptionService.instance,
+                _restoreError,
+              ]),
+              builder: (context, _) {
+                final service = SubscriptionService.instance;
+                final restoring =
+                    service.operation == SubscriptionOperation.restoring;
+                return SettingRow(
+                  glyph: AyreGlyph.refresh,
+                  title: _restoreError.value == null
+                      ? 'Restore purchases'
+                      : 'Retry restore',
+                  subtitle: restoring
+                      ? 'Restoring…'
+                      : 'Get back a subscription you already bought.',
+                  error: _restoreError.value,
+                  enabled: !service.busy,
+                  onTap: service.busy ? null : _restorePurchases,
+                );
+              },
+            ),
+          ],
+        ),
+
+        const PaywallTestingGroup(),
+
+        // ── About ────────────────────────────────────────────────────
+        const SizedBox(height: AppSpace.sectionGap),
+        const AccountGroupLabel('About'),
+        RowGroup.account(
+          children: [
+            ValueListenableBuilder<String?>(
+              valueListenable: DeviceInfo.versionListenable,
+              builder: (context, version, _) => SettingRow(
                 glyph: AyreGlyph.about,
                 title: 'Version',
-                subtitle: DeviceInfo.version == null
+                subtitle: version == null
                     ? null
                     : 'Include this when you contact support.',
                 trailing: AyreText(
                   DeviceInfo.versionLabel,
                   style: AppTypo.num(
                     fontSize: AppTextScale.hint,
-                    color: t.foregroundMuted,
+                    color: context.tokens.foregroundMuted,
                   ),
                   textAlign: TextAlign.end,
                 ),
               ),
-              SettingRow(
-                glyph: AyreGlyph.equity,
-                title: 'Credits',
-                subtitle: 'App and company logos',
-                onTap: () => Navigator.of(context)
-                    .push(terminalRoute(builder: (_) => const CreditsScreen())),
+            ),
+            SettingRow(
+              glyph: AyreGlyph.equity,
+              title: 'Credits',
+              subtitle: 'App and company logos',
+              onTap: () => Navigator.of(context)
+                  .push(terminalRoute(builder: (_) => const CreditsScreen())),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final settings = SettingsStore.instance;
+    final theme = AppThemeController.of(context);
+    return ValueListenableBuilder<AppTextSize>(
+      valueListenable: settings.textSizeListenable,
+      builder: (context, textSize, _) => AyreCard(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Theme', style: AppTypo.sectionHeading(t)),
+            const SizedBox(height: AppSpace.xs),
+            AyreSegmented<ThemeMode>(
+              segments: const [
+                AyreSegment(
+                  value: ThemeMode.system,
+                  label: 'System',
+                  glyph: AyreGlyph.appearance,
+                ),
+                AyreSegment(
+                  value: ThemeMode.light,
+                  label: 'Light',
+                  glyph: AyreGlyph.sun,
+                ),
+                AyreSegment(
+                  value: ThemeMode.dark,
+                  label: 'Dark',
+                  glyph: AyreGlyph.moon,
+                ),
+              ],
+              value: theme.themeMode,
+              onChanged: (mode) {
+                if (mode == theme.themeMode) return;
+                theme.setThemeMode(mode);
+              },
+            ),
+            const SizedBox(height: AppSpace.sm),
+            AppMotion.resize(
+              context,
+              duration: AppMotion.controlChange,
+              curve: AppMotion.ease,
+              alignment: AlignmentDirectional.topStart,
+              child: ChangeTransition(
+                change: theme.themeMode,
+                offset: const Offset(0, 3),
+                child: Text(switch (theme.themeMode) {
+                  ThemeMode.system => 'Matches your phone’s setting.',
+                  ThemeMode.light => 'Always light.',
+                  ThemeMode.dark => 'Always dark.',
+                }, style: AppTypo.caption(t)),
+              ),
+            ),
+            Divider(height: AppSpace.xl, color: t.hairline),
+            Text('Text size', style: AppTypo.sectionHeading(t)),
+            const SizedBox(height: AppSpace.s8),
+            AyreSegmented<AppTextSize>(
+              segments: [
+                for (final size in AppTextSize.values)
+                  AyreSegment(
+                    value: size,
+                    label: size.label,
+                    preview: SizedBox(
+                      height: MediaQuery.textScalerOf(context).scale(22),
+                      child: Center(
+                        child: Text(
+                          'Aa',
+                          style: TextStyle(
+                            fontFamily: AppTypo.family,
+                            fontWeight: FontWeight.w800,
+                            fontSize:
+                                AppTextScale.sectionHeading * size.scale,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+              value: textSize,
+              onChanged: (size) {
+                if (size == settings.textSize) return;
+                settings.setTextSize(size);
+              },
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Semantics(
+              liveRegion: true,
+              child: ChangeTransition(
+                change: textSize,
+                offset: const Offset(0, 3),
+                child: Text(switch (textSize) {
+                  AppTextSize.compact => 'Small · 10% smaller than Default.',
+                  AppTextSize.standard =>
+                    'Default · Follows your phone’s text size.',
+                  AppTextSize.large => 'Large · 10% larger than Default.',
+                }, style: AppTypo.caption(t)),
+              ),
+            ),
+            if (textSize != AppTextSize.standard) ...[
+              const SizedBox(height: AppSpace.xxs),
+              Text(
+                'Default follows your phone’s text size.',
+                style: AppTypo.caption(t),
               ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

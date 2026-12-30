@@ -7,9 +7,32 @@ class GlossaryScreen extends StatefulWidget {
   State<GlossaryScreen> createState() => _GlossaryScreenState();
 }
 
+// The bundled text never changes as the query or saved filter changes.
+// Keep lower-case search text only while this screen is open.
+class _GlossaryEntry {
+  _GlossaryEntry(this.term);
+
+  final GlossaryTerm term;
+  late final label = term.label.toLowerCase();
+  late final _names = [for (final name in term.names) name.toLowerCase()];
+  late final _definition = term.definition.toLowerCase();
+  late final _example = term.example.toLowerCase();
+
+  int rank(String query) {
+    if (query.isEmpty || _names.contains(query)) return 0;
+    if (_names.any((name) => name.startsWith(query))) return 1;
+    if (_names.any((name) => name.contains(query))) return 2;
+    if (_definition.contains(query)) return 3;
+    if (_example.contains(query)) return 4;
+    return 5;
+  }
+}
+
 class _GlossaryScreenState extends State<GlossaryScreen> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
+  final _entries = glossaryTerms.map(_GlossaryEntry.new).toList()
+    ..sort((a, b) => a.label.compareTo(b.label));
   String _query = '';
   String? _path;
   String? _initial;
@@ -123,17 +146,6 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
     );
   }
 
-  int _rank(GlossaryTerm term) {
-    if (_query.isEmpty) return 0;
-    final names = term.names.map((n) => n.toLowerCase());
-    if (names.contains(_query)) return 0;
-    if (names.any((name) => name.startsWith(_query))) return 1;
-    if (names.any((name) => name.contains(_query))) return 2;
-    if (term.definition.toLowerCase().contains(_query)) return 3;
-    if (term.example.toLowerCase().contains(_query)) return 4;
-    return 5;
-  }
-
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
@@ -143,21 +155,24 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         c.dark && MediaQuery.textScalerOf(context).scale(15) > 20;
     final path = library.collections.where((s) => s.id == _path).firstOrNull;
     final saved = library.progress.savedTerms;
-    final ranked = <GlossaryTerm, int>{
-      for (final term in glossaryTerms)
-        if ((!_savedOnly || saved.contains(term.name)) &&
-            (path == null || library.find(term.lessonKey)?.subject == path))
-          term: _rank(term),
-    };
-    final results = ranked.keys.where((term) =>
-        ranked[term]! < 5 &&
-        (_initial == null || term.label.startsWith(_initial!))).toList()
-      ..sort((a, b) {
-        final rank = ranked[a]!.compareTo(ranked[b]!);
-        return rank == 0
-            ? a.label.toLowerCase().compareTo(b.label.toLowerCase())
-            : rank;
-      });
+    // Preserve alphabetical order within each match type without sorting
+    // again on every keystroke. The A–Z picker needs all eligible initials.
+    final ranked = <GlossaryTerm, int>{};
+    final matches = List.generate(5, (_) => <GlossaryTerm>[]);
+    for (final entry in _entries) {
+      final term = entry.term;
+      if ((_savedOnly && !saved.contains(term.name)) ||
+          (path != null && library.find(term.lessonKey)?.subject != path)) {
+        continue;
+      }
+      final rank = entry.rank(_query);
+      ranked[term] = rank;
+      if (rank < matches.length &&
+          (_initial == null || term.label.startsWith(_initial!))) {
+        matches[rank].add(term);
+      }
+    }
+    final results = [for (final group in matches) ...group];
     final recent = library.progress.recentTerms
         .map((name) => _termsByName[name.toLowerCase()])
         .whereType<GlossaryTerm>()
@@ -165,11 +180,14 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
         .take(4);
     final sections = <String, List<GlossaryTerm>>{};
     if (_groupByPath) {
+      final byPath = <String, List<GlossaryTerm>>{};
+      for (final term in results) {
+        final subject = library.find(term.lessonKey)?.subject;
+        if (subject != null) (byPath[subject.id] ??= []).add(term);
+      }
       for (final subject in library.collections) {
-        final terms = results
-            .where((term) => library.find(term.lessonKey)?.subject == subject)
-            .toList();
-        if (terms.isNotEmpty) sections[subject.title] = terms;
+        final terms = byPath[subject.id];
+        if (terms != null) sections[subject.title] = terms;
       }
     } else {
       for (final term in results) {

@@ -28,15 +28,16 @@ class EmailVerificationService extends ChangeNotifier {
   bool _sending = false;
   String? _uid;
   String? _dismissedUid;
-  int _cooldown = 0;
+  final _cooldown = ValueNotifier(0);
   Timer? _timer;
 
   bool get checking => _checking;
   bool get sending => _sending;
 
   /// Seconds until Resend is allowed again; 0 when it is.
-  int get cooldown => _cooldown;
-  bool get canResend => !_sending && _cooldown <= 0;
+  int get cooldown => _cooldown.value;
+  ValueListenable<int> get cooldownListenable => _cooldown;
+  bool get canResend => !_sending && cooldown <= 0;
 
   /// Whether the banner should show right now.
   bool get bannerVisible {
@@ -136,21 +137,22 @@ class EmailVerificationService extends ChangeNotifier {
 
   void _startCooldown() {
     _timer?.cancel();
-    _cooldown = cooldownSeconds;
+    _cooldown.value = cooldownSeconds;
+    // Only the open verification sheet needs the per-second countdown.
+    // The send completion and expiry update the button's enabled state.
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      _cooldown--;
-      if (_cooldown <= 0) {
-        _cooldown = 0;
+      _cooldown.value--;
+      if (cooldown == 0) {
         timer.cancel();
+        notifyListeners();
       }
-      notifyListeners();
     });
   }
 
   void _stopCooldown() {
     _timer?.cancel();
     _timer = null;
-    _cooldown = 0;
+    _cooldown.value = 0;
   }
 
   /// Forgets everything about the previous account.

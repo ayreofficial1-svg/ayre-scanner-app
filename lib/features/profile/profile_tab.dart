@@ -13,6 +13,7 @@ import 'package:ayre_scanner/features/legal/screens/legal_hub_screen.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
 import 'package:ayre_scanner/features/settings/settings_screen.dart';
+import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/components/ayre_avatar.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
@@ -175,13 +176,13 @@ class _ProfileTabState extends State<ProfileTab> {
         ),
         const SizedBox(height: AppSpace.sectionGap),
         const AccountGroupLabel('Account'),
-        ListenableBuilder(
-          listenable: NotificationLog.instance,
-          builder: (context, _) {
-            final unread = NotificationLog.instance.hasUnread;
-            return RowGroup.account(
-              children: [
-                SettingRow(
+        RowGroup.account(
+          children: [
+            ListenableBuilder(
+              listenable: NotificationLog.instance,
+              builder: (context, _) {
+                final unread = NotificationLog.instance.hasUnread;
+                return SettingRow(
                   glyph: AyreGlyph.bell,
                   title: 'Alert history',
                   subtitle: 'Alerts saved on this device',
@@ -190,18 +191,18 @@ class _ProfileTabState extends State<ProfileTab> {
                       ? const AyreChip(label: 'New', tone: ChipTone.badge)
                       : null,
                   onTap: () => _push(const NotificationsScreen()),
-                ),
-                SettingRow(
-                  key: widget.settingsKey,
-                  glyph: AyreGlyph.sliders,
-                  title: 'Settings',
-                  subtitle: 'Appearance, notifications and account',
-                  onTap: () => _push(const SettingsScreen()),
-                ),
-                const PlanStatusRow.profile(),
-              ],
-            );
-          },
+                );
+              },
+            ),
+            SettingRow(
+              key: widget.settingsKey,
+              glyph: AyreGlyph.sliders,
+              title: 'Settings',
+              subtitle: 'Appearance, notifications and account',
+              onTap: () => _push(const SettingsScreen()),
+            ),
+            const PlanStatusRow.profile(),
+          ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
         const AccountGroupLabel('Help'),
@@ -354,7 +355,11 @@ class _IdentityCard extends StatelessWidget {
                     runSpacing: AppSpace.s8,
                     children: [
                       if (verified != null)
-                        EmailVerificationChip(verified: verified!),
+                        ChangeTransition(
+                          change: verified!,
+                          offset: const Offset(0, 3),
+                          child: EmailVerificationChip(verified: verified!),
+                        ),
                       if (onTap != null)
                         Row(
                           mainAxisSize: MainAxisSize.min,

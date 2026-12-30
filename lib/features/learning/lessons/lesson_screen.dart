@@ -25,7 +25,7 @@ import 'package:ayre_scanner/features/learning/widgets/learn_design.dart';
 import 'package:ayre_scanner/features/learning/widgets/learning_confirmation.dart';
 import 'package:ayre_scanner/features/legal/screens/grievance_screen.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart'
-    show AyreButton;
+    show AyreButton, AyreFeedbackIcon;
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/feedback/device_action.dart';
 import 'package:ayre_scanner/shared/feedback/state_views.dart'
@@ -67,6 +67,11 @@ class LessonScreen extends StatefulWidget {
   State<LessonScreen> createState() => _LessonScreenState();
 }
 
+typedef _StepGlossary = ({
+  Map<LessonBlock, Set<String>> seen,
+  List<GlossaryTerm> terms,
+});
+
 class _LessonScreenState extends State<LessonScreen>
     with WidgetsBindingObserver {
   late final _pages = widget.lesson.pages;
@@ -81,43 +86,49 @@ class _LessonScreenState extends State<LessonScreen>
   bool _continuous = false;
   bool _restoring = false;
 
-  // A step can be opened directly from search, Contents or a saved place.
-  // Link each term at its first mention on that step, including on resume.
-  Map<LessonBlock, Set<String>> _firstMentions(int index) {
+  // The dotted links and Explain sheet share one scan per visited step.
+  // Each step starts fresh even when opened from search or a saved place.
+  final _glossaries = <LessonPage, _StepGlossary>{};
+
+  _StepGlossary _glossaryFor(LessonPage page) =>
+      _glossaries.putIfAbsent(page, () => _indexGlossary(page));
+
+  _StepGlossary _indexGlossary(LessonPage page) {
+    final lesson = widget.lesson;
+    final names = <String>{};
     final seen = <LessonBlock, Set<String>>{};
     var encountered = <String>{};
-    for (final block in _pages[index].blocks) {
-      if (block.body.isEmpty ||
-          const {
-            BlockKind.illustration,
-            BlockKind.formula,
-            BlockKind.reference,
-            BlockKind.definition,
-          }.contains(block.kind)) {
+    for (final block in page.blocks) {
+      if (const {
+        BlockKind.illustration,
+        BlockKind.formula,
+        BlockKind.reference,
+        BlockKind.definition,
+      }.contains(block.kind)) {
         continue;
       }
-      seen[block] = encountered;
       // Only prose in a case carries links. Never suppress an explanation's
       // first definition just because a table label used that word.
-      if (block.kind == BlockKind.example && widget.lesson.usesGuide) {
-        final study = widget.lesson.guide!.study;
-        encountered = {
-          ...encountered,
-          ...glossaryMatches(
-            annotateLesson(
-              widget.lesson.key,
-              [?study.intro, study.insight].join(' '),
-            ),
-          ),
-        };
-        continue;
+      var text = block.body;
+      if (block.kind == BlockKind.example && lesson.usesGuide) {
+        final study = lesson.guide!.study;
+        text = [?study.intro, study.insight].join(' ');
       }
-      final terms = glossaryMatches(
-        annotateLesson(widget.lesson.key, block.body),
-      );
-      encountered = {...encountered, ...terms};
+      final terms = glossaryMatches(annotateLesson(lesson.key, text));
+      names.addAll(terms);
+      if (block.body.isEmpty) continue;
+      seen[block] = encountered;
+      if (terms.isNotEmpty) {
+        encountered = {...encountered, ...terms};
+      }
     }
-    return seen;
+    return (
+      seen: seen,
+      terms: <GlossaryTerm>{
+        if (lesson.usesGuide) ...lessonDefinitions(lesson.key),
+        ...glossaryTerms.where((term) => names.contains(term.name)),
+      }.toList(),
+    );
   }
 
   final _time = Stopwatch();
@@ -271,6 +282,8 @@ class _LessonScreenState extends State<LessonScreen>
     final lesson = widget.lesson;
     final reader = _library.reader;
     final completed = _library.explored(lesson);
+    // Returning from practice can reopen the same sheet, also for guests.
+    final firstCompletion = !_finishedHere && !completed;
     setState(() => _finishing = true);
     _saveTime();
     try {
@@ -300,6 +313,7 @@ class _LessonScreenState extends State<LessonScreen>
         context: context,
         builder: (_) => _LessonComplete(
           lesson: lesson,
+          firstCompletion: firstCompletion,
           next: next,
           resumeStep: next == null ? 0 : _library.stepOf(next),
           notice: _library.historyNotice,
@@ -425,22 +439,26 @@ class _LessonScreenState extends State<LessonScreen>
     }
   }
 
-  Widget _section(int index) => _StoryPage(
-    key: _continuous ? _anchors[index] : _pagedKeys[index],
-    page: _pages[index],
-    lesson: widget.lesson,
-    seen: _firstMentions(index),
-    continuous: _continuous,
-    index: index,
-    initialFraction: _fractions[index] ?? 0,
-    onScroll: (fraction) {
-      if (!_visible) return;
-      _fractions[index] = fraction;
-      if (index == _index) _remember();
-    },
-    onSaveNote: _note,
-    terms: _termsFor(_pages[index]),
-  );
+  Widget _section(int index) {
+    final page = _pages[index];
+    final glossary = _glossaryFor(page);
+    return _StoryPage(
+      key: _continuous ? _anchors[index] : _pagedKeys[index],
+      page: page,
+      lesson: widget.lesson,
+      seen: glossary.seen,
+      continuous: _continuous,
+      index: index,
+      initialFraction: _fractions[index] ?? 0,
+      onScroll: (fraction) {
+        if (!_visible) return;
+        _fractions[index] = fraction;
+        if (index == _index) _remember();
+      },
+      onSaveNote: _note,
+      terms: glossary.terms,
+    );
+  }
 
   Widget _steps() => PageView.builder(
     controller: _controller,
@@ -509,38 +527,10 @@ class _LessonScreenState extends State<LessonScreen>
     }
   }
 
-  // Offer the same definitions as the dotted links, including published
-  // steps with no bundled glossary. Reuse the result on repeated builds.
-  final _terms = <LessonPage, List<GlossaryTerm>>{};
-  List<GlossaryTerm> _termsFor(LessonPage page) => _terms.putIfAbsent(page, () {
-    final lesson = widget.lesson;
-    final names = <String>{};
-    for (final block in page.blocks) {
-      if (block.kind == BlockKind.illustration ||
-          block.kind == BlockKind.formula ||
-          block.kind == BlockKind.reference ||
-          block.kind == BlockKind.definition) {
-        continue;
-      }
-      if (block.kind == BlockKind.example && lesson.usesGuide) {
-        final study = lesson.guide!.study;
-        names.addAll(
-          glossaryMatches(
-            annotateLesson(lesson.key, [?study.intro, study.insight].join(' ')),
-          ),
-        );
-      } else {
-        names.addAll(glossaryMatches(annotateLesson(lesson.key, block.body)));
-      }
-    }
-    return <GlossaryTerm>{
-      if (lesson.usesGuide) ...lessonDefinitions(lesson.key),
-      ...glossaryTerms.where((term) => names.contains(term.name)),
-    }.toList();
-  });
-
   bool _canExplain(LessonPage page) =>
-      page.simple != null || page.deeper != null || _termsFor(page).isNotEmpty;
+      page.simple != null ||
+      page.deeper != null ||
+      _glossaryFor(page).terms.isNotEmpty;
 
   void _contents() {
     _remember();
@@ -591,7 +581,7 @@ class _LessonScreenState extends State<LessonScreen>
       builder: (_) => _ExplanationSheet(
         page: page,
         lesson: widget.lesson,
-        terms: _termsFor(page),
+        terms: _glossaryFor(page).terms,
       ),
     );
   }

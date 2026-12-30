@@ -10,6 +10,7 @@ import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
 import 'package:ayre_scanner/features/recommendations/access/recommendation_access.dart';
 import 'package:ayre_scanner/features/recommendations/access/recommendations_gate.dart';
 import 'package:ayre_scanner/features/recommendations/board/ayre_signals_section.dart';
+import 'package:ayre_scanner/features/recommendations/board/opening_signals.dart';
 import 'package:ayre_scanner/features/subscriptions/models/subscription_models.dart';
 import 'package:ayre_scanner/features/subscriptions/subscription_service.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
@@ -39,6 +40,7 @@ class HomeTab extends StatefulWidget {
     this.signalsFocusToken = 0,
     this.signalKey,
     this.fromAlert = false,
+    this.openingSignals,
     this.scrollController,
   });
 
@@ -63,6 +65,7 @@ class HomeTab extends StatefulWidget {
 
   /// When Home already has a page open, keep it beneath a focused board.
   final bool fromAlert;
+  final OpeningSignals? openingSignals;
 
   /// Optional controller for the tab's scroll view (A2: re-tap scrolls to
   /// top). Null keeps the previous behaviour.
@@ -75,8 +78,8 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   // The signals section owns its own fetch (see [SignalsSection]); Home only
   // tracks initial progress and requests reloads through the controller.
-  final SignalsSectionController _signalsController =
-      SignalsSectionController();
+  late final _signalsController =
+      SignalsSectionController(opening: widget.openingSignals);
   final GlobalKey _signalsKey = GlobalKey();
   // True from a focus request until the page has finished loading, so a layout
   // shift above the Signals section re-anchors it.
@@ -103,6 +106,12 @@ class _HomeTabState extends State<HomeTab> {
       if (oldWidget.active && widget.active && !_signalsController.loading) {
         unawaited(_refreshAndFocus(widget.signalsFocusToken));
       } else {
+        if (oldWidget.active && widget.active &&
+            _signalsController.readPredatesAlert) {
+          // The first reply could predate the tapped pick. Keep the existing
+          // initial-load focus listener and replace only that older request.
+          unawaited(_signalsController.reload(silent: true));
+        }
         _requestSignalsFocus();
       }
     }

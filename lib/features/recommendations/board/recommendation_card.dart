@@ -54,7 +54,7 @@ class RecommendationCard extends StatelessWidget {
     final RecommendationPrices? calculation = range == null
         ? null
         : (entry: signal.entry!, target: signal.exitPrice!, stop: signal.stop!);
-    final published = DateTime.tryParse(signal.addedOn ?? '')?.toLocal();
+    final published = _localSignalDate(signal.addedOn);
     final revised = _revisionDate(signal);
     // Older records can have a revision date without a time. In particular,
     // don't infer midnight just because DateTime.tryParse supplies it.
@@ -64,10 +64,6 @@ class RecommendationCard extends StatelessWidget {
     final publication = !sample && published != null
         ? 'Published ${formatDisplayDate(published)}'
         : null;
-    final revisionHasTime = RegExp(
-      r'[Tt ]\d{2}:?\d{2}',
-    ).hasMatch(signal.revisedAt ?? '');
-    final today = DateUtils.isSameDay(published, DateTime.now());
     final animation = MediaQuery.disableAnimationsOf(context) ? null : reveal;
     // Only the marked walkthrough replaces the standard risk panel with a bar.
     final walkthroughSample = sample && marker != null;
@@ -82,7 +78,8 @@ class RecommendationCard extends StatelessWidget {
       badge = chip(const AyreChip(label: 'Saved', tone: ChipTone.attention));
     } else if (changed) {
       badge = chip(const AyreChip(label: 'Revised', tone: ChipTone.brand, uppercase: false));
-    } else if (today) {
+    } else if (published != null &&
+        DateUtils.isSameDay(published, DateTime.now())) {
       badge = chip(const AyreChip(label: 'New', tone: ChipTone.badge, uppercase: false));
     } else {
       badge = null;
@@ -139,7 +136,7 @@ class RecommendationCard extends StatelessWidget {
           if (revised != null)
             _RevisionLine(
               date: revised,
-              includeTime: revisionHasTime,
+              includeTime: _revisionTimePattern.hasMatch(signal.revisedAt ?? ''),
               style: secondaryStyle,
             ),
         ],
@@ -296,7 +293,60 @@ class _Rationale extends StatefulWidget {
 }
 
 class _RationaleState extends State<_Rationale> {
+  static const _lines = 5;
   bool _expanded = false;
+  bool _overflows = false;
+  ({
+    String text,
+    TextStyle style,
+    TextScaler scaler,
+    TextDirection direction,
+    Locale? locale,
+    double width,
+  })? _measured;
+
+  @override
+  void initState() {
+    super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
+    super.dispose();
+  }
+
+  void _fontsChanged() => setState(() => _measured = null);
+
+  // Expansion and board refreshes often leave the five-line cutoff intact.
+  // Retain only the last answer for this row, never the native text painter.
+  bool _exceedsPreview(BuildContext context, TextStyle style, double width) {
+    final effective = DefaultTextStyle.of(context).style.merge(style);
+    final inputs = (
+      text: widget.text,
+      style: MediaQuery.boldTextOf(context)
+          ? effective.copyWith(fontWeight: FontWeight.bold)
+          : effective,
+      scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+      locale: Localizations.maybeLocaleOf(context),
+      width: width,
+    );
+    if (inputs == _measured) return _overflows;
+    final run = AyreText.layout(inputs.text, inputs.style, inputs.scaler);
+    final painter = TextPainter(
+      text: run.span,
+      maxLines: _lines,
+      textDirection: inputs.direction,
+      textScaler: run.scaler,
+      locale: inputs.locale,
+    )..layout(maxWidth: width);
+    _overflows = painter.didExceedMaxLines;
+    painter.dispose();
+    _measured = inputs;
+    return _overflows;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -307,31 +357,13 @@ class _RationaleState extends State<_Rationale> {
     final style = AppTypo.reading(t).copyWith(fontSize: 15, height: 1.45);
     return LayoutBuilder(
       builder: (context, constraints) {
-        const lines = 5;
-        final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
-        final run = AyreText.layout(
-          widget.text,
-          MediaQuery.boldTextOf(context)
-              ? effectiveStyle.copyWith(fontWeight: FontWeight.bold)
-              : effectiveStyle,
-          MediaQuery.textScalerOf(context),
-        );
-        final painter = TextPainter(
-          text: run.span,
-          maxLines: lines,
-          textDirection: Directionality.of(context),
-          textScaler: run.scaler,
-          locale: Localizations.maybeLocaleOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
         final text = AyreText(
           widget.text,
           style: style,
-          maxLines: _expanded ? null : lines,
+          maxLines: _expanded ? null : _lines,
           overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
         );
-        if (!overflows) return text;
+        if (!_exceedsPreview(context, style, constraints.maxWidth)) return text;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

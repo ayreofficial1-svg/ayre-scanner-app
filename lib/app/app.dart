@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ayre_scanner/app/navigation/home_shell.dart';
 import 'package:ayre_scanner/core/device/device_info.dart';
+import 'package:ayre_scanner/core/firebase/firebase_bootstrap.dart';
 import 'package:ayre_scanner/core/network/api_service.dart';
 import 'package:ayre_scanner/core/network/reachability.dart';
 import 'package:ayre_scanner/core/storage/legacy_cache_purge.dart';
@@ -16,6 +17,7 @@ import 'package:ayre_scanner/features/authentication/services/auth_service.dart'
 import 'package:ayre_scanner/features/authentication/services/email_verification.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/push_service.dart';
+import 'package:ayre_scanner/features/recommendations/board/opening_signals.dart';
 import 'package:ayre_scanner/features/onboarding/onboarding_flow.dart';
 import 'package:ayre_scanner/features/onboarding/onboarding_store.dart';
 import 'package:ayre_scanner/features/settings/settings_store.dart';
@@ -53,6 +55,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
   bool _reduceMotion = false;
   AuthPhase? _lastPhase;
   Future<void> _accountWork = Future<void>.value();
+  final _openingSignals = OpeningSignals();
   final _accountState = ValueNotifier(_AccountState.preparing);
   int _session = 0;
 
@@ -69,24 +72,13 @@ class _AyreScannerAppState extends State<AyreScannerApp>
     // problem.
     ApiService.onReachabilityChanged = ReachabilityStore.instance.setReachable;
     unawaited(_bootstrap());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final scale = MediaQuery.devicePixelRatioOf(context);
-      for (final size in [24, 26, 52]) {
-        for (final path in [LogoGlyph.assetPathDark, LogoGlyph.assetPathLight]) {
-          unawaited(precacheImage(
-            ResizeImage.resizeIfNeeded((size * scale).round(), null, AssetImage(path)),
-            context,
-          ));
-        }
-      }
-    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     AuthService.instance.phase.removeListener(_onAuthPhase);
+    _openingSignals.clear();
     _accountState.dispose();
     ApiService.onReachabilityChanged = null;
     ApiService.close();
@@ -99,6 +91,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
     _lastPhase = phase;
     if (phase == previous) return;
     _session++;
+    _openingSignals.clear();
 
     // Anything pushed over the gate (Register, Forgot password, Profile
     // sub-pages) must not outlive the state change.
@@ -145,6 +138,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
         return;
       }
       if (!mounted || session != _session) return;
+      _openingSignals.start(uid, HomeShell.defaultMarketData);
       PushService.instance.startSession(uid);
       _accountState.value = _AccountState.ready;
     });
@@ -166,8 +160,14 @@ class _AyreScannerAppState extends State<AyreScannerApp>
   Future<void> _bootstrap() async {
     // Finish local migrations before auth can expose any account's screens.
     EmailVerificationService.instance.init();
+    // Start the shared native setup alongside storage. AuthService still
+    // publishes the account only after the migrations and switches load.
+    if (AuthService.instance is FirebaseAuthService &&
+        FirebaseBootstrap.platformSupported) {
+      unawaited(FirebaseBootstrap.ensureInitialised());
+    }
+    unawaited(DeviceInfo.load());
     await Future.wait(<Future<void>>[
-      DeviceInfo.load(),
       _loadThemeMode(),
       SettingsStore.instance.load(),
       OnboardingStore.instance.load(),
@@ -244,7 +244,10 @@ class _AyreScannerAppState extends State<AyreScannerApp>
           final settings = SettingsStore.instance;
           final reachability = ReachabilityStore.instance;
           return ListenableBuilder(
-            listenable: Listenable.merge([settings, reachability]),
+            listenable: Listenable.merge([
+              settings.textSizeListenable,
+              reachability,
+            ]),
             builder: (context, _) {
               final media = MediaQuery.of(context);
               final showOffline =
@@ -290,6 +293,7 @@ class _AyreScannerAppState extends State<AyreScannerApp>
         },
         home: _StartupGate(
           accountState: _accountState,
+          openingSignals: _openingSignals,
           retryAccount: _retryAccount,
         ),
       ),

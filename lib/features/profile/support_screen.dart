@@ -46,13 +46,21 @@ class SupportScreen extends StatelessWidget {
                 'Tell us what you were doing, what happened and what you expected.',
                 style: AppTypo.body(t, color: t.foregroundMuted),
               ),
-              if (DeviceInfo.version?.trim().isNotEmpty == true) ...[
-                const SizedBox(height: AppSpace.xs),
-                AyreText(
-                  'App version ${DeviceInfo.versionLabel}',
-                  style: AppTypo.hint(t),
-                ),
-              ],
+              ValueListenableBuilder<String?>(
+                valueListenable: DeviceInfo.versionListenable,
+                builder: (context, version, _) {
+                  if (version == null || version.trim().isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
+                    child: AyreText(
+                      'App version ${DeviceInfo.versionLabel}',
+                      style: AppTypo.hint(t),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: AppSpace.s13),
               DeviceAction.copy(
                 kSupportAddress,

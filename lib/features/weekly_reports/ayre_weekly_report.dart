@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/data/market/market_models.dart';
 import 'package:ayre_scanner/features/learning/widgets/contextual_learning.dart';
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
 import 'package:ayre_scanner/features/recommendations/board/saved_copy_notice.dart';
+import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/components/ayre_stock_identity.dart';
@@ -56,15 +58,59 @@ class WeeklyReportCard extends StatefulWidget {
   State<WeeklyReportCard> createState() => _WeeklyReportCardState();
 }
 
+typedef _ReportLayout = ({
+  int year,
+  _ReportColumns columns,
+  _ReportSummary summary,
+});
+
 class _WeeklyReportCardState extends State<WeeklyReportCard> {
   String? _selectedId;
+  int _weekChange = 0;
+  double _weekShift = 0;
   bool _showAll = false;
   int? _revealFrom;
+  _ReportLayout? _layout;
 
   @override
   void initState() {
     super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
     if (!widget.stale) _revealRows(0);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
+    super.dispose();
+  }
+
+  void _fontsChanged() => setState(() => _layout = null);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The measurement reads the theme, default text style, accessibility
+    // settings, text scaler, direction and locale from this context.
+    _layout = null;
+  }
+
+  _ReportLayout _layoutFor(WeeklyReport report) {
+    // Expansion doesn't change the summary or any column widths. Rows have
+    // final fields, so snapshot their references to detect in-place list
+    // edits as well. Date formatting depends on the week-end year.
+    final layout = _layout;
+    if (layout != null &&
+        layout.year == report.weekEnd.year &&
+        listEquals(layout.summary.stocks, report.stocks)) {
+      return layout;
+    }
+    final stocks = List.of(report.stocks, growable: false);
+    return _layout = (
+      year: report.weekEnd.year,
+      columns: _ReportColumns.measure(context, report, stocks),
+      summary: _ReportSummary(stocks: stocks),
+    );
   }
 
   // Only rows laid out with the new content should enter. In particular,
@@ -74,20 +120,21 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealFrom = null);
   }
 
-  int get _index {
-    final i = widget.reports.indexWhere((report) => report.id == _selectedId);
+  int _indexIn(List<WeeklyReport> reports) {
+    if (_selectedId == null) return 0;
+    final i = reports.indexWhere((report) => report.id == _selectedId);
     return i < 0 ? 0 : i;
   }
+
+  int get _index => _indexIn(widget.reports);
 
   @override
   void didUpdateWidget(WeeklyReportCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldIndex = oldWidget.reports.indexWhere(
-      (report) => report.id == _selectedId,
-    );
+    if (identical(oldWidget.reports, widget.reports)) return;
     final previousId = oldWidget.reports.isEmpty
         ? null
-        : oldWidget.reports[oldIndex < 0 ? 0 : oldIndex].id;
+        : oldWidget.reports[_indexIn(oldWidget.reports)].id;
     final currentId = widget.reports.isEmpty ? null : widget.reports[_index].id;
     if (previousId != currentId) {
       _showAll = false;
@@ -98,6 +145,9 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
   void _select(int index) {
     if (index < 0 || index >= widget.reports.length || index == _index) return;
     setState(() {
+      // Match the older/newer arrows. Data refreshes never trigger motion.
+      _weekShift = index > _index ? -8 : 8;
+      _weekChange++;
       _selectedId = widget.reports[index].id;
       _showAll = false;
       _revealFrom = null;
@@ -127,7 +177,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
     final report = reports[index];
     final stocks = report.stocks;
     // Include collapsed rows so expanding the list never moves the columns.
-    final columns = _ReportColumns.measure(context, report, stocks);
+    final layout = _layoutFor(report);
     final canExpand = stocks.length > widget.collapsedCount;
     final visible = _showAll
         ? stocks.length
@@ -158,7 +208,11 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
               ),
               const SizedBox(height: AppSpace.s8),
             ],
-            _ReportSummary(stocks: stocks),
+            ChangeTransition(
+              change: _weekChange,
+              offset: Offset(_weekShift, 0),
+              child: RepaintBoundary(child: layout.summary),
+            ),
           ],
         ),
       ),
@@ -223,7 +277,7 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
                   child: WeeklyResultCard._published(
                     stock: stocks[i],
                     report: report,
-                    columns: columns,
+                    columns: layout.columns,
                   ),
                 ),
               ),

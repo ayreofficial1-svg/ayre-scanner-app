@@ -223,7 +223,8 @@ class _PracticeDeck extends StatefulWidget {
   State<_PracticeDeck> createState() => _PracticeDeckState();
 }
 
-class _PracticeDeckState extends State<_PracticeDeck> {
+class _PracticeDeckState extends State<_PracticeDeck>
+    with SingleTickerProviderStateMixin {
   // A catalogue refresh during practice must not replace a question while
   // its answer is visible or change the order of the remaining cards.
   late List<_Card> _session = widget.cards;
@@ -234,6 +235,40 @@ class _PracticeDeckState extends State<_PracticeDeck> {
   bool _saving = false;
   final _unsaved = <String, ({String reader, int day, bool familiar})>{};
   bool _failedHere = false;
+
+  // The keyed list resets scrolling between questions. Keep the motion
+  // outside it so recycling a row never replays the last card change.
+  AnimationController? _turn;
+  bool _motion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motion =
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context) != false;
+    if (!_motion) _settle();
+  }
+
+  void _showCard() {
+    if (!_motion || _index >= _session.length) return;
+    final turn = _turn ??= AnimationController(
+      vsync: this,
+      duration: AppMotion.controlChange,
+    );
+    turn.forward(from: 0);
+  }
+
+  void _settle() {
+    if (_turn?.isAnimating == true) _turn!.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _turn?.dispose();
+    super.dispose();
+  }
 
   Future<void> _advance({bool skipSave = false}) async {
     final response = _response;
@@ -268,6 +303,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
       _saving = false;
       _index++;
     });
+    _showCard();
     if (_index == _session.length && _unsaved.isEmpty) {
       AppHaptics.success(context);
     }
@@ -305,6 +341,7 @@ class _PracticeDeckState extends State<_PracticeDeck> {
       _retry.clear();
       _index = 0;
     });
+    _showCard();
   }
 
   Widget _summary(BuildContext context) {
@@ -376,7 +413,10 @@ class _PracticeDeckState extends State<_PracticeDeck> {
     final item = _session[_index];
     final right = _response?.choice == item.question.answer;
     final delay = library.reviewDelay(item.id, _day(), familiar: right);
-    final position = 'Card ${_index + 1} of ${_session.length}';
+    final index = _index;
+    final total = _session.length;
+    final position = 'Card ${index + 1} of $total';
+    final turn = _turn ?? kAlwaysCompleteAnimation;
     return LearnPage(
       title: 'Flashcards',
       child: LearnList(
@@ -388,11 +428,19 @@ class _PracticeDeckState extends State<_PracticeDeck> {
           ),
           const SizedBox(height: 8),
           ExcludeSemantics(
-            child: LinearProgressIndicator(
-              value: (_index + 1) / _session.length,
-              color: c.progress,
-              backgroundColor: c.raised,
-              borderRadius: BorderRadius.circular(4),
+            child: AnimatedBuilder(
+              animation: turn,
+              builder: (_, _) {
+                final step = index == 0
+                    ? 1.0
+                    : AppMotion.ease.transform(turn.value);
+                return LinearProgressIndicator(
+                  value: (index + step) / total,
+                  color: c.progress,
+                  backgroundColor: c.raised,
+                  borderRadius: BorderRadius.circular(4),
+                );
+              },
             ),
           ),
           const SizedBox(height: 14),
@@ -402,10 +450,23 @@ class _PracticeDeckState extends State<_PracticeDeck> {
             Text('Historical research · SEBI', style: c.kicker),
           AyreText(item.lesson.title, style: c.meta),
           const SizedBox(height: 12),
-          QuestionPanel(
-            question: item.question,
-            response: _response,
-            onAnswer: (answer) => setState(() => _response = answer),
+          AnimatedBuilder(
+            animation: turn,
+            builder: (_, child) {
+              final progress = AppMotion.ease.transform(turn.value);
+              return Transform.translate(
+                offset: Offset(0, AppMotion.entranceRise * (1 - progress)),
+                child: child,
+              );
+            },
+            child: QuestionPanel(
+              question: item.question,
+              response: _response,
+              onAnswer: (answer) {
+                _settle();
+                setState(() => _response = answer);
+              },
+            ),
           ),
           if (_response != null) ...[
             const SizedBox(height: 14),

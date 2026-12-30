@@ -9,7 +9,8 @@ class _CandlesticksLab extends StatefulWidget {
   State<_CandlesticksLab> createState() => _CandlesticksLabState();
 }
 
-class _CandlesticksLabState extends State<_CandlesticksLab> {
+class _CandlesticksLabState extends State<_CandlesticksLab>
+    with _PriceHandleLayout<_CandlesticksLab> {
   static const _candles = <_Candle>[
     (open: 91, high: 102, low: 88, close: 99),
     (open: 100, high: 110, low: 96, close: 106),
@@ -30,6 +31,9 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
   ];
 
   static const _fields = ['Open', 'High', 'Low', 'Close'];
+
+  @override
+  Iterable<String> get _handleLabels => _fields;
 
   void _choose(int i) {
     setState(() => _selected = i);
@@ -71,26 +75,41 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
     candle.close,
   ];
 
-  _Candle _formation(_Candle candle, double progress) {
-    final prices = _path(candle);
+  _Candle _formation(List<int> prices, double progress) {
     final step = (progress * 3).floor().clamp(0, 2);
     final previous = prices[step];
     final last =
         (previous + (prices[step + 1] - previous) * (progress * 3 - step))
             .round();
-    final seen = [...prices.take(step + 1), last];
-    return (
-      open: candle.open,
-      high: seen.reduce(math.max),
-      low: seen.reduce(math.min),
-      close: last,
-    );
+    var high = last;
+    var low = last;
+    for (var i = 0; i <= step; i++) {
+      high = math.max(high, prices[i]);
+      low = math.min(low, prices[i]);
+    }
+    return (open: prices.first, high: high, low: low, close: last);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final candle = _examples[_selected];
+    // Build the fixed replay controls only when the disclosure opens.
+    // The active candle changes every frame, the chosen price order does not.
+    late final path = _path(candle);
+    late final order = _Choices(
+      labels: const ['Low first', 'High first'],
+      selected: _highFirst ? 1 : 0,
+      onSelect: (choice) {
+        if ((choice == 1) == _highFirst) return;
+        setState(() => _highFirst = choice == 1);
+        LabMemory.save(context, 'highFirst', _highFirst);
+      },
+    );
+    late final sequence = AyreText(
+      path.map((n) => '₹$n').join(' → '),
+      style: c.label,
+    );
     final values = [candle.open, candle.high, candle.low, candle.close];
     final lower = [86, math.max(candle.open, candle.close), 86, 86];
     final upper = [114, 114, math.min(candle.open, candle.close), 114];
@@ -144,7 +163,7 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
           builder: (_, constraints) {
             final width = constraints.maxWidth;
             final rail = math.min(118.0, width * .36);
-            final (handle, grip) = _priceHandleSize(context, rail, _fields);
+            final (handle, grip) = _handleSize(rail);
             final spacing = handle + 8;
             final height = math.max(212 + spacing, 2 * spacing);
             final px = (height - spacing) / 28;
@@ -243,25 +262,14 @@ class _CandlesticksLabState extends State<_CandlesticksLab> {
           child: LearnPlayback(
             key: ValueKey((_selected, candle, _highFirst)),
             builder: (context, progress) {
-              final frame = _formation(candle, progress);
+              final frame = _formation(path, progress);
               final prices = [..._examples]..[_selected] = frame;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  _Choices(
-                    labels: const ['Low first', 'High first'],
-                    selected: _highFirst ? 1 : 0,
-                    onSelect: (choice) {
-                      if ((choice == 1) == _highFirst) return;
-                      setState(() => _highFirst = choice == 1);
-                      LabMemory.save(context, 'highFirst', _highFirst);
-                    },
-                  ),
-                  AyreText(
-                    _path(candle).map((n) => '₹$n').join(' → '),
-                    style: c.label,
-                  ),
+                  order,
+                  sequence,
                   AyreText(
                     'Open ₹${frame.open} · High ₹${frame.high} · '
                     'Low ₹${frame.low} · ${progress == 1 ? 'Close' : 'Latest'} ₹${frame.close}',
@@ -357,6 +365,43 @@ class _Anatomy extends CustomPainter {
   @override
   bool shouldRepaint(_Anatomy old) =>
       old.points != points || old.part != part || old.c != c;
+}
+
+// Each chart has fixed label text. Changing a quote during a drag doesn't
+// change the space needed by the labels or the widest three-digit price.
+mixin _PriceHandleLayout<T extends StatefulWidget> on State<T> {
+  Iterable<String> get _handleLabels;
+  double? _measuredRail;
+  late (double, bool) _measurement;
+
+  @override
+  void initState() {
+    super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
+    super.dispose();
+  }
+
+  void _onFontsChanged() => setState(() => _measuredRail = null);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The measurements depend on the theme, text settings and direction.
+    _measuredRail = null;
+  }
+
+  (double, bool) _handleSize(double rail) {
+    if (_measuredRail != rail) {
+      _measurement = _priceHandleSize(context, rail, _handleLabels);
+      _measuredRail = rail;
+    }
+    return _measurement;
+  }
 }
 
 (double, bool) _priceHandleSize(

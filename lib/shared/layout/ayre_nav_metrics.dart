@@ -21,6 +21,9 @@ const kNavDestinations = [
   NavDestination(label: 'Profile', glyph: AyreGlyph.profile),
 ];
 
+typedef AyreDockLayout = ({List<double> widths, double labelHeight});
+typedef AyreRailLayout = ({double width, double labelHeight});
+
 /// Single source of truth for the bottom dock and the navigation rail
 /// geometry.
 /// The nav itself, scrolling tabs and pushed detail screens all read their
@@ -140,18 +143,29 @@ abstract final class AyreNavMetrics {
     return widths;
   }
 
-  static double dockLabelHeightOf(BuildContext context) {
+  static AyreRailLayout railLayoutOf(BuildContext context) {
+    final width = railWidthOf(context);
+    return (width: width, labelHeight: labelHeightFor(context, width));
+  }
+
+  /// Measure each label with the very same width used for its hit target.
+  static AyreDockLayout dockLayoutOf(BuildContext context) {
     final widths = dockWidthsOf(context);
-    return [
+    final style = labelStyleOf(context);
+    final labelHeight = [
       for (var i = 0; i < widths.length; i++)
         measureText(
           context,
           kNavDestinations[i].label,
-          labelStyleOf(context),
+          style,
           maxWidth: math.max(0.0, widths[i] - 2 * labelPadding),
         ).height.ceilToDouble(),
     ].reduce(math.max);
+    return (widths: widths, labelHeight: labelHeight);
   }
+
+  static double dockLabelHeightOf(BuildContext context) =>
+      dockLayoutOf(context).labelHeight;
 
   static double dockItemHeightFor(double labelHeight) =>
       topPadding + slotHeight + labelGap + labelHeight;

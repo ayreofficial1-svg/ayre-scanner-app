@@ -58,9 +58,14 @@ final _amountGap = RegExp(
   r'([₹$€£↑↓+−-]) +(?=[+−-]?[₹$€£]?\d)|(\d) +(?=(?:%|bps\b|kg\b|km\b|lakh\b|crore\b))',
 );
 final _perShare = RegExp(r'\bper share\b');
-String _joinAmounts(String text) => text
-    .replaceAllMapped(_amountGap, (match) => '${match[1] ?? match[2]!}\u00a0')
-    .replaceAll(_perShare, 'per\u00a0share');
+String _joinAmounts(String text) {
+  // Both replacements require a literal space. Most prices, chart labels
+  // and short controls can use the original string directly.
+  if (!text.contains(' ')) return text;
+  return text
+      .replaceAllMapped(_amountGap, (match) => '${match[1] ?? match[2]!}\u00a0')
+      .replaceAll(_perShare, 'per\u00a0share');
+}
 
 /// Inline glossary links share one pre-scaled size with the surrounding text.
 class InlineSizes {
@@ -109,17 +114,14 @@ class AyreText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final defaults = DefaultTextStyle.of(context).style;
-    final run = layout(
-      data,
-      defaults.merge(style),
-      MediaQuery.textScalerOf(context),
-    );
+    final scaler = MediaQuery.textScalerOf(context);
     if (!selectable) {
+      // Text merges its own defaults. Avoid creating a second merged style
+      // and an intermediate TextSpan for every label in a scrolling row.
       return Text(
-        run.span.text!,
+        _joinAmounts(data),
         style: style,
-        textScaler: run.scaler,
+        textScaler: scaler,
         textAlign: textAlign,
         textDirection: textDirection,
         softWrap: softWrap,
@@ -128,6 +130,8 @@ class AyreText extends StatelessWidget {
         semanticsLabel: semanticsLabel,
       );
     }
+    final defaults = DefaultTextStyle.of(context).style;
+    final run = layout(data, defaults.merge(style), scaler);
     return SelectableText(
       run.span.text!,
       style: run.span.style,

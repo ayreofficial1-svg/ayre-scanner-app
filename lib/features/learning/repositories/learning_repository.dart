@@ -22,15 +22,20 @@ class _ProgressBatch {
 /// Lessons ship with the app. Only reading progress varies by account.
 class LearningRepository extends ChangeNotifier {
   LearningRepository({required this.openProduct}) {
-    _buildCatalogue();
     AuthService.instance.user.addListener(_changeAccount);
     _changeAccount();
   }
 
   final ValueChanged<bool> openProduct;
+  // Home needs individual help links. Index the bundled guides once and
+  // construct only the lessons actually requested by this repository.
+  static final _aliases = {
+    for (final guide in guides) guide.key: 'guide/${guide.key}',
+  };
+  static final _catalogue = _indexGuides();
   final _byId = <String, Lesson>{};
-  final _bySubject = <String, List<Lesson>>{};
-  final _aliases = <String, String>{};
+  late final _ordered = List<Lesson>.unmodifiable(_catalogue.keys.map(_lesson));
+  late final _bySubject = _groupLessons();
   String? _uid;
   String? get reader => _uid;
   bool _disposed = false;
@@ -49,13 +54,25 @@ class LearningRepository extends ChangeNotifier {
 
   LessonProgressSnapshot progress = LessonProgressSnapshot();
 
-  Iterable<Lesson> get all => _byId.values;
+  Iterable<Lesson> get all => _ordered;
   Iterable<Lesson> get articles => all;
   Iterable<LearningSubject> get collections =>
       subjects.where((subject) => _bySubject.containsKey(subject.id));
 
-  Lesson? find(String key) =>
-      _byId[_aliases[key] ?? key] ?? _byId['guide/$key'];
+  Lesson? find(String key) {
+    final id = _aliases[key] ?? key;
+    return _catalogue.containsKey(id) ? _lesson(id) : null;
+  }
+
+  Lesson _lesson(String id) => _byId.putIfAbsent(id, () {
+    final entry = _catalogue[id]!;
+    return Lesson(
+      entry.guide.toCourse(entry.subject),
+      entry.subject,
+      guide: entry.guide,
+    );
+  });
+
   List<Lesson> inSubject(LearningSubject subject) =>
       _bySubject[subject.id] ?? const [];
 
@@ -153,21 +170,23 @@ class LearningRepository extends ChangeNotifier {
       progress.completed.contains(lesson.id) ||
       (lesson.course.progress ?? 0) >= 1;
 
-  void _buildCatalogue() {
+  static Map<String, ({Guide guide, LearningSubject subject})> _indexGuides() {
     final local = {for (final guide in guides) guide.key: guide};
-    // Bare bundled keys were used before the guide/ namespace existed.
-    _aliases.addAll({for (final key in local.keys) key: 'guide/$key'});
-    for (final subject in subjects) {
-      for (final key in subject.order) {
-        final guide = local[key]!;
-        final item = Lesson(guide.toCourse(subject), subject, guide: guide);
-        _byId[item.id] = item;
-      }
+    return {
+      for (final subject in subjects)
+        for (final key in subject.order)
+          _aliases[key]!: (guide: local[key]!, subject: subject),
+    };
+  }
+
+  Map<String, List<Lesson>> _groupLessons() {
+    // Preserve catalogue order even when Home opened a later lesson first.
+    final grouped = <String, List<Lesson>>{};
+    for (final lesson in _ordered) {
+      (grouped[lesson.subject.id] ??= []).add(lesson);
     }
-    for (final lesson in _byId.values) {
-      (_bySubject[lesson.subject.id] ??= []).add(lesson);
-    }
-    _bySubject.updateAll((_, lessons) => List<Lesson>.unmodifiable(lessons));
+    grouped.updateAll((_, lessons) => List<Lesson>.unmodifiable(lessons));
+    return grouped;
   }
 
   void _changeAccount() {

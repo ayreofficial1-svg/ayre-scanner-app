@@ -97,7 +97,6 @@ class AyreTabScroll extends StatelessWidget {
 
     final frame = header is AyreMastScaffold ? header as AyreMastScaffold : null;
     final mast = frame?.mast ?? header;
-    final items = [for (final child in children) gutterWrap(child)];
     final list = CustomScrollView(
       controller: controller,
       physics: physics,
@@ -115,10 +114,13 @@ class AyreTabScroll extends StatelessWidget {
               ? SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: items,
+                    children: [for (final child in children) gutterWrap(child)],
                   ),
                 )
-              : SliverList.list(children: items),
+              : SliverList.builder(
+                  itemCount: children.length,
+                  itemBuilder: (_, index) => gutterWrap(children[index]),
+                ),
         ),
       ],
     );

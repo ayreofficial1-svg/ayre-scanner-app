@@ -12,12 +12,16 @@ class Entrance extends StatefulWidget {
     required this.child,
     this.index = 0,
     this.animate = true,
+    this.fade = true,
     this.offset = const Offset(0, AppMotion.entranceRise),
   });
 
   final Widget child;
   final int index;
   final bool animate;
+
+  /// Keep time-sensitive content readable from its first frame.
+  final bool fade;
   final Offset offset;
 
   @override
@@ -82,16 +86,14 @@ class _EntranceState extends State<Entrance>
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) return widget.child;
-    return FadeTransition(
-      opacity: _progress,
-      child: AnimatedBuilder(
-        animation: _progress,
-        child: widget.child,
-        builder: (_, child) => Transform.translate(
-          offset: widget.offset * (1 - _progress.value),
-          child: child,
-        ),
+    final rise = AnimatedBuilder(
+      animation: _progress,
+      child: widget.child,
+      builder: (_, child) => Transform.translate(
+        offset: widget.offset * (1 - _progress.value),
+        child: child,
       ),
     );
+    return widget.fade ? FadeTransition(opacity: _progress, child: rise) : rise;
   }
 }

@@ -120,12 +120,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           textInputAction: TextInputAction.done,
           errorText: emailError,
           enabled: !_loading,
-          onChanged: (_) {
-            setState(() {
-              _sent = false;
-              _error = null;
-            });
-          },
+          onChanged: _submitted
+              ? (_) => setState(() {
+                  _sent = false;
+                  _error = null;
+                })
+              : null,
           onSubmitted: (_) => _send(),
         ),
         if (_sent) ...[

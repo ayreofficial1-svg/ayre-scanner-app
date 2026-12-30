@@ -94,12 +94,14 @@ enum _AfterLesson { next, practice, path }
 class _LessonComplete extends StatelessWidget {
   const _LessonComplete({
     required this.lesson,
+    required this.firstCompletion,
     required this.next,
     required this.resumeStep,
     required this.notice,
   });
 
   final Lesson lesson;
+  final bool firstCompletion;
   final Lesson? next;
   final int resumeStep;
   final String? notice;
@@ -114,7 +116,14 @@ class _LessonComplete extends StatelessWidget {
         children: [
           Row(
             children: [
-              AyreIcon(AyreGlyph.check, color: c.forest),
+              AyreFeedbackIcon(
+                animate:
+                    firstCompletion &&
+                    TickerMode.valuesOf(context).enabled &&
+                    ModalRoute.of(context)?.animation?.status ==
+                        AnimationStatus.forward,
+                child: AyreIcon(AyreGlyph.check, color: c.forest),
+              ),
               const SizedBox(width: 12),
               Expanded(child: AyreText(lesson.title, style: c.reading)),
             ],

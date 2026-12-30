@@ -15,6 +15,7 @@ import 'package:ayre_scanner/features/legal/legal_content.dart'
     show kMarketRiskStatement, kSebiRegistrationDisclaimer;
 import 'package:ayre_scanner/features/legal/research_disclosure.dart';
 import 'package:ayre_scanner/features/onboarding/first_use_tip.dart';
+import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
 import 'package:ayre_scanner/shared/feedback/device_action.dart';
@@ -80,6 +81,11 @@ class _LearnTabState extends State<LearnTab> {
     super.dispose();
   }
 
+  // Keep the mast and scroll view fixed. Only the leading content settles
+  // after a section change. Recycled rows mount at their final position.
+  Widget _sectionLead(Widget child) =>
+      ChangeTransition(change: _section, child: child);
+
   @override
   Widget build(BuildContext context) {
     final library = LearningScope.of(context);
@@ -91,6 +97,11 @@ class _LearnTabState extends State<LearnTab> {
     final next = _section == _Section.paths && library.hydrated
         ? library.upNext
         : null;
+    final menu = switch (_section) {
+      _Section.paths => const <Widget>[],
+      _Section.tools => _tools(context, library),
+      _Section.guides => _guides(context),
+    };
     return AyreTabScroll(
       controller: widget.scrollController,
       maxWidth: readingWidth,
@@ -152,15 +163,19 @@ class _LearnTabState extends State<LearnTab> {
               semanticsLabel: 'Loading your progress',
             )
           else if (next != null)
-            LessonEntryCard(lesson: next, showSubject: true)
+            _sectionLead(LessonEntryCard(lesson: next, showSubject: true))
           else if (done.isNotEmpty)
-            LearnRow(
-              title: 'All lessons complete',
-              subtitle: 'Review your lessons and takeaways',
-              leading: AyreIcon(AyreGlyph.check, color: c.forest),
-              onTap: () => showLearnPage(context, const CollectedConcepts()),
+            _sectionLead(
+              LearnRow(
+                title: 'All lessons complete',
+                subtitle: 'Review your lessons and takeaways',
+                leading: AyreIcon(AyreGlyph.check, color: c.forest),
+                onTap: () => showLearnPage(context, const CollectedConcepts()),
+              ),
             ),
-          DailyConceptHero(day: _day, featuredLessonId: next?.id),
+          _sectionLead(
+            DailyConceptHero(day: _day, featuredLessonId: next?.id),
+          ),
           LearnHeading(
             'Learning paths',
             action: 'All lessons',
@@ -187,10 +202,9 @@ class _LearnTabState extends State<LearnTab> {
               leading: AyreIcon(AyreGlyph.check, color: c.forest),
               onTap: () => showLearnPage(context, const CollectedConcepts()),
             ),
-        ] else if (_section == _Section.tools)
-          ..._tools(context, library)
-        else
-          ..._guides(context),
+        ] else
+          for (final (i, child) in menu.indexed)
+            i < 2 ? _sectionLead(child) : child,
       ],
     );
   }

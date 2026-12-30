@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/features/authentication/services/auth_validators.dart';
+import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart'
     show AyreFeedbackIcon;
@@ -178,10 +179,13 @@ class _AuthFieldState extends State<AuthField> {
                         minimumSize: const Size.square(AppSpace.minTarget),
                       ),
                       tooltip: _hidden ? 'Show password' : 'Hide password',
-                      icon: FinanceIcon(
-                        _hidden ? FinanceGlyph.eye : FinanceGlyph.eyeOff,
-                        size: 20,
-                        color: widget.enabled ? t.foregroundMuted : t.textDisabled,
+                      icon: ChangeTransition.blink(
+                        change: _hidden,
+                        child: FinanceIcon(
+                          _hidden ? FinanceGlyph.eye : FinanceGlyph.eyeOff,
+                          size: 20,
+                          color: widget.enabled ? t.foregroundMuted : t.textDisabled,
+                        ),
                       ),
                       onPressed: widget.enabled
                           ? () => setState(() => _hidden = !_hidden)

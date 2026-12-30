@@ -171,7 +171,7 @@ class WeeklyResultCard extends StatelessWidget {
     final pct = stock.percent;
     final pnl = stock.amount;
     final name = stock.name?.trim() ?? '';
-    final movement = stock.movement;
+    final movement = sample || marker != null ? stock.movement : null;
     final returnText = stock.returnText;
     final profitPerShare = stock.perShare;
     final fields = stock.details(report, t);

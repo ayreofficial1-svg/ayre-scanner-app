@@ -3,4 +3,6 @@
      per OS theme (values / values-night) so there is no white or green flash. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ayre_launch_background" />
+    <!-- Center the lockup 19dp above the midpoint, leaving room for Flutter's tagline. -->
+    <item android:drawable="@drawable/launch_lockup" android:gravity="center" android:bottom="38dp" />
 </layer-list>

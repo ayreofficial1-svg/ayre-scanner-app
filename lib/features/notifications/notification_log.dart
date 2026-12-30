@@ -84,29 +84,33 @@ class NotificationLog extends ChangeNotifier {
     NoticeKind.exit,
   };
 
-  List<Notice> _entries = const [];
+  final _items = ValueNotifier<List<Notice>>(const []);
   DateTime? _lastSeen;
 
-  List<Notice> get entries => _entries;
+  List<Notice> get entries => _items.value;
+
+  // Opening the history clears the bell, but the rows and their visit-time
+  // New badges stay unchanged. Only publish actual changes to the list here.
+  ValueListenable<List<Notice>> get entriesListenable => _items;
   DateTime? get lastSeen => _lastSeen;
 
   /// Drives the bell's "new" dot.
   bool get hasUnread =>
-      _entries.isNotEmpty &&
-      (_lastSeen == null || _entries.first.at.isAfter(_lastSeen!));
+      entries.isNotEmpty &&
+      (_lastSeen == null || entries.first.at.isAfter(_lastSeen!));
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final seen = prefs.getString(_seenKey);
     _lastSeen = seen == null ? null : DateTime.tryParse(seen);
 
-    _entries = const [];
+    List<Notice> loaded = const [];
     try {
       final raw = prefs.getString(_key);
       if (raw != null) {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
-          _entries = decoded
+          loaded = decoded
               .whereType<Map<String, dynamic>>()
               .map(Notice.tryParse)
               .whereType<Notice>()
@@ -118,6 +122,7 @@ class NotificationLog extends ChangeNotifier {
     } on FormatException {
       await prefs.remove(_key);
     }
+    _items.value = loaded;
     notifyListeners();
   }
 
@@ -161,20 +166,20 @@ class NotificationLog extends ChangeNotifier {
     final additions = <Notice>[];
     for (final notice in notices) {
       if (!_allows(notice.kind)) continue;
-      if (_entries.any((entry) => _sameEvent(entry, notice))) continue;
+      if (entries.any((entry) => _sameEvent(entry, notice))) continue;
       if (additions.any((entry) => _sameEvent(entry, notice))) continue;
       additions.add(notice);
     }
     if (additions.isEmpty) return;
-    final sorted = [...additions, ..._entries]
+    final sorted = [...additions, ...entries]
       ..sort((a, b) => b.at.compareTo(a.at));
-    _entries = sorted.take(_maxEntries).toList();
+    _items.value = sorted.take(_maxEntries).toList();
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _key,
-        jsonEncode(_entries.map((e) => e.toJson()).toList()),
+        jsonEncode(entries.map((e) => e.toJson()).toList()),
       );
     } catch (_) {
       // Keep the in-memory entry and let the foreground banner proceed.
@@ -183,8 +188,8 @@ class NotificationLog extends ChangeNotifier {
 
   /// Forgets every entry. Called when the account that owns them goes away.
   Future<void> clear() async {
-    _entries = const [];
     _lastSeen = null;
+    _items.value = const [];
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);
@@ -195,12 +200,13 @@ class NotificationLog extends ChangeNotifier {
   /// entries stay. Works on the saved list as well as the loaded one, so it is
   /// correct even if called before [load] has finished.
   Future<void> removeKinds(Set<NoticeKind> kinds) async {
-    final kept = _entries.where((e) => !kinds.contains(e.kind)).toList();
-    final changed = kept.length != _entries.length;
-    _entries = kept;
-    // The unread marker only means something while entries exist.
-    if (changed && _entries.isEmpty) _lastSeen = null;
-    if (changed) notifyListeners();
+    final kept = entries.where((e) => !kinds.contains(e.kind)).toList();
+    if (kept.length != entries.length) {
+      // The unread marker only means something while entries exist.
+      if (kept.isEmpty) _lastSeen = null;
+      _items.value = kept;
+      notifyListeners();
+    }
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -231,7 +237,7 @@ class NotificationLog extends ChangeNotifier {
 
   Future<void> markAllSeen() async {
     if (!hasUnread) return;
-    final seen = _entries.first.at;
+    final seen = entries.first.at;
     _lastSeen = seen;
     notifyListeners();
     try {

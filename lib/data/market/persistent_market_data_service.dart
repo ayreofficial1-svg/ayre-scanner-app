@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ayre_scanner/core/network/api_service.dart';
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 
 import 'market_data_cache.dart';
@@ -41,7 +42,9 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
     Future<DataResult<T>> read(Object request) async {
       bool current() => MarketDataCache.isCurrent(key, request) &&
           AuthService.instance.currentUser?.uid == uid;
-      final canRead = user != null && (key != _kSignals || user.emailVerified);
+      bool canRead() => uid != null && (key != _kSignals ||
+          (AuthService.instance.currentUser?.emailVerified == true &&
+              !ApiService.verificationRequired.value));
       final receive = onSaved;
       DataResult<T> preview(SavedMarketData<T> copy) => DataResult<T>.ready(
         copy.value, stale: true, checkedAt: copy.checkedAt,
@@ -50,8 +53,13 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
       var pending = true;
       Future<SavedMarketData<T>?>? saved;
       DataResult<T>? previous;
-      if (canRead && (receive != null || lifetime != null)) {
-        saved = MarketDataCache.read<T>(key, decode, ownerUid: uid);
+      if (canRead() && (receive != null || lifetime != null)) {
+        saved = MarketDataCache.read<T>(
+          key,
+          decode,
+          ownerUid: uid,
+          reuseList: key == _kWeeklyReports,
+        );
         if (lifetime != null) {
           final copy = await saved;
           if (!current()) return DataResult<T>.empty(stale: true);
@@ -68,7 +76,9 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
           }
         } else if (receive != null) {
           unawaited(saved.then((copy) {
-            if (pending && current() && copy != null) receive(preview(copy));
+            if (pending && current() && canRead() && copy != null) {
+              receive(preview(copy));
+            }
           }));
         }
       }
@@ -86,7 +96,14 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
       if (value != null) {
         if (!result.stale && uid != null) {
           unawaited(MarketDataCache.save(
-            key, encode(value), request: request, ownerUid: uid, etag: result.etag,
+            key,
+            encode(value),
+            request: request,
+            ownerUid: uid,
+            etag: result.etag,
+            decodedRows: key == _kWeeklyReports && value is List<WeeklyReport>
+                ? value
+                : null,
           ));
         }
         if (result.stale) return result;
@@ -94,10 +111,10 @@ class PersistentMarketDataService implements MarketDataService, PreviewSource {
           value, etag: result.etag, checkedAt: result.checkedAt ?? DateTime.now(),
         );
       }
-      if (!canRead) return result;
+      if (!canRead()) return result;
       final copy = await (saved ?? MarketDataCache.read<T>(key, decode, ownerUid: uid));
       if (!current()) return DataResult<T>.empty(stale: true);
-      return copy == null ? result : preview(copy);
+      return copy == null || !canRead() ? result : preview(copy);
     }
 
     if (lifetime == null || uid == null) {

@@ -57,8 +57,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        NotificationLog.instance,
-        SettingsStore.instance,
+        NotificationLog.instance.entriesListenable,
+        SettingsStore.instance.inAppAlertsListenable,
       ]),
       builder: (context, _) {
         _markVisibleAlerts(context);

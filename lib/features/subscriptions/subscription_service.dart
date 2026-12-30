@@ -28,7 +28,9 @@ class SubscriptionService extends ChangeNotifier {
   SubscriptionGateway _gateway = const NoStoreSubscriptionGateway();
   StreamSubscription<GatewayUpdate>? _updates;
   bool _initialised = false;
-  bool _refreshing = false;
+  // Detaching or reattaching (even the same uid) invalidates earlier reads.
+  int _attachment = 0;
+  int? _refreshingAttachment;
 
   String? _uid;
   EntitlementState _entitlement = EntitlementState.unknown;
@@ -137,6 +139,7 @@ class SubscriptionService extends ChangeNotifier {
   /// Called when an account signs in: shows that account's cached entitlement
   /// at once, then confirms it with the store.
   Future<void> attachUser(String uid) async {
+    final attachment = ++_attachment;
     // An introductory offer lookup can still be pending from onboarding.
     // Refresh it in the signed-in context and ignore the old result.
     ++_planRequest;
@@ -154,7 +157,7 @@ class SubscriptionService extends ChangeNotifier {
     notifyListeners();
 
     final cached = await EntitlementCache.read(uid);
-    if (uid != _uid) return;
+    if (attachment != _attachment || uid != _uid) return;
     if (cached != null) {
       _cachedEntitlement = cached.state;
       // Only if nothing newer arrived while the cache was being read.
@@ -178,6 +181,7 @@ class SubscriptionService extends ChangeNotifier {
   /// Called when the account signs out or changes. Clears this account's
   /// in-memory state and cached entitlement.
   void detachUser() {
+    ++_attachment;
     ++_planRequest;
     final leaving = _uid;
     _uid = null;
@@ -311,17 +315,18 @@ class SubscriptionService extends ChangeNotifier {
   /// cannot be reached leaves a known state alone.
   Future<void> refresh() async {
     final uid = _uid;
-    if (uid == null || _refreshing) return;
-    _refreshing = true;
+    final attachment = _attachment;
+    if (uid == null || _refreshingAttachment == attachment) return;
+    _refreshingAttachment = attachment;
     try {
       final available = await _gateway.isAvailable();
-      if (uid != _uid) return;
+      if (attachment != _attachment || uid != _uid) return;
       if (!available) {
         _settleUnknown();
         return;
       }
       final owned = await _gateway.ownedSubscriptions();
-      if (uid != _uid) return;
+      if (attachment != _attachment || uid != _uid) return;
       if (owned == null) {
         // Not readable passively (iOS) or the store did not answer: keep what
         // is known.
@@ -344,7 +349,7 @@ class SubscriptionService extends ChangeNotifier {
     } catch (_) {
       // Contained: a failed check never changes what is already known.
     } finally {
-      _refreshing = false;
+      if (_refreshingAttachment == attachment) _refreshingAttachment = null;
     }
   }
 

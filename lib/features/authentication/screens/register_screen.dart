@@ -157,7 +157,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               autofillHints: const [AutofillHints.name],
               errorText: _submitted ? AuthValidators.name(_name.text) : null,
               enabled: editable,
-              onChanged: (_) => setState(() => _error = null),
+              onChanged: _submitted ? (_) => setState(() => _error = null) : null,
             ),
             const SizedBox(height: AppSpace.s13),
             AuthField(

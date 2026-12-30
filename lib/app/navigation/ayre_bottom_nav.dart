@@ -24,11 +24,13 @@ class AyreBottomNav extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.onReselected,
+    this.layout,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final ValueChanged<int>? onReselected;
+  final AyreDockLayout? layout;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +38,8 @@ class AyreBottomNav extends StatelessWidget {
     final insets = MediaQuery.viewPaddingOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
 
-    final labelHeight = AyreNavMetrics.dockLabelHeightOf(context);
+    final dock = layout ?? AyreNavMetrics.dockLayoutOf(context);
+    final labelHeight = dock.labelHeight;
     final inset = insets.bottom;
     final barHeight = AyreNavMetrics.barHeightFor(
       labelHeight: labelHeight,
@@ -59,6 +62,7 @@ class AyreBottomNav extends StatelessWidget {
             right: AyreNavMetrics.horizontalPadding + insets.right,
           ),
           child: _DockItems(
+            widths: dock.widths,
             selectedIndex: selectedIndex,
             onSelected: onSelected,
             onReselected: onReselected,
@@ -83,6 +87,7 @@ class AyreBottomNav extends StatelessWidget {
 
 class _DockItems extends StatelessWidget {
   const _DockItems({
+    required this.widths,
     required this.selectedIndex,
     required this.onSelected,
     required this.onReselected,
@@ -93,13 +98,13 @@ class _DockItems extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final ValueChanged<int>? onReselected;
   final double labelHeight;
+  final List<double> widths;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final count = kNavDestinations.length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final widths = AyreNavMetrics.dockWidthsOf(context);
     final items = Row(
       children: [
         for (var i = 0; i < count; i++)
@@ -120,58 +125,54 @@ class _DockItems extends StatelessWidget {
       ],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final slotWidth = widths.first;
-        // Anchor to the first slot and translate in paint, keeping the
-        // destination rows out of layout while the marker moves.
-        final direction = Directionality.of(context) == TextDirection.ltr
-            ? 1
-            : -1;
-        final shift =
-            direction *
-            (widths.take(selectedIndex).fold<double>(0, (sum, w) => sum + w) +
-                (widths[selectedIndex] - slotWidth) / 2);
-        return FocusTraversalGroup(
-          policy: ReadingOrderTraversalPolicy(),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              items,
-              PositionedDirectional(
-                start: (slotWidth - AyreNavMetrics.markerWidth) / 2,
-                top: 0,
-                width: AyreNavMetrics.markerWidth,
-                height: AyreNavMetrics.markerHeight,
-                child: AnimatedSlide(
-                  key: ValueKey((slotWidth, direction, reduceMotion)),
-                  offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
-                  duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
-                  curve: AppMotion.ease,
-                  child: ExcludeSemantics(
-                    child: IgnorePointer(
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.skewX(
-                          math.tan(
-                            AyreNavMetrics.markerSkewDegrees * math.pi / 180,
-                          ),
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: t.notch,
-                            borderRadius: BorderRadius.circular(1),
-                          ),
-                        ),
+    final slotWidth = widths.first;
+    // Anchor to the first slot and translate in paint, keeping the
+    // destination rows out of layout while the marker moves.
+    final direction = Directionality.of(context) == TextDirection.ltr
+        ? 1
+        : -1;
+    final shift =
+        direction *
+        (widths.take(selectedIndex).fold<double>(0, (sum, w) => sum + w) +
+            (widths[selectedIndex] - slotWidth) / 2);
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          items,
+          PositionedDirectional(
+            start: (slotWidth - AyreNavMetrics.markerWidth) / 2,
+            top: 0,
+            width: AyreNavMetrics.markerWidth,
+            height: AyreNavMetrics.markerHeight,
+            child: AnimatedSlide(
+              key: ValueKey((slotWidth, direction, reduceMotion)),
+              offset: Offset(shift / AyreNavMetrics.markerWidth, 0),
+              duration: reduceMotion ? Duration.zero : AppMotion.navMarker,
+              curve: AppMotion.ease,
+              child: ExcludeSemantics(
+                child: IgnorePointer(
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.skewX(
+                      math.tan(
+                        AyreNavMetrics.markerSkewDegrees * math.pi / 180,
+                      ),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: t.notch,
+                        borderRadius: BorderRadius.circular(1),
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -201,19 +202,23 @@ class AyreNavRail extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.onReselected,
+    this.layout,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final ValueChanged<int>? onReselected;
 
+  final AyreRailLayout? layout;
+
   static const double width = AyreNavMetrics.railWidth;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final width = AyreNavMetrics.railWidthOf(context);
-    final labelHeight = AyreNavMetrics.labelHeightFor(context, width);
+    final rail = layout ?? AyreNavMetrics.railLayoutOf(context);
+    final width = rail.width;
+    final labelHeight = rail.labelHeight;
 
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -347,7 +352,8 @@ class _NavItemState extends State<_NavItem> {
     final t = context.tokens;
     final selected = widget.selected;
     final color = selected ? t.accentInk : t.foregroundMuted;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled;
     final label = widget.destination.label;
     const radius = BorderRadius.all(Radius.circular(AyreNavMetrics.slotRadius));
 
@@ -360,6 +366,25 @@ class _NavItemState extends State<_NavItem> {
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
+          // Move only the selection tint. Labels, focus and hit areas stay put.
+          Positioned.fill(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: selected ? 1 : 0),
+              duration: reduceMotion ? Duration.zero : AppMotion.controlChange,
+              curve: AppMotion.ease,
+              builder: (_, amount, _) {
+                if (amount == 0) return const SizedBox.shrink();
+                final tint = DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: t.accentSoft.withValues(alpha: t.accentSoft.a * amount),
+                    borderRadius: radius,
+                  ),
+                );
+                if (amount == 1) return tint;
+                return Transform.scale(scale: 0.86 + 0.14 * amount, child: tint);
+              },
+            ),
+          ),
           Positioned.fill(
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(end: _pressed ? 1 : (_hovered ? 0.6 : 0)),
@@ -369,10 +394,7 @@ class _NavItemState extends State<_NavItem> {
               curve: AppMotion.ease,
               builder: (context, strength, _) => DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Color.alphaBlend(
-                    t.accentInk.withValues(alpha: 0.10 * strength),
-                    selected ? t.accentSoft : AppTheme.transparent,
-                  ),
+                  color: t.accentInk.withValues(alpha: 0.10 * strength),
                   borderRadius: radius,
                   border: _focused
                       ? Border.all(color: t.focusRing, width: 2)

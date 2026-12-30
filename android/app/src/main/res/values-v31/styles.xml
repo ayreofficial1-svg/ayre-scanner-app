@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The system owns the splash starting on Android 12. -->
+    <style name="SystemLaunchTheme" parent="@style/LaunchThemeBase">
+        <item name="android:windowSplashScreenBackground">@color/ayre_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_icon</item>
+    </style>
+    <style name="LaunchTheme" parent="@style/SystemLaunchTheme" />
+</resources>

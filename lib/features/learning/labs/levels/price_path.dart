@@ -124,24 +124,30 @@ class _PricePlot extends StatelessWidget {
           children: [
             if (!gap)
               AyreText('Target ₹120', style: c.meta.copyWith(color: c.gain)),
-            TweenAnimationBuilder<double>(
-              key: ValueKey(hit),
-              tween: Tween(begin: hit && motion ? 0 : 1, end: 1),
-              duration: motion
-                  ? const Duration(milliseconds: 550)
-                  : Duration.zero,
-              builder: (_, pulse, _) => SizedBox(
-                height: gap ? 200 : 235,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _PricePainter(
-                    values,
-                    progress,
-                    gap,
-                    c,
-                    hit,
-                    pulse,
-                    scaler,
+            // Only the price trace and pulse move. Retain the dashed levels,
+            // overnight hatching and laid-out label between animation ticks.
+            SizedBox(
+              height: gap ? 200 : 235,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _PriceGrid(gap, c, scaler),
+                child: RepaintBoundary(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(hit),
+                    tween: Tween(begin: hit && motion ? 0 : 1, end: 1),
+                    duration: motion
+                        ? const Duration(milliseconds: 550)
+                        : Duration.zero,
+                    builder: (_, pulse, _) => CustomPaint(
+                      painter: _PricePainter(
+                        values,
+                        progress,
+                        gap,
+                        c,
+                        hit,
+                        pulse,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -165,37 +171,25 @@ class _PricePlot extends StatelessWidget {
   }
 }
 
-class _PricePainter extends CustomPainter {
-  const _PricePainter(
-    this.values,
-    this.progress,
-    this.gap,
-    this.c,
-    this.hit,
-    this.pulse,
-    this.scaler,
-  );
+const _plotInset = 17.0;
 
-  final List<double> values;
-  final double progress;
+double _priceY(double price, double height, bool gap) {
+  final low = gap ? 70.0 : 90.0;
+  final high = gap ? 105.0 : 120.0;
+  return _plotInset + (high - price) / (high - low) * height;
+}
+
+class _PriceGrid extends CustomPainter {
+  const _PriceGrid(this.gap, this.c, this.scaler);
   final bool gap;
   final LearnColors c;
-  final bool hit;
-  final double pulse;
   final TextScaler scaler;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const inset = 17.0;
-    final low = gap ? 70.0 : 90.0;
-    final high = gap ? 105.0 : 120.0;
+    const inset = _plotInset;
     final width = math.max(0.0, size.width - 2 * inset);
     final height = math.max(0.0, size.height - 2 * inset);
-    double y(double price) => inset + (high - price) / (high - low) * height;
-    Offset point(int i) {
-      final fraction = gap ? (i == 3 ? .92 : i * .23) : i / (values.length - 1);
-      return Offset(inset + fraction * width, y(values[i]));
-    }
 
     if (gap) {
       // The market is shut. No line joins prices across the overnight band.
@@ -208,11 +202,12 @@ class _PricePainter extends CustomPainter {
       canvas.drawRect(closed, Paint()..color = c.line.withValues(alpha: .48));
       canvas.save();
       canvas.clipRect(closed);
+      final hatch = Paint()..color = c.line;
       for (var i = closed.left; i < closed.right + height; i += 9) {
         canvas.drawLine(
           Offset(i, closed.top),
           Offset(i - height, closed.bottom),
-          Paint()..color = c.line,
+          hatch,
         );
       }
       canvas.restore();
@@ -234,20 +229,56 @@ class _PricePainter extends CustomPainter {
     final threshold = Paint()
       ..strokeWidth = 2
       ..color = c.loss;
+    final stop = _priceY(90, height, gap);
     for (var x = inset; x < inset + width; x += 8) {
       canvas.drawLine(
-        Offset(x, y(90)),
-        Offset(math.min(x + 4, inset + width), y(90)),
+        Offset(x, stop),
+        Offset(math.min(x + 4, inset + width), stop),
         threshold,
       );
     }
     if (!gap) {
+      final target = _priceY(120, height, gap);
       canvas.drawLine(
-        Offset(inset, y(120)),
-        Offset(inset + width, y(120)),
+        Offset(inset, target),
+        Offset(inset + width, target),
         threshold..color = c.gain,
       );
     }
+  }
+
+  @override
+  bool shouldRepaint(_PriceGrid old) =>
+      old.gap != gap || old.c != c || old.scaler != scaler;
+}
+
+class _PricePainter extends CustomPainter {
+  const _PricePainter(
+    this.values,
+    this.progress,
+    this.gap,
+    this.c,
+    this.hit,
+    this.pulse,
+  );
+
+  final List<double> values;
+  final double progress;
+  final bool gap;
+  final LearnColors c;
+  final bool hit;
+  final double pulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = _plotInset;
+    final width = math.max(0.0, size.width - 2 * inset);
+    final height = math.max(0.0, size.height - 2 * inset);
+    Offset point(int i) {
+      final fraction = gap ? (i == 3 ? .92 : i * .23) : i / (values.length - 1);
+      return Offset(inset + fraction * width, _priceY(values[i], height, gap));
+    }
+
     final brush = Paint()
       ..color = c.ink
       ..strokeWidth = 2.6
@@ -291,7 +322,6 @@ class _PricePainter extends CustomPainter {
       old.progress != progress ||
       old.gap != gap ||
       old.c != c ||
-      old.scaler != scaler ||
       old.pulse != pulse ||
       old.hit != hit;
 }

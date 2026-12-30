@@ -94,8 +94,17 @@ class _WeeklyReportsTabState extends State<WeeklyReportsTab> {
           });
     final incoming = await source.getWeeklyReports(forceRefresh: forceRefresh);
     if (!mounted || request != _request) return;
+    // Returning to a tab can find exactly the saved list already on screen.
+    // A manual refresh, preview or change in freshness still gets its update.
+    final current = _result;
+    if (!forceRefresh && !_loading && current != null &&
+        incoming.isReady && identical(incoming.value, current.value) &&
+        incoming.checkedAt == current.checkedAt &&
+        incoming.etag == current.etag && incoming.stale == current.stale) {
+      return;
+    }
     setState(() {
-      _result = incoming.keepingLastGood(_result);
+      _result = incoming.keepingLastGood(current);
       _loading = false;
     });
   }

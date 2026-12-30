@@ -35,9 +35,8 @@ class LogoGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     // The light theme also places a light wordmark on its deep-green mast.
     final color = ink ?? context.tokens.textPrimary;
-    final assetPath = color.computeLuminance() > 0.4
-        ? assetPathDark
-        : assetPathLight;
+    final onDark = color.computeLuminance() > 0.4;
+    final assetPath = onDark ? assetPathDark : assetPathLight;
     return Padding(
       padding: EdgeInsetsDirectional.only(end: wordmarkGap ?? height * 0.3),
       child: Image.asset(
@@ -49,6 +48,9 @@ class LogoGlyph extends StatelessWidget {
         filterQuality: FilterQuality.medium,
         cacheWidth: (height * MediaQuery.devicePixelRatioOf(context)).round(),
         excludeFromSemantics: true,
+        frameBuilder: (_, image, frame, _) => frame == null
+            ? _instantMark(height, onDark)
+            : image,
         errorBuilder: (context, _, _) => ExcludeSemantics(
           child: SizedBox.square(
             dimension: height,
@@ -66,6 +68,54 @@ class LogoGlyph extends StatelessWidget {
       ),
     );
   }
+}
+
+// Use the same contours and transparent margins as the two 2048px brand
+// assets. The first frame can draw the mark before any image is decoded.
+Widget _instantMark(double edge, bool onDark) => CustomPaint(
+  size: Size.square(edge),
+  painter: _LaunchMarkPainter(onDark),
+);
+
+class _LaunchMarkPainter extends CustomPainter {
+  const _LaunchMarkPainter(this.onDark);
+
+  final bool onDark;
+
+  static final _dot = Path()
+    ..moveTo(204, 428)
+    ..lineTo(583, 428)
+    ..lineTo(583, 617)
+    ..lineTo(204, 701)
+    ..close();
+  static final _letters = Path()
+    ..moveTo(204, 786)
+    ..lineTo(583, 701)
+    ..lineTo(583, 1626)
+    ..lineTo(204, 1626)
+    ..close()
+    ..moveTo(706, 677)
+    ..lineTo(1844, 422)
+    ..lineTo(1844, 1626)
+    ..lineTo(1465, 1626)
+    ..lineTo(1465, 928)
+    ..lineTo(1085, 1013)
+    ..lineTo(1085, 1626)
+    ..lineTo(706, 1626)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = onDark ? const Color(0xFFF7F5EF) : const Color(0xFF0F3D2E);
+    canvas.save();
+    canvas.scale(size.width / 2048, size.height / 2048);
+    canvas.drawPath(_dot, Paint()..color = const Color(0xFFFF9933));
+    canvas.drawPath(_letters, Paint()..color = ink);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LaunchMarkPainter old) => old.onDark != onDark;
 }
 
 /// The Investee brand lockup: approved mark + Manrope 800 `investee`
@@ -115,11 +165,11 @@ class LogoMark extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                LogoGlyph(
-                  height: h,
-                  ink: color,
-                  wordmarkGap: isSplash ? AppSpace.s8 : null,
-                ),
+                if (isSplash) ...[
+                  _instantMark(h, (color ?? t.textPrimary).computeLuminance() > .4),
+                  const SizedBox(width: AppSpace.s8),
+                ] else
+                  LogoGlyph(height: h, ink: color),
                 Text(
                   'investee',
                   textScaler: TextScaler.noScaling,

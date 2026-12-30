@@ -16,6 +16,7 @@ import 'package:ayre_scanner/features/learning/screens/daily_concept_screen.dart
 import 'package:ayre_scanner/features/learning/screens/learn_tab.dart';
 import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
 import 'package:ayre_scanner/features/notifications/push_service.dart';
+import 'package:ayre_scanner/features/recommendations/board/opening_signals.dart';
 import 'package:ayre_scanner/features/onboarding/onboarding_store.dart';
 import 'package:ayre_scanner/features/profile/profile_tab.dart';
 import 'package:ayre_scanner/features/subscriptions/models/plan_choice.dart';
@@ -50,11 +51,14 @@ import 'ayre_bottom_nav.dart';
 ///    on Learn's navigator.
 class HomeShell extends StatefulWidget {
   // Keep the gate outside persistence so locked screens never read saved picks.
-  const HomeShell({super.key, MarketDataService? marketData})
-    : marketData = marketData ??
-          const GatedMarketDataService(
-            PersistentMarketDataService(RemoteMarketDataService()),
-          );
+  static const defaultMarketData = GatedMarketDataService(
+    PersistentMarketDataService(RemoteMarketDataService()),
+  );
+
+  const HomeShell({super.key, MarketDataService? marketData, this.openingSignals})
+    : marketData = marketData ?? defaultMarketData;
+
+  final OpeningSignals? openingSignals;
 
   /// Injected so every screen can be rendered with known data in tests.
   final MarketDataService marketData;
@@ -97,6 +101,14 @@ class _HomeShellState extends State<HomeShell> {
       GlobalKey<NavigatorState>(debugLabel: 'tab-${d.label}'),
   ];
   late final _homeObserver = _StackObserver(_onStackChanged);
+  bool _stackCheckQueued = false;
+  bool _homeCanPopAtBuild = false;
+
+  // Measured with this state's inherited text, locale and window settings.
+  // A tab selection or a route push does not change any label dimensions.
+  AyreDockLayout? _dockLayout;
+  AyreRailLayout? _railLayout;
+
   late final _learnObserver = _LessonReturnObserver((origin) {
     if (mounted && _index == _learnIndex) _select(origin);
   });
@@ -121,6 +133,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    PaintingBinding.instance.systemFonts.addListener(_onFontsChanged);
     final push = PushService.instance;
     // A notification tapped while the app was closed lands here on first
     // build; one tapped while it's running arrives through the notifier.
@@ -164,9 +177,17 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  void _invalidateNavigationLayout() {
+    _dockLayout = null;
+    _railLayout = null;
+  }
+
+  void _onFontsChanged() => setState(_invalidateNavigationLayout);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _invalidateNavigationLayout();
     if (_planHandoff && ModalRoute.isCurrentOf(context) == false) {
       _planInterrupted = true;
     }
@@ -248,6 +269,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_onFontsChanged);
     PushService.instance.openSignalsRequests.removeListener(
       _onOpenSignalsRequested,
     );
@@ -265,13 +287,16 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _onStackChanged() {
-    // Observers fire during navigation (possibly mid-build): refresh the Back
-    // handling once the frame is done.
+    // A popUntil may send several notifications in the same frame. Only
+    // crossing the root boundary affects Back and the verification banner.
+    if (_stackCheckQueued) return;
+    _stackCheckQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _index == 0) {
-        if (_planHandoff && _activeTabCanPop) _planInterrupted = true;
-        setState(() {});
-      }
+      _stackCheckQueued = false;
+      if (!mounted || _index != 0) return;
+      final canPop = _activeTabCanPop;
+      if (_planHandoff && canPop) _planInterrupted = true;
+      if (canPop != _homeCanPopAtBuild) setState(() {});
     });
   }
 
@@ -473,6 +498,12 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (AyreNavMetrics.usesRail(MediaQuery.sizeOf(context).width)) {
+      _railLayout ??= AyreNavMetrics.railLayoutOf(context);
+    } else {
+      _dockLayout ??= AyreNavMetrics.dockLayoutOf(context);
+    }
+
     return ListenableBuilder(
       listenable: AuthService.instance.user,
       builder: (context, _) {
@@ -499,12 +530,18 @@ class _HomeShellState extends State<HomeShell> {
   Widget _tabRoot(int index, {bool preview = false}) {
     return Builder(
       builder: (context) {
-        final scope = _ShellScope.of(context, index);
+        // Profile needs the name but has no active-tab work. Detail routes
+        // opened from Profile still subscribe to their own tab below.
+        final scope = _ShellScope.of(
+          context,
+          index == 3 ? _ShellScope.accountOnly : index,
+        );
         final controller = preview ? null : _scrollControllers[index];
         return switch (index) {
           0 => HomeTab(
             marketData: widget.marketData,
             accountName: scope.accountName,
+            openingSignals: preview ? null : widget.openingSignals,
             onOpenProfile: () => _select(3),
             onOpenReports: () => _select(1),
             active: preview ||
@@ -574,9 +611,15 @@ class _HomeShellState extends State<HomeShell> {
 
     // Below the pivot the floating dock; at/above it a side rail. The dock is
     // hidden while the keyboard is open so it never rides above it.
-    final wide = AyreNavMetrics.usesRail(MediaQuery.sizeOf(context).width);
+    final wide = _railLayout != null;
     final showDock = !wide && !keyboardOpen;
-    final clearance = showDock ? AyreNavMetrics.clearanceOf(context) : 0.0;
+    final clearance = showDock
+        ? AyreNavMetrics.barHeightFor(
+            labelHeight: _dockLayout!.labelHeight,
+            bottomInset: MediaQuery.viewPaddingOf(context).bottom,
+          )
+        : 0.0;
+    if (_index == 0) _homeCanPopAtBuild = _activeTabCanPop;
 
     // Wait until Home is visible. A cold-start notification can open a
     // detail or Learn first. No drag recognizer competes with those pages.
@@ -591,7 +634,7 @@ class _HomeShellState extends State<HomeShell> {
       });
     }
     final tabContent = VerificationBannerHost(
-      showBanner: _tourTab == null && (_index != 0 || _activeTabCanPop),
+      showBanner: _tourTab == null && (_index != 0 || _homeCanPopAtBuild),
       key: _tabsKey,
       child: Stack(
         fit: StackFit.expand,
@@ -622,6 +665,7 @@ class _HomeShellState extends State<HomeShell> {
             ? Row(
                 children: [
                   AyreNavRail(
+                    layout: _railLayout,
                     selectedIndex: _tourTab ?? _index,
                     onSelected: _select,
                     onReselected: _onReselected,
@@ -636,7 +680,7 @@ class _HomeShellState extends State<HomeShell> {
     return PopScope(
       // Android only: Back may leave the app only from Home with nothing to
       // pop; otherwise `_onBack` unwinds the tab, then goes Home.
-      canPop: !_androidBackRules || (_index == 0 && !_activeTabCanPop),
+      canPop: !_androidBackRules || (_index == 0 && !_homeCanPopAtBuild),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _onBack();
@@ -654,6 +698,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
         bottomNavigationBar: showDock
             ? AyreBottomNav(
+                layout: _dockLayout,
                 selectedIndex: _tourTab ?? _index,
                 onSelected: _select,
                 onReselected: _onReselected,
@@ -677,8 +722,10 @@ class _ShellScope extends InheritedModel<int> {
   final String accountName;
   final int signalsFocusToken;
 
-  static _ShellScope of(BuildContext context, int tab) =>
-      InheritedModel.inheritFrom<_ShellScope>(context, aspect: tab)!;
+  static const accountOnly = -1;
+
+  static _ShellScope of(BuildContext context, int aspect) =>
+      InheritedModel.inheritFrom<_ShellScope>(context, aspect: aspect)!;
 
   @override
   bool updateShouldNotify(_ShellScope old) =>
@@ -691,7 +738,8 @@ class _ShellScope extends InheritedModel<int> {
   bool updateShouldNotifyDependent(_ShellScope old, Set<int> tabs) =>
       (index != old.index && (tabs.contains(index) || tabs.contains(old.index))) ||
       (tabs.contains(0) && old.signalsFocusToken != signalsFocusToken) ||
-      ((tabs.contains(0) || tabs.contains(3)) && old.accountName != accountName);
+      ((tabs.contains(0) || tabs.contains(accountOnly)) &&
+          old.accountName != accountName);
 }
 
 /// A lesson can replace itself with its path or next lesson. That completes

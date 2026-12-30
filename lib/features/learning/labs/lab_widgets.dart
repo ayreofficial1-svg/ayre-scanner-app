@@ -162,11 +162,8 @@ class _LearnPlaybackState extends State<LearnPlayback>
     with SingleTickerProviderStateMixin {
   late final AnimationController _clock;
   final _frame = ValueNotifier(1.0);
-  final _controls = ValueNotifier((
-    playing: false,
-    complete: true,
-    percent: 100,
-  ));
+  final _controls = ValueNotifier((playing: false, complete: true));
+  final _percent = ValueNotifier(100);
   bool _playWhenVisible = false;
   bool _playing = false;
 
@@ -195,8 +192,8 @@ class _LearnPlaybackState extends State<LearnPlayback>
     _controls.value = (
       playing: _playing && !_clock.isCompleted,
       complete: _clock.isCompleted,
-      percent: (100 * t).round(),
     );
+    _percent.value = (100 * t).round();
   }
 
   void _remember() => LabMemory.save(context, LabMemory.playback, _clock.value);
@@ -272,6 +269,7 @@ class _LearnPlaybackState extends State<LearnPlayback>
     _clock.dispose();
     _frame.dispose();
     _controls.dispose();
+    _percent.dispose();
     super.dispose();
   }
 
@@ -316,22 +314,28 @@ class _LearnPlaybackState extends State<LearnPlayback>
                     icon: const AyreIcon(AyreGlyph.refresh),
                     label: const Text('Replay'),
                   ),
-                  AyreText(
-                    '${controls.percent}%',
-                    style: LearnColors.of(context).meta,
+                  ValueListenableBuilder(
+                    valueListenable: _percent,
+                    builder: (context, percent, _) => AyreText(
+                      '$percent%',
+                      style: LearnColors.of(context).meta,
+                    ),
                   ),
                 ],
               ),
-              AyreSlider(
-                title: 'Illustration playback',
-                compact: true,
-                min: 0,
-                max: 1,
-                step: .01,
-                value: controls.percent / 100,
-                playback: _clock.view,
-                format: (v) => '${(v * 100).round()}%',
-                onChanged: _seek,
+              ValueListenableBuilder(
+                valueListenable: _percent,
+                builder: (context, percent, _) => AyreSlider(
+                  title: 'Illustration playback',
+                  compact: true,
+                  min: 0,
+                  max: 1,
+                  step: .01,
+                  value: percent / 100,
+                  playback: _clock.view,
+                  format: (v) => '${(v * 100).round()}%',
+                  onChanged: _seek,
+                ),
               ),
             ],
           ),

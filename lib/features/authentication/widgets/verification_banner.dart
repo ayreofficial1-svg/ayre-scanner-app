@@ -208,7 +208,11 @@ class _VerificationActionsState extends State<_VerificationActions> {
                       ? _resend
                       : null,
                 ),
-                if (!service.sending) ResendStatus(seconds: service.cooldown),
+                if (!service.sending)
+                  ValueListenableBuilder<int>(
+                    valueListenable: service.cooldownListenable,
+                    builder: (_, seconds, _) => ResendStatus(seconds: seconds),
+                  ),
               ],
             ],
           ),
