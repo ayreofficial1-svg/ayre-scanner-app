@@ -133,27 +133,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           AuthMessage(
             glyph: AyreGlyph.check,
             message:
-                'Email sent if an account exists for ${_email.text.trim()}. '
-                'Check your inbox and spam folder for the reset link.',
+                'If an account exists for ${_email.text.trim()}, we’ve sent a reset link. '
+                'Check your inbox and spam folder.',
           ),
         ],
         if (_error != null && emailError == null) ...[
           const SizedBox(height: AppSpace.s13),
           AuthMessage(message: _error!.message),
         ],
-        const SizedBox(height: AppSpace.s21),
-        ValueListenableBuilder(
+        SizedBox(height: _sent || _error != null ? AppSpace.s8 : AppSpace.s21),
+        ValueListenableBuilder<int>(
           valueListenable: _cooldown,
-          builder: (_, seconds, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AyreButton(
-                label: _sent ? 'Resend link' : 'Send reset link',
-                busy: _loading,
-                onPressed: seconds == 0 ? _send : null,
-              ),
-              if (!_loading) ResendStatus(seconds: seconds),
-            ],
+          builder: (_, seconds, _) => ResendStatus.button(
+            label: _sent ? 'Resend link' : 'Send reset link',
+            seconds: seconds,
+            busy: _loading,
+            onPressed: seconds == 0 ? _send : null,
           ),
         ),
         const SizedBox(height: AppSpace.s13),

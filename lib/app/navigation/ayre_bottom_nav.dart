@@ -11,12 +11,14 @@ import 'package:ayre_scanner/shared/theme/app_theme.dart';
 export 'package:ayre_scanner/shared/layout/ayre_nav_metrics.dart'
     show NavDestination, kNavDestinations;
 
+part 'ayre_dock_painter.dart';
+
 /// A stable handle shared by dock and rail destinations.
 Key navDestinationKey(String label) => ValueKey('nav-destination-$label');
 
-/// A floating bar with one lifted icon. All four labels stay visible and
-/// their hit targets stay fixed when the selection moves.
-class AyreBottomNav extends StatelessWidget {
+/// The destinations switch immediately. One timeline moves the crest, traces
+/// the icon and reveals its name without moving the controls or the page.
+class AyreBottomNav extends StatefulWidget {
   const AyreBottomNav({
     super.key,
     required this.selectedIndex,
@@ -31,282 +33,156 @@ class AyreBottomNav extends StatelessWidget {
   final AyreDockLayout? layout;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final safe = MediaQuery.viewPaddingOf(context);
-    final dock = layout ?? AyreNavMetrics.dockLayoutOf(context);
-    final height = AyreNavMetrics.barHeightFor(
-      labelHeight: dock.labelHeight,
-      bottomInset: safe.bottom,
-    );
-
-    // The device gesture area now meets the page, below the floating bar.
-    // Keep this override local to the dock so full-screen routes are unaffected.
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppTheme.overlayStyle(Theme.of(context).brightness)
-          .copyWith(systemNavigationBarColor: t.background),
-      child: SizedBox(
-        height: height,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [t.background.withValues(alpha: 0), t.background],
-              stops: [0, AyreNavMetrics.surfaceTop / height],
-            ),
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(left: safe.left, right: safe.right),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: AyreNavMetrics.dockWidthOf(context),
-                height: AyreNavMetrics.dockItemHeightFor(dock.labelHeight),
-                child: _DockItems(
-                  layout: dock,
-                  selectedIndex: selectedIndex,
-                  onSelected: onSelected,
-                  onReselected: onReselected,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  State<AyreBottomNav> createState() => _AyreBottomNavState();
 }
 
-class _DockItems extends StatefulWidget {
-  const _DockItems({
-    required this.layout,
-    required this.selectedIndex,
-    required this.onSelected,
-    required this.onReselected,
-  });
-
-  final AyreDockLayout layout;
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
-  final ValueChanged<int>? onReselected;
-
-  @override
-  State<_DockItems> createState() => _DockItemsState();
-}
-
-/// Only the incoming and outgoing destinations need to move. The painter
-/// and each glyph listen to the same values, even when a tap interrupts one.
-class _DockItemsState extends State<_DockItems> with TickerProviderStateMixin {
-  late final _lifts = List.generate(
-    kNavDestinations.length,
-    (i) => AnimationController(
-      vsync: this,
-      value: i == widget.selectedIndex ? 1 : 0,
-      duration: AppMotion.navMarker,
-    ),
+class _AyreBottomNavState extends State<AyreBottomNav>
+    with SingleTickerProviderStateMixin {
+  late final _timeline = AnimationController(
+    vsync: this,
+    duration: AppMotion.dockSelection,
+    value: 1,
   );
-  late final _repaint = Listenable.merge(_lifts);
-  bool _motion = false;
+  late _DockFrame _start = _DockFrame.rest(widget.selectedIndex);
+  // Retain the painted outline across rebuilds that don't require a repaint.
+  final _wave = Path();
+
+  bool get _animate =>
+      !MediaQuery.disableAnimationsOf(context) &&
+      TickerMode.valuesOf(context).enabled;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _motion =
-        !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
-    if (!_motion) _settle();
-  }
-
-  void _settle() {
-    for (var i = 0; i < _lifts.length; i++) {
-      _lifts[i].value = i == widget.selectedIndex ? 1 : 0;
-    }
+    if (!_animate) _timeline.value = 1;
   }
 
   @override
-  void didUpdateWidget(_DockItems oldWidget) {
+  void didUpdateWidget(AyreBottomNav oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedIndex == widget.selectedIndex) return;
-    if (!_motion) {
-      _settle();
+    if (!_animate) {
+      _timeline.value = 1;
       return;
     }
-    _lifts[oldWidget.selectedIndex].animateTo(0, curve: AppMotion.ease);
-    _lifts[widget.selectedIndex].animateTo(1, curve: AppMotion.ease);
+    // Interrupt a running transition at its actual painted pose.
+    _start = _start.at(oldWidget.selectedIndex, _timeline.value);
+    _timeline.forward(from: 0);
   }
 
   @override
   void dispose() {
-    for (final lift in _lifts) {
-      lift.dispose();
-    }
+    _timeline.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final layout = widget.layout;
-    return FocusTraversalGroup(
-      policy: ReadingOrderTraversalPolicy(),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _DockPainter(
-                  tokens: context.tokens,
-                  widths: layout.widths,
-                  rtl: Directionality.of(context) == TextDirection.rtl,
-                  highContrast: MediaQuery.highContrastOf(context),
-                  lifts: _lifts,
-                  repaint: _repaint,
-                ),
-              ),
-            ),
+    final t = context.tokens;
+    final safe = MediaQuery.viewPaddingOf(context);
+    final dock = widget.layout ?? AyreNavMetrics.dockLayoutOf(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyle(Theme.of(context).brightness).copyWith(
+        systemNavigationBarColor: t.mast.fill,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: RepaintBoundary(
+        // The shell scrolls beneath the dock. Only the wave covers the page.
+        child: CustomPaint(
+          painter: _DockPainter(
+            wave: _wave,
+            timeline: _timeline,
+            start: _start,
+            selected: widget.selectedIndex,
+            dock: dock,
+            safe: safe,
+            rtl: Directionality.of(context) == TextDirection.rtl,
+            highContrast: MediaQuery.highContrastOf(context),
+            surface: t.mast.fill,
+            ink: t.mast.ink,
+            dash: t.highlight,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AyreNavMetrics.horizontalPadding,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < kNavDestinations.length; i++)
-                  SizedBox(
-                    width: layout.widths[i],
-                    child: _NavItem(
-                      key: navDestinationKey(kNavDestinations[i].label),
-                      index: i,
-                      destination: kNavDestinations[i],
-                      selected: i == widget.selectedIndex,
-                      onTap: () => _handleTap(
-                        context,
-                        i,
-                        widget.selectedIndex,
-                        widget.onSelected,
-                        widget.onReselected,
-                      ),
-                      labelHeight: layout.labelHeight,
-                      lift: _lifts[i],
-                    ),
-                  ),
-              ],
-            ),
+          child: Padding(
+            padding: safe.copyWith(top: 0),
+            child: Center(heightFactor: 1, child: _targets(context, dock)),
           ),
-        ],
+        ),
       ),
     );
   }
-}
 
-/// A single continuous edge curves below the lifted icon. Paint the recess
-/// over the actual slot centre, including any space borrowed by longer labels.
-class _DockPainter extends CustomPainter {
-  const _DockPainter({
-    required this.tokens,
-    required this.widths,
-    required this.rtl,
-    required this.highContrast,
-    required this.lifts,
-    required super.repaint,
-  });
-
-  final AppThemeTokens tokens;
-  final List<double> widths;
-  final bool rtl;
-  final bool highContrast;
-  final List<Animation<double>> lifts;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const top = AyreNavMetrics.surfaceTop;
-    const pad = AyreNavMetrics.horizontalPadding;
-    const depth = AyreNavMetrics.activeCenter + AyreNavMetrics.wellRadius - top;
-    final w = size.width;
-    final h = size.height;
-    if (w <= 2 * pad) return;
-    final corner = math.min(AppRadius.card, math.min(w / 2, (h - top) / 2));
-    final first = rtl ? widths.length - 1 : 0;
-    final last = rtl ? 0 : widths.length - 1;
-    // At either end the shoulder shares space with the outer corner.
-    final left = corner + (pad - corner) * lifts[first].value;
-    final right = corner + (pad - corner) * lifts[last].value;
-    final path = Path()
-      ..moveTo(0, top + left)
-      ..arcToPoint(Offset(left, top), radius: Radius.circular(left));
-    var start = pad;
-    for (var j = 0; j < widths.length; j++) {
-      final i = rtl ? widths.length - 1 - j : j;
-      final width = widths[i];
-      final x = start + width / 2;
-      start += width;
-      final d = depth * lifts[i].value;
-      if (d <= 0) continue;
-      const shoulder = 34.0;
-      final half = math.min(shoulder, width / 2);
-      final startGap = math.min(half, x - left);
-      final endGap = math.min(half, w - right - x);
-      // In tight slots keep the sides steep enough to clear the circle.
-      // The outermost control point (.8) must stay inside its own shoulder.
-      final a = math.min(shoulder, startGap / .8);
-      final b = math.min(shoulder, endGap / .8);
-      path
-        ..lineTo(x - startGap, top)
-        ..cubicTo(
-          x - .72 * a,
-          top,
-          x - .8 * a,
-          top + .34 * d,
-          x - .62 * a,
-          top + .65 * d,
-        )
-        ..cubicTo(x - .48 * a, top + .9 * d, x - .25 * a, top + d, x, top + d)
-        ..cubicTo(
-          x + .25 * b,
-          top + d,
-          x + .48 * b,
-          top + .9 * d,
-          x + .62 * b,
-          top + .65 * d,
-        )
-        ..cubicTo(x + .8 * b, top + .34 * d, x + .72 * b, top, x + endGap, top);
-    }
-    final bottom = Radius.circular(corner);
-    path
-      ..lineTo(w - right, top)
-      ..arcToPoint(Offset(w, top + right), radius: Radius.circular(right))
-      ..lineTo(w, h - corner)
-      ..arcToPoint(Offset(w - corner, h), radius: bottom)
-      ..lineTo(corner, h)
-      ..arcToPoint(Offset(0, h - corner), radius: bottom)
-      ..close();
-    if (!tokens.isDark && !highContrast) {
-      canvas.drawShadow(
-        path,
-        tokens.shadowColor.withValues(alpha: .20),
-        5,
-        false,
-      );
-    }
-    canvas.drawPath(path, Paint()..color = tokens.navBg);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..color = highContrast ? tokens.foregroundMuted : tokens.navHairline
-        ..strokeWidth = highContrast ? 1.5 : 1,
+  Widget _targets(BuildContext context, AyreDockLayout dock) {
+    final index = widget.selectedIndex;
+    return SizedBox(
+      width: dock.width,
+      height: AyreNavMetrics.barHeightFor(layout: dock),
+      child: FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < kNavDestinations.length; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top:
+                        (i == index ? 12 : AyreNavMetrics.crestHeight) *
+                        dock.scale,
+                  ),
+                  child: _NavItem(
+                    key: navDestinationKey(kNavDestinations[i].label),
+                    index: i,
+                    destination: kNavDestinations[i],
+                    selected: i == index,
+                    dockLabel: _dockLabel(context, dock, i),
+                    onTap: () => _handleTap(
+                      context,
+                      i,
+                      index,
+                      widget.onSelected,
+                      widget.onReselected,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
-  @override
-  bool shouldRepaint(_DockPainter old) =>
-      old.widths != widths ||
-      old.tokens != tokens ||
-      old.lifts != lifts ||
-      old.rtl != rtl ||
-      old.highContrast != highContrast;
+  Widget? _dockLabel(BuildContext context, AyreDockLayout dock, int index) {
+    final selected = index == widget.selectedIndex;
+    final from = _start.tabs[index].label;
+    if (!selected && from == 0) return null;
+
+    return Positioned(
+      left: AyreNavMetrics.labelPadding,
+      right: AyreNavMetrics.labelPadding,
+      bottom: AyreNavMetrics.dockLabelBottom,
+      height: dock.labelHeight,
+      child: AnimatedBuilder(
+        animation: _timeline,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            kNavDestinations[index].label,
+            style: AyreNavMetrics.dockLabelStyleOf(context),
+            maxLines: 1,
+          ),
+        ),
+        builder: (_, child) {
+          final ms = _timeline.value * AppMotion.dockSelection.inMilliseconds;
+          final amount = _DockMotion.label(ms, from, selected);
+          if (amount == 0) return const SizedBox.shrink();
+          return Transform.translate(
+            offset: Offset(0, 4 * (1 - amount)),
+            child: Opacity(opacity: amount, child: child),
+          );
+        },
+      ),
+    );
+  }
 }
 
 void _handleTap(
@@ -324,10 +200,7 @@ void _handleTap(
   onSelected(index);
 }
 
-/// Large-window (at/above the two-column pivot) counterpart to
-/// [AyreBottomNav]: the same items, colours, states and semantics, stacked
-/// vertically in a scrollable column on a card surface with a hairline
-/// divider and a small vertical saffron marker.
+/// Labelled, scrollable counterpart for large windows.
 class AyreNavRail extends StatelessWidget {
   const AyreNavRail({
     super.key,
@@ -455,18 +328,19 @@ class _NavItem extends StatefulWidget {
     required this.destination,
     required this.selected,
     required this.onTap,
-    required this.labelHeight,
-    this.lift,
+    this.dockLabel,
+    this.labelHeight,
   });
 
   final int index;
   final NavDestination destination;
   final bool selected;
   final VoidCallback onTap;
-  final double labelHeight;
 
-  /// Only the bottom bar lifts its active icon. A rail item stays centred.
-  final Animation<double>? lift;
+  final Widget? dockLabel;
+
+  /// The large-window rail reserves a permanent caption under every icon.
+  final double? labelHeight;
 
   @override
   State<_NavItem> createState() => _NavItemState();
@@ -490,26 +364,7 @@ class _NavItemState extends State<_NavItem> {
         MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.valuesOf(context).enabled;
     final label = widget.destination.label;
-    final lift = widget.lift;
-    final rail = lift == null;
-    final pressScale = rail ? 0.93 : 0.95;
-    final icon = AnimatedScale(
-      scale: reduceMotion
-          ? 1
-          : (_pressed ? pressScale : (selected ? 1.045 : 1)),
-      duration: reduceMotion
-          ? Duration.zero
-          : (_pressed ? AppMotion.pressIn : AppMotion.controlChange),
-      curve: AppMotion.ease,
-      child: AyreIcon(
-        widget.destination.glyph,
-        size: rail ? AyreNavMetrics.glyphSize : AyreNavMetrics.dockGlyphSize,
-        strokeWidth: selected ? (rail ? 2.5 : 2.1) : AyreIcon.navStroke,
-        color: selected && !rail ? t.mast.ink : color,
-      ),
-    );
-
-    // The entire target remains interactive even as its icon rises.
+    final rail = widget.labelHeight != null;
     final feedback = TweenAnimationBuilder<double>(
       tween: Tween<double>(end: _pressed ? 1 : (_hovered ? 0.6 : 0)),
       duration: reduceMotion
@@ -518,37 +373,61 @@ class _NavItemState extends State<_NavItem> {
       curve: AppMotion.ease,
       builder: (_, strength, _) => DecoratedBox(
         decoration: BoxDecoration(
-          color: t.accentInk.withValues(alpha: 0.10 * strength),
+          color: (rail ? t.accentInk : t.mast.ink).withValues(
+            alpha: 0.10 * strength,
+          ),
+          shape: rail ? BoxShape.rectangle : BoxShape.circle,
           borderRadius: rail
               ? BorderRadius.circular(AyreNavMetrics.slotRadius)
-              : AppShape.field,
-          border: _focused ? Border.all(color: t.focusRing, width: 2) : null,
-        ),
-      ),
-    );
-
-    final caption = SizedBox(
-      height: widget.labelHeight,
-      width: double.infinity,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: rail
-              ? AyreNavMetrics.labelPadding
-              : AyreNavMetrics.dockLabelPadding,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Text(
-            label,
-            style: AyreNavMetrics.labelStyleOf(context, color: color),
-            textAlign: TextAlign.center,
-          ),
+              : null,
+          border: _focused
+              ? Border.all(color: rail ? t.focusRing : t.mast.ink, width: 2)
+              : null,
         ),
       ),
     );
 
     final Widget content;
-    if (rail) {
+    if (!rail) {
+      content = Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(padding: const EdgeInsets.all(3), child: feedback),
+          ?widget.dockLabel,
+        ],
+      );
+    } else {
+      final icon = AnimatedScale(
+        scale: reduceMotion ? 1 : (_pressed ? 0.93 : (selected ? 1.045 : 1)),
+        duration: reduceMotion
+            ? Duration.zero
+            : (_pressed ? AppMotion.pressIn : AppMotion.controlChange),
+        curve: AppMotion.ease,
+        child: AyreIcon(
+          widget.destination.glyph,
+          size: AyreNavMetrics.glyphSize,
+          strokeWidth: selected ? 2.5 : AyreIcon.navStroke,
+          color: color,
+        ),
+      );
+
+      final caption = SizedBox(
+        height: widget.labelHeight,
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AyreNavMetrics.labelPadding,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Text(
+              label,
+              style: AyreNavMetrics.labelStyleOf(context, color: color),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
       content = Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -597,57 +476,6 @@ class _NavItemState extends State<_NavItem> {
           ],
         ),
       );
-    } else {
-      final highContrast = MediaQuery.highContrastOf(context);
-      content = Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            left: 2,
-            right: 2,
-            top: selected ? 0 : AyreNavMetrics.surfaceTop,
-            bottom: 3,
-            child: feedback,
-          ),
-          Positioned(
-            top: AyreNavMetrics.activeCenter - AyreNavMetrics.activeRadius,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: AnimatedBuilder(
-                animation: lift,
-                child: SizedBox.square(
-                  dimension: 2 * AyreNavMetrics.activeRadius,
-                  child: CustomPaint(
-                    painter: selected
-                        ? _ActiveCircle(t, highContrast: highContrast)
-                        : null,
-                    child: Center(child: icon),
-                  ),
-                ),
-                builder: (_, child) {
-                  const distance =
-                      AyreNavMetrics.restingCenter -
-                      AyreNavMetrics.activeCenter;
-                  return Transform.translate(
-                    offset: Offset(0, distance * (1 - lift.value)),
-                    child: Transform.scale(
-                      scale: selected ? .82 + .18 * lift.value : 1,
-                      child: child,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          Positioned(
-            top: AyreNavMetrics.labelTop,
-            left: 0,
-            right: 0,
-            child: caption,
-          ),
-        ],
-      );
     }
 
     return Semantics(
@@ -686,46 +514,4 @@ class _NavItemState extends State<_NavItem> {
       ),
     );
   }
-}
-
-/// The Forest circle and saffron arc move with the icon. The arc sits inside
-/// the lower rim, away from both the glyph and its text.
-class _ActiveCircle extends CustomPainter {
-  const _ActiveCircle(this.tokens, {required this.highContrast});
-
-  final AppThemeTokens tokens;
-  final bool highContrast;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    if (radius <= 4) return;
-    canvas.drawCircle(center, radius, Paint()..color = tokens.mast.fill);
-    if (tokens.isDark || highContrast) {
-      canvas.drawCircle(
-        center,
-        radius - .75,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = highContrast ? 1.5 : 1
-          ..color = highContrast ? tokens.focusRing : tokens.sectionInk,
-      );
-    }
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius - 3.5),
-      math.pi / 3,
-      math.pi / 3,
-      false,
-      Paint()
-        ..color = tokens.notch
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ActiveCircle old) =>
-      tokens != old.tokens || highContrast != old.highContrast;
 }

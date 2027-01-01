@@ -30,6 +30,10 @@ String recommendationPrice(num value, {int minimumDecimals = 0}) {
 
 typedef RecommendationPrices = ({num entry, num target, num stop});
 
+/// Round only the displayed levels. The risk panel uses the original quotes.
+String recommendationLevelPrice(num value) =>
+    value < 0.5 ? '<₹1' : '₹${formatPrice(value, decimals: 0)}';
+
 /// The live pick and the fictional Home example share these three rows.
 class RecommendationLevels extends StatelessWidget {
   const RecommendationLevels({super.key, required this.signal});
@@ -56,23 +60,19 @@ class RecommendationLevels extends StatelessWidget {
     final entry = quote(signal.entryRange, signal.entry);
     final target = quote(signal.exitRange, signal.exitPrice);
     final stop = quote(null, signal.stop);
-    final hasPaise = [entry, target, stop].nonNulls.any(
-      (q) => q.low % 1 != 0 || q.high % 1 != 0,
-    );
-    String price(num n) =>
-        recommendationPrice(n, minimumDecimals: hasPaise ? 2 : 0);
     ({String label, AyreGlyph icon, String value, bool isRange}) levelData(
       String label,
       AyreGlyph icon,
       SignalPriceRange? q,
     ) {
-      final low = q == null ? 'Unavailable' : price(q.low);
-      final high = q == null || q.low == q.high ? null : price(q.high);
+      final low = q == null ? 'Unavailable' : recommendationLevelPrice(q.low);
+      final high = q == null ? null : recommendationLevelPrice(q.high);
+      final isRange = high != null && high != low;
       return (
         label: label,
         icon: icon,
-        value: high == null ? low : '$low – $high',
-        isRange: high != null,
+        value: isRange ? '$low – $high' : low,
+        isRange: isRange,
       );
     }
 
@@ -115,12 +115,12 @@ class RecommendationLevels extends StatelessWidget {
               singleLineTextWidth(context, row.value, style),
           ];
 
-          // Keep a common size for the three values. Allow only one small
-          // adjustment before reflow, so Large still enlarges the numbers.
+          // Keep all three prices at the requested size when text is enlarged.
+          final enlarged = MediaQuery.textScalerOf(context).scale(14) >= 14.75;
           var valueStyle = priceStyle;
           var prices = measurePrices(valueStyle);
           bool fits(int i) => labels[i] + prices[i] <= room;
-          if (rows.asMap().keys.any((i) => !fits(i))) {
+          if (!enlarged && rows.asMap().keys.any((i) => !fits(i))) {
             valueStyle = priceStyle.copyWith(fontSize: priceSize - 1);
             prices = measurePrices(valueStyle);
           }
@@ -133,12 +133,21 @@ class RecommendationLevels extends StatelessWidget {
 
           Widget level(int i) {
             final (:icon, :label, :value, :isRange) = rows[i];
-            final stacked = !fits(i) || (stackRanges && isRange);
-            // Break only between endpoints, never at a comma or decimal.
-            final splitRange = isRange && prices[i] > contentWidth;
-            final display = splitRange
-                ? value.replaceFirst(' – ', '\nto ')
-                : value;
+            var display = value;
+            var amountWidth = prices[i];
+            var stacked = !fits(i) || (stackRanges && isRange);
+            if (isRange && (amountWidth > contentWidth || (enlarged && stacked))) {
+              // Keep each endpoint whole. Use two lines beside the label
+              // before moving the label above the range.
+              final split = value.replaceFirst(' – ', '\nto ');
+              final splitWidth = measureText(context, split, valueStyle).width;
+              final beside = labels[i] + splitWidth <= room;
+              if (beside || amountWidth > contentWidth) {
+                display = split;
+                amountWidth = splitWidth;
+                stacked = !beside;
+              }
+            }
             final highlighted = icon == AyreGlyph.target;
             final ink = highlighted ? t.mast.ink : t.textPrimary;
             final heading = Row(
@@ -163,9 +172,7 @@ class RecommendationLevels extends StatelessWidget {
             );
             // At extreme system sizes a single endpoint can exceed even
             // the entire card. Keep its digits together and reachable.
-            final needsScroll = splitRange
-                ? measureText(context, display, valueStyle).width > contentWidth
-                : prices[i] > contentWidth;
+            final needsScroll = amountWidth > contentWidth;
             return Semantics(
               label: '$label, ${value.replaceFirst(' – ', ' to ')}',
               excludeSemantics: true,

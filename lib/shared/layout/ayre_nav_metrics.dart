@@ -21,7 +21,7 @@ const kNavDestinations = [
   NavDestination(label: 'Profile', glyph: AyreGlyph.profile),
 ];
 
-typedef AyreDockLayout = ({List<double> widths, double labelHeight});
+typedef AyreDockLayout = ({double width, double scale, double labelHeight});
 typedef AyreRailLayout = ({double width, double labelHeight});
 
 /// Single source of truth for the bottom dock and the navigation rail
@@ -29,19 +29,26 @@ typedef AyreRailLayout = ({double width, double labelHeight});
 /// The nav itself, scrolling tabs and pushed detail screens all read their
 /// clearance from here so the numbers cannot drift.
 abstract final class AyreNavMetrics {
-  // The circle rises above the floating surface. Both states use the same
-  // caption baseline, and all four targets extend through the lifted area.
-  static const double dockInset = AppSpace.sm;
-  static const double horizontalPadding = AppSpace.sm;
-  static const double surfaceTop = 14;
-  static const double restingCenter = 32;
-  static const double activeCenter = 21;
-  static const double activeRadius = 20;
-  static const double wellRadius = activeRadius + 5;
-  static const double labelTop = activeCenter + wellRadius + AppSpace.xxs;
-  static const double labelBottom = 10;
-  static const double dockGlyphSize = 22;
-  static const double dockLabelPadding = AppSpace.xxs;
+  // The design spans 630 units. Only the controls scale, never the safe area.
+  static const double dockHeight = 142;
+  static const double crestHeight = 50;
+
+  // The icon artwork scales with the phone. The caption uses logical pixels.
+  static const double dockLabelBottom = 6;
+  static const double _dockLabelLine = 16;
+  static const double _dockLabelSize = 13;
+
+  static TextStyle dockLabelStyleOf(BuildContext context) => AppTypo.ui(
+    fontSize: _dockLabelSize,
+    fontWeight: FontWeight.w700,
+    height: _dockLabelLine / _dockLabelSize,
+    letterSpacing: .05,
+    color: context.tokens.mast.ink,
+  );
+
+  // Add 14dp at default size, plus any extra height needed for larger type.
+  static double dockLabelSpace(AyreDockLayout layout) =>
+      14 + (layout.labelHeight - _dockLabelLine);
 
   /// The vertical rail keeps its compact icon plate.
   static const double slotWidth = 55;
@@ -72,14 +79,9 @@ abstract final class AyreNavMetrics {
   static bool usesRail(double viewportWidth) =>
       viewportWidth >= AppBreakpoints.twoColumn;
 
-  /// Take safe areas outside the floating surface. Sacrifice the outside
-  /// margin first on narrow windows to keep four full-size touch targets.
-  static double dockWidthFor(double safeWidth) {
-    final minimum =
-        kNavDestinations.length * AppSpace.minTarget + 2 * horizontalPadding;
-    final inset = ((safeWidth - minimum) / 2).clamp(0.0, dockInset);
-    return math.min(maxWidth, math.max(0.0, safeWidth - 2 * inset));
-  }
+  // Use the full surface. On wide phones only the row of targets is capped.
+  static double dockWidthFor(double safeWidth) =>
+      math.min(maxWidth, math.max(0.0, safeWidth));
 
   static double dockWidthOf(BuildContext context) => dockWidthFor(
     MediaQuery.sizeOf(context).width -
@@ -114,32 +116,33 @@ abstract final class AyreNavMetrics {
         .reduce(math.max);
   }
 
-  /// Give longer names spare room from shorter siblings before wrapping.
-  static List<double> dockWidthsOf(BuildContext context) {
-    final total = math.max(0.0, dockWidthOf(context) - 2 * horizontalPadding);
-    final n = kNavDestinations.length;
-    final equal = total / n;
-    final widths = List<double>.filled(n, equal);
-    if (equal <= AppSpace.minTarget) return widths;
-    final style = labelStyleOf(context);
-    final needed = [
-      for (final item in kNavDestinations)
-        math.max(
-          AppSpace.minTarget,
-          singleLineTextWidth(context, item.label, style) +
-              2 * dockLabelPadding,
-        ),
-    ];
-    for (var i = 0; i < n; i++) {
-      for (var j = 0; j < n && widths[i] < needed[i]; j++) {
-        final spare = widths[j] - needed[j];
-        if (spare <= 0) continue;
-        final transfer = math.min(spare, needed[i] - widths[i]);
-        widths[i] += transfer;
-        widths[j] -= transfer;
-      }
+  static AyreDockLayout dockLayoutOf(BuildContext context) {
+    final width = dockWidthOf(context);
+    // Keep the flat row at least 48dp tall and cap the icons on wide phones.
+    final scale = (width / 630).clamp(
+      AppSpace.minTarget / (dockHeight - crestHeight),
+      .64,
+    );
+    // Fit all names to one line at a common size. At large text scales the
+    // widest name determines the fit, so switching tabs never resizes the bar.
+    final slot = math.max(
+      0.0,
+      width / kNavDestinations.length - 2 * labelPadding,
+    );
+    final style = dockLabelStyleOf(context);
+    var widest = 0.0;
+    var tallest = 0.0;
+    for (final entry in kNavDestinations) {
+      final size = measureText(context, entry.label, style, maxLines: 1);
+      widest = math.max(widest, size.width);
+      tallest = math.max(tallest, size.height);
     }
-    return widths;
+    final fit = widest > slot ? slot / widest : 1.0;
+    return (
+      width: width,
+      scale: scale,
+      labelHeight: math.max(_dockLabelLine, tallest * fit),
+    );
   }
 
   static AyreRailLayout railLayoutOf(BuildContext context) {
@@ -147,36 +150,10 @@ abstract final class AyreNavMetrics {
     return (width: width, labelHeight: labelHeightFor(context, width));
   }
 
-  /// Measure each label with the very same width used for its hit target.
-  static AyreDockLayout dockLayoutOf(BuildContext context) {
-    final widths = dockWidthsOf(context);
-    final style = labelStyleOf(context);
-    final labelHeight = [
-      for (var i = 0; i < widths.length; i++)
-        measureText(
-          context,
-          kNavDestinations[i].label,
-          style,
-          maxWidth: math.max(0.0, widths[i] - 2 * dockLabelPadding),
-        ).height.ceilToDouble(),
-    ].reduce(math.max);
-    return (widths: widths, labelHeight: labelHeight);
-  }
-
-  static double dockLabelHeightOf(BuildContext context) =>
-      dockLayoutOf(context).labelHeight;
-
-  static double dockItemHeightFor(double labelHeight) =>
-      labelTop + labelHeight + labelBottom;
-
-  /// Keep a gap below the floating bar, even without a home indicator.
-  static double bottomPaddingFor(double bottomInset) =>
-      math.max(10.0, bottomInset + AppSpace.xxs);
-
   static double barHeightFor({
-    required double labelHeight,
+    required AyreDockLayout layout,
     double bottomInset = 0,
-  }) => dockItemHeightFor(labelHeight) + bottomPaddingFor(bottomInset);
+  }) => dockHeight * layout.scale + dockLabelSpace(layout) + bottomInset;
 
   /// Space a scrolling body must leave at its end so the last row clears the
   /// dock. `0` with the rail.
@@ -188,7 +165,7 @@ abstract final class AyreNavMetrics {
     if (usesRail(MediaQuery.sizeOf(context).width)) return 0;
     return barHeightFor(
       bottomInset: bottomInset ?? MediaQuery.viewPaddingOf(context).bottom,
-      labelHeight: dockLabelHeightOf(context),
+      layout: dockLayoutOf(context),
     );
   }
 }

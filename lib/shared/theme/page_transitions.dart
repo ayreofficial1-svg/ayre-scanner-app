@@ -47,10 +47,7 @@ Route<T> terminalRoute<T>({
   bool fullscreenDialog = false,
   Duration? transitionDuration,
 }) {
-  // Inside a tab navigator (A3) the page ends above the floating dock;
-  // anywhere else `AyreDockClearance` does nothing.
-  Widget wrapped(BuildContext context) =>
-      AyreDockClearance(child: builder(context));
+  Widget wrapped(BuildContext context) => AyreTabPage(child: builder(context));
   return switch (defaultTargetPlatform) {
     TargetPlatform.iOS || TargetPlatform.macOS => _AyreCupertinoRoute<T>(
       builder: wrapped,

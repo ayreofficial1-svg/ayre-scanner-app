@@ -141,6 +141,18 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     return RecommendationStatus.current;
   }
 
+  // Keep the last successful check with the pick, including a pick opened
+  // directly from an alert. A disk preview is still waiting for its request.
+  Widget? _savedNotice(int index) => _status == RecommendationStatus.saved
+      ? SavedCopyNotice(
+          // Every saved pick has a Retry action, but they share one request.
+          announce: index == 0,
+          checking: _retrying,
+          checkedAt: _result?.checkedAt,
+          onRetry: _load,
+        )
+      : null;
+
   final _anchors = <int, GlobalKey>{};
   GlobalKey _anchor(int index) => _anchors.putIfAbsent(index, () => GlobalKey());
   int _focusRequest = 0;
@@ -460,6 +472,7 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
               signals[index],
               index,
               status: _status,
+              savedNotice: _savedNotice(index),
               animate: _animateFirstList,
             ),
           )),
@@ -555,22 +568,6 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
     // The backend returns every published signal in one neutral order, so
     // Flutter shows them all the same way and doesn't re-rank anything.
     return [
-      AppMotion.resize(
-        context,
-        alignment: Alignment.topCenter,
-        duration: AppMotion.expand,
-        curve: AppMotion.easeInOut,
-        child: _status == RecommendationStatus.saved
-            ? Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                child: SavedCopyNotice(
-                  checking: _retrying,
-                  checkedAt: result.checkedAt,
-                  onRetry: _load,
-                ),
-              )
-            : const SizedBox.shrink(),
-      ),
       if (widget.onlySignalKey == null) const FirstUseTip.home(),
       if (widget.sliverWrap == null)
         _SignalList(
@@ -579,6 +576,7 @@ class _SignalsSectionState extends State<SignalsSection> with WidgetsBindingObse
           columns: columns,
           signals: signals,
           status: _status,
+          savedNotice: _savedNotice,
           animate: _animateFirstList,
         ),
     ];

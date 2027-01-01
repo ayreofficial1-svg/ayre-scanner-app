@@ -177,6 +177,10 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
+        if (_error != null && emailError == null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AuthMessage(message: _error!.message),
+        ],
         Align(
           alignment: Alignment.centerRight,
           child: AuthTextLink(
@@ -186,12 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 : () => _open(ForgotPasswordScreen(initialEmail: _email.text)),
           ),
         ),
-        if (_error != null && emailError == null) ...[
-          const SizedBox(height: AppSpace.xs),
-          AuthMessage(message: _error!.message),
-          const SizedBox(height: AppSpace.s13),
-        ] else
-          const SizedBox(height: AppSpace.s8),
+        const SizedBox(height: AppSpace.s8),
         AyreButton(
           label: 'Sign in',
           busy: _loading,

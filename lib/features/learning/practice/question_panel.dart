@@ -69,6 +69,49 @@ class _QuestionPanelState extends State<QuestionPanel> {
         : right
         ? 'Correct'
         : 'Correct answer';
+    Widget answerTile(int option, {required bool correct}) {
+      final answer = plainLessonText(q.options[option]);
+      final ink = correct ? c.forest : c.ink;
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: correct ? c.sage : c.raised,
+          borderRadius: AppShape.field,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            Row(
+              children: [
+                AyreFeedbackIcon(
+                  animate: _answeredHere && correct,
+                  child: AyreIcon(
+                    correct ? AyreGlyph.check : AyreGlyph.close,
+                    color: ink,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    correct
+                        ? '$outcome · ${String.fromCharCode(65 + option)}'
+                        : 'Your answer · Incorrect',
+                    style: c.meta.copyWith(color: ink, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            AyreText(
+              answer,
+              style: c.label.copyWith(color: ink, fontSize: answer.length < 9 ? 22 : 16),
+            ),
+          ],
+        ),
+      );
+    }
+
     return LearnCanvas(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,49 +166,33 @@ class _QuestionPanelState extends State<QuestionPanel> {
                 spacing: 6,
                 children: [
                   if (choice != null && !right)
-                    AyreText(
-                      'Your answer · ${plainLessonText(q.options[choice])}',
-                      style: c.reading,
-                    ),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpace.s13),
-                    decoration: BoxDecoration(
-                      color: c.sage,
-                      borderRadius: AppShape.field,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppSpace.xs,
-                      children: [
-                        Row(
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        final sideBySide =
+                            bounds.maxWidth >= MediaQuery.textScalerOf(context).scale(16) * 19 &&
+                            q.options[choice].length < 16 && q.options[q.answer].length < 16;
+                        final chosen = answerTile(choice, correct: false);
+                        final solution = answerTile(q.answer, correct: true);
+                        if (!sideBySide) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [chosen, solution],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AyreFeedbackIcon(
-                              animate: _answeredHere,
-                              child: AyreIcon(
-                                right ? AyreGlyph.check : AyreGlyph.insights,
-                                color: c.forest,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpace.s8),
-                            Expanded(
-                              child: Text(
-                                '$outcome · Option ${String.fromCharCode(65 + q.answer)}',
-                                style: c.kicker,
-                              ),
-                            ),
+                            Expanded(child: chosen),
+                            const SizedBox(width: 8),
+                            Expanded(child: solution),
                           ],
-                        ),
-                        AyreText(
-                          plainLessonText(q.options[q.answer]),
-                          style: c.label.copyWith(
-                            color: c.forest,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                        );
+                      },
+                    )
+                  else
+                    answerTile(q.answer, correct: true),
+                  const SizedBox(height: 4),
                   AyreText(plainLessonText(q.explanation), style: c.reading),
                 ],
               ),

@@ -132,43 +132,26 @@ class PlanPriceRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    if (choices) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, child) in children.indexed) ...[
-            if (index > 0)
-              SizedBox(height: compact ? AppSpace.s8 : AppSpace.sm),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: compact ? 60 : RecommendationStyle.rowHeight,
-              ),
-              child: child,
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, child) in children.indexed) ...[
+          if (index > 0) const HairlineDivider(),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact ? 60 : RecommendationStyle.rowHeight,
             ),
-          ],
+            child: child,
+          ),
         ],
-      );
+      ],
+    );
+    if (choices) {
+      return AyreCard(padding: EdgeInsets.zero, child: rows);
     }
     return ClipRRect(
       borderRadius: RecommendationStyle.rowsRadius,
-      child: ColoredBox(
-        color: t.accentSoft,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, child) in children.indexed) ...[
-              if (index > 0)
-                Divider(height: 1, thickness: 1, color: t.hairline),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: compact ? 60 : RecommendationStyle.rowHeight,
-                ),
-                child: child,
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: ColoredBox(color: t.accentSoft, child: rows),
     );
   }
 }
@@ -230,15 +213,13 @@ class PlanChoiceRow extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: checked ? t.accentSoft : t.surface,
-          borderRadius: AppShape.card,
-          border: Border.all(
-            color: checked ? t.accent : t.hairline,
-            width: checked ? 2 : 1,
-          ),
+          border: checked
+              ? BorderDirectional(start: BorderSide(color: t.accent, width: 3))
+              : null,
         ),
         child: PressableScale(
           onTap: onTap,
-          borderRadius: AppRadius.control,
+          borderRadius: 0,
           focusColor: t.accentInk,
           insetFocusRing: true,
           scale: 1,
@@ -257,7 +238,10 @@ class PlanChoiceRow extends StatelessWidget {
     final labelStyle = style.rowLabel.copyWith(
       color: enabled || chosen ? ink : muted,
     );
-    final priceStyle = style.rowPrice.copyWith(color: ink);
+    final priceStyle = style.rowPrice.copyWith(color: ink, fontSize: 20);
+    final detailStyle = AppTypo.hint(t, color: muted);
+    final savingStyle = AppTypo.fieldLabel(t, color: t.positiveText);
+    final gap = SizedBox(height: compact ? 2 : AppSpace.xxs);
 
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -291,51 +275,53 @@ class PlanChoiceRow extends StatelessWidget {
               children: [
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final label = AyreText(title, style: labelStyle);
-                    final value = price;
-                    if (value == null) return label;
-                    final amount = AyreText(
-                      value,
-                      style: priceStyle,
-                      textAlign: TextAlign.end,
+                    final name = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AyreText(title, style: labelStyle),
+                        if (detail case final text?) ...[
+                          gap,
+                          AyreText(text, style: detailStyle),
+                        ],
+                      ],
                     );
-                    final needed =
-                        singleLineTextWidth(context, title, labelStyle) +
-                        AppSpace.s8 +
-                        singleLineTextWidth(context, value, priceStyle);
-                    if (needed <= constraints.maxWidth) {
+                    final value = price;
+                    if (value == null) return name;
+
+                    final charge = Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AyreText(value, style: priceStyle, textAlign: TextAlign.end),
+                        if (saving case final benefit?) ...[
+                          gap,
+                          AyreText(benefit, style: savingStyle, textAlign: TextAlign.end),
+                        ],
+                      ],
+                    );
+                    // Keep a price with its savings, including at large text sizes.
+                    final nameWidth = singleLineTextWidth(context, title, labelStyle);
+                    final detailWidth = singleLineTextWidth(context, detail ?? '', detailStyle);
+                    final priceWidth = singleLineTextWidth(context, value, priceStyle);
+                    final savingWidth = singleLineTextWidth(context, saving ?? '', savingStyle);
+                    final left = nameWidth > detailWidth ? nameWidth : detailWidth;
+                    final right = priceWidth > savingWidth ? priceWidth : savingWidth;
+                    if (left + AppSpace.s8 + right <= constraints.maxWidth) {
                       return Row(
                         children: [
-                          Expanded(child: label),
+                          Expanded(child: name),
                           const SizedBox(width: AppSpace.s8),
-                          amount,
+                          charge,
                         ],
                       );
                     }
-                    // Keep the full localised store price at large text sizes.
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [label, amount],
+                      children: [name, gap, charge],
                     );
                   },
                 ),
-                if (detail != null || saving != null) ...[
-                  SizedBox(height: compact ? 2 : AppSpace.xxs),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.xxs,
-                    children: [
-                      if (detail case final text?)
-                        AyreText(text, style: AppTypo.hint(t, color: muted)),
-                      if (saving case final benefit?)
-                        AyreText(
-                          benefit,
-                          style: AppTypo.fieldLabel(t, color: t.positiveText),
-                        ),
-                    ],
-                  ),
-                ],
                 if (terms case final details?) ...[
                   const SizedBox(height: AppSpace.xxs),
                   AyreText(details, style: AppTypo.hint(t, color: muted)),

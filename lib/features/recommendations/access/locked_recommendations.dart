@@ -204,35 +204,6 @@ class _LockedRecommendationsSectionState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const RecommendationHeading(guide: true),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpace.s8,
-          children: [
-            Semantics(
-              header: true,
-              child: const AyreChip(
-                label: 'Sample pick',
-                glyph: AyreGlyph.lock,
-                tone: ChipTone.attention,
-                uppercase: false,
-              ),
-            ),
-            TextButton(
-              onPressed: _service.statusUnconfirmed
-                  ? showStatus
-                  : () => PaywallScreen.open(context),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.square(AppSpace.minTarget),
-                foregroundColor: t.link,
-                textStyle: AppTypo.bodyStrong(t)
-                    .copyWith(decoration: TextDecoration.underline),
-              ),
-              child: Text(_service.statusUnconfirmed ? 'Check status' : 'View plans'),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s8),
         example!,
         const SizedBox(height: AppSpace.cardGap),
         offerPanel,

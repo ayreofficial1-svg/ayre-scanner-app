@@ -115,19 +115,21 @@ class FaqScreen extends StatelessWidget {
         for (final group in _topics().entries) ...[
           const SizedBox(height: AppSpace.sectionGap),
           AccountGroupLabel(group.key),
-          for (final (index, entry) in group.value.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpace.s8),
-            _FaqTile(
-              entry: entry,
-              links: [
-                _link(context, entry.link),
-                if (entry.link == FaqLink.intro)
-                  _link(context, FaqLink.reports),
-                if (entry.link == FaqLink.account)
-                  _link(context, FaqLink.privacy),
-              ],
-            ),
-          ],
+          RowGroup.account(
+            children: [
+              for (final entry in group.value)
+                _FaqTile(
+                  entry: entry,
+                  links: [
+                    _link(context, entry.link),
+                    if (entry.link == FaqLink.intro)
+                      _link(context, FaqLink.reports),
+                    if (entry.link == FaqLink.account)
+                      _link(context, FaqLink.privacy),
+                  ],
+                ),
+            ],
+          ),
         ],
       ],
     );
@@ -159,96 +161,95 @@ class _FaqTileState extends State<_FaqTile> {
       _open = !_open;
     });
 
-    return AyreCard(
-      padding: EdgeInsets.zero,
-      borderColor: _open ? t.sectionInk : t.hairline,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            label: widget.entry.question,
-            button: true,
-            expanded: _open,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          label: widget.entry.question,
+          button: true,
+          expanded: _open,
+          onTap: toggle,
+          excludeSemantics: true,
+          child: PressableScaleRow(
             onTap: toggle,
-            excludeSemantics: true,
-            child: PressableScaleRow(
-              onTap: toggle,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpace.minTarget,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpace.minTarget,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AyreText(
+                        widget.entry.question,
+                        style: AppTypo.rowLabel(
+                          t,
+                          color: _open ? t.link : t.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.s13),
+                    AnimatedRotation(
+                      turns: _open ? 0.75 : 0.25,
+                      duration: reduced ? Duration.zero : AppMotion.expand,
+                      curve: AppMotion.easeInOut,
+                      child: AyreIcon(
+                        AyreGlyph.forward,
+                        size: 16,
+                        color: t.foregroundMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Keep long answers out of layout and semantics until first opened.
+        // A single height transition can reverse cleanly on a second tap.
+        if (_open || _closing)
+          ExcludeSemantics(
+            excluding: !_open,
+            child: ClipRect(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: _open ? 1 : 0),
+                duration: reduced ? Duration.zero : AppMotion.expand,
+                curve: AppMotion.easeInOut,
+                onEnd: () {
+                  if (_closing) setState(() => _closing = false);
+                },
+                builder: (_, factor, child) => Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: reduced ? (_open ? 1 : 0) : factor,
+                  child: child,
                 ),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpace.md,
-                    vertical: AppSpace.md,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.md,
+                    0,
+                    AppSpace.md,
+                    AppSpace.s13,
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: AyreText(
-                          widget.entry.question,
-                          style: AppTypo.rowLabel(t),
-                        ),
+                      AyreText(
+                        widget.entry.answer,
+                        style: AppTypo.reading(t),
                       ),
-                      const SizedBox(width: AppSpace.s13),
-                      AnimatedRotation(
-                        turns: _open ? 0.75 : 0.25,
-                        duration: reduced ? Duration.zero : AppMotion.expand,
-                        curve: AppMotion.easeInOut,
-                        child: AyreIcon(
-                          AyreGlyph.forward,
-                          size: 16,
-                          color: t.foregroundMuted,
-                        ),
-                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      ...widget.links,
                     ],
                   ),
                 ),
               ),
             ),
           ),
-          // Keep long answers out of layout and semantics until first opened.
-          // A single height transition can reverse cleanly on a second tap.
-          if (_open || _closing)
-            ExcludeSemantics(
-              excluding: !_open,
-              child: ClipRect(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: _open ? 1 : 0),
-                  duration: reduced ? Duration.zero : AppMotion.expand,
-                  curve: AppMotion.easeInOut,
-                  onEnd: () {
-                    if (_closing) setState(() => _closing = false);
-                  },
-                  builder: (_, factor, child) => Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: reduced ? (_open ? 1 : 0) : factor,
-                    child: child,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpace.md,
-                      0,
-                      AppSpace.md,
-                      AppSpace.s13,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AyreText(
-                          widget.entry.answer,
-                          style: AppTypo.reading(t),
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        ...widget.links,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

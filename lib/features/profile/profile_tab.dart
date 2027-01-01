@@ -14,6 +14,7 @@ import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/notifications/notifications_screen.dart';
 import 'package:ayre_scanner/features/settings/settings_screen.dart';
 import 'package:ayre_scanner/shared/animations/change_transition.dart';
+import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_avatar.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/feedback/app_haptics.dart';
@@ -141,14 +142,19 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
       children: [
         const SizedBox(height: AppSpace.md),
-        ListenableBuilder(
-          listenable: auth.user,
-          builder: (context, _) => _IdentityCard(
-            name: _name,
-            email: _email,
-            verified: auth.currentUser?.emailVerified,
-            onTap: auth.currentUser == null ? null : _editProfile,
-          ),
+        RowGroup.account(
+          children: [
+            ListenableBuilder(
+              listenable: auth.user,
+              builder: (context, _) => _IdentityRow(
+                name: _name,
+                email: _email,
+                verified: auth.currentUser?.emailVerified,
+                onTap: auth.currentUser == null ? null : _editProfile,
+              ),
+            ),
+            const PlanStatusRow.profile(),
+          ],
         ),
         ListenableBuilder(
           listenable: Listenable.merge([auth.user, verification]),
@@ -175,7 +181,7 @@ class _ProfileTabState extends State<ProfileTab> {
           },
         ),
         const SizedBox(height: AppSpace.sectionGap),
-        const AccountGroupLabel('Account'),
+        const AccountGroupLabel('Alerts and settings'),
         RowGroup.account(
           children: [
             ListenableBuilder(
@@ -201,7 +207,6 @@ class _ProfileTabState extends State<ProfileTab> {
               subtitle: 'Appearance, notifications and account',
               onTap: () => _push(const SettingsScreen()),
             ),
-            const PlanStatusRow.profile(),
           ],
         ),
         const SizedBox(height: AppSpace.sectionGap),
@@ -271,10 +276,9 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 }
 
-/// The identity row: avatar, name, email and verification state. The whole
-/// card is the "Edit profile" control, so there is no separate button.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
+/// Editing and opening the subscription are separate targets in one card.
+class _IdentityRow extends StatelessWidget {
+  const _IdentityRow({
     required this.name,
     required this.email,
     required this.verified,
@@ -292,63 +296,78 @@ class _IdentityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Semantics(
-      button: onTap != null,
-      onTap: onTap,
-      excludeSemantics: true,
-      label: [
-        if (onTap != null) 'Edit profile',
-        name,
-        ?email,
-        if (verified != null)
-          verified! ? 'Email verified' : 'Email not verified',
-      ].join(', '),
-      child: AyreCard(
-        onTap: onTap,
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            const avatarSize = 40.0;
-            final avatar = AyreAvatar(
-              initials: initialsFor(name),
-              size: avatarSize,
-              fontSize: AppTextScale.rowLabel,
-            );
-            final style = AppTypo.caption(t);
-            final alongside =
-                email != null &&
-                singleLineTextWidth(context, email!, style) <=
-                    constraints.maxWidth - avatarSize - AppSpace.s13;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    avatar,
-                    const SizedBox(width: AppSpace.s13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AyreText(name, style: AppTypo.sectionHeading(t)),
-                          if (alongside) ...[
-                            const SizedBox(height: AppSpace.xxs),
-                            AyreText(email!, style: style),
-                          ],
+    final editStyle = AppTypo.rowLabel(t, color: t.link).copyWith(
+      decoration: TextDecoration.underline,
+      decorationColor: t.link,
+    );
+    final edit = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AyreIcon(AyreGlyph.edit, size: 18, color: t.link),
+        const SizedBox(width: AppSpace.xs),
+        Flexible(child: Text('Edit', style: editStyle)),
+      ],
+    );
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const avatarSize = 40.0;
+          const indent = avatarSize + AppSpace.sm;
+          final nameStyle = AppTypo.sectionHeading(t);
+          final emailStyle = AppTypo.caption(t);
+          final available = constraints.maxWidth - indent;
+          final editWidth = onTap == null
+              ? 0.0
+              : 18.0 +
+                    2 * AppSpace.xs +
+                    singleLineTextWidth(context, 'Edit', editStyle);
+          // Give long addresses and enlarged type the full width below.
+          final inline =
+              widestWordWidth(context, name, nameStyle) + editWidth <= available &&
+              (email == null ||
+                  singleLineTextWidth(context, email!, emailStyle) + editWidth <=
+                      available);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AyreAvatar(
+                    initials: initialsFor(name),
+                    size: avatarSize,
+                    fontSize: AppTextScale.rowLabel,
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AyreText(name, style: nameStyle),
+                        if (inline && email != null) ...[
+                          const SizedBox(height: AppSpace.xxs),
+                          AyreText(email!, style: emailStyle),
                         ],
-                      ),
+                      ],
                     ),
+                  ),
+                  if (inline && onTap != null) ...[
+                    const SizedBox(width: AppSpace.s8),
+                    SizedBox(width: editWidth - AppSpace.s8, child: edit),
                   ],
-                ),
-                if (email != null && !alongside) ...[
-                  const SizedBox(height: AppSpace.s8),
-                  AyreText(email!, style: style),
                 ],
-                if (verified != null || onTap != null) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Divider(height: 1, color: t.hairline),
-                  const SizedBox(height: AppSpace.sm),
-                  Wrap(
+              ),
+              if (!inline && email != null) ...[
+                const SizedBox(height: AppSpace.s8),
+                AyreText(email!, style: emailStyle),
+              ],
+              if (verified != null || (!inline && onTap != null))
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    top: AppSpace.s8,
+                    start: inline ? indent : 0,
+                  ),
+                  child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: AppSpace.s8,
@@ -360,32 +379,29 @@ class _IdentityCard extends StatelessWidget {
                           offset: const Offset(0, 3),
                           child: EmailVerificationChip(verified: verified!),
                         ),
-                      if (onTap != null)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AyreIcon(AyreGlyph.edit, size: 18, color: t.link),
-                            const SizedBox(width: AppSpace.xs),
-                            Flexible(
-                              child: Text(
-                                'Edit',
-                                style: AppTypo.rowLabel(t, color: t.link)
-                                    .copyWith(
-                                      decoration: TextDecoration.underline,
-                                      decorationColor: t.link,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      if (!inline && onTap != null) edit,
                     ],
                   ),
-                ],
-              ],
-            );
-          },
-        ),
+                ),
+            ],
+          );
+        },
       ),
+    );
+    return Semantics(
+      button: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      label: [
+        if (onTap != null) 'Edit profile',
+        name,
+        ?email,
+        if (verified != null)
+          verified! ? 'Email verified' : 'Email not verified',
+      ].join(', '),
+      child: onTap == null
+          ? content
+          : PressableScaleRow(onTap: onTap!, child: content),
     );
   }
 }

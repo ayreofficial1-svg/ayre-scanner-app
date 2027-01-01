@@ -151,17 +151,11 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
         final restoring = _service.operation == SubscriptionOperation.restoring;
         final active = entitlement == EntitlementState.active;
         final success = active && (_restored || _openedPending);
-        final restoreRow = SettingRow(
-          glyph: AyreGlyph.refresh,
-          title: _restoreFailed ? 'Retry restore' : 'Restore purchases',
-          error: _restoreFailed ? _restoreMessage : null,
-          subtitle: restoring
-              ? 'Restoring…'
-              : _restoreMessage ??
-                    'Get back a subscription you already bought.',
-          enabled: !_service.busy && !_checking,
-          onTap: _service.busy || _checking ? null : _restore,
-        );
+        final restoreLabel = _restoreFailed ? 'Retry restore' : 'Restore purchases';
+        final restoreDetail = restoring
+            ? 'Restoring…'
+            : _restoreMessage ?? 'Get back a subscription you already bought.';
+        final canRestore = !_service.busy && !_checking;
         final pending = entitlement == EntitlementState.pending;
         final retry = _service.statusUnconfirmed || pending;
         final storeUnavailable = _service.statusUnconfirmed &&
@@ -175,18 +169,17 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
           _ => ('Not subscribed', AyreGlyph.report),
         };
         final needsAttention = retry && !_checking;
+        // Keep a pending approval or an unavailable store on the check path.
+        final prioritizeRestore = !active && !pending && !storeUnavailable &&
+            (widget.restoreFirst || _service.statusUnconfirmed || _restoreFailed);
         return AyrePageScaffold(
           title: widget.restoreFirst ? 'Restore purchases' : 'Subscription',
           children: [
-            if (widget.restoreFirst) ...[
-              RowGroup.account(children: [restoreRow]),
-              const SizedBox(height: AppSpace.sectionGap),
-            ],
             AyreCard(
               featured: true,
               notch: true,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
@@ -242,7 +235,19 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                     ),
                   ],
                   if (active && !_checking) ...[
-                    const SizedBox(height: AppSpace.s8),
+                    Divider(height: AppSpace.xl, color: t.hairline),
+                    if (planName != null) ...[
+                      _PlanDetail('Plan', planName),
+                      const SizedBox(height: AppSpace.s8),
+                    ] else if (_service.checkingPlanName) ...[
+                      Text('Checking plan…', style: AppTypo.hint(t)),
+                      const SizedBox(height: AppSpace.s8),
+                    ],
+                    // Only show a date if the store reports it reliably.
+                    if (expiresAt != null) ...[
+                      _PlanDetail('Current period ends', formatDisplayDate(expiresAt)),
+                      const SizedBox(height: AppSpace.s8),
+                    ],
                     Semantics(
                       liveRegion: success,
                       child: Text(
@@ -252,20 +257,39 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                         style: AppTypo.body(t, color: t.foregroundMuted),
                       ),
                     ),
+                    Divider(height: AppSpace.xl, color: t.hairline),
+                    AyreButton(
+                      label: 'Manage subscription',
+                      glyph: AyreGlyph.external,
+                      kind: AyreButtonKind.outline,
+                      onPressed: _manage,
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    Semantics(
+                      liveRegion: _manageError != null,
+                      child: Text(
+                        _manageError ?? 'Change or cancel it in your store account.',
+                        textAlign: TextAlign.center,
+                        style: AppTypo.hint(t, color: _manageError == null ? null : t.negativeText),
+                      ),
+                    ),
                   ],
-                  if (planName != null) ...[
+                  if (prioritizeRestore) ...[
                     const SizedBox(height: AppSpace.s13),
-                    AyreText(planName, style: AppTypo.sectionTitle(t)),
-                  ] else if (_service.checkingPlanName) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    Text('Checking plan…', style: AppTypo.hint(t)),
-                  ],
-                  // Only when the platform reports it reliably.
-                  if (expiresAt != null) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    AyreText(
-                      'Current period ends ${formatDisplayDate(expiresAt)}',
-                      style: AppTypo.hint(t),
+                    AyreButton(
+                      label: restoreLabel,
+                      glyph: AyreGlyph.refresh,
+                      busy: restoring,
+                      onPressed: canRestore ? _restore : null,
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        restoreDetail,
+                        textAlign: TextAlign.center,
+                        style: AppTypo.hint(t, color: _restoreFailed ? t.negativeText : null),
+                      ),
                     ),
                   ],
                   if (retry) ...[
@@ -273,6 +297,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                     AyreButton(
                       label: storeUnavailable ? 'Check store again' : 'Check status',
                       glyph: AyreGlyph.refresh,
+                      kind: prioritizeRestore ? AyreButtonKind.outline : AyreButtonKind.primary,
                       busy: _checking,
                       onPressed: _service.busy || _checking ? null : _check,
                     ),
@@ -281,6 +306,7 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
                     const SizedBox(height: AppSpace.s13),
                     AyreButton(
                       label: 'View plans',
+                      kind: prioritizeRestore ? AyreButtonKind.outline : AyreButtonKind.primary,
                       onPressed: _service.busy || _checking
                           ? null
                           : () => PaywallScreen.open(context),
@@ -292,16 +318,24 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
             const SizedBox(height: AppSpace.sectionGap),
             RowGroup.account(
               children: [
-                if (!widget.restoreFirst && !active) restoreRow,
-                SettingRow(
-                  glyph: AyreGlyph.sliders,
-                  title: 'Manage subscription',
-                  externalLink: true,
-                  subtitle: 'Change or cancel it in your store account.',
-                  error: _manageError,
-                  onTap: _manage,
-                ),
-                if (!widget.restoreFirst && active) restoreRow,
+                if (!prioritizeRestore)
+                  SettingRow(
+                    glyph: AyreGlyph.refresh,
+                    title: restoreLabel,
+                    error: _restoreFailed ? _restoreMessage : null,
+                    subtitle: restoreDetail,
+                    enabled: canRestore,
+                    onTap: canRestore ? _restore : null,
+                  ),
+                if (!active || _checking)
+                  SettingRow(
+                    glyph: AyreGlyph.sliders,
+                    title: 'Manage subscription',
+                    externalLink: true,
+                    subtitle: 'Change or cancel it in your store account.',
+                    error: _manageError,
+                    onTap: _manage,
+                  ),
                 SettingRow(
                   glyph: AyreGlyph.support,
                   title: 'Help and support',
@@ -332,6 +366,30 @@ class _SubscriptionStatusScreenState extends State<SubscriptionStatusScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _PlanDetail extends StatelessWidget {
+  const _PlanDetail(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return MergeSemantics(
+      child: Wrap(
+        spacing: AppSpace.s8,
+        runSpacing: AppSpace.xxs,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(label, style: AppTypo.hint(t)),
+          AyreText(value, style: AppTypo.bodyStrong(t)),
+        ],
+      ),
     );
   }
 }

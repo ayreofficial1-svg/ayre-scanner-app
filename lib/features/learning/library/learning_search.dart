@@ -504,9 +504,19 @@ class _SearchResultsState extends State<_SearchResults> {
       return _SearchStart(onSelect: widget.onSelect, noMatches: true);
     }
     final gutter = AppSpace.gutterOf(context);
-    final items = _filter == null
+    final matches = _filter == null
         ? _results
         : _results.where((item) => item.kind == _filter).toList();
+    final first = matches.firstOrNull;
+    final exact = first != null && first.term != null && first.names.contains(widget.query)
+        ? first
+        : null;
+    // Keep the best match first and preserve the search ranking within each group.
+    final groups = <_SearchKind, List<_SearchEntry>>{};
+    for (final entry in matches) {
+      if (entry == exact) continue;
+      (groups[entry.kind] ??= []).add(entry);
+    }
     return CustomScrollView(
       controller: _scroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -529,24 +539,47 @@ class _SearchResultsState extends State<_SearchResults> {
             // Let wrapped filters scroll away on short views, particularly
             // while the keyboard is open or system text is enlarged.
             final tall = MediaQuery.textScalerOf(context).scale(15) > 20;
-            return tall || constraints.viewportMainAxisExtent < 360
+            final available =
+                constraints.viewportMainAxisExtent - LearnPage.bottomInsetOf(context);
+            return tall || available < 360
                 ? SliverToBoxAdapter(child: header)
                 : PinnedHeaderSliver(child: header);
           },
         ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.s34),
-          sliver: SliverList.builder(
-            itemCount: items.length,
-            itemBuilder: (context, i) {
-              final entry = items[i];
-              if (i == 0 &&
-                  entry.term != null &&
-                  entry.names.contains(widget.query)) {
-                return _DefinitionMatch(term: entry.term!);
-              }
-              return entry.row(context);
-            },
+        if (exact?.term case final term?)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: _DefinitionMatch(term: term),
+            ),
+          ),
+        for (final group in groups.entries) ...[
+          if (groups.length > 1 || exact != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 4),
+                child: Semantics(
+                  header: true,
+                  child: AyreText(
+                    group.key == _SearchKind.terms && exact != null
+                        ? 'Related terms'
+                        : group.key.label,
+                    style: LearnColors.of(context).kicker,
+                  ),
+                ),
+              ),
+            ),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            sliver: SliverList.builder(
+              itemCount: group.value.length,
+              itemBuilder: (context, i) => group.value[i].row(context),
+            ),
+          ),
+        ],
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: AppSpace.s34 + LearnPage.bottomInsetOf(context),
           ),
         ),
       ],
@@ -586,33 +619,82 @@ class _SearchFilters extends StatelessWidget {
       ),
     );
     if (counts.length < 2) return resultCount;
-    final chips = [
-      AyreFilterChip(
-        selected: selected == null,
-        label: 'All',
-        count: total,
-        onTap: () => onSelect(null),
-      ),
-      for (final kind in _SearchKind.values)
-        if (counts[kind] case final matches?)
-          AyreFilterChip(
-            label: kind.label,
-            selected: selected == kind,
-            count: matches,
-            onTap: () => onSelect(kind),
-          ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpace.xxs,
-      children: [
-        resultCount,
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s8,
-          children: chips,
-        ),
+    return _CountTabs(
+      summary: summary,
+      entries: [
+        ('All', total, selected == null, () => onSelect(null)),
+        for (final kind in _SearchKind.values)
+          if (counts[kind] case final matches?)
+            (kind.label, matches, selected == kind, () => onSelect(kind)),
       ],
+    );
+  }
+}
+
+/// A single shelf for compact counts, wrapping by whole choices at large sizes.
+class _CountTabs extends StatelessWidget {
+  const _CountTabs({required this.entries, required this.summary});
+
+  final List<(String, int, bool, VoidCallback)> entries;
+  final String summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LearnColors.of(context);
+    final style = c.meta.copyWith(fontWeight: FontWeight.w700, fontSize: 14);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: summary,
+      liveRegion: true,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final equal = bounds.maxWidth / entries.length;
+          final fits = entries.every(
+            (entry) => singleLineTextWidth(context, '${entry.$1} ${entry.$2}', style) + 8 <= equal,
+          );
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.line)),
+            ),
+            child: Wrap(
+              spacing: fits ? 0 : 8,
+              children: [
+                for (final (label, count, selected, select) in entries)
+                  SizedBox(
+                    width: fits ? equal : null,
+                    child: Semantics(
+                      selected: selected,
+                      child: InkWell(
+                        onTap: select,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: selected ? c.forest : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: AyreText(
+                              '$label $count',
+                              style: style.copyWith(color: selected ? c.forest : c.muted),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -629,6 +711,7 @@ class _DefinitionMatch extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
       child: AyreCard(
         onTap: () => showDefinition(context, term),
+        color: c.sage,
         padding: const EdgeInsets.all(AppSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -668,7 +751,12 @@ class _SearchStart extends StatelessWidget {
     return ListView.builder(
       primary: false,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(gutter, AppSpace.lg, gutter, AppSpace.s34),
+      padding: EdgeInsets.fromLTRB(
+        gutter,
+        AppSpace.lg,
+        gutter,
+        AppSpace.s34 + LearnPage.bottomInsetOf(context),
+      ),
       itemCount: links.length + 1,
       itemBuilder: (context, i) {
         if (i > 0) {

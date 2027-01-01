@@ -157,6 +157,39 @@ class _LearnTabState extends State<LearnTab> {
             child: Text(message, style: c.meta),
           ),
         if (_section == _Section.paths) ...[
+          if (done.isNotEmpty && next != null)
+            InkWell(
+              borderRadius: AppShape.field,
+              onTap: () => showLearnPage(context, const CollectedConcepts()),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+                child: Row(
+                  children: [
+                    AyreIcon(AyreGlyph.check, color: c.forest, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AyreText(
+                            '${done.length} ${done.length == 1 ? 'lesson' : 'lessons'} complete',
+                            style: c.meta.copyWith(color: c.link, fontWeight: FontWeight.w700),
+                          ),
+                          AyreText(
+                            '${library.progress.weeklyMinutes} min this week',
+                            style: c.meta,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AyreIcon(AyreGlyph.forward, color: c.forest, size: 16),
+                  ],
+                ),
+              ),
+            ),
           if (!library.hydrated)
             AyreBusyIndicator.linear(
               color: c.progress,
@@ -182,8 +215,13 @@ class _LearnTabState extends State<LearnTab> {
             onTap: () => showLearnPage(context, const BrowseLessons()),
           ),
           const FirstUseTip.learn(),
-          for (final (index, subject) in paths.indexed)
-            _PathCard(subject: subject, index: index),
+          if (paths.isNotEmpty)
+            LearnMenu(
+              children: [
+                for (final (index, subject) in paths.indexed)
+                  _PathRow(subject: subject, index: index),
+              ],
+            ),
           for (final subject in library.collections.where(
             (s) => s.order.isEmpty,
           ))
@@ -193,14 +231,6 @@ class _LearnTabState extends State<LearnTab> {
               leading: AyreIcon(AyreGlyph.document, color: c.forest),
               onTap: () =>
                   showLearnPage(context, SubjectScreen(subject: subject)),
-            ),
-          if (done.isNotEmpty && next != null)
-            LearnRow(
-              title: 'Completed lessons',
-              subtitle:
-                  '${done.length} complete · ${library.progress.weeklyMinutes} min this week',
-              leading: AyreIcon(AyreGlyph.check, color: c.forest),
-              onTap: () => showLearnPage(context, const CollectedConcepts()),
             ),
         ] else
           for (final (i, child) in menu.indexed)
@@ -452,8 +482,8 @@ class SampleLearningPathCard extends StatelessWidget {
   );
 }
 
-class _PathCard extends StatelessWidget {
-  const _PathCard({required this.subject, required this.index});
+class _PathRow extends StatelessWidget {
+  const _PathRow({required this.subject, required this.index});
 
   final LearningSubject subject;
   final int index;
@@ -502,100 +532,115 @@ class _PathCardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final accent = c.chapterInk(subjectId);
-    return Padding(
-      padding: EdgeInsets.only(bottom: sample ? 0 : 12),
-      child: AyreCard(
-        padding: const EdgeInsets.all(14),
-        onTap: onTap,
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final scale = MediaQuery.textScalerOf(context);
-            final showArt = bounds.maxWidth >= scale.scale(15) * 16;
-            final progress = total == 0 ? 0.0 : done / total;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    if (showArt) ...[
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: c.tint(subjectId),
-                          borderRadius: AppShape.field,
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: LearnArt(subject: subjectId, compact: true),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (sample) ...[
-                            const AyreChip(
-                              label: 'Sample',
-                              tone: ChipTone.neutral,
-                            ),
-                            const SizedBox(height: 6),
-                          ],
-                          AyreText(
-                            sample
-                                ? '${(index + 1).toString().padLeft(2, '0')} / $level'
-                                : 'Path ${index + 1} · $level',
-                            style: c.meta.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          AyreText(title, style: c.sectionTitle),
-                        ],
-                      ),
-                    ),
-                    if (onTap != null) ...[
+    final content = LayoutBuilder(
+      builder: (context, bounds) {
+        final showArt = bounds.maxWidth >= MediaQuery.textScalerOf(context).scale(15) * 16;
+        final progress = total == 0 ? 0.0 : done / total;
+        final picture = Container(
+          width: sample ? 60 : 44,
+          height: sample ? 60 : 44,
+          decoration: BoxDecoration(
+            color: c.tint(subjectId),
+            borderRadius: AppShape.field,
+          ),
+          padding: const EdgeInsets.all(4),
+          child: LearnArt(subject: subjectId, compact: true),
+        );
+        final heading = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (sample) ...[
+              const AyreChip(label: 'Sample', tone: ChipTone.neutral),
+              const SizedBox(height: 6),
+            ],
+            AyreText(
+              sample
+                  ? '${(index + 1).toString().padLeft(2, '0')} / $level'
+                  : 'Path ${index + 1} · $level',
+              style: c.meta.copyWith(color: accent, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            AyreText(title, style: sample ? c.sectionTitle : c.label),
+          ],
+        );
+        final progressLine = Row(
+          children: [
+            Expanded(
+              child: ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(4),
+                  value: progress,
+                  backgroundColor: c.raised,
+                  color: c.progress,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: bounds.maxWidth * .62),
+              child: AyreText(
+                '$done of $total complete',
+                semanticsLabel: '$done of $total lessons complete',
+                style: c.meta.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+        if (sample) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (showArt) ...[picture, const SizedBox(width: 12)],
+                  Expanded(child: heading),
+                ],
+              ),
+              const SizedBox(height: 10),
+              AyreText(detail, style: c.reading.copyWith(fontSize: 15, height: 1.4)),
+              const SizedBox(height: 12),
+              progressLine,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showArt) ...[picture, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: heading),
                       const SizedBox(width: 8),
                       AyreIcon(AyreGlyph.forward, color: c.forest, size: 18),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 10),
-                AyreText(
-                  detail,
-                  style: c.reading.copyWith(fontSize: 15, height: 1.4),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ExcludeSemantics(
-                        child: LinearProgressIndicator(
-                          minHeight: 5,
-                          borderRadius: BorderRadius.circular(4),
-                          value: progress,
-                          backgroundColor: c.raised,
-                          color: c.progress,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: bounds.maxWidth * .62,
-                      ),
-                      child: AyreText(
-                        '$done of $total complete',
-                        semanticsLabel: '$done of $total lessons complete',
-                        style: c.meta.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
+                  ),
+                  const SizedBox(height: 4),
+                  AyreText(detail, style: c.reading.copyWith(fontSize: 14, height: 1.4)),
+                  const SizedBox(height: 8),
+                  progressLine,
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (sample) {
+      return AyreCard(padding: const EdgeInsets.all(14), child: content);
+    }
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: AppShape.field,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: content,
         ),
       ),
     );

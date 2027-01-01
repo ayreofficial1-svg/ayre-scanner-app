@@ -234,11 +234,8 @@ class _WeeklyReportCardState extends State<WeeklyReportCard> {
                         Semantics(
                           header: true,
                           child: Text(
-                            'RESULTS',
-                            style: AppTypo.label(
-                              context.tokens,
-                              color: context.tokens.accentInk,
-                            ),
+                            'Results',
+                            style: AppTypo.sectionHeading(context.tokens),
                           ),
                         ),
                         CardLessonLink.report(

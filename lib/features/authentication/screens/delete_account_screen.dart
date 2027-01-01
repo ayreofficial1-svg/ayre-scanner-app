@@ -110,37 +110,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           AyreText(email, selectable: true, style: AppTypo.bodyStrong(t)),
         ],
         const SizedBox(height: AppSpace.md),
-        RowGroup.account(
-          children: const [
-            _Consequence(
-              glyph: AyreGlyph.account,
-              title: 'Your sign-in is removed',
-              subtitle: 'Your name, email and password are deleted.',
-            ),
-            _Consequence(
-              glyph: AyreGlyph.learn,
-              title: 'Your learning data is cleared',
-              subtitle:
-                  'Lesson progress, notes and journal entries are removed from '
-                  'this device.',
-            ),
-            _Consequence(
-              glyph: AyreGlyph.bell,
-              title: 'Alerts stop on this device',
-              subtitle:
-                  'Saved alerts are cleared from this phone. '
-                  'Your daily reminder is cancelled.',
-            ),
-            _Consequence(
-              glyph: AyreGlyph.about,
-              title: 'This can’t be undone',
-              subtitle:
-                  'To use Investee again you will need to create a new '
-                  'account.',
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
         AyreCard(
           color: t.warningSoft,
           padding: const EdgeInsets.all(AppSpace.s13),
@@ -175,6 +144,37 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               ],
             ],
           ),
+        ),
+        const SizedBox(height: AppSpace.md),
+        RowGroup.account(
+          children: const [
+            _Consequence(
+              glyph: AyreGlyph.account,
+              title: 'Your sign-in is removed',
+              subtitle: 'Your name, email and password are deleted.',
+            ),
+            _Consequence(
+              glyph: AyreGlyph.learn,
+              title: 'Your learning data is cleared',
+              subtitle:
+                  'Lesson progress, notes and journal entries are removed from '
+                  'this device.',
+            ),
+            _Consequence(
+              glyph: AyreGlyph.bell,
+              title: 'Alerts stop on this device',
+              subtitle:
+                  'Saved alerts are cleared from this phone. '
+                  'Your daily reminder is cancelled.',
+            ),
+            _Consequence(
+              glyph: AyreGlyph.about,
+              title: 'This can’t be undone',
+              subtitle:
+                  'To use Investee again you will need to create a new '
+                  'account.',
+            ),
+          ],
         ),
         const SizedBox(height: AppSpace.s13),
         AuthField(

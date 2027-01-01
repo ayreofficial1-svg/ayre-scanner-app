@@ -6,11 +6,12 @@ import 'package:ayre_scanner/features/authentication/services/auth_validators.da
 import 'package:ayre_scanner/shared/animations/change_transition.dart';
 import 'package:ayre_scanner/shared/animations/pressable_scale.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart'
-    show AyreFeedbackIcon;
+    show AyreButton, AyreButtonKind, AyreFeedbackIcon;
 import 'package:ayre_scanner/shared/components/ayre_logo.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/icons/finance_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_masthead.dart';
+import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 /// Wait for validation messages to lay out and disabled inputs to re-enable.
@@ -202,9 +203,26 @@ class _AuthFieldState extends State<AuthField> {
 
 /// Keep the countdown in readable ink. Only the transition to ready is live.
 class ResendStatus extends StatefulWidget {
-  const ResendStatus({super.key, required this.seconds});
+  const ResendStatus({super.key, required this.seconds})
+    : label = null,
+      onPressed = null,
+      busy = false,
+      kind = AyreButtonKind.primary;
 
+  const ResendStatus.button({
+    super.key,
+    required String this.label,
+    required this.seconds,
+    required this.onPressed,
+    required this.busy,
+    this.kind = AyreButtonKind.primary,
+  });
+
+  final String? label;
   final int seconds;
+  final VoidCallback? onPressed;
+  final bool busy;
+  final AyreButtonKind kind;
 
   @override
   State<ResendStatus> createState() => _ResendStatusState();
@@ -216,7 +234,7 @@ class _ResendStatusState extends State<ResendStatus> {
   @override
   void didUpdateWidget(ResendStatus oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.seconds > 0) {
+    if (widget.busy || widget.seconds > 0) {
       _ready = false;
     } else if (oldWidget.seconds > 0) {
       _ready = true;
@@ -225,17 +243,82 @@ class _ResendStatusState extends State<ResendStatus> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.seconds <= 0 && !_ready) return const SizedBox.shrink();
-    return Semantics(
-      liveRegion: _ready,
-      child: Padding(
-        padding: const EdgeInsets.only(top: AppSpace.s8),
-        child: Text(
-          _ready ? 'You can resend now.' : 'Resend in ${widget.seconds}s',
-          textAlign: TextAlign.center,
-          style: AppTypo.hint(context.tokens),
-        ),
+    final t = context.tokens;
+    final label = widget.label;
+    final ready = Semantics(
+      liveRegion: true,
+      child: Text(
+        'You can resend now.',
+        textAlign: TextAlign.center,
+        style: AppTypo.hint(t),
       ),
+    );
+    if (label == null) {
+      if (widget.seconds <= 0 && !_ready) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s8),
+        child: _ready
+            ? ready
+            : Text(
+                'Resend in ${widget.seconds}s',
+                textAlign: TextAlign.center,
+                style: AppTypo.hint(t),
+              ),
+      );
+    }
+    if (widget.seconds > 0 && !widget.busy) {
+      final wait = '${widget.seconds} ${widget.seconds == 1 ? 'second' : 'seconds'}';
+      return Semantics(
+        label: '$label in $wait',
+        button: true,
+        enabled: false,
+        excludeSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppShape.controlHeight),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.sm,
+          ),
+          decoration: BoxDecoration(
+            color: t.surfaceRaised,
+            border: Border.all(color: t.hairline),
+            borderRadius: AppShape.button,
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.xxs,
+            children: [
+              Text(label, style: AppTypo.rowLabel(t, color: t.foregroundMuted)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AyreIcon(AyreGlyph.delayed, size: 17, color: t.foregroundMuted),
+                  const SizedBox(width: AppSpace.xxs),
+                  Flexible(child: Text('In $wait', style: AppTypo.bodyStrong(t))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AyreButton(
+          label: label,
+          busy: widget.busy,
+          kind: widget.kind,
+          onPressed: widget.onPressed,
+        ),
+        if (_ready && widget.onPressed != null) ...[
+          const SizedBox(height: AppSpace.s8),
+          ready,
+        ],
+      ],
     );
   }
 }
@@ -313,6 +396,20 @@ class PasswordChecklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final rules = [
+      _Row(
+        ok: hasPassword ? check.length : null,
+        text: '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters',
+      ),
+      _Row(ok: hasPassword ? check.upper : null, text: '1 uppercase letter'),
+      _Row(ok: hasPassword ? check.lower : null, text: '1 lowercase letter'),
+      _Row(ok: hasPassword ? check.number : null, text: '1 number'),
+      _Row(
+        ok: canCompareEmail && check.length ? check.notEmail : null,
+        text: 'Different from your email',
+      ),
+    ];
+    final met = rules.where((rule) => rule.ok == true).length;
     return Container(
       decoration: BoxDecoration(
         color: t.accentSoft,
@@ -320,26 +417,33 @@ class PasswordChecklist extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppSpace.s13),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Password requirements', style: AppTypo.fieldLabel(t)),
-          _Row(
-            ok: hasPassword ? check.length : null,
-            text:
-                '${PasswordCheck.minLength}–${PasswordCheck.maxLength} characters',
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpace.s8,
+            children: [
+              Text('Password requirements', style: AppTypo.fieldLabel(t)),
+              Text('$met of ${rules.length} met', style: AppTypo.hint(t)),
+            ],
           ),
-          _Row(
-            ok: hasPassword ? check.upper : null,
-            text: 'One uppercase letter',
-          ),
-          _Row(
-            ok: hasPassword ? check.lower : null,
-            text: 'One lowercase letter',
-          ),
-          _Row(ok: hasPassword ? check.number : null, text: 'One number'),
-          _Row(
-            ok: canCompareEmail && check.length ? check.notEmail : null,
-            text: 'Different from your email',
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final half = (bounds.maxWidth - AppSpace.s8) / 2;
+              final labelStyle = AppTypo.fieldLabel(t);
+              final pairsFit = rules.take(4).every(
+                (rule) => singleLineTextWidth(context, rule.text, labelStyle) <=
+                    half - _Row.indent,
+              );
+              if (!pairsFit) return Column(children: rules);
+              return Wrap(
+                spacing: AppSpace.s8,
+                children: [
+                  for (final rule in rules.take(4)) SizedBox(width: half, child: rule),
+                  rules.last,
+                ],
+              );
+            },
           ),
           if (!check.special) ...[
             const SizedBox(height: AppSpace.s8),
@@ -357,16 +461,16 @@ class PasswordChecklist extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({required this.ok, required this.text});
 
+  static const indent = AppSpace.md + AppSpace.xxs;
   final bool? ok;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = AppTypo.hint(
-      t,
-      color: ok == true ? t.textPrimary : t.foregroundMuted,
-    );
+    final style = ok == false
+        ? AppTypo.fieldLabel(t)
+        : AppTypo.hint(t, color: ok == true ? t.textPrimary : t.foregroundMuted);
     final firstLineHeight =
         MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
     final indicator = ok == true
@@ -377,11 +481,12 @@ class _Row extends StatelessWidget {
             strokeWidth: 2,
           )
         : Container(
-            width: 6,
-            height: 6,
+            width: ok == null ? 6 : 12,
+            height: ok == null ? 6 : 12,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: t.foregroundMuted,
+              color: ok == null ? t.foregroundMuted : null,
+              border: ok == null ? null : Border.all(color: t.foregroundMuted),
             ),
           );
     return Padding(
@@ -393,7 +498,7 @@ class _Row extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 16,
+              width: AppSpace.md,
               height: math.max(16, firstLineHeight),
               child: Center(
                 child: MediaQuery.disableAnimationsOf(context)
@@ -405,7 +510,7 @@ class _Row extends StatelessWidget {
                       ),
               ),
             ),
-            const SizedBox(width: AppSpace.sm),
+            const SizedBox(width: AppSpace.xxs),
             Expanded(child: AyreText(text, style: style)),
           ],
         ),

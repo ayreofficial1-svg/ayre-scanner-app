@@ -52,10 +52,27 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
 
     return LabColumn(
       children: [
-        RiskResult(
-          'Whole shares that fit within both limits',
-          '$shares',
-          roll: false,
+        Semantics(
+          liveRegion: true,
+          label: '$shares whole shares that fit within both limits',
+          excludeSemantics: true,
+          child: OverflowBar(
+            spacing: 12,
+            overflowSpacing: 4,
+            children: [
+              AyreText(
+                '$shares',
+                style: colors.pageTitle.copyWith(fontSize: 38, color: colors.forest),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 216),
+                child: AyreText(
+                  'Whole shares that fit within both limits',
+                  style: colors.label,
+                ),
+              ),
+            ],
+          ),
         ),
         AyreText(
           '${labMoney(budgetPaise / 100)} risk budget ÷ '
@@ -66,38 +83,12 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
           'Capital ${labMoney(_capital)} · Entry price ${labMoney(_entry)}',
           style: colors.meta,
         ),
-        _BudgetBar(
-          fraction: budgetPaise == 0 ? 0 : shares * riskPaise / budgetPaise,
-          shares: shares,
-        ),
         if (shares > 0)
           AyreText(
             'Possible loss at the stop · ${labMoney(atRisk)}',
             style: colors.label.copyWith(color: colors.loss),
           ),
-        AyreText(
-          shares == 0
-              ? 'Your risk budget is smaller than the planned loss on even '
-                    'one share.'
-              : 'Each slice of the bar stands for '
-                    '${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
-                    '${labMoney(budgetPaise / 100 - atRisk)} of your risk '
-                    'budget is left over.',
-          style: colors.meta,
-        ),
-        AyreText(
-          shares == 0
-              ? 'No whole shares fit. Compare the planned loss on one share '
-                    'with the amount in the budget.'
-              : cashLimit < budgetLimit
-              ? 'Your cash only lets you buy $cashLimit shares, even though '
-                    'your risk budget would allow $budgetLimit.'
-              : 'Buying $shares ${shares == 1 ? 'share' : 'shares'} costs '
-                    '${labMoney(used)}. If you sold at your target of '
-                    '${labMoney(_exit)}, you’d gain ${labMoney(potential)}, '
-                    'before costs.',
-          style: colors.reading,
-        ),
+        Divider(height: 1, color: colors.line),
         AyreSlider(
           title: 'Risk budget',
           min: 0,
@@ -153,6 +144,33 @@ class _PositionSizeLabState extends State<_PositionSizeLab> {
             ),
           ],
         ),
+        _BudgetBar(
+          fraction: budgetPaise == 0 ? 0 : shares * riskPaise / budgetPaise,
+          shares: shares,
+        ),
+        AyreText(
+          shares == 0
+              ? 'Your risk budget is smaller than the planned loss on even '
+                    'one share.'
+              : 'Each slice of the bar stands for '
+                    '${shares > 40 ? 'up to ${(shares / 40).ceil()} shares' : 'one share'}. '
+                    '${labMoney(budgetPaise / 100 - atRisk)} of your risk '
+                    'budget is left over.',
+          style: colors.meta,
+        ),
+        AyreText(
+          shares == 0
+              ? 'No whole shares fit. Compare the planned loss on one share '
+                    'with the amount in the budget.'
+              : cashLimit < budgetLimit
+              ? 'Your cash only lets you buy $cashLimit shares, even though '
+                    'your risk budget would allow $budgetLimit.'
+              : 'Buying $shares ${shares == 1 ? 'share' : 'shares'} costs '
+                    '${labMoney(used)}. If you sold at your target of '
+                    '${labMoney(_exit)}, you’d gain ${labMoney(potential)}, '
+                    'before costs.',
+          style: colors.reading,
+        ),
       ],
     );
   }
@@ -171,7 +189,7 @@ class _BudgetBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: RepaintBoundary(
         child: CustomPaint(
-          size: const Size(double.infinity, 44),
+          size: const Size(double.infinity, 28),
           painter: _Slices(fraction.clamp(0.0, 1.0).toDouble(), shares, c),
         ),
       ),

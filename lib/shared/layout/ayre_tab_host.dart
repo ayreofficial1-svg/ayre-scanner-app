@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// Published by `HomeShell` above its per-tab navigators (plan A3). It tells
-/// pushed in-tab screens how much of the bottom of the viewport the floating
-/// dock occupies, so they end above it instead of scrolling under it.
+/// The dock's height, including the system inset, above each tab navigator.
+/// Reserve this space at the end of scroll content or below fixed controls.
+/// Padding the whole route would clip the page beside the curved dock.
 ///
 /// `clearance` is `0` when the rail is shown, when the keyboard is open (the
 /// dock is hidden then) and anywhere outside the shell.
@@ -22,26 +22,19 @@ class AyreTabHost extends InheritedWidget {
       oldWidget.clearance != clearance;
 }
 
-/// Wraps a pushed route's page. Inside a tab navigator it reserves the dock's
-/// height at the bottom and removes the (now covered) bottom padding from the
-/// page's `MediaQuery`, so a nested `SafeArea` or `ListView` does not count the
-/// inset twice. Anywhere else it is a no-op.
-class AyreDockClearance extends StatelessWidget {
-  const AyreDockClearance({super.key, required this.child});
+/// The shell's extended body reports the entire dock as bottom safe padding.
+/// Keep the viewport full height and let the scroll content consume it once.
+class AyreTabPage extends StatelessWidget {
+  const AyreTabPage({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final clearance = AyreTabHost.clearanceOf(context);
-    // Preserve the page and its focused fields while the keyboard hides the dock.
-    return Padding(
-      padding: EdgeInsets.only(bottom: clearance),
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: clearance > 0,
-        child: child,
-      ),
+    return MediaQuery.removePadding(
+      context: context,
+      removeBottom: AyreTabHost.clearanceOf(context) > 0,
+      child: child,
     );
   }
 }

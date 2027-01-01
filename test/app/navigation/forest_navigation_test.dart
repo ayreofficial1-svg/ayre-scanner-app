@@ -11,10 +11,19 @@ import 'package:ayre_scanner/app/navigation/ayre_bottom_nav.dart';
 import 'package:ayre_scanner/app/navigation/home_shell.dart';
 import 'package:ayre_scanner/data/market/market_data_service.dart';
 import 'package:ayre_scanner/data/market/market_models.dart';
+import 'package:ayre_scanner/features/learning/glossary/learning_glossary.dart';
+import 'package:ayre_scanner/features/learning/library/learning_library.dart';
+import 'package:ayre_scanner/features/learning/screens/daily_concept_screen.dart';
+import 'package:ayre_scanner/features/learning/widgets/learn_design.dart';
+import 'package:ayre_scanner/features/legal/screens/terms_screen.dart';
 import 'package:ayre_scanner/features/notifications/notification_copy.dart';
 import 'package:ayre_scanner/features/notifications/notification_log.dart';
 import 'package:ayre_scanner/features/onboarding/onboarding_sample_data.dart';
 import 'package:ayre_scanner/features/subscriptions/testing/paywall_test_switch.dart';
+import 'package:ayre_scanner/features/weekly_reports/ayre_weekly_report.dart';
+import 'package:ayre_scanner/shared/components/ayre_components.dart' show RowGroup;
+import 'package:ayre_scanner/shared/layout/ayre_sheet.dart';
+import 'package:ayre_scanner/shared/layout/ayre_tab_scroll.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 import 'package:ayre_scanner/shared/theme/app_theme_controller.dart';
 
@@ -127,6 +136,19 @@ Future<void> _capture(WidgetTester tester, String name) async {
   });
 }
 
+Future<void> _expectCardPixel(WidgetTester tester, Offset point) async {
+  final frame = tester.renderObject<RenderRepaintBoundary>(find.byKey(_frame));
+  final pixel = await tester.runAsync(() async {
+    final image = await frame.toImage();
+    final data = await image.toByteData();
+    final offset = (point.dy.floor() * image.width + point.dx.floor()) * 4;
+    image.dispose();
+    return data!.getUint32(offset) >> 8;
+  });
+  final tokens = tester.element(find.byType(AyreBottomNav)).tokens;
+  expect(pixel, tokens.surface.toARGB32() & 0xffffff);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -141,6 +163,182 @@ void main() {
   });
 
   for (final dark in [false, true]) {
+    final theme = dark ? 'dark' : 'light';
+    testWidgets('the $theme report card is visible and scrollable beside the wave', (
+      tester,
+    ) async {
+      await _start(tester, dark: dark, window: const Size(390, 620));
+      await _tab(tester, 'Reports');
+      final last = find.byType(WeeklyResultCard).last;
+      final card = tester.getRect(last);
+      final dock = tester.getRect(find.byType(AyreBottomNav));
+      final exposed = Offset(card.right - 8, dock.top + 14);
+      expect(card.contains(exposed), isTrue);
+      await _capture(tester, '$theme-report-wave');
+
+      // Sample the card's empty right gutter above the flat part of the bar.
+      await _expectCardPixel(tester, exposed);
+
+      await tester.dragFrom(exposed, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(last).dy, lessThan(dock.top));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the $theme Profile and FAQ cards scroll beside the wave', (
+      tester,
+    ) async {
+      tester.view.padding = const FakeViewPadding(bottom: 24);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      await _start(tester, dark: dark, window: const Size(390, 620));
+      await _tab(tester, 'Profile');
+      final dock = tester.getRect(find.byType(AyreBottomNav));
+
+      Future<void> checkRow(String title, String name) async {
+        final row = find.text(title);
+        final scroll = Scrollable.of(tester.element(row)).position;
+        final y = dock.top + 14;
+        scroll.jumpTo(scroll.pixels + tester.getCenter(row).dy - y);
+        await tester.pumpAndSettle();
+        final group = find.ancestor(of: row, matching: find.byType(RowGroup));
+        final point = Offset(tester.getRect(group).left + 8, y);
+        expect(tester.getRect(group).contains(point), isTrue);
+        await _capture(tester, '$theme-$name-wave');
+        await _expectCardPixel(tester, point);
+        final before = scroll.pixels;
+        await tester.dragFrom(point, const Offset(0, -65));
+        await tester.pumpAndSettle();
+        expect(scroll.pixels, greaterThan(before));
+      }
+
+      await checkRow('Make a complaint', 'profile');
+      await _tap(tester, find.text('FAQ'));
+      await checkRow('What is the weekly report?', 'faq');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('FAQ'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.text('Sign out')).dy, lessThan(dock.top));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the $theme dock allows full-height lists on nested routes', (
+      tester,
+    ) async {
+      await _start(tester, dark: dark, window: const Size(390, 680));
+      await _tab(tester, 'Learn');
+      final dock = tester.getRect(find.byType(AyreBottomNav));
+      final context = tester.element(find.byType(AyreTabScroll));
+      final navigator = Navigator.of(context);
+
+      Future<void> open(Widget page) async {
+        navigator.push(terminalRoute<void>(builder: (_) => page));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+
+      void checkList(double spacing) {
+        final list = find.byType(ListView);
+        expect(tester.getBottomLeft(list).dy, closeTo(dock.bottom, .01));
+        final padding = tester.widget<ListView>(list).padding!;
+        expect(padding.resolve(TextDirection.ltr).bottom,
+            closeTo(dock.height + spacing, .01));
+      }
+
+      await open(const BrowseLessons());
+      checkList(36);
+      await _capture(tester, '$theme-lessons-wave');
+      await back();
+
+      await open(const DailyConceptScreen());
+      checkList(36);
+      await _tap(tester, find.text('Archive'));
+      checkList(12);
+      await back();
+      await back();
+
+      await open(const GlossaryScreen());
+      final results = find.byType(CustomScrollView);
+      expect(tester.getBottomLeft(results).dy, closeTo(dock.bottom, .01));
+      await _capture(tester, '$theme-glossary-wave');
+      await back();
+
+      await open(const LearningSearch());
+      checkList(AppSpace.s34);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      expect(find.byType(AyreBottomNav), findsNothing);
+      await tester.enterText(find.byType(TextField), 'risk');
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(results).dy, closeTo(dock.bottom, .01));
+      await _capture(tester, '$theme-search-wave');
+      await back();
+
+      await open(const TermsScreen());
+      final document = find.byType(SingleChildScrollView);
+      expect(tester.getBottomLeft(document).dy, closeTo(dock.bottom, .01));
+      final padding = tester.widget<SingleChildScrollView>(document).padding!;
+      expect(padding.resolve(TextDirection.ltr).bottom,
+          closeTo(dock.height + AppSpace.s21, .01));
+      await back();
+
+      showAyreSheet<void>(
+        context: context,
+        builder: (_) => const AyreSheet(child: SizedBox(height: 900)),
+      );
+      await tester.pumpAndSettle();
+      final sheet = find.descendant(
+        of: find.byType(AyreSheet),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getBottomLeft(sheet).dy, closeTo(dock.bottom, .01));
+      await back();
+      await _tap(tester, find.text('Start lesson'));
+      final next = find.byType(LearnNextButton);
+      expect(tester.getBottomLeft(next).dy, lessThanOrEqualTo(dock.top));
+      expect(next.hitTestable(), findsOneWidget);
+      await _capture(tester, '$theme-lesson-controls');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the $theme dock follows the shell through quick tab changes', (
+      tester,
+    ) async {
+      await _start(tester, dark: dark);
+      final dock = find.byType(AyreBottomNav);
+      final bounds = tester.getRect(dock);
+      await _capture(tester, '$theme-dock-home');
+      for (final i in [1, 2, 3, 0]) {
+        final name = kNavDestinations[i].label;
+        await tester.tap(find.byKey(navDestinationKey(name)));
+        await tester.pump();
+        expect(tester.widget<AyreBottomNav>(dock).selectedIndex, i);
+        expect(tester.getRect(dock), bounds);
+        await tester.pump(const Duration(milliseconds: 380));
+        await _capture(tester, '$theme-dock-moving-$name');
+        // Switch to Profile while the book is still drawing.
+        if (i == 2) continue;
+        await tester.pumpAndSettle();
+        await _capture(tester, '$theme-dock-$name');
+      }
+      expect(find.byKey(_bell).hitTestable(), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      expect(dock, findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(dock), bounds);
+      expect(tester.widget<AyreBottomNav>(dock).selectedIndex, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     for (final size in AppTextSize.values) {
       final mode = '${dark ? "dark" : "light"}-${size.name}';
       testWidgets('Forest $mode on a small phone reads and clears alerts', (

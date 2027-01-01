@@ -184,51 +184,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         // ── Notifications ────────────────────────────────────────────
         ListenableBuilder(
-          // Permission can change while the OS prompt is open.
           listenable: Listenable.merge([
             PushService.instance,
             settings.pushEnabledListenable,
+            settings.inAppAlertsListenable,
+            settings.newSignalAlertsListenable,
+            RecommendationAccess.instance,
+            SubscriptionService.instance,
             _settingsError,
           ]),
           builder: (context, _) {
             final push = PushService.instance;
             final pushBlocked = push.permissionDenied && settings.pushEnabled;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (push.available ||
-                    push.dailyReminderAvailable ||
-                    (kDebugMode && push.debugToken != null)) ...[
-                  const SizedBox(height: AppSpace.sectionGap),
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sectionGap),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   const AccountGroupLabel('Notifications'),
                   RowGroup.account(
                     children: [
-                      if (push.available)
-                        _SwitchRow(
-                          glyph: AyreGlyph.bell,
-                          title: 'Push notifications',
-                          subtitle: pushBlocked
-                              ? 'On in Investee · Blocked by your phone.'
-                              : push.status,
-                          value: settings.pushEnabled,
-                          onChanged: push.setEnabledFromSettings,
+                      if (push.available) ...[
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SwitchRow(
+                              glyph: AyreGlyph.bell,
+                              title: 'Push notifications',
+                              subtitle: pushBlocked
+                                  ? 'On in Investee'
+                                  : push.status,
+                              value: settings.pushEnabled,
+                              onChanged: push.setEnabledFromSettings,
+                            ),
+                            if (pushBlocked || push.quiet)
+                              _PermissionNotice(
+                                blocked: pushBlocked,
+                                error: _settingsError.value,
+                                onOpen: _openNotificationSettings,
+                              ),
+                          ],
                         ),
-                      if (push.available && push.canRetry)
-                        SettingRow(
-                          glyph: AyreGlyph.bell,
-                          title: 'Retry push notifications',
-                          onTap: push.retry,
-                        ),
-                      if (push.available && (pushBlocked || push.quiet))
-                        SettingRow(
-                          glyph: AyreGlyph.sliders,
-                          title: 'Open device settings',
-                          externalLink: true,
-                          subtitle:
-                              _settingsError.value ??
-                              'Manage permission on this phone.',
-                          onTap: _openNotificationSettings,
-                        ),
+                        if (push.canRetry)
+                          SettingRow(
+                            glyph: AyreGlyph.bell,
+                            title: 'Retry push notifications',
+                            onTap: push.retry,
+                          ),
+                      ],
                       if (kDebugMode && push.debugToken != null)
                         RowGroup.standardRow(
                           SettingRow(
@@ -239,138 +242,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onTap: _showDebugToken,
                           ),
                         ),
+                      _SwitchRow(
+                        glyph: AyreGlyph.alerts,
+                        title: 'Alert history',
+                        subtitle:
+                            'Save alerts on this device, even when push is off.',
+                        value: settings.inAppAlerts,
+                        onChanged: settings.setInAppAlerts,
+                      ),
+                      _recommendationAlerts(pushBlocked: pushBlocked),
                       if (push.dailyReminderAvailable)
                         const _DailyReminderRow(),
                     ],
                   ),
                 ],
-              ],
+              ),
             );
           },
         ),
 
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: AppSpace.sectionGap),
+        const AccountGroupLabel('Saved alerts'),
+        RowGroup.account(
           children: [
-            const SizedBox(height: AppSpace.sectionGap),
-            const AccountGroupLabel('Saved alerts'),
-            RowGroup.account(
-              children: [
-                ValueListenableBuilder<bool>(
-                  valueListenable: settings.inAppAlertsListenable,
-                  builder: (context, enabled, _) => _SwitchRow(
-                    glyph: AyreGlyph.alerts,
-                    title: 'Alert history',
-                    subtitle:
-                        'Save alerts on this device, even when push is off.',
-                    value: enabled,
-                    onChanged: settings.setInAppAlerts,
-                  ),
-                ),
-                ListenableBuilder(
-                  listenable: NotificationLog.instance.entriesListenable,
-                  builder: (context, _) {
-                    final saved = NotificationLog.instance.entries.length;
-                    return SettingRow(
-                      glyph: AyreGlyph.trash,
-                      title: 'Clear alert history',
-                      subtitle: saved == 0
-                          ? 'No alerts saved on this device.'
-                          : 'Remove $saved saved '
-                                '${saved == 1 ? 'alert' : 'alerts'} '
-                                'from this device.',
-                      enabled: saved > 0,
-                      onTap: saved > 0 ? _clearAlertHistory : null,
-                    );
-                  },
-                ),
-              ],
+            ListenableBuilder(
+              listenable: NotificationLog.instance.entriesListenable,
+              builder: (context, _) {
+                final saved = NotificationLog.instance.entries.length;
+                return SettingRow(
+                  glyph: AyreGlyph.trash,
+                  title: 'Clear alert history',
+                  subtitle: saved == 0
+                      ? 'No alerts saved on this device.'
+                      : 'Remove $saved saved '
+                            '${saved == 1 ? 'alert' : 'alerts'} '
+                            'from this device.',
+                  enabled: saved > 0,
+                  onTap: saved > 0 ? _clearAlertHistory : null,
+                );
+              },
             ),
           ],
-        ),
-
-        ListenableBuilder(
-          // The delivery explanation also distinguishes pending purchases
-          // from other locked states, even when access itself is unchanged.
-          listenable: Listenable.merge([
-            PushService.instance,
-            settings.pushEnabledListenable,
-            settings.inAppAlertsListenable,
-            settings.newSignalAlertsListenable,
-            RecommendationAccess.instance,
-            SubscriptionService.instance,
-          ]),
-          builder: (context, _) {
-            final push = PushService.instance;
-            final pushBlocked = push.permissionDenied && settings.pushEnabled;
-            final anyChannel =
-                settings.inAppAlerts ||
-                (push.available && settings.pushEnabled && !pushBlocked);
-            // Recommendation alerts are part of the subscription. The stored
-            // choice is kept and comes back when recommendations unlock.
-            final access = RecommendationAccess.instance;
-            final recommendationsLocked = !access.isUnlocked;
-            final phone =
-                push.available &&
-                push.recommendationAlertsRegistered &&
-                settings.pushEnabled;
-            final route = switch ((phone, settings.inAppAlerts)) {
-              (true, true) => 'Phone and history',
-              (true, false) => 'Phone only',
-              (false, true) => 'Saved here only',
-              (false, false) => 'Waiting for phone delivery',
-            };
-            final paused = settings.newSignalAlerts
-                ? 'Paused · Preference saved. '
-                : '';
-            final String delivery;
-            if (access.isResolving) {
-              delivery = 'Checking subscription access…';
-            } else if (recommendationsLocked) {
-              final store = SubscriptionService.instance;
-              final reason = store.statusUnconfirmed
-                  ? 'Check your subscription status.'
-                  : store.entitlement == EntitlementState.pending
-                  ? 'Purchase pending.'
-                  : 'Requires a subscription.';
-              delivery = '$paused$reason';
-            } else if (!anyChannel) {
-              delivery = push.available
-                  ? '${paused}Turn on push notifications or alert history first.'
-                  : '${paused}Turn on alert history first.';
-            } else {
-              delivery = settings.newSignalAlerts
-                  ? pushBlocked
-                        ? '$route · Phone delivery is blocked for new and revised stock picks.'
-                        : '$route · New and revised stock picks.'
-                  : 'Off · New and revised stock picks.';
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: AppSpace.sectionGap),
-                const AccountGroupLabel('Subscription alerts'),
-                RowGroup.account(
-                  children: [
-                    _SwitchRow(
-                      glyph: AyreGlyph.trendUp,
-                      title: 'Recommendation alerts',
-                      subtitle: delivery,
-                      value: settings.newSignalAlerts,
-                      enabled: anyChannel && !recommendationsLocked,
-                      onChanged: settings.setNewSignalAlerts,
-                    ),
-                  ],
-                ),
-                if (push.registered &&
-                    settings.pushEnabled &&
-                    RecommendationAccess.instance.isUnlocked)
-                  const _GroupNote(
-                    'You’ll still get exit updates and messages from our team.',
-                  ),
-              ],
-            );
-          },
         ),
 
         // ── Account ──────────────────────────────────────────────────
@@ -499,6 +411,142 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     );
   }
+
+  // Preserve the user's preference when delivery or a plan is unavailable.
+  Widget _recommendationAlerts({required bool pushBlocked}) {
+    final settings = SettingsStore.instance;
+    final push = PushService.instance;
+    final anyChannel =
+        settings.inAppAlerts ||
+        (push.available && settings.pushEnabled && !pushBlocked);
+    final access = RecommendationAccess.instance;
+    final recommendationsLocked = !access.isUnlocked;
+    final phone =
+        push.available &&
+        push.recommendationAlertsRegistered &&
+        settings.pushEnabled;
+    final route = switch ((phone, settings.inAppAlerts)) {
+      (true, true) => 'Phone and history',
+      (true, false) => 'Phone only',
+      (false, true) => 'Saved here only',
+      (false, false) => 'Waiting for phone delivery',
+    };
+    final paused = settings.newSignalAlerts
+        ? 'Paused · Preference saved. '
+        : '';
+    final String delivery;
+    if (access.isResolving) {
+      delivery = 'Checking subscription access…';
+    } else if (recommendationsLocked) {
+      final store = SubscriptionService.instance;
+      final reason = store.statusUnconfirmed
+          ? 'Check your subscription status.'
+          : store.entitlement == EntitlementState.pending
+          ? 'Purchase pending.'
+          : 'Requires a subscription.';
+      delivery = '$paused$reason';
+    } else if (!anyChannel) {
+      delivery = push.available
+          ? '${paused}Turn on push notifications or alert history first.'
+          : '${paused}Turn on alert history first.';
+    } else if (!settings.newSignalAlerts) {
+      delivery = 'Off · New and revised stock picks.';
+    } else {
+      delivery = pushBlocked
+          ? 'New and revised picks are saved here only.'
+          : '$route · New and revised stock picks.';
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SwitchRow(
+          glyph: AyreGlyph.trendUp,
+          title: 'Recommendation alerts',
+          subtitle: delivery,
+          value: settings.newSignalAlerts,
+          enabled: anyChannel && !recommendationsLocked,
+          onChanged: settings.setNewSignalAlerts,
+        ),
+        if (push.registered && settings.pushEnabled && access.isUnlocked)
+          const _GroupNote(
+            'You’ll still get exit updates and messages from our team.',
+          ),
+      ],
+    );
+  }
+}
+
+class _PermissionNotice extends StatelessWidget {
+  const _PermissionNotice({
+    required this.blocked,
+    required this.error,
+    required this.onOpen,
+  });
+
+  final bool blocked;
+  final String? error;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ink = blocked ? t.warningInk : t.accentInk;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
+      padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, 0),
+      decoration: BoxDecoration(
+        color: blocked ? t.warningSoft : t.accentSoft,
+        borderRadius: AppShape.field,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AyreIcon(AyreGlyph.about, size: 18, color: ink),
+          const SizedBox(width: AppSpace.s8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  blocked
+                      ? 'Your phone is blocking notifications.'
+                      : 'Manage notification permission on this phone.',
+                  style: AppTypo.rowLabel(t, color: ink),
+                ),
+                if (blocked)
+                  Text(
+                    'Allow them to receive alerts and lesson reminders.',
+                    style: AppTypo.caption(t, color: ink),
+                  ),
+                if (error != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(error!, style: AppTypo.bodyStrong(t)),
+                  ),
+                TextButton.icon(
+                  onPressed: onOpen,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(AppSpace.minTarget),
+                    padding: EdgeInsets.zero,
+                    foregroundColor: t.link,
+                  ),
+                  iconAlignment: IconAlignment.end,
+                  icon: AyreIcon(AyreGlyph.external, size: 16, color: t.link),
+                  label: Text(
+                    'Open device settings',
+                    style: AppTypo.rowLabel(t, color: t.link).copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationColor: t.link,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AppearanceCard extends StatelessWidget {
@@ -519,6 +567,7 @@ class _AppearanceCard extends StatelessWidget {
             Text('Theme', style: AppTypo.sectionHeading(t)),
             const SizedBox(height: AppSpace.xs),
             AyreSegmented<ThemeMode>(
+              compact: true,
               segments: const [
                 AyreSegment(
                   value: ThemeMode.system,
@@ -562,27 +611,10 @@ class _AppearanceCard extends StatelessWidget {
             Text('Text size', style: AppTypo.sectionHeading(t)),
             const SizedBox(height: AppSpace.s8),
             AyreSegmented<AppTextSize>(
+              compact: true,
               segments: [
                 for (final size in AppTextSize.values)
-                  AyreSegment(
-                    value: size,
-                    label: size.label,
-                    preview: SizedBox(
-                      height: MediaQuery.textScalerOf(context).scale(22),
-                      child: Center(
-                        child: Text(
-                          'Aa',
-                          style: TextStyle(
-                            fontFamily: AppTypo.family,
-                            fontWeight: FontWeight.w800,
-                            fontSize:
-                                AppTextScale.sectionHeading * size.scale,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  AyreSegment(value: size, label: size.label),
               ],
               value: textSize,
               onChanged: (size) {
@@ -597,20 +629,14 @@ class _AppearanceCard extends StatelessWidget {
                 change: textSize,
                 offset: const Offset(0, 3),
                 child: Text(switch (textSize) {
-                  AppTextSize.compact => 'Small · 10% smaller than Default.',
-                  AppTextSize.standard =>
-                    'Default · Follows your phone’s text size.',
-                  AppTextSize.large => 'Large · 10% larger than Default.',
+                  AppTextSize.compact =>
+                    '10% smaller than your phone’s text size.',
+                  AppTextSize.standard => 'Follows your phone’s text size.',
+                  AppTextSize.large =>
+                    '10% larger than your phone’s text size.',
                 }, style: AppTypo.caption(t)),
               ),
             ),
-            if (textSize != AppTextSize.standard) ...[
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                'Default follows your phone’s text size.',
-                style: AppTypo.caption(t),
-              ),
-            ],
           ],
         ),
       ),
@@ -712,7 +738,7 @@ class PlanStatusRow extends StatelessWidget {
           title: pending
               ? status
               : _profile
-              ? 'Plan · $status'
+              ? 'Subscription · $status'
               : 'Subscription',
           subtitle: pending
               ? 'Your store is still approving this purchase.'
@@ -742,7 +768,7 @@ class PlanStatusRow extends StatelessWidget {
   }
 }
 
-/// A short explanation under a group — the iOS "group footer".
+/// An explanation below a related setting.
 class _GroupNote extends StatelessWidget {
   const _GroupNote(this.text);
 
@@ -751,12 +777,7 @@ class _GroupNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.md,
-        AppSpace.xs,
-        AppSpace.md,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
       child: AyreText(text, style: AppTypo.caption(context.tokens)),
     );
   }

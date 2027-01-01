@@ -124,12 +124,19 @@ class _ReportColumns {
         final value = width(field.value, valueStyle);
         final requiredWidth = math.max(caption, value);
         if (i != 1) side = math.max(side, requiredWidth);
+        if (field.date != null) {
+          datedLabel = math.max(
+            datedLabel,
+            width('${field.label} · ${field.date}', labelStyle),
+          );
+        }
         inline = math.max(inline, caption + _detailGap + value);
       }
     }
   }
 
   double side = 0;
+  double datedLabel = 0;
   double inline = 0;
 }
 
@@ -188,7 +195,7 @@ class WeeklyResultCard extends StatelessWidget {
     final titleStyle = _companyStyle(t);
     final returnStyle = _returnStyle(
       pct == null ? t.foregroundMuted : signedTone(pct),
-    );
+    ).copyWith(fontSize: published ? 21 : 18);
     final secondaryStyle = AppTypo.meta(t);
     final profitStyle = _perShareStyle(
       pnl == null ? t.foregroundMuted : signedTone(pnl),
@@ -334,8 +341,6 @@ class WeeklyResultCard extends StatelessWidget {
         'Exit price, $exitValue, ${fields.last.date}',
     ].join(', ');
 
-    // The company and ticker always have the full header. Keep the reported
-    // outcome and return together even if they differ in direction.
     final kind = stock.classification;
     final labelStyle = AppTypo.bodyStrong(t, color: outcomeColor);
     final status = Row(
@@ -346,71 +351,67 @@ class WeeklyResultCard extends StatelessWidget {
         Flexible(child: Text(outcome, style: labelStyle)),
       ],
     );
-    const padding = EdgeInsets.symmetric(
-      horizontal: AppSpace.md,
-      vertical: AppSpace.s13,
-    );
     return Semantics(
       container: true,
       excludeSemantics: true,
       label: summary,
       child: AyreCard(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.all(AppSpace.md),
         borderColor: t.hairline,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(padding: padding, child: header),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: switch (kind) {
-                  _Outcome.target => t.positiveSoft,
-                  _Outcome.stop => t.negativeSoft,
-                  _ => t.surfaceRaised,
-                },
-                border: BorderDirectional(
-                  start: BorderSide(color: outcomeColor, width: 3),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // A long ticker or return can use a full line without reducing
+            // the text size or clipping a digit.
+            Widget pair(
+              Widget leading,
+              Widget trailing,
+              double leadingWidth,
+              double trailingWidth,
+            ) {
+              if (leadingWidth + AppSpace.s8 + trailingWidth <=
+                  constraints.maxWidth) {
+                return Row(
+                  children: [
+                    Expanded(child: leading),
+                    const SizedBox(width: AppSpace.s8),
+                    trailing,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  leading,
+                  const SizedBox(height: AppSpace.xxs),
+                  trailing,
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pair(
+                  identity,
+                  percentText,
+                  identity.minimumWidth(context),
+                  singleLineTextWidth(context, returnText, returnStyle),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.md,
-                  vertical: AppSpace.s8,
+                const SizedBox(height: AppSpace.sm),
+                pair(
+                  status,
+                  amountText,
+                  18 + AppSpace.s8 +
+                      singleLineTextWidth(context, outcome, labelStyle),
+                  singleLineTextWidth(context, profitPerShare, profitStyle),
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final amountWidth = math.max(
-                      singleLineTextWidth(context, returnText, returnStyle),
-                      singleLineTextWidth(context, profitPerShare, profitStyle),
-                    );
-                    final titleWidth =
-                        18 +
-                        AppSpace.s8 +
-                        singleLineTextWidth(context, outcome, labelStyle);
-                    if (titleWidth + AppSpace.s8 + amountWidth <=
-                        constraints.maxWidth) {
-                      return Row(
-                        children: [
-                          Expanded(child: status),
-                          const SizedBox(width: AppSpace.s8),
-                          SizedBox(width: amountWidth, child: result),
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        status,
-                        const SizedBox(height: AppSpace.xs),
-                        result,
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-            Padding(padding: padding, child: details),
-          ],
+                const SizedBox(height: AppSpace.sm),
+                const HairlineDivider(),
+                const SizedBox(height: AppSpace.sm),
+                details,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -549,7 +550,12 @@ class _StockDetails extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final paired = marker == null && widths.side * 2 + gap <= width;
+        const arrow = 18.0;
+        final paired =
+            marker == null && widths.side * 2 + 2 * gap + arrow <= width;
+        // Keep both amounts on the same baseline even if one date has a year.
+        final joinDates =
+            paired && widths.datedLabel * 2 + 2 * gap + arrow <= width;
         final inline = widths.inline <= width;
         Widget detail(int i, {bool line = false}) {
           final field = fields[i];
@@ -559,8 +565,9 @@ class _StockDetails extends StatelessWidget {
             1 => TextAlign.center,
             _ => TextAlign.end,
           };
+          final joinDate = joinDates && field.date != null;
           final label = AyreText(
-            field.label,
+            joinDate ? '${field.label} · ${field.date}' : field.label,
             style: labelStyle,
             textAlign: align,
           );
@@ -575,9 +582,9 @@ class _StockDetails extends StatelessWidget {
             children: [
               label,
               if (!line) ...[const SizedBox(height: AppSpace.xxs), value],
-              if (field.date case final date?) ...[
+              if (field.date != null && !joinDate) ...[
                 const SizedBox(height: 2),
-                AyreText(date, style: dateStyle, textAlign: align),
+                AyreText(field.date!, style: dateStyle, textAlign: align),
               ],
             ],
           );
@@ -595,9 +602,10 @@ class _StockDetails extends StatelessWidget {
 
         if (paired) {
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: detail(0)),
+              const SizedBox(width: gap),
+              Icon(Icons.arrow_forward, color: t.foregroundMuted, size: arrow),
               const SizedBox(width: gap),
               Expanded(child: detail(2)),
             ],

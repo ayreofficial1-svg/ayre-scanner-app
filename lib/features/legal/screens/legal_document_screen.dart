@@ -7,6 +7,7 @@ import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
 import 'package:ayre_scanner/shared/layout/ayre_sheet.dart';
+import 'package:ayre_scanner/shared/layout/ayre_tab_host.dart';
 import 'package:ayre_scanner/shared/layout/responsive.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
@@ -117,7 +118,7 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                         gutter,
                         AppSpace.s13,
                         gutter,
-                        AppSpace.s21,
+                        AppSpace.s21 + AyreTabHost.clearanceOf(context),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,7 +201,7 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
   GlobalKey _anchor(int section, [int rule = -1]) =>
       _anchors.putIfAbsent((section, rule), () => GlobalKey());
 
-  // Navigation labels only. The published clauses remain verbatim below.
+  // Used in both Contents and the headings above the published clauses.
   static const _clauseTopics = [
     'Research services and consent',
     'Fees',
@@ -329,7 +330,17 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (document.showLastUpdated)
+          if (document.summary == null && document.intro == null)
+            _DocumentTarget(
+              anchor: _anchor(-1),
+              heading: false,
+              child: _updateDate(context),
+            )
+          else
+            _updateDate(context),
         if (document.summary case final summary?) ...[
+          if (document.showLastUpdated) const SizedBox(height: AppSpace.md),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpace.md),
@@ -349,19 +360,10 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpace.s21),
         ],
-        if (document.showLastUpdated)
-          if (document.summary == null && document.intro == null)
-            _DocumentTarget(
-              anchor: _anchor(-1),
-              heading: false,
-              child: _updateDate(context),
-            )
-          else
-            _updateDate(context),
         if (document.intro case final intro?) ...[
-          const SizedBox(height: AppSpace.md),
+          if (document.summary != null || document.showLastUpdated)
+            const SizedBox(height: AppSpace.md),
           if (document.summary == null)
             Container(
               padding: const EdgeInsets.all(AppSpace.md),
@@ -394,9 +396,9 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
             const SizedBox(height: AppSpace.s21),
           ],
           if (section.heading != null) ...[
-            _DocumentTarget(
+            _SectionHeading(
               anchor: _anchor(i),
-              child: AyreText(section.heading!, style: AppTypo.sectionTitle(t)),
+              text: section.heading!,
             ),
             const SizedBox(height: AppSpace.s13),
           ],
@@ -407,28 +409,30 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
           if (section.paragraphs.isNotEmpty && section.bullets.isNotEmpty)
             const SizedBox(height: AppSpace.s13),
           for (final (index, b) in section.bullets.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpace.sm),
             if (identical(document, kMitcDocument) &&
                 section.heading == null &&
                 index < _clauseTopics.length) ...[
-              if (index > 0) const SizedBox(height: AppSpace.s8),
-              _DocumentTarget(
+              if (index > 0) ...[
+                const SizedBox(height: AppSpace.lg),
+                const HairlineDivider(),
+                const SizedBox(height: AppSpace.lg),
+              ],
+              _SectionHeading(
                 anchor: _anchor(i, index),
-                child: Text(
-                  _clauseTopics[index].toUpperCase(),
-                  style: AppTypo.label(t, color: t.sectionInk),
-                ),
+                text: b,
+                topic: _clauseTopics[index],
               ),
-              const SizedBox(height: AppSpace.s8),
-              AyreText(b, selectable: true, style: AppTypo.reading(t)),
-            ] else if (section.heading == null)
-              _DocumentTarget(
-                anchor: _anchor(i, index),
-                heading: false,
-                child: _Bullet(text: b),
-              )
-            else
-              _Bullet(text: b),
+            ] else ...[
+              if (index > 0) const SizedBox(height: AppSpace.sm),
+              if (section.heading == null)
+                _DocumentTarget(
+                  anchor: _anchor(i, index),
+                  heading: false,
+                  child: _Bullet(text: b),
+                )
+              else
+                _Bullet(text: b),
+            ],
           ],
           for (final (index, p) in section.closing.indexed) ...[
             if (index > 0 ||
@@ -446,6 +450,60 @@ class _LegalDocumentBodyState extends State<LegalDocumentBody> {
     'Document updated · $kLegalLastUpdated',
     style: AppTypo.caption(context.tokens),
   );
+}
+
+/// For MITC, move the existing clause number into its topic heading.
+/// Only that heading belongs to the Contents target, never the body.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.anchor,
+    required this.text,
+    this.topic,
+  });
+
+  final GlobalKey anchor;
+  final String text;
+  final String? topic;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final number = RegExp(r'^(\d+\.)\s+').firstMatch(text);
+    final content = text.substring(number?.end ?? 0);
+    final style = topic == null
+        ? AppTypo.sectionTitle(t)
+        : AppTypo.sectionHeading(t);
+    final indent = number == null
+        ? 0.0
+        : singleLineTextWidth(context, '99.', style) + AppSpace.sm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DocumentTarget(
+          anchor: anchor,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (number != null)
+                SizedBox(
+                  width: indent,
+                  child: Text(
+                    number[1]!,
+                    style: style.copyWith(color: t.sectionInk),
+                  ),
+                ),
+              Expanded(child: AyreText(topic ?? content, style: style)),
+            ],
+          ),
+        ),
+        if (topic != null)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: indent, top: AppSpace.s8),
+            child: AyreText(content, selectable: true, style: AppTypo.reading(t)),
+          ),
+      ],
+    );
+  }
 }
 
 class _Bullet extends StatelessWidget {

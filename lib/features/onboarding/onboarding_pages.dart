@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ayre_scanner/data/market/market_models.dart' show WeeklyReportStock;
 import 'package:ayre_scanner/features/legal/legal_config.dart';
 import 'package:ayre_scanner/shared/components/ayre_components.dart';
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
@@ -256,7 +257,7 @@ class _BrushStroke extends CustomPainter {
 class _Heading extends StatelessWidget {
   const _Heading(this.section, this.title);
 
-  final String section;
+  final String? section;
   final String title;
 
   @override
@@ -267,8 +268,10 @@ class _Heading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(section.toUpperCase(), style: AppTypo.label(t, color: t.accentInk)),
-          const SizedBox(height: AppSpace.s8),
+          if (section case final label?) ...[
+            Text(label.toUpperCase(), style: AppTypo.label(t, color: t.accentInk)),
+            const SizedBox(height: AppSpace.s8),
+          ],
           Text(
             title,
             style: AppTypo.pageTitle(t).copyWith(
@@ -293,32 +296,57 @@ class _Recommendations extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Heading('Fictional stock pick', 'Three prices to watch'),
+        const _Heading(null, 'Three prices to watch'),
         const SizedBox(height: AppSpace.sm),
-        Text(
-          'The analyst picked ${stock.name} (${stock.symbol}) because repeat orders grew.',
-          style: AppTypo.reading(t, color: t.foregroundMuted),
-        ),
-        const SizedBox(height: AppSpace.s13),
-        _ExampleLine(
-          glyph: AyreGlyph.entry,
-          label: 'Entry',
-          detail: 'Suggested buy price',
-          amount: '₹${stock.entry}',
-        ),
-        Divider(height: 1, color: t.hairline),
-        _ExampleLine(
-          glyph: AyreGlyph.target,
-          label: 'Target',
-          detail: 'Price the analyst aims for',
-          amount: '₹${stock.exitPrice}',
-        ),
-        Divider(height: 1, color: t.hairline),
-        _ExampleLine(
-          glyph: AyreGlyph.shield,
-          label: 'Stop loss',
-          detail: 'Planned exit to limit a loss',
-          amount: '₹${stock.stop}',
+        const _ExampleHeader(AyreGlyph.home, 'Home', 'Fictional stock pick'),
+        const SizedBox(height: AppSpace.s8),
+        AyreCard(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: AppSpace.s8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(stock.name!, style: AppTypo.sectionHeading(t)),
+                  Text(stock.symbol, style: AppTypo.meta(t)),
+                ],
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              Text(
+                'The analyst picked it because repeat orders grew.',
+                style: AppTypo.hint(t),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              ClipRRect(
+                borderRadius: AppShape.field,
+                child: Column(
+                  children: [
+                    _ExampleLine(
+                      glyph: AyreGlyph.entry,
+                      label: 'Entry',
+                      detail: 'Suggested buy price',
+                      amount: '₹${stock.entry}',
+                    ),
+                    _ExampleLine(
+                      glyph: AyreGlyph.target,
+                      label: 'Target',
+                      detail: 'Price the analyst aims for',
+                      amount: '₹${stock.exitPrice}',
+                    ),
+                    _ExampleLine(
+                      glyph: AyreGlyph.shield,
+                      label: 'Stop loss',
+                      detail: 'Planned exit to limit a loss',
+                      amount: '₹${stock.stop}',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         if (!kRaName.startsWith('[') && !kRaRegistrationNumber.startsWith('[')) ...[
           const SizedBox(height: AppSpace.s13),
@@ -350,16 +378,10 @@ class _WeeklyOverview extends StatelessWidget {
           style: AppTypo.reading(t, color: t.foregroundMuted),
         ),
         const SizedBox(height: AppSpace.md),
-        Text('Fictional examples', style: AppTypo.hint(t)),
+        const _ExampleHeader(AyreGlyph.report, 'Reports', 'Fictional examples'),
         for (final stock in stocks) ...[
-          if (stock != stocks.first) Divider(height: 1, color: t.hairline),
-          _ExampleLine(
-            glyph: stock.outcome == 'target' ? AyreGlyph.target : AyreGlyph.shield,
-            label: '${stock.name!} · ${stock.symbol}',
-            detail: stock.outcome == 'target' ? 'Target hit' : 'Stop loss hit',
-            amount: '${stock.pnlAmount! > 0 ? '+' : '−'}₹${stock.pnlAmount!.abs()}',
-            color: stock.pnlAmount! > 0 ? t.positiveText : t.negativeText,
-          ),
+          const SizedBox(height: AppSpace.s8),
+          _ExampleResult(stock),
         ],
         const SizedBox(height: AppSpace.sm),
         Text(
@@ -371,24 +393,114 @@ class _WeeklyOverview extends StatelessWidget {
   }
 }
 
+class _ExampleHeader extends StatelessWidget {
+  const _ExampleHeader(this.icon, this.tab, this.description);
+
+  final AyreGlyph icon;
+  final String tab;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return MergeSemantics(
+      child: Wrap(
+        spacing: AppSpace.s8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          AyreIcon(icon, size: 18, color: t.accentInk),
+          Text(tab, style: AppTypo.rowLabel(t)),
+          Text(description, style: AppTypo.hint(t)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExampleResult extends StatelessWidget {
+  const _ExampleResult(this.stock);
+
+  final WeeklyReportStock stock;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final amount = stock.pnlAmount!;
+    final color = amount > 0 ? t.positiveText : t.negativeText;
+    return MergeSemantics(
+      child: AyreCard(
+        padding: EdgeInsets.zero,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            border: BorderDirectional(start: BorderSide(color: color, width: 4)),
+          ),
+          child: Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(stock.name!, style: AppTypo.sectionHeading(t)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AyreIcon(
+                        stock.targetHit ? AyreGlyph.target : AyreGlyph.shield,
+                        size: 16,
+                        color: color,
+                      ),
+                      const SizedBox(width: AppSpace.xxs),
+                      Flexible(
+                        child: Text(
+                          stock.targetHit ? 'Target hit' : 'Stop loss hit',
+                          style: AppTypo.fieldLabel(t, color: color),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${amount > 0 ? '+' : '−'}₹${amount.abs()} per share',
+                    style: AppTypo.value(t, color: color, fontSize: 16),
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(stock.symbol, style: AppTypo.meta(t)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ExampleLine extends StatelessWidget {
   const _ExampleLine({
     required this.glyph,
     required this.label,
     required this.detail,
     required this.amount,
-    this.color,
   });
 
   final AyreGlyph glyph;
   final String label;
   final String detail;
   final String amount;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final highlighted = glyph == AyreGlyph.target;
+    final ink = highlighted ? t.mast.ink : t.textPrimary;
     final stacked =
         MediaQuery.textScalerOf(context).scale(16) > 21 ||
         MediaQuery.sizeOf(context).width < 340;
@@ -397,26 +509,33 @@ class _ExampleLine extends StatelessWidget {
       style: AppTypo.num(
         fontWeight: FontWeight.w800,
         fontSize: 20,
-        color: color ?? t.accentInk,
+        color: glyph == AyreGlyph.shield ? t.negativeText : ink,
       ),
     );
     return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      child: Container(
+        color: highlighted ? t.mast.fill : t.accentSoft,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.s8,
+        ),
         child: Row(
           children: [
             ExcludeSemantics(
-              child: AyreIcon(glyph, color: color ?? t.accentInk, size: 23),
+              child: AyreIcon(glyph, color: ink, size: 18),
             ),
-            const SizedBox(width: AppSpace.s13),
+            const SizedBox(width: AppSpace.s8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: AppTypo.rowLabel(t)),
+                  Text(label, style: AppTypo.rowLabel(t, color: ink)),
                   if (stacked) value,
                   const SizedBox(height: AppSpace.xxs),
-                  Text(detail, style: AppTypo.hint(t)),
+                  Text(
+                    detail,
+                    style: AppTypo.hint(t, color: highlighted ? t.mast.muted : null),
+                  ),
                 ],
               ),
             ),

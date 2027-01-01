@@ -192,7 +192,9 @@ class AyreSegmented<T> extends StatelessWidget {
           final fitsInRow = segments.every(
             (segment) =>
                 singleLineTextWidth(context, segment.label, labelStyle) +
-                    2 * AppSpace.sm <=
+                    (compact && segment.glyph != null
+                        ? 2 * AppSpace.xs + 18 + AppSpace.xxs
+                        : 2 * AppSpace.sm) <=
                 slotWidth,
           );
           if (!fitsInRow) {
@@ -239,6 +241,12 @@ class _Segment<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final fg = selected ? t.onAccent : t.foregroundMuted;
+    final inlineIcon = compact && segment.glyph != null;
+    final label = AyreText(
+      segment.label,
+      style: labelStyle(context, selected: selected, color: fg),
+      textAlign: TextAlign.center,
+    );
 
     return Semantics(
       button: true,
@@ -259,7 +267,7 @@ class _Segment<T> extends StatelessWidget {
           alignment: Alignment.center,
           padding: EdgeInsets.symmetric(
             vertical: compact ? AppSpace.xs : 10,
-            horizontal: AppSpace.sm,
+            horizontal: inlineIcon ? AppSpace.xs : AppSpace.sm,
           ),
           decoration: BoxDecoration(
             color: selected ? t.accent : AppTheme.transparent,
@@ -284,11 +292,17 @@ class _Segment<T> extends StatelessWidget {
                   AyreIcon(segment.glyph!, size: 18, color: fg),
                   const SizedBox(height: AppSpace.xxs),
                 ],
-                AyreText(
-                  segment.label,
-                  style: labelStyle(context, selected: selected, color: fg),
-                  textAlign: TextAlign.center,
-                ),
+                if (inlineIcon)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AyreIcon(segment.glyph!, size: 18, color: fg),
+                      const SizedBox(width: AppSpace.xxs),
+                      Flexible(child: label),
+                    ],
+                  )
+                else
+                  label,
               ],
             ),
           ),

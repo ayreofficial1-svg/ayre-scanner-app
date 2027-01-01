@@ -33,15 +33,38 @@ class SupportScreen extends StatelessWidget {
     return AyrePageScaffold(
       title: 'Help and support',
       children: [
+        const AccountGroupLabel('Contact'),
         AyreCard(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Email support', style: AppTypo.sectionHeading(t)),
-              const SizedBox(height: AppSpace.xs),
-              SelectableText(kSupportAddress, style: AppTypo.bodyStrong(t)),
+              Row(
+                children: [
+                  AyreIcon(AyreGlyph.mail, color: t.accentInk),
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: Text(
+                      'Email support',
+                      style: AppTypo.sectionHeading(t),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpace.s8),
+              SelectableText(kSupportAddress, style: AppTypo.bodyStrong(t)),
+              const SizedBox(height: AppSpace.md),
+              DeviceAction.copy(
+                kSupportAddress,
+                selectable: true,
+                builder: (invoke, busy) => AyreButton(
+                  label: 'Copy email address',
+                  glyph: AyreGlyph.copy,
+                  busy: busy,
+                  onPressed: busy ? null : invoke,
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
               Text(
                 'Tell us what you were doing, what happened and what you expected.',
                 style: AppTypo.body(t, color: t.foregroundMuted),
@@ -60,17 +83,6 @@ class SupportScreen extends StatelessWidget {
                     ),
                   );
                 },
-              ),
-              const SizedBox(height: AppSpace.s13),
-              DeviceAction.copy(
-                kSupportAddress,
-                selectable: true,
-                builder: (invoke, busy) => AyreButton(
-                  label: 'Copy email address',
-                  glyph: AyreGlyph.copy,
-                  busy: busy,
-                  onPressed: busy ? null : invoke,
-                ),
               ),
             ],
           ),

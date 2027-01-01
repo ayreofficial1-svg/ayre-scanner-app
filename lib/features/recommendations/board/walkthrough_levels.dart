@@ -210,10 +210,10 @@ class _WalkthroughLevels extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final palette = RecommendationStyle(t);
-    String quote(num? value, {int minimumDecimals = 0}) =>
+    String quote(num? value) =>
         value == null || !value.isFinite || value <= 0
         ? 'Unavailable'
-        : recommendationPrice(value, minimumDecimals: minimumDecimals);
+        : recommendationLevelPrice(value);
     final prices = <_Level>[
       _Level(
         RecommendationField.entry,
@@ -221,7 +221,7 @@ class _WalkthroughLevels extends StatelessWidget {
         AyreGlyph.entry,
         t.textPrimary,
         palette.entryFill,
-        quote(signal.entry, minimumDecimals: 2),
+        quote(signal.entry),
       ),
       _Level(
         RecommendationField.target,
@@ -229,7 +229,7 @@ class _WalkthroughLevels extends StatelessWidget {
         AyreGlyph.target,
         t.positiveText,
         palette.targetFill,
-        quote(signal.exitPrice, minimumDecimals: 2),
+        quote(signal.exitPrice),
         change: range?.exitPct,
       ),
       _Level(
@@ -238,7 +238,7 @@ class _WalkthroughLevels extends StatelessWidget {
         AyreGlyph.shield,
         t.negativeText,
         palette.stopFill,
-        quote(signal.stop, minimumDecimals: 2),
+        quote(signal.stop),
         change: range?.stopPct,
       ),
     ];

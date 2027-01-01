@@ -425,12 +425,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ),
                   if (canChoose && selected != null) ...[
                     SizedBox(height: restoreFirst ? AppSpace.xxs : AppSpace.md),
-                    BillingSummary(plan: selected),
-                    const SizedBox(height: AppSpace.s13),
-                    AyreButton(
-                      label: _purchaseAction(selected),
-                      busy: operation == SubscriptionOperation.purchasing,
-                      onPressed: busy ? null : () => _purchase(selected),
+                    BillingSummary(
+                      plan: selected,
+                      action: AyreButton(
+                        label: _purchaseAction(selected),
+                        busy: operation == SubscriptionOperation.purchasing,
+                        onPressed: busy ? null : () => _purchase(selected),
+                      ),
                     ),
                     const SizedBox(height: AppSpace.s8),
                   ],

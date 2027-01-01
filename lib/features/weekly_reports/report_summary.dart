@@ -320,181 +320,113 @@ class _ReportSummary extends StatelessWidget {
     for (final stock in stocks) {
       counts.update(stock.classification, (v) => v + 1, ifAbsent: () => 1);
     }
-    final missing = counts[_Outcome.unavailable] ?? 0;
-    final unclassified = counts[_Outcome.unclassified] ?? 0;
-    final other = missing > 0 && unclassified > 0;
-    final cells = [
-      (stocks.length, 'Total picks'),
-      (counts[_Outcome.target] ?? 0, _Outcome.target.label),
-      (counts[_Outcome.stop] ?? 0, _Outcome.stop.label),
-      if (other)
-        (missing + unclassified, 'Other')
-      else if (missing > 0)
-        (missing, _Outcome.unavailable.label)
-      else if (unclassified > 0)
-        (unclassified, _Outcome.unclassified.label),
+    final visible = [
+      for (final kind in _Outcome.values)
+        if (kind == _Outcome.target ||
+            kind == _Outcome.stop ||
+            counts.containsKey(kind))
+          kind,
     ];
-    const valueSize = 21.0;
-    const valueWeight = FontWeight.w800;
-    const sidePadding = 6.0;
-    final valueStyle = AppTypo.num(
-      fontSize: valueSize,
-      fontWeight: valueWeight,
-    );
-    final labelStyle = AppTypo.meta(t);
+    final labelStyle = AppTypo.fieldLabel(t, color: t.textPrimary);
+    final countStyle = AppTypo.value(t, fontSize: 15);
+    final segments = visible.where(counts.containsKey).toList();
+    Color segmentColor(_Outcome kind) => switch (kind) {
+      _Outcome.target => t.positive,
+      _Outcome.stop => t.negative,
+      _Outcome.unclassified => t.foregroundMuted,
+      _Outcome.unavailable => t.fieldBorder.withValues(alpha: .48),
+    };
 
-    Widget metric(int value, String label, {required bool stacked}) {
-      final figure = Figure.static(
-        value.toString(),
-        fontSize: valueSize,
-        fontWeight: valueWeight,
-        color: label == _Outcome.target.label
-            ? t.positiveText
-            : label == _Outcome.stop.label
-            ? t.negativeText
-            : t.textPrimary,
-        textAlign: stacked ? TextAlign.end : TextAlign.center,
-      );
-      final caption = Text(
-        label,
-        textAlign: stacked ? TextAlign.start : TextAlign.center,
-        style: labelStyle,
-      );
+    Widget metric(_Outcome kind) {
+      final count = counts[kind] ?? 0;
       return Semantics(
-        label: switch (label) {
-          'Total picks' => '$value recommendations',
-          'Other' =>
-            '$value other, $missing unavailable, $unclassified unclassified',
-          _ => '$value $label',
-        },
+        label: '$count ${kind.label}',
         excludeSemantics: true,
-        child: stacked
-            ? Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.md,
-                  vertical: AppSpace.s8,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: caption),
-                    const SizedBox(width: AppSpace.s8),
-                    figure,
-                  ],
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: sidePadding),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    caption,
-                    const SizedBox(height: AppSpace.xxs),
-                    figure,
-                  ],
-                ),
-              ),
+        child: Row(
+          children: [
+            AyreIcon(kind.glyph, size: 16, color: kind.color(t)),
+            const SizedBox(width: AppSpace.xxs),
+            Expanded(child: Text(kind.label, style: labelStyle)),
+            const SizedBox(width: AppSpace.s8),
+            Text('$count', style: countStyle.copyWith(color: kind.color(t))),
+          ],
+        ),
       );
     }
 
     return AyreCard(
       strongShadow: true,
       notch: true,
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // A long caption may borrow space from its shorter neighbours
-          // before the summary needs to stack for accessibility text.
-          final available = constraints.maxWidth - (cells.length - 1);
-          final minimums = [
-            for (final (value, label) in cells)
-              2 * sidePadding +
-                  math.max(
-                    singleLineTextWidth(context, value.toString(), valueStyle),
-                    singleLineTextWidth(context, label, labelStyle),
-                  ),
-          ];
-          final required = minimums.reduce((a, b) => a + b);
-          if (required > available && cells.length == 4) {
-            final half = (constraints.maxWidth - 1) / 2;
-            final inline = cells.every(
-              (cell) =>
-                  singleLineTextWidth(context, cell.$1.toString(), valueStyle) +
-                      singleLineTextWidth(context, cell.$2, labelStyle) +
-                      AppSpace.s8 +
-                      2 * AppSpace.md <=
-                  half,
-            );
-            if (inline || minimums.every((width) => width <= half)) {
-              return Column(
-                children: [
-                  for (final start in [0, 2]) ...[
-                    if (start > 0) const HairlineDivider(),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final i in [start, start + 1]) ...[
-                            if (i != start)
-                              VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                color: t.hairline,
-                              ),
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: inline ? 0 : AppSpace.xs,
-                                ),
-                                child: metric(
-                                  cells[i].$1,
-                                  cells[i].$2,
-                                  stacked: inline,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            }
-          }
-          if (required > available) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: '${stocks.length} recommendations',
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: AppSpace.s8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final (i, (value, label)) in cells.indexed) ...[
-                  if (i > 0)
-                    const HairlineDivider(
-                      indent: AppSpace.md,
-                      endIndent: AppSpace.md,
-                    ),
-                  metric(value, label, stacked: true),
-                ],
-              ],
-            );
-          }
-          final equalWidth = available / cells.length;
-          final equal = minimums.every((width) => width <= equalWidth);
-          final spare = (available - required) / cells.length;
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, (value, label)) in cells.indexed) ...[
-                  if (i > 0)
-                    VerticalDivider(width: 1, thickness: 1, color: t.hairline),
-                  SizedBox(
-                    width: equal ? equalWidth : minimums[i] + spare,
-                    child: metric(value, label, stacked: false),
-                  ),
-                ],
+                Figure.static(
+                  stocks.length.toString(),
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: t.textPrimary,
+                ),
+                Text('Total picks', style: AppTypo.bodyStrong(t)),
               ],
             ),
-          );
-        },
+          ),
+          if (segments.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.s8),
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppSpace.xxs),
+                child: SizedBox(
+                  height: AppSpace.s8,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, kind) in segments.indexed) ...[
+                        if (i > 0) const SizedBox(width: 2),
+                        Expanded(
+                          flex: counts[kind]!,
+                          child: ColoredBox(color: segmentColor(kind)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final half = (constraints.maxWidth - AppSpace.md) / 2;
+              final paired = visible.every((kind) =>
+                  16 + AppSpace.xxs + AppSpace.s8 +
+                      singleLineTextWidth(context, kind.label, labelStyle) +
+                      singleLineTextWidth(
+                        context,
+                        '${counts[kind] ?? 0}',
+                        countStyle,
+                      ) <= half);
+              return Wrap(
+                spacing: AppSpace.md,
+                runSpacing: AppSpace.s8,
+                children: [
+                  for (final kind in visible)
+                    SizedBox(
+                      width: paired ? half : constraints.maxWidth,
+                      child: metric(kind),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }

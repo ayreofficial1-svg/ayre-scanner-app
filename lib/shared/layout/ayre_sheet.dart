@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
+import 'ayre_tab_host.dart';
+
 /// Opens an [AyreSheet] as a modal bottom sheet (D-11). Every bottom sheet in
 /// the app goes through this so drag handle, radius, insets and dismissal
 /// behave identically.
@@ -61,13 +63,16 @@ class AyreSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
+    final dock = AyreTabHost.clearanceOf(context);
     // Full-width picker rows already have an inset for their text.
     final insetTitle = padding.horizontal == 0;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
+        bottom: dock == 0,
         child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: dock),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

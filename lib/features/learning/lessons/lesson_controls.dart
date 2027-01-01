@@ -5,16 +5,14 @@ class _StepControls extends StatelessWidget {
     required this.last,
     required this.label,
     required this.onPrevious,
-    required this.onNote,
-    required this.hasNote,
+    required this.stepLabel,
     required this.onNext,
   });
 
   final bool last;
   final String label;
   final VoidCallback? onPrevious;
-  final VoidCallback? onNote;
-  final bool hasNote;
+  final String stepLabel;
   final VoidCallback? onNext;
 
   @override
@@ -30,21 +28,11 @@ class _StepControls extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: compact && onNote == null ? 1 : 4,
+            flex: compact ? 1 : 4,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: onNote != null
-                  ? TextButton(
-                      onPressed: onNote,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        foregroundColor: c.link,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                      ),
-                      child: Text(hasNote ? 'Edit note' : 'Add a note'),
-                    )
-                  : onPrevious == null
-                  ? const SizedBox.shrink()
+              child: onPrevious == null
+                  ? (compact ? const SizedBox.shrink() : Text(stepLabel, style: c.meta))
                   : compact
                   ? IconButton(
                       tooltip: 'Previous step',
@@ -165,130 +153,158 @@ class _LessonComplete extends StatelessWidget {
 
 class _StepBar extends StatelessWidget {
   const _StepBar({
+    required this.title,
+    required this.backLabel,
     required this.pages,
     required this.index,
     required this.onContents,
     required this.onExplain,
+    required this.onNote,
+    required this.hasNote,
+    required this.bookmark,
   });
 
+  final String title;
+  final String backLabel;
   final List<LessonPage> pages;
   final int index;
   final VoidCallback onContents;
   final VoidCallback? onExplain;
+  final VoidCallback? onNote;
+  final bool hasNote;
+  final Widget bookmark;
 
   @override
   Widget build(BuildContext context) {
     final c = LearnColors.of(context);
     final step = 'Step ${index + 1} of ${pages.length}';
     final gutter = AppSpace.gutterOf(context);
-    final short =
-        MediaQuery.textScalerOf(context).scale(14) > 18 ||
-        MediaQuery.sizeOf(context).width < 360;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: gutter),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  container: true,
-                  button: true,
-                  label: 'Contents · $step · ${pages[index].label}',
-                  hint: 'Open contents and reading options',
-                  onTap: onContents,
-                  liveRegion: true,
-                  excludeSemantics: true,
-                  child: InkWell(
-                    onTap: onContents,
-                    borderRadius: AppShape.field,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: AyreText(
-                              pages.length == 1
-                                  ? 'Contents'
-                                  : short
-                                  ? 'Contents · ${index + 1}/${pages.length}'
-                                  : '$step · Contents',
-                              style: c.meta.copyWith(
-                                color: c.forest,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          AyreIcon(AyreGlyph.down, color: c.forest, size: 16),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+    final compact = MediaQuery.textScalerOf(context).scale(14) > 17 ||
+        MediaQuery.sizeOf(context).width < 370;
+    final controls = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (onExplain != null)
+          if (compact)
+            IconButton(
+              tooltip: 'Explain',
+              onPressed: onExplain,
+              icon: AyreIcon(AyreGlyph.insights, color: c.forest),
+            )
+          else
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: c.link,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-              if (onExplain != null) ...[
-                const SizedBox(width: AppSpace.s8),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth:
-                        (MediaQuery.sizeOf(context).width - gutter * 2) * .43,
-                  ),
-                  child: TextButton.icon(
-                    onPressed: onExplain,
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.forest,
-                      backgroundColor: c.sage,
-                      textStyle: c.meta.copyWith(fontSize: 13),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      minimumSize: const Size(48, 38),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                    ),
-                    icon: short
-                        ? null
-                        : AyreIcon(
-                            AyreGlyph.insights,
-                            color: c.forest,
-                            size: 16,
-                          ),
-                    label: const Text('Explain'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (pages.length > 1)
-            SizedBox(
-              height: 6,
-              child: Row(
+              onPressed: onExplain,
+              child: const Text('Explain'),
+            ),
+        IconButton(
+          tooltip: hasNote ? 'Edit note' : 'Add a note',
+          onPressed: onNote,
+          icon: AyreIcon(AyreGlyph.edit, color: c.forest),
+        ),
+        bookmark,
+      ],
+    );
+    final contents = Semantics(
+      container: true,
+      button: true,
+      label: '$title · Contents · $step · ${pages[index].label}',
+      hint: 'Open contents and reading options',
+      onTap: onContents,
+      liveRegion: true,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onContents,
+        borderRadius: AppShape.field,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AyreText(title, style: c.label),
+              Row(
                 children: [
-                  for (var i = 0; i < pages.length; i++)
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : AppMotion.buttonPress,
-                        curve: AppMotion.easeInOut,
-                        height: i == index ? 6 : 3,
-                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                        decoration: BoxDecoration(
-                          color: i == index
-                              ? c.progress
-                              : i < index
-                              ? Color.lerp(c.raised, c.progress, .55)
-                              : c.raised,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
+                  Flexible(
+                    child: AyreText(
+                      pages.length == 1 ? 'Contents' : 'Contents · ${index + 1}/${pages.length}',
+                      style: c.meta.copyWith(color: c.link),
                     ),
+                  ),
+                  const SizedBox(width: 4),
+                  AyreIcon(AyreGlyph.down, size: 14, color: c.forest),
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: gutter - 8, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final stack = bounds.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(16) > 21;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: backLabel,
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: AyreIcon(AyreGlyph.back, color: c.forest),
+                        ),
+                        Expanded(child: contents),
+                        if (!stack) controls,
+                      ],
+                    ),
+                    if (stack) controls,
+                  ],
+                );
+              },
             ),
-        ],
+            const SizedBox(height: 4),
+            if (pages.length > 1)
+              SizedBox(
+                height: 6,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < pages.length; i++)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotion.buttonPress,
+                          curve: AppMotion.easeInOut,
+                          height: i == index ? 6 : 3,
+                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                          decoration: BoxDecoration(
+                            color: i == index
+                                ? c.progress
+                                : i < index
+                                ? Color.lerp(c.raised, c.progress, .55)
+                                : c.raised,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

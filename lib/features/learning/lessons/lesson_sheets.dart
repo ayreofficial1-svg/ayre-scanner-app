@@ -34,7 +34,12 @@ class _LessonContents extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AyreText(lesson.title, style: c.sectionTitle),
-          const SizedBox(height: 14),
+          LearnRow(
+            title: hasNote ? 'Edit your note' : 'Add a note',
+            leading: AyreIcon(AyreGlyph.edit, color: c.forest),
+            onTap: onNote,
+          ),
+          const SizedBox(height: 8),
           for (final (i, page) in lesson.pages.indexed)
             Semantics(
               selected: selected == i,
@@ -99,11 +104,6 @@ class _LessonContents extends StatelessWidget {
               ),
               onTap: onChangeMode,
             ),
-          LearnRow(
-            title: hasNote ? 'Edit your note' : 'Add a note',
-            leading: AyreIcon(AyreGlyph.edit, color: c.forest),
-            onTap: onNote,
-          ),
           if (lesson.questions.isNotEmpty)
             LearnRow(
               title: 'Practise this lesson',

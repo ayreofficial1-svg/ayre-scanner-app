@@ -10,6 +10,7 @@ class _SignalList extends StatelessWidget {
     required this.signals,
     required this.anchor,
     required this.status,
+    required this.savedNotice,
     required this.animate,
   });
 
@@ -17,15 +18,23 @@ class _SignalList extends StatelessWidget {
   final int columns;
   final List<Signal> signals;
   final RecommendationStatus status;
+  final Widget? Function(int) savedNotice;
   final bool animate;
 
   Widget _card(int index) => KeyedSubtree(
     key: anchor(index),
-    child: card(signals[index], index, status: status, animate: animate),
+    child: card(
+      signals[index],
+      index,
+      status: status,
+      savedNotice: savedNotice(index),
+      animate: animate,
+    ),
   );
 
   static Widget card(Signal signal, int index, {
     required RecommendationStatus status,
+    required Widget? savedNotice,
     required bool animate,
   }) {
     return Entrance(
@@ -33,7 +42,17 @@ class _SignalList extends StatelessWidget {
       index: index,
       animate: animate && index < 3,
       fade: index != 0,
-      child: RecommendationCard(signal: signal, status: status),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (savedNotice != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.s8),
+              child: savedNotice,
+            ),
+          RecommendationCard(signal: signal, status: status),
+        ],
+      ),
     );
   }
 

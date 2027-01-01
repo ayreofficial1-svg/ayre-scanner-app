@@ -14,12 +14,14 @@ class SavedCopyNotice extends StatelessWidget {
     required this.onRetry,
     this.checkedAt,
     this.label = 'Saved copy',
+    this.announce = true,
   });
 
   final bool checking;
   final VoidCallback? onRetry;
   final DateTime? checkedAt;
   final String label;
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -34,8 +36,43 @@ class SavedCopyNotice extends StatelessWidget {
     final checked = local == null
         ? null
         : 'Last checked ${formatDisplayDate(local)} ·\u00a0$time';
+    final detail = AppTypo.meta(t, color: t.neutralText);
+    final message = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: AyreIcon(AyreGlyph.history, size: 18, color: t.neutralText),
+        ),
+        const SizedBox(width: AppSpace.s8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppTypo.bodyStrong(t, color: t.neutralText)),
+              Text(
+                checking ? 'Checking for updates…' : 'Couldn’t check for updates.',
+                style: detail,
+              ),
+              if (checked != null) ...[
+                const SizedBox(height: AppSpace.xxs),
+                AyreText(checked, style: detail),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    final retry = TextButton(
+      onPressed: checking ? null : onRetry,
+      style: TextButton.styleFrom(
+        minimumSize: const Size.square(AppSpace.minTarget),
+        foregroundColor: t.neutralText,
+      ),
+      child: AyreActionContent(busy: checking, child: const Text('Retry')),
+    );
     return Semantics(
-      liveRegion: true,
+      liveRegion: announce,
       container: true,
       child: AyreCard(
         radius: AppRadius.control,
@@ -44,45 +81,23 @@ class SavedCopyNotice extends StatelessWidget {
           horizontal: AppSpace.s13,
           vertical: AppSpace.s8,
         ),
-        child: Row(
-          children: [
-            AyreIcon(AyreGlyph.about, size: 18, color: t.neutralText),
-            const SizedBox(width: AppSpace.s8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    checking
-                        ? '$label · checking for updates…'
-                        : '$label · couldn’t check for updates.',
-                    style: AppTypo.bodyStrong(t, color: t.neutralText),
-                  ),
-                  if (checked != null) ...[
-                    const SizedBox(height: AppSpace.xxs),
-                    AyreText(
-                      checked,
-                      style: AppTypo.meta(t, color: t.neutralText),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(width: AppSpace.xs),
-              TextButton(
-                onPressed: checking ? null : onRetry,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size.square(AppSpace.minTarget),
-                  foregroundColor: t.neutralText,
-                ),
-                child: AyreActionContent(
-                  busy: checking,
-                  child: const Text('Retry'),
-                ),
-              ),
-            ],
-          ],
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            if (onRetry == null) return message;
+            if (bounds.maxWidth < 18 * MediaQuery.textScalerOf(context).scale(14)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [message, retry],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: message),
+                const SizedBox(width: AppSpace.xs),
+                retry,
+              ],
+            );
+          },
         ),
       ),
     );

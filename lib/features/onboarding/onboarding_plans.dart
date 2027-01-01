@@ -67,18 +67,18 @@ class OnboardingPlans extends StatelessWidget {
     final t = context.tokens;
     final gutter = AppSpace.gutterOf(context);
     final available = offers.values.whereType<SubscriptionPlan>();
-    final allRenew = available.every((p) => p.billingCycles == null);
+    final missing = offers.containsValue(null);
+    final allRenew = available.isNotEmpty &&
+        !missing &&
+        available.every((p) => p.billingCycles == null);
     // Avoid mixing INR list prices with a different storefront currency.
     final showListPrices = available.every((p) => p.currencyCode == 'INR');
-    final missing = offers.containsValue(null);
     final free = selected == null;
     final chosen = changed ? null : offers[selected];
     final trialSelected = chosen?.trial != null;
     final hasTrial = available.any((p) => p.trial != null);
     // Group identical offers only. Otherwise each row carries its own terms.
     final sharedWeek =
-        available.isNotEmpty &&
-        !missing &&
         allRenew &&
         available.every((p) => hasFreeWeek(p) && p.introductoryPrice == null);
     final compact =
@@ -158,6 +158,15 @@ class OnboardingPlans extends StatelessWidget {
                   'the analyst’s reasoning and alerts.',
                   style: AppTypo.subtitle(t),
                 ),
+                if (allRenew) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    sharedWeek
+                        ? 'After the trial, plans auto-renew at these prices.'
+                        : 'Plans renew automatically.',
+                    style: AppTypo.hint(t),
+                  ),
+                ],
                 SizedBox(height: compact ? AppSpace.s8 : AppSpace.s13),
                 PlanPriceRows(
                   choices: true,

@@ -30,7 +30,10 @@ abstract final class AppMotion {
   /// Count-up on first real data only.
   static const Duration countUp = Duration(milliseconds: 400);
 
-  /// Selected icon lift on phones and sliding marker on the navigation rail.
+  /// The wave settles at 700ms. The last icon stroke finishes at 950ms.
+  static const Duration dockSelection = Duration(milliseconds: 950);
+
+  /// Sliding selection mark on the navigation rail.
   static const Duration navMarker = Duration(milliseconds: 190);
 
   /// Switch all theme-dependent surfaces together without interpolating frames.

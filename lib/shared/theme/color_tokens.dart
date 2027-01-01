@@ -126,6 +126,9 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   // Links and learning progress use brand ink. Gains have their own green.
   Color get link => accentInk;
 
+  /// Shared across all four destinations and both forest mast palettes.
+  static const dockSelection = Color(0xFFF7F5EF);
+
   /// Selection background on the large-window rail.
   Color get navSelection => isDark ? mast.fill : accentSoft;
 
@@ -214,13 +217,13 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color featuredBorder;
   final Color fieldBorder;
 
-  /// Dock and rail edge.
+  /// Navigation rail edge.
   final Color navHairline;
 
   /// Base colour for the reference shadows (alpha applied at use).
   final Color shadowColor;
 
-  /// Dock and rail fill, also used behind the system navigation bar.
+  /// Rail fill and default system bar surface. The dock uses the mast fill.
   final Color navBg;
 
   /// Skeleton base fill (`--soft`).

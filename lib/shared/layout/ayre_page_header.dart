@@ -6,6 +6,7 @@ import 'package:ayre_scanner/shared/components/ayre_components.dart'
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
+import 'ayre_tab_host.dart';
 import 'responsive.dart';
 
 /// Standard secondary-page header on the flat page base (Settings, Alerts,
@@ -143,7 +144,7 @@ class AyrePageScaffold extends StatelessWidget {
         top: false,
         child: ContentWidth(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.only(bottom: AyreTabHost.clearanceOf(context)),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               AyrePageHeader(

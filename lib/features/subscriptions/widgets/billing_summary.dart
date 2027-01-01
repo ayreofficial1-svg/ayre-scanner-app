@@ -3,8 +3,9 @@ part of 'paywall_widgets.dart';
 /// The actual charge and cancellation conditions stay beside the purchase
 /// button. Never show generic renewal text when there is no purchasable plan.
 class BillingSummary extends StatelessWidget {
-  const BillingSummary({super.key, required this.plan});
+  const BillingSummary({super.key, required this.plan, this.action});
   final SubscriptionPlan plan;
+  final Widget? action;
 
   String get _terms {
     final trial = plan.trial != null;
@@ -36,15 +37,57 @@ class BillingSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Semantics(
-      liveRegion: true,
-      container: true,
+    final trial = plan.trial;
+    final introductory = plan.introductoryPrice;
+    // Use the store's full localised amounts for every paid phase, including
+    // offers where a discounted period follows a free trial.
+    final charges = [
+      if (trial != null)
+        (trial, plan.currencyCode == 'INR' ? '₹0 today' : 'Free today'),
+      if (introductory != null)
+        (trial != null ? 'After the trial' : 'When you confirm', introductory),
+      (
+        introductory != null
+            ? 'After the offer'
+            : trial != null
+            ? 'After the trial'
+            : 'When you confirm',
+        plan.renewalPrice,
+      ),
+    ];
+    return AyreCard(
+      padding: const EdgeInsets.all(AppSpace.s13),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AyreText(plan.offer, style: AppTypo.bodyStrong(t)),
-          const SizedBox(height: AppSpace.xxs),
-          AyreText(_terms, style: AppTypo.hint(t)),
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, (timing, amount)) in charges.indexed) ...[
+                  if (index > 0) Divider(height: AppSpace.lg, color: t.hairline),
+                  Wrap(
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.xxs,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      AyreText(timing, style: AppTypo.bodyStrong(t)),
+                      AyreText(amount, style: AppTypo.value(t, fontSize: 17)),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: AppSpace.s8),
+                AyreText(_terms, style: AppTypo.hint(t)),
+              ],
+            ),
+          ),
+          if (action case final button?) ...[
+            const SizedBox(height: AppSpace.s13),
+            button,
+          ],
         ],
       ),
     );

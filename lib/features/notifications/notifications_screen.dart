@@ -25,7 +25,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  // Retain the visit's boundary for New badges after the bells clear.
+  // Keep unread markers for this visit even after the bell clears.
   final _seenBeforeVisit = NotificationLog.instance.lastSeen;
   bool _markScheduled = false;
 
@@ -201,9 +201,27 @@ class _NoticeRow extends StatelessWidget {
       ),
       NoticeKind.general => notice.title,
     };
-    final body = isExit ? NotificationCopy.savedExitBody(notice.body) : notice.body;
+    // The shared copy normalizes old titles to "Event · Company · Ticker".
+    // Keep team messages and grouped announcements intact.
+    final parts = notice.kind == NoticeKind.general
+        ? [title]
+        : title.split(' · ');
+    final hasStock = parts.length > 1;
+    final company = hasStock ? parts[1] : title;
+    final ticker = parts.skip(2).join(' · ');
+    final event = switch (notice.kind) {
+      NoticeKind.signal => 'New pick',
+      NoticeKind.revised => 'Revised pick',
+      NoticeKind.exit => 'Exit update',
+      NoticeKind.general => '',
+    };
+    final body = isExit
+        ? NotificationCopy.savedExitBody(notice.body)
+        : notice.body;
     final key = notice.signalKey;
-    final canOpen = key != null && key.isNotEmpty &&
+    final canOpen =
+        key != null &&
+        key.isNotEmpty &&
         (notice.kind == NoticeKind.signal || notice.kind == NoticeKind.revised);
     final row = Padding(
       padding: const EdgeInsets.symmetric(
@@ -217,25 +235,46 @@ class _NoticeRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Wrap(
-                  alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: AppSpace.s8,
                   runSpacing: AppSpace.xxs,
                   children: [
-                    AyreText(time, style: AppTypo.meta(t)),
-                    if (unread)
-                      const AyreChip(label: 'New', tone: ChipTone.badge),
+                    AyreText(company, style: AppTypo.sectionHeading(t)),
+                    if (ticker.isNotEmpty)
+                      AyreText(ticker, style: AppTypo.meta(t)),
                   ],
                 ),
-                const SizedBox(height: AppSpace.s8),
-                AyreText(title, style: AppTypo.rowLabel(t)),
+                if (hasStock || unread) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.xxs,
+                    children: [
+                      if (hasStock) AyreText(event, style: AppTypo.rowLabel(t)),
+                      if (unread)
+                        const AyreChip(
+                          label: 'Unread',
+                          tone: ChipTone.badge,
+                          dot: true,
+                          uppercase: false,
+                        ),
+                    ],
+                  ),
+                ],
                 if (isExit && body.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.s8),
                   _ExitResult(body),
                 ] else if (body.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xxs),
-                  AyreText(body, style: AppTypo.body(t, color: t.foregroundMuted)),
+                  AyreText(
+                    body,
+                    style: AppTypo.body(t, color: t.foregroundMuted),
+                  ),
                 ],
+                const SizedBox(height: AppSpace.xxs),
+                AyreText(time, style: AppTypo.meta(t)),
               ],
             ),
           ),

@@ -115,6 +115,7 @@ class _VerificationActionsState extends State<_VerificationActions> {
   final service = EmailVerificationService.instance;
   String? _feedback;
   bool _failed = false;
+  bool _resendFeedback = false;
 
   Future<void> _resend() async {
     if (!service.canResend || service.checking) return;
@@ -128,6 +129,7 @@ class _VerificationActionsState extends State<_VerificationActions> {
     }
     setState(() {
       _failed = failure != null;
+      _resendFeedback = true;
       _feedback =
           failure?.message ?? 'Email sent. Check your inbox and spam folder.';
     });
@@ -146,6 +148,7 @@ class _VerificationActionsState extends State<_VerificationActions> {
     if (result == VerifyCheck.failed) AppHaptics.error(context);
     setState(() {
       _failed = result == VerifyCheck.failed;
+      _resendFeedback = false;
       _feedback = _failed
           ? 'Couldn’t check your email. Check your connection and try again.'
           : 'Open the link in your email, then check again.';
@@ -178,7 +181,7 @@ class _VerificationActionsState extends State<_VerificationActions> {
                       : 'Open the link sent to $email',
                   style: AppTypo.body(t),
                 ),
-                if (_feedback != null) ...[
+                if (_feedback != null && !_resendFeedback) ...[
                   const SizedBox(height: AppSpace.sm),
                   Semantics(
                     liveRegion: true,
@@ -199,20 +202,26 @@ class _VerificationActionsState extends State<_VerificationActions> {
                       ? null
                       : _check,
                 ),
-                const SizedBox(height: AppSpace.s8),
-                AyreButton(
-                  label: 'Resend email',
-                  kind: AyreButtonKind.outline,
-                  busy: service.sending,
-                  onPressed: service.canResend && !service.checking
-                      ? _resend
-                      : null,
-                ),
-                if (!service.sending)
-                  ValueListenableBuilder<int>(
-                    valueListenable: service.cooldownListenable,
-                    builder: (_, seconds, _) => ResendStatus(seconds: seconds),
+                if (_feedback != null && _resendFeedback) ...[
+                  const SizedBox(height: AppSpace.md),
+                  AuthMessage(
+                    message: _feedback!,
+                    glyph: _failed ? null : AyreGlyph.check,
                   ),
+                ],
+                const SizedBox(height: AppSpace.s8),
+                ValueListenableBuilder<int>(
+                  valueListenable: service.cooldownListenable,
+                  builder: (_, seconds, _) => ResendStatus.button(
+                    label: 'Resend email',
+                    seconds: seconds,
+                    kind: AyreButtonKind.outline,
+                    busy: service.sending,
+                    onPressed: service.canResend && !service.checking
+                        ? _resend
+                        : null,
+                  ),
+                ),
               ],
             ],
           ),

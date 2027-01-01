@@ -469,7 +469,7 @@ class _PracticeDeckState extends State<_PracticeDeck>
             ),
           ),
           if (_response != null) ...[
-            const SizedBox(height: 14),
+            Divider(height: 28, color: c.line),
             if (library.reader != null)
               if (delay > 1) ...[
                 Text('Next review', style: c.label),

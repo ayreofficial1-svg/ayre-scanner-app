@@ -4,6 +4,7 @@ import 'package:ayre_scanner/shared/components/ayre_components.dart'
     show AyreCard, ContentWidth;
 import 'package:ayre_scanner/shared/icons/ayre_icons.dart';
 import 'package:ayre_scanner/shared/layout/ayre_page_header.dart';
+import 'package:ayre_scanner/shared/layout/ayre_tab_host.dart';
 import 'package:ayre_scanner/shared/theme/app_theme.dart';
 
 /// Use the same typography, surfaces and mast colours as the product tabs.
@@ -148,32 +149,47 @@ class LearnPage extends StatelessWidget {
     required this.title,
     required this.child,
     this.actions = const [],
+    this.header,
+    this.fixedControls = false,
   });
 
   final String title;
   final Widget child;
   final List<Widget> actions;
+  final Widget? header;
+
+  /// Lists scroll behind the wave. The lesson reader keeps its step controls
+  /// above it, so it reserves the same space outside its scrolling body.
+  final bool fixedControls;
+
+  static double bottomInsetOf(BuildContext context) =>
+      AyreTabHost.clearanceOf(context);
 
   @override
   Widget build(BuildContext context) {
+    final dock = bottomInsetOf(context);
     return Scaffold(
       backgroundColor: context.tokens.background,
       body: SafeArea(
         top: false,
+        minimum: EdgeInsets.only(bottom: fixedControls ? dock : 0),
         child: ContentWidth(
           child: LayoutBuilder(
             builder: (context, bounds) {
+              final available = fixedControls
+                  ? bounds.maxHeight
+                  : (bounds.maxHeight - dock).clamp(0.0, bounds.maxHeight);
               return Column(
                 children: [
                   // Allow long titles and enlarged actions to scroll while
                   // keeping the lesson body reachable.
                   ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: bounds.maxHeight * .4,
+                      maxHeight: available * .4,
                     ),
                     child: SingleChildScrollView(
                       primary: false,
-                      child: AyrePageHeader(
+                      child: header ?? AyrePageHeader(
                         title: title,
                         trailing: switch (actions) {
                           [] => null,
@@ -242,7 +258,7 @@ class LearnList extends StatelessWidget {
         gutter,
         children.firstOrNull is LearnHeading ? 0 : 16,
         gutter,
-        36,
+        36 + LearnPage.bottomInsetOf(context),
       ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: children.length,
@@ -300,7 +316,7 @@ class LearnHeading extends StatelessWidget {
   }
 }
 
-/// The same grouped actions appear on Learn and below each daily concept.
+/// A shared surface for the learning paths and the menus in Learn.
 class LearnMenu extends StatelessWidget {
   const LearnMenu({super.key, required this.children, this.color});
 
@@ -437,10 +453,12 @@ class LearnDisclosure extends StatefulWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    this.leading,
   });
 
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final Widget child;
 
   @override
@@ -465,6 +483,7 @@ class _LearnDisclosureState extends State<LearnDisclosure> {
           child: LearnRow(
             title: widget.title,
             subtitle: widget.subtitle,
+            leading: widget.leading,
             trailing: AnimatedRotation(
               duration: duration,
               curve: AppMotion.easeInOut,

@@ -160,42 +160,55 @@ class _AccountChecklistState extends State<_AccountChecklist> {
     }
     final considered = marks.where((m) => m == _states.first).length;
     final flagged = marks.where((m) => m == _states.last).length;
+    final remaining = marks.length - considered - flagged;
     final hasMarks = considered + flagged > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: c.sage,
-            borderRadius: AppShape.field,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.s8,
+        Semantics(
+          liveRegion: true,
+          label: '$considered considered, $flagged to review, $remaining unanswered',
+          excludeSemantics: true,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Semantics(
-                liveRegion: true,
-                child: AyreText(
-                  '$considered considered · $flagged to review',
-                  style: c.label.copyWith(color: c.forest),
-                ),
-              ),
-              LinearProgressIndicator(
-                semanticsLabel:
-                    '$considered of ${marks.length} prompts considered',
-                value: considered / marks.length,
-                color: c.progress,
-                backgroundColor: c.surface,
-                borderRadius: BorderRadius.circular(4),
+              Text(
+                '$considered considered',
+                style: c.meta.copyWith(color: c.forest, fontWeight: FontWeight.w700),
               ),
               Text(
-                "Choose “Considered” when you’ve thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
-                style: c.reading,
+                '$flagged to review',
+                style: c.meta.copyWith(color: c.gold, fontWeight: FontWeight.w700),
               ),
+              Text('$remaining unanswered', style: c.meta),
             ],
           ),
+        ),
+        Row(
+          spacing: 4,
+          children: [
+            for (final mark in marks)
+              Expanded(
+                child: Container(
+                  height: 8,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    color: mark == _states.first
+                        ? c.progress
+                        : mark == _states.last
+                        ? context.tokens.highlight
+                        : c.line,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        Text(
+          "Choose “Considered” when you’ve thought it through, or “Needs review” if you want to come back to it later. Your marks stay on this device.",
+          style: c.meta,
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -275,72 +288,65 @@ class _CheckRow extends StatelessWidget {
     final c = LearnColors.of(context);
     final flagged = mark == _states.last;
     final accent = flagged ? c.gold : c.forest;
-    final idle = mark.isEmpty ? c.track : c.surface;
-    // Either mark fades back through the unmarked surface when cleared.
-    final target = mark.isEmpty ? 0.0 : (flagged ? -1.0 : 1.0);
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: target),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.buttonPress,
-      curve: AppMotion.ease,
-      builder: (context, value, contents) {
-        final tint = c.tint(value < 0 ? 'risk' : 'market');
-        return Container(
+    Widget choice(int index) {
+      final value = _states[index];
+      final active = mark == value;
+      final ink = active ? accent : c.muted;
+      return Semantics(
+        selected: active,
+        child: TextButton.icon(
+          onPressed: onTap == null ? null : () => onTap!(value),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            foregroundColor: ink,
+            backgroundColor: !active
+                ? Colors.transparent
+                : flagged
+                ? context.tokens.highlightSoft
+                : c.sage,
+            shape: RoundedRectangleBorder(borderRadius: AppShape.field),
+          ).copyWith(side: c.optionFocus()),
+          icon: active
+              ? AyreIcon(
+                  index == 0 ? AyreGlyph.check : AyreGlyph.flag,
+                  size: 18,
+                  color: ink,
+                )
+              : Icon(Icons.radio_button_unchecked, size: 18, color: ink),
+          label: Text(value),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AyreText(title, style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent)),
+        const SizedBox(height: 4),
+        AyreText(prompt, style: c.reading),
+        const SizedBox(height: 8),
+        DecoratedBox(
           decoration: BoxDecoration(
-            color: Color.lerp(c.surface, tint, value.abs()),
+            border: Border.all(color: c.line),
             borderRadius: AppShape.field,
           ),
-          padding: const EdgeInsets.all(15),
-          child: contents,
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AyreText(
-            title,
-            style: c.label.copyWith(color: mark.isEmpty ? c.ink : accent),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              if (bounds.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 21) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [choice(0), choice(1)],
+                );
+              }
+              return Row(
+                children: [Expanded(child: choice(0)), Expanded(child: choice(1))],
+              );
+            },
           ),
-          const SizedBox(height: 6),
-          AyreText(prompt, style: c.reading),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final (index, value) in _states.indexed)
-                Semantics(
-                  selected: mark == value,
-                  child: FilledButton.icon(
-                    onPressed: onTap == null ? null : () => onTap!(value),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      backgroundColor: mark == value ? c.accent : idle,
-                      foregroundColor: mark == value ? c.onAccent : c.ink,
-                    ).copyWith(side: c.optionFocus(selected: mark == value)),
-                    icon: mark == value
-                        ? AyreIcon(
-                            index == 0 ? AyreGlyph.check : AyreGlyph.flag,
-                            size: 18,
-                            color: c.onAccent,
-                          )
-                        : Icon(
-                            Icons.radio_button_unchecked,
-                            size: 18,
-                            color: c.muted,
-                          ),
-                    label: Text(value),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+        ),
+        Divider(height: 24, color: c.line),
+      ],
     );
   }
 }

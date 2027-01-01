@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ayre_scanner/features/authentication/services/auth_service.dart';
 import 'package:ayre_scanner/features/learning/illustrations/learn_art.dart';
-import 'package:ayre_scanner/features/learning/labs/lab_widgets.dart';
 import 'package:ayre_scanner/features/learning/lessons/story_choice.dart';
 import 'package:ayre_scanner/features/learning/library/learning_library.dart'
     show openLesson;
@@ -232,7 +231,16 @@ class _AccountJournalState extends State<_AccountJournal> {
       children: [
         Text(
           'Record a decision and what you learned. Entries stay on this device for your account. Leave out sensitive details.',
-          style: AppTypo.reading(t),
+          style: AppTypo.body(t),
+        ),
+        LearnDisclosure(
+          leading: AyreIcon(AyreGlyph.lock, color: t.accentInk, size: 20),
+          title: 'Where notes are kept',
+          subtitle: 'Saved on this device for this account',
+          child: Text(
+            "Investee keeps your notes in the app’s own stored preferences, and it doesn’t add any extra encryption of its own. If you sign out, your entries are kept so they’re still here when you come back. They don’t sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app’s data can also wipe out your notes.",
+            style: AppTypo.reading(t),
+          ),
         ),
         if (entries != null) ...[
           const SizedBox(height: 12),
@@ -246,14 +254,6 @@ class _AccountJournalState extends State<_AccountJournal> {
             label: const Text('Reflect on this week'),
           ),
         ],
-        LearnDisclosure(
-          title: 'Where notes are kept',
-          subtitle: 'Saved on this device for this account',
-          child: Text(
-            "Investee keeps your notes in the app’s own stored preferences, and it doesn’t add any extra encryption of its own. If you sign out, your entries are kept so they’re still here when you come back. They don’t sync through Investee. If you want an entry gone from this device, delete it below. If you delete your account here, this journal is cleared from this device too. Clearing the app’s data can also wipe out your notes.",
-            style: AppTypo.reading(t),
-          ),
-        ),
         if (error != null) ...[
           const SizedBox(height: AppSpace.xs),
           LearnFieldError(error),
@@ -280,6 +280,8 @@ class _AccountJournalState extends State<_AccountJournal> {
               style: AppTypo.reading(t),
             ),
           ] else ...[
+            Divider(height: 1, color: t.hairline),
+            const LearnHeading('Previous entries'),
             TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
@@ -303,48 +305,43 @@ class _AccountJournalState extends State<_AccountJournal> {
             if (matches.isEmpty)
               Text('No entries match your search.', style: AppTypo.body(t)),
             for (final entry in matches.take(_visibleEntries))
-              Padding(
+              LearnDisclosure(
                 key: ValueKey(entry.at),
-                padding: const EdgeInsets.only(bottom: 12),
-                child: LearnCanvas(
-                  child: LearnDisclosure(
-                    title: entry.title,
-                    subtitle: [
-                      formatDisplayDate(entry.at.toLocal()),
-                      if (entry.emotion case final emotion?)
-                        _emotionLabel(emotion),
-                    ].join(' · '),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                title: entry.title,
+                subtitle: [
+                  formatDisplayDate(entry.at.toLocal()),
+                  if (entry.emotion case final emotion?)
+                    _emotionLabel(emotion),
+                ].join(' · '),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AyreText(
+                      entry.note,
+                      selectable: true,
+                      style: LearnColors.of(context).reading,
+                    ),
+                    if (entry.emotion case final emotion?)
+                      _EmotionLesson(emotion: emotion),
+                    Wrap(
+                      spacing: AppSpace.s8,
                       children: [
-                        AyreText(
-                          entry.note,
-                          selectable: true,
-                          style: LearnColors.of(context).reading,
+                        TextButton(
+                          onPressed: _editing
+                              ? null
+                              : () => _edit(original: entry),
+                          child: const Text('Edit entry'),
                         ),
-                        if (entry.emotion case final emotion?)
-                          _EmotionLesson(emotion: emotion),
-                        Wrap(
-                          spacing: AppSpace.s8,
-                          children: [
-                            TextButton(
-                              onPressed: _editing
-                                  ? null
-                                  : () => _edit(original: entry),
-                              child: const Text('Edit entry'),
-                            ),
-                            TextButton(
-                              onPressed: _editing ? null : () => _delete(entry),
-                              child: Text(
-                                'Delete entry',
-                                style: AppTypo.body(t, color: t.warningInk),
-                              ),
-                            ),
-                          ],
+                        TextButton(
+                          onPressed: _editing ? null : () => _delete(entry),
+                          child: Text(
+                            'Delete entry',
+                            style: AppTypo.body(t, color: t.warningInk),
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ),
             if (matches.length > _visibleEntries)

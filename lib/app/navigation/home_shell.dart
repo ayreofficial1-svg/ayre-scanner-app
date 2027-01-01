@@ -104,8 +104,7 @@ class _HomeShellState extends State<HomeShell> {
   bool _stackCheckQueued = false;
   bool _homeCanPopAtBuild = false;
 
-  // Measured with this state's inherited text, locale and window settings.
-  // A tab selection or a route push does not change any label dimensions.
+  // Reuse the safe dock geometry and rail label measurements across taps.
   AyreDockLayout? _dockLayout;
   AyreRailLayout? _railLayout;
 
@@ -609,13 +608,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget _build(BuildContext context, String name, {required bool keyboardOpen}) {
     final t = context.tokens;
 
-    // Below the pivot the floating dock; at/above it a side rail. The dock is
+    // Below the pivot the bottom bar; at/above it a side rail. The bar is
     // hidden while the keyboard is open so it never rides above it.
     final wide = _railLayout != null;
     final showDock = !wide && !keyboardOpen;
     final clearance = showDock
         ? AyreNavMetrics.barHeightFor(
-            labelHeight: _dockLayout!.labelHeight,
+            layout: _dockLayout!,
             bottomInset: MediaQuery.viewPaddingOf(context).bottom,
           )
         : 0.0;

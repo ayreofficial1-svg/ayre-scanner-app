@@ -645,21 +645,28 @@ class _LessonScreenState extends State<LessonScreen>
     };
 
     return LearnPage(
-      title: widget.sourceLabel == null
-          ? lesson.subject.title
-          : 'Back to Reports',
-      actions: [
-        IconButton(
-          tooltip: saved ? 'Remove bookmark' : 'Save lesson',
-          onPressed: _saving || _controller == null ? null : _bookmark,
-          icon: LearnBookmarkIcon(
-            saved: saved,
-            color: _saving || _controller == null
-                ? context.tokens.textDisabled
-                : c.forest,
-          ),
-        ),
-      ],
+      title: lesson.subject.title,
+      fixedControls: true,
+      header: _controller == null
+          ? null
+          : _StepBar(
+              title: lesson.subject.title,
+              backLabel: widget.sourceLabel == null ? 'Back' : 'Back to Reports',
+              pages: _pages,
+              index: _index,
+              onContents: _contents,
+              onExplain: _canExplain(current) ? _explain : null,
+              onNote: _finishing ? null : _note,
+              hasNote: _library.progress.notes.containsKey(lesson.id),
+              bookmark: IconButton(
+                tooltip: saved ? 'Remove bookmark' : 'Save lesson',
+                onPressed: _saving ? null : _bookmark,
+                icon: LearnBookmarkIcon(
+                  saved: saved,
+                  color: _saving ? context.tokens.textDisabled : c.forest,
+                ),
+              ),
+            ),
       child: _controller == null
           ? const Center(
               child: AyreBusyIndicator(semanticsLabel: 'Loading lesson'),
@@ -690,17 +697,10 @@ class _LessonScreenState extends State<LessonScreen>
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: AyreText(
-                          '${lesson.subject.title} · $source',
+                          source,
                           style: c.meta,
                         ),
                       ),
-                    ),
-                  if (showControls)
-                    _StepBar(
-                      pages: _pages,
-                      index: _index,
-                      onContents: _contents,
-                      onExplain: _canExplain(current) ? _explain : null,
                     ),
                   Expanded(
                     child: _ActiveStep(
@@ -713,8 +713,7 @@ class _LessonScreenState extends State<LessonScreen>
                       last: last,
                       label: nextLabel,
                       onPrevious: canGoBack ? () => _go(_index - 1) : null,
-                      onNote: _index == 0 && !_finishing ? _note : null,
-                      hasNote: _library.progress.notes.containsKey(lesson.id),
+                      stepLabel: 'Step ${_index + 1} of ${_pages.length}',
                       onNext: _finishing ? null : advance,
                     ),
                 ],

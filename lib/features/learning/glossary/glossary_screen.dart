@@ -209,8 +209,8 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           foregroundColor: active ? c.onAccent : c.forest,
-          backgroundColor: active ? c.accent : c.sage,
-          textStyle: c.label,
+          backgroundColor: active ? c.accent : Colors.transparent,
+          textStyle: c.meta.copyWith(fontWeight: FontWeight.w700),
         ),
         icon: AyreIcon(AyreGlyph.down, size: 16, color: active ? c.onAccent : c.forest),
         label: Text(label),
@@ -278,13 +278,8 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
               padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
+                spacing: 8,
                 children: [
-                  if (_query.isEmpty && _initial == null && !_savedOnly)
-                    Text(
-                      'Look up a word, see it in a short example and follow the lesson link to try it in context.',
-                      style: c.reading,
-                    ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -310,28 +305,33 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
                       ),
                     ],
                   ),
+                  Divider(height: 1, color: c.line),
+                  if (_query.isEmpty && _initial == null && !_savedOnly)
+                    Text(
+                      'Look up a word, see it in a short example and follow the lesson link to try it in context.',
+                      style: c.meta,
+                    ),
                   if (_query.isEmpty &&
                       _initial == null &&
                       !_savedOnly &&
-                      recent.isNotEmpty) ...[
-                    Text('Recently viewed', style: c.meta),
+                      recent.isNotEmpty)
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        Text('Recently viewed', style: c.meta),
                         for (final term in recent)
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              foregroundColor: c.forest,
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: c.link,
                               minimumSize: const Size(48, 48),
-                              backgroundColor: c.track,
-                            ).copyWith(side: c.optionFocus()),
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                            ),
                             onPressed: () => showDefinition(context, term),
                             child: Text(term.label),
                           ),
                       ],
                     ),
-                  ],
                   if (results.isEmpty) ...[
                     Text(
                       _savedOnly && saved.isEmpty
@@ -351,7 +351,7 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
           for (final section in sections.entries) ...[
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 4),
+                padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
                 child: Semantics(
                   header: true,
                   child: Row(
@@ -386,7 +386,9 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
               ),
             ),
           ],
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 32 + LearnPage.bottomInsetOf(context)),
+          ),
         ],
       ),
     );
